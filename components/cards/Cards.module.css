@@ -166,6 +166,38 @@
   color: var(--accent, var(--color-primary));
 }
 
+/* Card poster: tarot-style art with a blank panel at the bottom; the title is set in that panel, in ink */
+.posterCard .thumb {
+  aspect-ratio: 900 / 1342;
+  background: #f1e6d0;
+}
+
+.posterCard .thumb::after {
+  display: none;
+}
+
+.posterCard .posterLabel {
+  top: 75%;
+  bottom: 7%;
+  left: 12%;
+  right: 12%;
+  align-content: center;
+  justify-items: center;
+  gap: 0.3rem;
+  text-align: center;
+  color: #231c14;
+}
+
+.posterCard .posterTitle {
+  font-size: 1rem;
+  line-height: 1.05;
+}
+
+.posterCard .posterCount {
+  font-size: 0.6rem;
+  color: color-mix(in srgb, var(--accent) 55%, #231c14);
+}
+
 /* Typographic poster: no cover, a short mark in the series colour */
 .posterType .thumb {
   background:
@@ -316,6 +348,10 @@
 
   .posterTitle {
     font-size: 1.2rem;
+  }
+
+  .posterCard .posterTitle {
+    font-size: 0.85rem;
   }
 
   .mark {

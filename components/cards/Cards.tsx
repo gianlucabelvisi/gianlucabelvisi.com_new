@@ -70,17 +70,20 @@ export function SeriesCard({ series, onOpen }: SeriesCardProps) {
     e.preventDefault()
     onOpen(series)
   }
-  const typographic = series.mark !== null || !series.image
+  const typographic = !series.card && (series.mark !== null || !series.image)
+  const style = series.card ? styles.posterCard : typographic ? styles.posterType : ''
   return (
     <a
       href={`/${series.parts[0].slug}`}
       onClick={open}
-      className={`${styles.card} ${styles.poster} ${typographic ? styles.posterType : ''}`}
+      className={`${styles.card} ${styles.poster} ${style}`}
       style={{ '--accent': series.accent } as CSSProperties}
       aria-haspopup="dialog"
     >
       <span className={styles.thumb}>
-        {typographic ? (
+        {series.card ? (
+          <Image src={series.card} alt="" fill sizes="(max-width: 700px) 40vw, 200px" />
+        ) : typographic ? (
           <span className={styles.mark} aria-hidden="true">{series.mark ?? series.title.slice(0, 2)}</span>
         ) : (
           <Image src={series.image as string} alt="" fill sizes="(max-width: 700px) 40vw, 200px" />

@@ -25,6 +25,11 @@ export interface SeriesInfo {
   poster: { type: 'image' } | { type: 'type'; mark: string }
   /** Poster accent, any CSS colour */
   accent: string
+  /**
+   * The series' tarot-style card (2:3, from public/images/series/). When set it is the poster and the sheet cover,
+   * and wins over `poster`. The art leaves a blank panel at the bottom where the title is set.
+   */
+  card?: string
 }
 
 export const SERIES: SeriesInfo[] = [
@@ -37,6 +42,7 @@ export const SERIES: SeriesInfo[] = [
     unit: 'part',
     poster: { type: 'image' },
     accent: '#ee6f37',
+    card: '/images/series/caterina-sforza.jpg',
   },
   {
     name: 'On',
@@ -47,6 +53,7 @@ export const SERIES: SeriesInfo[] = [
     unit: 'essay',
     poster: { type: 'type', mark: 'On' },
     accent: '#ee6f37',
+    card: '/images/series/on.jpg',
   },
   {
     name: 'My Espresso Odyssey',
@@ -55,7 +62,8 @@ export const SERIES: SeriesInfo[] = [
     kind: 'serial',
     unit: 'part',
     poster: { type: 'image' },
-    accent: '#d9a441',
+    accent: '#ee6f37',
+    card: '/images/series/espresso-odyssey.jpg',
   },
   {
     name: '52 books a year',
@@ -65,7 +73,8 @@ export const SERIES: SeriesInfo[] = [
     tagline: 'One book a week, every year, and what stuck.',
     unit: 'year',
     poster: { type: 'type', mark: '52' },
-    accent: '#ff9ad0',
+    accent: '#ee6f37',
+    card: '/images/series/52-books.jpg',
   },
   {
     name: 'My year in investing',
@@ -74,7 +83,8 @@ export const SERIES: SeriesInfo[] = [
     kind: 'collection',
     unit: 'year',
     poster: { type: 'type', mark: '+%' },
-    accent: '#7bd88f',
+    accent: '#ee6f37',
+    card: '/images/series/investing.jpg',
   },
   {
     name: 'Leaving',
@@ -84,7 +94,8 @@ export const SERIES: SeriesInfo[] = [
     tagline: 'Countries and jobs, on the way out.',
     unit: 'exit',
     poster: { type: 'type', mark: 'Bye' },
-    accent: '#58c4d2',
+    accent: '#ee6f37',
+    card: '/images/series/leaving.jpg',
   },
   {
     name: 'This blog',
@@ -94,7 +105,8 @@ export const SERIES: SeriesInfo[] = [
     tagline: 'The blog, explaining itself.',
     unit: 'post',
     poster: { type: 'type', mark: '</>' },
-    accent: '#b9a6ff',
+    accent: '#ee6f37',
+    card: '/images/series/this-blog.jpg',
   },
 ]
 
@@ -140,6 +152,8 @@ export interface SeriesShelfItem {
   mark: string | null
   /** Cover of the first post (also the sheet's header image) */
   image: string | null
+  /** The tarot-style card, when the series has one */
+  card: string | null
   minutes: number
   parts: SeriesPart[]
 }
@@ -184,6 +198,7 @@ export function getSeriesShelf(posts: PostLike[]): SeriesShelfItem[] {
         accent: info.accent,
         mark: info.poster.type === 'type' ? info.poster.mark : null,
         image: coverOf(ordered[0]),
+        card: info.card ?? null,
         minutes: ordered.reduce((sum, p) => sum + p.readingTime, 0),
         parts: ordered.map(p => ({
           slug: p.slug,

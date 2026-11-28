@@ -131,16 +131,24 @@ function SeriesBody({ series, progress }: { series: SeriesShelfItem; progress: R
 
   return (
     <>
-      <div
-        className={`${styles.cover} ${series.mark || !series.image ? styles.coverType : ''}`}
-        style={{ '--accent': series.accent } as CSSProperties}
-      >
-        {series.mark || !series.image ? (
-          <span className={styles.coverMark} aria-hidden="true">{series.mark ?? series.title.slice(0, 2)}</span>
-        ) : (
-          <Image src={series.image} alt="" fill sizes="(max-width: 700px) 100vw, 640px" />
-        )}
-      </div>
+      {series.card ? (
+        <div className={`${styles.cover} ${styles.coverCard}`} style={{ '--accent': series.accent } as CSSProperties}>
+          <span className={styles.coverCardArt}>
+            <Image src={series.card} alt="" fill sizes="240px" />
+          </span>
+        </div>
+      ) : (
+        <div
+          className={`${styles.cover} ${series.mark || !series.image ? styles.coverType : ''}`}
+          style={{ '--accent': series.accent } as CSSProperties}
+        >
+          {series.mark || !series.image ? (
+            <span className={styles.coverMark} aria-hidden="true">{series.mark ?? series.title.slice(0, 2)}</span>
+          ) : (
+            <Image src={series.image} alt="" fill sizes="(max-width: 700px) 100vw, 640px" />
+          )}
+        </div>
+      )}
 
       <div className={styles.body}>
         <p className={styles.kicker} style={{ color: series.accent }}>
