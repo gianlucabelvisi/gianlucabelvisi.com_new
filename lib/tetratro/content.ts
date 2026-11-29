@@ -177,11 +177,11 @@ export const POSTERS: PosterDef[] = [
   { id: 'collectivise', num: 'XIV', name: 'Collectivise', text: 'Gives the total severance value of your brigade (max 50к).', effect: { kind: 'collectivise' } },
   { id: 'reserve', num: 'XV', name: 'Gold Reserve', text: '1 shape becomes Gold: 1к per cell cleared.', effect: { kind: 'upgrade', up: 'gold', n: 1 } },
   { id: 'heavy', num: 'XVI', name: 'Heavy Industry', text: '1 shape becomes Lead: +10 Bricks per cell, falls twice as fast.', effect: { kind: 'upgrade', up: 'lead', n: 1 } },
-  { id: 'wheat', num: 'XVII', name: 'Golden Wheat', text: 'Paints up to 2 shapes Ochre.', effect: { kind: 'paint', paint: 'ochre', n: 2 } },
-  { id: 'sky', num: 'XVIII', name: 'Blue Sky', text: 'Paints up to 2 shapes Blue.', effect: { kind: 'paint', paint: 'blue', n: 2 } },
-  { id: 'dawn', num: 'XIX', name: 'Red Dawn', text: 'Paints up to 2 shapes Red.', effect: { kind: 'paint', paint: 'red', n: 2 } },
+  { id: 'wheat', num: 'XVII', name: 'Golden Wheat', text: 'Paints up to 2 shapes Ochre. Same-colour cells count as one colour, so a full row of them is a Mono Line (35 × 4, much more than a Single).', effect: { kind: 'paint', paint: 'ochre', n: 2 } },
+  { id: 'sky', num: 'XVIII', name: 'Blue Sky', text: 'Paints up to 2 shapes Blue. Same-colour cells count as one colour, so a full row of them is a Mono Line (35 × 4, much more than a Single).', effect: { kind: 'paint', paint: 'blue', n: 2 } },
+  { id: 'dawn', num: 'XIX', name: 'Red Dawn', text: 'Paints up to 2 shapes Red. Same-colour cells count as one colour, so a full row of them is a Mono Line (35 × 4, much more than a Single).', effect: { kind: 'paint', paint: 'red', n: 2 } },
   { id: 'recruit', num: 'XX', name: 'Recruitment Drive', text: 'Hires a random comrade (needs a free brigade slot).', effect: { kind: 'recruit' } },
-  { id: 'earth', num: 'XXI', name: 'Black Earth', text: 'Paints up to 2 shapes Black.', effect: { kind: 'paint', paint: 'black', n: 2 } },
+  { id: 'earth', num: 'XXI', name: 'Black Earth', text: 'Paints up to 2 shapes Black. Same-colour cells count as one colour, so a full row of them is a Mono Line (35 × 4, much more than a Single).', effect: { kind: 'paint', paint: 'black', n: 2 } },
 ]
 export const POSTER_BY: Record<string, PosterDef> = Object.fromEntries(POSTERS.map(p => [p.id, p]))
 export const UPGRADE_TEXT: Record<Upgrade, string> = {
@@ -211,6 +211,7 @@ export const TOOL_BY = Object.fromEntries(TOOLS.map(t => [t.id, t])) as Record<T
 
 export interface VoucherDef { id: string; name: string; text: string }
 export const VOUCHERS: VoucherDef[] = [
+  { id: 'hold', name: 'Hold Permit', text: 'Unlocks Hold (C): put the falling piece aside and bring it back later.' },
   { id: 'overtime', name: 'Overtime Permit', text: '+3 pieces per quota.' },
   { id: 'spare', name: 'Spare Hands', text: '+1 Burn per quota.' },
   { id: 'brigade', name: 'Bigger Brigade', text: '+1 brigade slot.' },

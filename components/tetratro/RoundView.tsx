@@ -352,7 +352,8 @@ export default function RoundView({ run, onEnd }: Props) {
 
       <aside className={styles.hudR}>
         <div className={styles.mini}>
-          <span className={styles.kicker}>Hold{!rules.hold ? ' · frozen' : ''}</span>
+          <span className={styles.kicker}>Hold</span>
+          {!rules.hold && <span className={styles.hudLocked}>{run.quota === 2 && run.vouchers.includes('hold') ? 'Frozen by the Inspector' : 'Locked · buy the Hold Permit'}</span>}
           <canvas ref={holdCv} width={120} height={72} style={{ width: 90, height: 54 }} />
           <Worker role="box" pose={poseFor('box')} t={tick} hat="c" shirt="#8a5a3c" size={26} className={styles.wkBL} />
         </div>

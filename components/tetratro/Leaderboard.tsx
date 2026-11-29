@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react'
-import { useMutation, useQueries } from 'convex/react'
+import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
+import { useMutation } from 'convex/react'
 import type { FunctionReference } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import { convex } from '../../lib/convex'
@@ -10,16 +10,25 @@ import styles from './Tetratro.module.css'
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 /**
- * Like useQuery, but a server error comes back as `null` instead of being thrown, so a missing deployment
- * (functions not pushed yet) doesn't trip the dev overlay or the game. undefined = loading.
+ * Like useQuery, but a server error comes back as `null` instead of being thrown, so a missing or broken
+ * deployment can't trip the dev overlay or the game. undefined = loading.
+ * Built on the client's watchQuery + useSyncExternalStore; the snapshot is a JSON string, so it is stable
+ * between renders and React never sees a "new" value that isn't (that is what caused the render loop).
  */
 function useSafeQuery<Q extends FunctionReference<'query'>>(query: Q, args: Q['_args']): Q['_returnType'] | null | undefined {
-  // useQueries resubscribes whenever this object changes identity, so it must be memoized (useQuery does the same)
   const key = JSON.stringify(args)
-  const queries = useMemo(() => ({ q: { query, args: JSON.parse(key) as Q['_args'] } }), [query, key])
-  const res = useQueries(queries).q
-  if (res instanceof Error) return null
-  return res as Q['_returnType'] | undefined
+  const watch = useMemo(() => convex!.watchQuery(query, ...([JSON.parse(key)] as [Q['_args']])), [query, key])
+  const subscribe = useCallback((cb: () => void) => watch.onUpdate(cb), [watch])
+  const snapshot = useCallback(() => {
+    try {
+      const v = watch.localQueryResult()
+      return v === undefined ? 'loading' : JSON.stringify(v)
+    } catch {
+      return 'error'
+    }
+  }, [watch])
+  const snap = useSyncExternalStore(subscribe, snapshot, () => 'loading')
+  return useMemo(() => (snap === 'loading' ? undefined : snap === 'error' ? null : (JSON.parse(snap) as Q['_returnType'])), [snap])
 }
 
 /** Keeps a failing Convex query (e.g. functions not deployed yet) from taking the whole game down */

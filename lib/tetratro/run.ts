@@ -80,7 +80,7 @@ export function buildRules(run: RunState): Rules {
     cols: 10, rows: 20 + run.extraRows,
     gravity: baseGravity(run.plan) + totalPace(run) - (v('calm') ? 1 : 0),
     gravityMulLast8: 1, gravityMul: 1, lockDelay: 500, infiniteSpin: false,
-    preview: 3 + (v('telescope') ? 1 : 0), previewHidden: false, previewLie: 0, ghost: true, hold: true, softDrop: true,
+    preview: 3 + (v('telescope') ? 1 : 0), previewHidden: false, previewLie: 0, ghost: true, hold: run.vouchers.includes('hold'), softDrop: true,
     inputDelay: 0, swapLR: 0, committeeEvery: 0, hangoverEvery: 0, tspin: true, weights,
     budget: 30 + (v('overtime') ? 3 : 0) + (run.ministry === 'labour' ? 4 : 0),
     burns: 3 + (v('spare') ? 1 : 0) + (run.ministry === 'fuel' ? 1 : 0),
@@ -220,7 +220,10 @@ export function makeShop(run: RunState): Shop {
   const offers: (Offer | null)[] = []
   for (let i = 0; i < 3; i++) offers.push(randomOffer(run))
   const vs = VOUCHERS.filter(v => !run.vouchers.includes(v.id) || v.id === 'petition')
-  return { offers, voucher: vs.length ? { kind: 'voucher', id: pick(vs).id } : null, restocks: 0, freeUsed: false }
+  // Hold is bought, not free: offer the permit early and often until the player has it
+  const holdFirst = !run.vouchers.includes('hold') && (run.plan === 1 || Math.random() < 0.4)
+  const vid = holdFirst ? 'hold' : vs.length ? pick(vs).id : null
+  return { offers, voucher: vid ? { kind: 'voucher', id: vid } : null, restocks: 0, freeUsed: false }
 }
 export const restockCost = (shop: Shop) => 5 + shop.restocks
 export function restock(run: RunState, shop: Shop): { run: RunState; shop: Shop } | null {
@@ -237,7 +240,7 @@ export function basePrice(o: Offer): number {
     case 'poster': case 'launch': return 3
     case 'tool': return TOOL_BY[o.id].price
     case 'secret': return 4
-    case 'voucher': return 10
+    case 'voucher': return o.id === 'hold' ? 6 : 10
   }
 }
 export function priceOf(run: RunState, shop: Shop, o: Offer): number {

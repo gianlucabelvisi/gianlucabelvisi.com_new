@@ -21,6 +21,8 @@ export function paintWorker(ctx: CanvasRenderingContext2D, o: WorkerLook) {
   else if (p === 'work') by = t % 2
   else if (p === 'sad') by = 1
   else if (p === 'panic') by = t % 2 ? 0 : -1
+  else if (p === 'idle' || p === 'sleep') by = Math.floor(t / 3) % 2
+  const blink = p === 'idle' && t % 11 === 5
   const Y = (v: number) => v + by
   R(5, 12 + by, 2, 3 - by, 'B'); R(9, 12 + by, 2, 3 - by, 'B'); R(5, 15, 2, 1, 'k'); R(9, 15, 2, 1, 'k')
   R(4, Y(7), 8, 5, sh); R(6, Y(9), 4, 3, 'b'); R(6, Y(6), 4, 1, 'S'); R(5, Y(2), 6, 4, 's')
@@ -31,7 +33,7 @@ export function paintWorker(ctx: CanvasRenderingContext2D, o: WorkerLook) {
   const binoc = role === 'binoc' && !o.blind
   if (o.blind) R(4, Y(3), 8, 1, 'k')
   else if (binoc) { R(5, Y(3), 2, 2, 'k'); R(9, Y(3), 2, 2, 'k'); R(7, Y(3), 2, 1, 'm') }
-  else if (p === 'sleep' || p === 'sad') { R(6, Y(4), 1, 1, 'k'); R(9, Y(4), 1, 1, 'k') }
+  else if (p === 'sleep' || p === 'sad' || blink) { R(6, Y(4), 1, 1, 'k'); R(9, Y(4), 1, 1, 'k') }
   else { R(6, Y(3), 1, 1, 'k'); R(9, Y(3), 1, 1, 'k') }
   if (p === 'up') R(7, Y(5), 2, 1, 'k')
   if (p === 'panic') R(7, Y(4), 2, 2, 'k')
@@ -55,6 +57,15 @@ export function paintWorker(ctx: CanvasRenderingContext2D, o: WorkerLook) {
   if (p === 'panic') { R(14, 0, 1, 2, 'r'); R(14, 3, 1, 1, 'r') }
   if (p === 'sleep') { R(12, 0, 3, 1, 'w'); R(14, 1, 1, 1, 'w'); R(13, 2, 1, 1, 'w'); R(12, 3, 3, 1, 'w') }
   if (o.emote === '?') { R(13, 0, 2, 1, 'g'); R(14, 1, 1, 1, 'g'); R(13, 2, 1, 1, 'g'); R(13, 4, 1, 1, 'g') }
+}
+
+/** Shirt and hat from the name, so each comrade keeps a face */
+export function lookFor(name: string): { shirt: string; hat: string } {
+  let h = 0
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  const shirts = ['r', '#3d6fd9', '#5bbf6a', '#6a5f8a', '#f08a3c', '#2c2f4a', '#b4553a']
+  const hats = ['c', 'peak', 'ush', 'kerchief', '#565a74']
+  return { shirt: shirts[h % shirts.length], hat: hats[(h >> 3) % hats.length] }
 }
 
 const cache = new Map<string, string>()

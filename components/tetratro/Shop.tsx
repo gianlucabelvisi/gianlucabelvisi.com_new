@@ -10,9 +10,11 @@ import { drawMini } from '../../lib/tetratro/render'
 import { playMusic, sfx } from '../../lib/tetratro/audio'
 import type { ClearId } from '../../lib/tetratro/types'
 import { ComradeCard, OfferCard } from './Cards'
+import type { TipId } from './Onboarding'
+import { POSTER_BY } from '../../lib/tetratro/content'
 import styles from './Tetratro.module.css'
 
-interface Props { run: RunState; shop: ShopState; onChange: (run: RunState, shop: ShopState) => void; onLeave: () => void }
+interface Props { run: RunState; shop: ShopState; onChange: (run: RunState, shop: ShopState) => void; onLeave: () => void; onTips?: (ids: TipId[]) => void }
 
 function ShapeIcon({ s, run, size = 13 }: { s: Shape; run: RunState; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -26,11 +28,17 @@ function ShapeIcon({ s, run, size = 13 }: { s: Shape; run: RunState; size?: numb
 }
 
 /** The Commissary: hire and fire comrades, buy paperwork and Tools, stamp a Voucher, then clock in. */
-export default function Shop({ run, shop, onChange, onLeave }: Props) {
+export default function Shop({ run, shop, onChange, onLeave, onTips }: Props) {
   const [note, setNote] = useState<string | null>(null)
   const [picking, setPicking] = useState<{ slot: number; offer: Offer; kind: 'shapes' | 'comrade'; n: number } | null>(null)
   const [chosen, setChosen] = useState<string[]>([])
   useEffect(() => { playMusic('shop') }, [])
+  // first time a kind of card shows up on the counter, the Party Instructor explains it
+  const kinds = [...shop.offers, shop.voucher].filter(Boolean).map(o => o!.kind).join(',')
+  useEffect(() => {
+    const map: Record<string, TipId> = { tool: 'tool', voucher: 'voucher', poster: 'poster', launch: 'launch' }
+    onTips?.(kinds.split(',').map(k => map[k]).filter(Boolean))
+  }, [kinds, onTips])
 
   const rules = buildRules({ ...run, quota: Math.min(run.quota, 1) })
   const weights = rules.weights
@@ -51,6 +59,8 @@ export default function Shop({ run, shop, onChange, onLeave }: Props) {
     if (!res) { sfx('deny'); return }
     sfx('buy')
     setNote(res.note)
+    const o = slot === 3 ? shop.voucher : shop.offers[slot]
+    if (o?.kind === 'poster' && POSTER_BY[o.id].effect.kind === 'paint') onTips?.(['paint'])
     setPicking(null)
     onChange(res.run, res.shop)
   }

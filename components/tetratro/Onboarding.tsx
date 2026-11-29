@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { CLEARS, KIND_INFO, RANK_NAME } from '../../lib/tetratro/content'
 import type { ClearId } from '../../lib/tetratro/types'
-import Worker from './Worker'
+import Worker, { PixelIcon } from './Worker'
 import styles from './Tetratro.module.css'
 
 /**
@@ -15,12 +15,20 @@ function readSeen(): string[] {
 function writeSeen(ids: string[]) {
   try { window.localStorage.setItem(KEY, JSON.stringify(ids)) } catch { /* private mode */ }
 }
-export const tipSeen = (id: string) => readSeen().includes('*') || readSeen().includes(id)
+const KEY_ON = 'tetratro:tutorial'
+/** The tutorial switch on the start screen (on by default) */
+export function tutorialOn(): boolean {
+  try { return window.localStorage.getItem(KEY_ON) !== 'off' } catch { return true }
+}
+export function setTutorial(on: boolean) {
+  try { window.localStorage.setItem(KEY_ON, on ? 'on' : 'off') } catch { /* private mode */ }
+}
+export const tipSeen = (id: string) => !tutorialOn() || readSeen().includes('*') || readSeen().includes(id)
 export const markTip = (id: string) => writeSeen([...new Set([...readSeen(), id])])
 export const skipAllTips = () => writeSeen(['*'])
 export const resetTips = () => writeSeen([])
 
-export type TipId = 'welcome' | 'order' | 'controls' | 'payday' | 'commissary' | 'inspector'
+export type TipId = 'welcome' | 'order' | 'controls' | 'payday' | 'commissary' | 'inspector' | 'tool' | 'voucher' | 'poster' | 'launch' | 'paint'
 
 function Formula() {
   return (
@@ -51,7 +59,7 @@ const TIPS: Record<TipId, { title: string; pages: React.ReactNode[] }> = {
       <>
         <p><b>No pause, ever.</b> Like real Tetris, gravity runs until the shift ends. Topping out ends the run, unless you still have an <b>Amnesty</b>: the ceiling rises 5 rows and you keep going.</p>
         <p>The board <b>carries over</b> through the three quotas of a Plan, so a messy finish is a debt you pay in the next shift.</p>
-        <p className={styles.dim}>The little pixel workers in the panels are your crew. They cheer, sweat and panic with you. The Handbook (top right) explains everything again whenever you need it.</p>
+        <p className={styles.dim}>The little pixel workers in the panels are your crew: they cheer, sweat and panic with you. The Handbook (top right) explains everything again, and the start screen has a switch to turn these tips off.</p>
       </>,
     ],
   },
@@ -72,7 +80,7 @@ const TIPS: Record<TipId, { title: string; pages: React.ReactNode[] }> = {
         <span>Z</span><span>rotate the other way</span>
         <span>↓</span><span>soft drop</span>
         <span>Space</span><span>hard drop</span>
-        <span>C</span><span>hold a piece for later</span>
+        <span>C</span><span>hold a piece for later (once you buy the Hold Permit)</span>
         <span>B</span><span>Burn: throw the piece away without spending a piece</span>
         <span>1 2 3</span><span>use a Tool from your toolbelt</span>
       </div>
@@ -96,6 +104,44 @@ const TIPS: Record<TipId, { title: string; pages: React.ReactNode[] }> = {
       <p>Ranks: {RANK_NAME.C}, {RANK_NAME.U}, {RANK_NAME.R}, {RANK_NAME.L}. Restock to see new cards. When you&rsquo;re ready, clock in.</p>
     </>],
   },
+  tool: {
+    title: 'Tools',
+    pages: [<>
+      <div className={styles.tipArt}><PixelIcon id="sickle" size={56} /><PixelIcon id="dynamite" size={56} /><PixelIcon id="crane" size={56} /></div>
+      <p>A <b>Tool</b> is something you carry into the shift. It sits on your <b>toolbelt</b> (3 slots) and you use it mid-shift with <b>1</b>, <b>2</b> or <b>3</b>, or the buttons under the board on a phone.</p>
+      <p>Tools fix a bad board instead of scoring: the <b>Sickle</b> harvests the bottom row, <b>Dynamite</b> turns your piece into a bomb, the <b>Crane</b> swaps your piece for a straight I. Big clears (Tetris, T-Spin Triple, perfect clear) also drop free Tools at payday.</p>
+    </>],
+  },
+  voucher: {
+    title: 'Vouchers',
+    pages: [<>
+      <div className={styles.tipArt}><PixelIcon id="hold" size={56} /><PixelIcon id="timecard" size={56} /><PixelIcon id="brigade" size={56} /></div>
+      <p>A <b>Voucher</b> is a <b>permanent</b> upgrade for the rest of the run. There is one on the counter each visit, and they are the perforated ticket cards.</p>
+      <p>Your first should usually be the <b>Hold Permit</b>: in Tetratro, holding a piece aside (C) is not free, you have to buy the right.</p>
+    </>],
+  },
+  poster: {
+    title: 'Posters',
+    pages: [<>
+      <div className={styles.tipArt}><PixelIcon id="redflag" size={56} /></div>
+      <p>A <b>Poster</b> is used once, the moment you buy it, and changes a <b>shape</b> for the rest of the run. You choose which shapes.</p>
+      <p>Some <b>upgrade</b> a shape (Gold pays kopeki, Glass multiplies Zeal, Steel works while it sits on the board), some change how <b>often</b> it appears, and some <b>paint</b> it.</p>
+    </>],
+  },
+  paint: {
+    title: 'What painting does',
+    pages: [<>
+      <p>Normally every shape has its own colour, so a cleared row is a mix. A <b>Mono Line</b> is a cleared row where every cell is the <b>same colour</b>, and it scores <b>35 × 4</b> instead of a Single&rsquo;s 10 × 1.</p>
+      <p>Painting two shapes red makes both of them red. Fill a row only with red pieces and you get a Mono Line. Paint more shapes the same colour and Mono Lines become routine. Painted pieces show their new colour on the board and in the Supply Plan.</p>
+    </>],
+  },
+  launch: {
+    title: 'Launches',
+    pages: [<>
+      <div className={styles.tipArt}><PixelIcon id="rocket" size={56} /></div>
+      <p>A <b>Launch</b> levels up one clear type for good: every Mir launch makes all your future Tetrises worth more Bricks and Zeal. Launch the clear you make most.</p>
+    </>],
+  },
   inspector: {
     title: 'The Inspector',
     pages: [<>
@@ -105,7 +151,7 @@ const TIPS: Record<TipId, { title: string; pages: React.ReactNode[] }> = {
   },
 }
 
-export function TipCard({ id, onClose }: { id: TipId; onClose: () => void }) {
+export function TipCard({ id, onClose }: { id: TipId; onClose: (skipped?: boolean) => void }) {
   const tip = TIPS[id]
   const [page, setPage] = useState(0)
   const last = page === tip.pages.length - 1
@@ -114,7 +160,7 @@ export function TipCard({ id, onClose }: { id: TipId; onClose: () => void }) {
     <div className={styles.modalBack}>
       <div className={`${styles.modal} ${styles.tip}`} role="dialog" aria-label={tip.title}>
         <div className={styles.tipHead}>
-          <Worker role="stamp" pose="work" t={page} hat="peak" shirt="#4b4f7a" size={48} />
+          <Worker role="stamp" pose="work" animate speed={340} hat="peak" shirt="#4b4f7a" size={48} />
           <div>
             <div className={styles.kicker}>Party Instructor{tip.pages.length > 1 ? ` · ${page + 1}/${tip.pages.length}` : ''}</div>
             <h3>{tip.title}</h3>
@@ -122,7 +168,7 @@ export function TipCard({ id, onClose }: { id: TipId; onClose: () => void }) {
         </div>
         <div className={styles.tipBody}>{tip.pages[page]}</div>
         <div className={styles.modalFoot}>
-          <button className={styles.linkBtn} onClick={() => { skipAllTips(); onClose() }}>Skip all tips</button>
+          <button className={styles.linkBtn} onClick={() => { skipAllTips(); onClose(true) }}>Skip all tips</button>
           {page > 0 && <button className={styles.btnGhost} onClick={() => setPage(p => p - 1)}>Back</button>}
           <button className={styles.btnBig} onClick={() => (last ? close() : setPage(p => p + 1))} autoFocus>{last ? 'Got it' : 'Next'}</button>
         </div>

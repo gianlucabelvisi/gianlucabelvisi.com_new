@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   buildRules, continueEndless, currentInspector, finishQuota, makeShop, newRun, quotaName, skipQuota, startQuota, target, totalPace,
@@ -12,7 +12,7 @@ import RoundView from './RoundView'
 import Shop from './Shop'
 import Worker from './Worker'
 import { Leaderboard, PlayerRecord, SubmitRun } from './Leaderboard'
-import { Handbook, TipCard, tipSeen, type TipId } from './Onboarding'
+import { Handbook, TipCard, resetTips, setTutorial, tipSeen, tutorialOn, type TipId } from './Onboarding'
 import styles from './Tetratro.module.css'
 
 type Screen = 'title' | 'order' | 'round' | 'payday' | 'shop' | 'over' | 'victory'
@@ -36,10 +36,19 @@ export default function TetratroGame() {
   const [abandoned, setAbandoned] = useState(wasInRound)
   const [muted, setMutedState] = useState(boot.muted)
   const [roundKey, setRoundKey] = useState(0)
-  const [tip, setTip] = useState<TipId | null>(() => (!wasInRound && !tipSeen('welcome') ? 'welcome' : null))
+  // tips queue up: several first-time things can happen on the same screen
+  const [tips, setTips] = useState<TipId[]>([])
   const [handbook, setHandbook] = useState(false)
   const [clockAfterTip, setClockAfterTip] = useState(false)
-  const maybeTip = (id: TipId) => { if (!tipSeen(id)) setTip(id) }
+  const [tutorial, setTutorialState] = useState(tutorialOn)
+  const maybeTips = useCallback((ids: TipId[]) => {
+    const fresh = ids.filter(id => !tipSeen(id))
+    if (!fresh.length) return
+    setTips(t => { const add = fresh.filter(id => !t.includes(id)); return add.length ? [...t, ...add] : t })
+  }, [])
+  const maybeTip = (id: TipId) => maybeTips([id])
+  const tip = tips[0] ?? null
+  const toggleTutorial = () => { const on = !tutorial; setTutorial(on); setTutorialState(on) }
   const booted = useRef(false)
 
   useEffect(() => {
@@ -60,7 +69,8 @@ export default function TetratroGame() {
     setRun(r); setShop(null); setReport(null); setTicket(null); setNote(null); setAbandoned(false)
     saveRun({ run: r, shop: null, screen: 'order', inRound: false })
     setScreen('order')
-    maybeTip('order')
+    // with the tutorial on, every new run walks you through again
+    if (tutorialOn()) { resetTips(); maybeTips(['welcome', 'order']) }
   }
   const resume = () => {
     if (!saved) return
@@ -68,7 +78,7 @@ export default function TetratroGame() {
   }
   const clockIn = () => {
     if (!run) return
-    if (!tipSeen('controls')) { setTip('controls'); setClockAfterTip(true); return }
+    if (!tipSeen('controls')) { maybeTip('controls'); setClockAfterTip(true); return }
     startShift()
   }
   const startShift = () => {
@@ -93,7 +103,7 @@ export default function TetratroGame() {
     if (!rep.passed) { recordRun(r); clearRun(); setScreen('over'); return }
     saveRun({ run: r, shop: null, screen: 'order', inRound: false })
     setScreen('payday')
-    maybeTip('payday')
+    maybeTips(rep.drops.length ? ['payday', 'tool'] : ['payday'])
   }
   const toCommissary = () => {
     if (!run) return
@@ -123,17 +133,20 @@ export default function TetratroGame() {
           <div className={styles.slab} aria-hidden="true" />
           <div className={styles.cyr}>НАРОДНАЯ РЕСПУБЛИКА ТЕТРОГРАД</div>
           <h1 className={styles.logo}><span>TETR</span><span className={styles.red}>ATRO</span></h1>
-          <p className={styles.pitch}>Meet the quota, comrade. Clear lines to produce, hire comrades who bend the rules, and pay for every boon with a bane or with speed. Eight Plans to fulfil. No pause. Topping out ends the run.</p>
+          <p className={styles.pitch}>Tetris with a quota. Hire comrades, survive the Inspectors, fulfil the Plan.</p>
           <div className={styles.crew} aria-hidden="true">
-            {(['stamp', 'brick', 'flag', 'shovel', 'coin', 'binoc'] as const).map((r, i) => <Worker key={r} role={r} pose={i % 2 ? 'work' : 'idle'} t={0} size={48} shirt={['#4b4f7a', '#3d6fd9', 'r', '#6a5f8a', '#2c2f4a', '#3d6fd9'][i]} hat={['peak', 'c', 'kerchief', 'ush', 'peak', 'peak'][i]} />)}
+            {(['stamp', 'brick', 'flag', 'shovel', 'coin', 'binoc'] as const).map((r, i) => (
+              <Worker key={r} role={r} pose={r === 'flag' ? 'up' : r === 'binoc' ? 'idle' : 'work'} animate speed={[300, 380, 260, 220, 420, 340][i]} size={52}
+                shirt={['#4b4f7a', '#3d6fd9', 'r', '#6a5f8a', '#2c2f4a', '#3d6fd9'][i]} hat={['peak', 'c', 'kerchief', 'ush', 'peak', 'peak'][i]} />
+            ))}
           </div>
           {saved && (
             <div className={styles.resume}>
-              <span>A run is waiting: Plan {saved.run.plan}, {fmt(saved.run.totalProduction)} produced.</span>
-              <button className={styles.btnBig} onClick={resume}>Continue the Plan</button>
+              <span>Plan {saved.run.plan} is waiting, {fmt(saved.run.totalProduction)} produced.</span>
+              <button className={styles.btnBig} onClick={resume}>Continue</button>
             </div>
           )}
-          <h3 className={styles.sectionTitle}>Choose your Ministry</h3>
+          <h3 className={styles.sectionTitle}>Pick a Ministry to start</h3>
           <div className={styles.ministries}>
             {MINISTRIES.map(m => (
               <button key={m.id} className={styles.ministry} onClick={() => begin(m.id)}>
@@ -141,18 +154,17 @@ export default function TetratroGame() {
               </button>
             ))}
           </div>
-          <div className={styles.titleInfo}>
-            <div className={styles.box}>
-              <h3>How to play</h3>
-              <p className={styles.dim}>Each quota gives you 30 pieces. Clears produce Bricks × Zeal; reach the target to end the shift early and bank the spare pieces. The board carries over through a Plan&rsquo;s three quotas. Between quotas, spend kopeki in the Commissary.</p>
-              <p className={styles.dim}><b>Keys:</b> ←→ move, ↑ or X rotate, Z counter-rotate, ↓ soft drop, Space hard drop, C hold, B burn, 1-3 tools. <b>Phone:</b> drag, tap, flick.</p>
-              <PlayerRecord />
-            </div>
-            <div className={styles.box}>
-              <h3>Honour Board · ДОСКА ПОЧЁТА</h3>
-              <Leaderboard limit={10} />
-            </div>
+          <div className={styles.titleRow}>
+            <button className={`${styles.toggle} ${tutorial ? styles.toggleOn : ''}`} onClick={toggleTutorial} aria-pressed={tutorial}>
+              <i />Tutorial tips {tutorial ? 'on' : 'off'}
+            </button>
+            <button className={styles.btnGhost} onClick={() => setHandbook(true)}>Handbook</button>
+            <PlayerRecord />
           </div>
+          <details className={`${styles.box} ${styles.boardDetails}`} style={{ marginTop: 16 }}>
+            <summary>Honour Board · ДОСКА ПОЧЁТА</summary>
+            <Leaderboard limit={10} />
+          </details>
         </div>
       )}
 
@@ -220,7 +232,7 @@ export default function TetratroGame() {
       )}
 
       {screen === 'shop' && run && shop && (
-        <Shop run={run} shop={shop}
+        <Shop run={run} shop={shop} onTips={maybeTips}
           onChange={(r, s) => { setRun(r); setShop(s); saveRun({ run: r, shop: s, screen: 'shop', inRound: false }) }}
           onLeave={() => { saveRun({ run, shop: null, screen: 'order', inRound: false }); setScreen('order'); if (run.quota === 2) maybeTip('inspector') }} />
       )}
@@ -259,7 +271,11 @@ export default function TetratroGame() {
           </div>
         </div>
       )}
-      {tip && <TipCard key={tip} id={tip} onClose={() => { const was = tip; setTip(null); if (was === 'controls' && clockAfterTip) { setClockAfterTip(false); startShift() } }} />}
+      {tip && <TipCard key={tip} id={tip} onClose={skipped => {
+        const was = tip
+        setTips(t => (skipped ? [] : t.slice(1)))
+        if ((was === 'controls' || skipped) && clockAfterTip) { setClockAfterTip(false); startShift() }
+      }} />}
       {handbook && <Handbook onClose={() => setHandbook(false)} />}
     </div>
   )
