@@ -40,6 +40,7 @@ export default function RoundView({ run, onEnd }: Props) {
   const held = useRef(0)
   const shownScore = useRef(0)
   const scoreEl = useRef<HTMLDivElement>(null)
+  const scoreElTop = useRef<HTMLElement>(null)
   const particles = useRef<{ x: number; y: number; vx: number; vy: number; life: number; color: string; size: number }[]>([])
   const fx = useRef({ cheer: 0, work: 0, stamp: 0, burn: 0 })
   const ended = useRef(false)
@@ -53,17 +54,19 @@ export default function RoundView({ run, onEnd }: Props) {
   // music follows gravity: about 4 BPM per level
   useEffect(() => { playMusic(run.quota === 2 ? 'boss' : 'quota', (rules.gravity - 1) * 4) }, [run.quota, rules.gravity])
 
-  // cell size from the viewport
+  // fit the board into whatever space the layout gives it (phone portrait, landscape, desktop)
+  const area = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    const el = area.current
+    if (!el) return
     const fit = () => {
-      const phone = window.innerWidth < 760
-      const byH = (window.innerHeight - (phone ? 236 : 120)) / g.rows
-      const byW = phone ? (window.innerWidth - 32 - 70) / g.cols : 40
-      setCs(Math.max(12, Math.min(34, Math.floor(Math.min(byH, byW)))))
+      const w = el.clientWidth - 14, h = el.clientHeight - 14
+      setCs(Math.max(10, Math.min(38, Math.floor(Math.min(w / g.cols, h / g.rows)))))
     }
     fit()
-    window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
   }, [g, g.rows])
 
   const handleEvent = useCallback((ev: GameEvent) => {
@@ -175,7 +178,9 @@ export default function RoundView({ run, onEnd }: Props) {
       const target = g.score - held.current
       shownScore.current += (target - shownScore.current) * Math.min(1, dt / 140)
       if (Math.abs(target - shownScore.current) < 0.5) shownScore.current = target
-      if (scoreEl.current) scoreEl.current.textContent = fmt(Math.round(shownScore.current))
+      const txt = fmt(Math.round(shownScore.current))
+      if (scoreEl.current) scoreEl.current.textContent = txt
+      if (scoreElTop.current) scoreElTop.current.textContent = txt
       const h = holdCv.current?.getContext('2d')
       if (h) { h.clearRect(0, 0, 120, 72); if (g.hold) drawMini(h, g.hold, 60, 36, 15, cellOf) }
       const n = nextCv.current?.getContext('2d')
@@ -245,7 +250,7 @@ export default function RoundView({ run, onEnd }: Props) {
   // swipes: drag to move, tap to rotate, flick down to drop, flick up to hold
   const swipe = useRef<{ id: number; sx: number; sy: number; lx: number; ly: number; t0: number; moved: boolean } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse') return
+    if (e.pointerType === 'mouse' || (e.target as HTMLElement).closest('button')) return
     swipe.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t0: performance.now(), moved: false }
   }
   const onPointerMove = (e: React.PointerEvent) => {
@@ -274,7 +279,20 @@ export default function RoundView({ run, onEnd }: Props) {
   const progress = Math.min(1, (g.score - (tallying && view ? view.score : 0)) / rules.target)
 
   return (
-    <div className={styles.round}>
+    <div className={styles.round} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+      <div className={styles.hudTop}>
+        <div className={styles.htQuota}>
+          <span className={styles.kickerDark}>Plan {run.plan} · {['Small', 'Big', 'Inspector'][run.quota]}</span>
+          <b>{fmt(target(run))}</b>
+        </div>
+        <div className={styles.htProd}>
+          <span className={styles.kicker}>{view && tallying ? `${view.name} ${fmt(view.chips)}×${view.mult}` : 'Production'}</span>
+          <b ref={scoreElTop}>0</b>
+          <div className={styles.progress}><i style={{ width: `${progress * 100}%` }} /></div>
+        </div>
+        <div className={`${styles.htStat} ${left <= 5 ? styles.statWarn : ''}`}><span className={styles.kicker}>Pieces</span><b>{left}</b></div>
+        <div className={styles.htStat}><span className={styles.kicker}>Grav</span><b>{rules.gravity}</b></div>
+      </div>
       <aside className={styles.hudL}>
         <div className={styles.quotaCard}>
           <div className={styles.kickerDark}>Plan {run.plan} · {quotaName(run)} · НОРМА</div>
@@ -319,12 +337,8 @@ export default function RoundView({ run, onEnd }: Props) {
         </div>
       </aside>
 
-      <div className={styles.stageCol}>
-        <div
-          key={`sh${shake}`}
-          className={`${styles.stage} ${shake ? styles.shake : ''}`}
-          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-        >
+      <div className={styles.stageArea} ref={area}>
+        <div key={`sh${shake}`} className={`${styles.stage} ${shake ? styles.shake : ''}`}>
           <canvas ref={canvas} />
           {g.state === 'countdown' && <div className={styles.countdown}>{Math.max(1, Math.ceil(g.countdown / 800))}</div>}
           {banner && <div className={styles.banner}>{banner}</div>}
@@ -340,13 +354,16 @@ export default function RoundView({ run, onEnd }: Props) {
             </div>
           )}
         </div>
+      </div>
+      <div className={styles.bar}>
         <div className={styles.touchBar}>
-          <button className={styles.btnGhost} onPointerDown={e => { e.preventDefault(); g.act('burn') }}>Burn ({g.burns})</button>
+          <button className={styles.btnGhost} onPointerDown={e => { e.preventDefault(); g.act('burn') }}>Burn · {g.burns}</button>
+          {rules.hold && <button className={styles.btnGhost} onPointerDown={e => { e.preventDefault(); g.act('hold') }}>Hold</button>}
           {g.tools.map((t, i) => <button key={i} className={styles.btnGhost} onPointerDown={e => { e.preventDefault(); g.act(`tool:${i}`) }}>{TOOL_BY[t].name}</button>)}
         </div>
         <p className={styles.keys}>
           <span className={styles.desktopOnly}>←→ move · ↑/X rotate · Z counter · ↓ soft · Space drop · C hold · B burn · 1 2 3 tools</span>
-          <span className={styles.phoneOnly}>Drag to move · tap to rotate · flick down to drop · flick up to hold</span>
+          <span className={styles.phoneOnly}>Swipe ←/→ to move · tap to rotate · swipe ↓ to drop · swipe ↑ to hold</span>
         </p>
       </div>
 

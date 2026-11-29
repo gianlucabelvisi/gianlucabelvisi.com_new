@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
 import {
   buildRules, continueEndless, currentInspector, finishQuota, makeShop, newRun, quotaName, skipQuota, startQuota, target, totalPace,
   type QuotaReport, type RunState, type Shop as ShopState,
@@ -118,9 +117,9 @@ export default function TetratroGame() {
   const endless = () => { if (!run) return; const r = continueEndless(run); setRun(r); const s = makeShop(r); setShop(s); saveRun({ run: r, shop: s, screen: 'shop', inRound: false }); setScreen('shop') }
 
   return (
-    <div className={styles.game}>
+    <div className={`${styles.game} ${screen === 'round' ? styles.playing : ''}`}>
       <div className={styles.topbar}>
-        {screen !== 'round' && <Link href="/projects" className={styles.backLink} aria-label="Back to the projects">←</Link>}
+        <button className={styles.menuBtn} aria-label="Blog menu" onClick={() => window.postMessage({ type: 'project:menu' }, window.location.origin)}>☰</button>
         <button className={styles.logoSmall} onClick={() => { if (screen !== 'round') setScreen('title') }} disabled={screen === 'round'}>TETR<span>ATRO</span></button>
         {run && screen !== 'title' && <span className={styles.topInfo}>Plan {Math.min(run.plan, 99)} · {run.money}к · Amnesty {run.amnesty}</span>}
         <span className={styles.spacer} />

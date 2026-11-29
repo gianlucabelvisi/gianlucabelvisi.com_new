@@ -15,14 +15,16 @@ const LINKS = [
  * Phones: the project viewers (Pantelleria, the two apartments) take the whole screen over the site header and footer
  * (Apartment.module.css .immersive). The viewer's own button posts {type: 'project:menu'} (Pantelleria's map:
  * 'pantelleria:menu') to the page, and this opens the blog menu as a bottom sheet.
+ * Projects that render in the page itself (Tetratro) leave out `frame` and post the same message to their own window.
  */
-export default function BlogMenu({ frame, back = 'Back to the map' }: { frame: RefObject<HTMLIFrameElement | null>; back?: string }) {
+export default function BlogMenu({ frame, back = 'Back to the map' }: { frame?: RefObject<HTMLIFrameElement | null>; back?: string }) {
   const first = useRef<HTMLAnchorElement>(null)
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return
+      const fromViewer = frame ? e.source === frame.current?.contentWindow : e.source === window
+      if (e.origin !== window.location.origin || !fromViewer) return
       const type = e.data && e.data.type
       if (type === 'project:menu' || type === 'pantelleria:menu') setOpen(true)
     }
@@ -44,7 +46,7 @@ export default function BlogMenu({ frame, back = 'Back to the map' }: { frame: R
   }, [open])
 
   if (!open) return null
-  const close = () => { setOpen(false); frame.current?.focus() }
+  const close = () => { setOpen(false); frame?.current?.focus() }
 
   return (
     <div className={styles.sheet} role="dialog" aria-modal="true" aria-label="Blog menu">

@@ -18,11 +18,11 @@ export default function Worker({ size = 32, className = '', style, animate = fal
     return () => clearInterval(id)
   }, [animate, speed])
   const t = animate ? own : tProp ?? 0
-  const { role, pose, shirt, hat, blind, emote } = look
+  const { role, pose, shirt, hat, blind, emote, outfit } = look
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
-    if (ctx) paintWorker(ctx, { role, pose, t, shirt, hat, blind, emote })
-  }, [role, pose, t, shirt, hat, blind, emote])
+    if (ctx) paintWorker(ctx, { role, pose, t, shirt, hat, blind, emote, outfit })
+  }, [role, pose, t, shirt, hat, blind, emote, outfit])
   return <canvas ref={ref} width={16} height={16} className={`${styles.worker} ${className}`} style={{ width: size, height: size, ...style }} aria-hidden="true" />
 }
 

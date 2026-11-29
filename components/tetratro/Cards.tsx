@@ -36,7 +36,7 @@ export function ComradeCard({ inst, id, price, action, disabledNote, fired, smal
     <article className={`${styles.card} ${styles.cComrade} ${styles['r' + d.rank]} ${fired ? styles.fired : ''} ${small ? styles.cardSmall : ''}`}>
       <div className={styles.slant} />
       <div className={styles.cardTop}><span>{RANK_NAME[d.rank]}</span>{d.cat !== RANK_NAME[d.rank] && <span>{d.cat}</span>}</div>
-      <Worker role={d.role} pose={d.rank === 'L' ? 'up' : 'idle'} shirt={look.shirt} hat={look.hat} size={48} animate speed={300 + (d.name.length % 5) * 40} className={styles.portrait} />
+      <Worker role={d.role} outfit={d.outfit} pose={d.role === 'flag' || d.role === 'hammer' || d.role === 'stamp' ? 'work' : 'idle'} shirt={look.shirt} hat={look.hat} size={48} animate speed={300 + (d.name.length % 5) * 40} className={styles.portrait} />
       <h4>{d.name}</h4>
       <p className={styles.boon}>▲ {d.boon}{extra}</p>
       {bane ? (

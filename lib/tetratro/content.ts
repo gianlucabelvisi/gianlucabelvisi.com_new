@@ -43,7 +43,7 @@ export type Rank = 'C' | 'U' | 'R' | 'L'
 export const RANK_NAME: Record<Rank, string> = { C: 'Apprentice', U: 'Foreman', R: 'Commissar', L: 'Hero' }
 export const RANK_POWER: Record<Rank, number> = { C: 1, U: 2, R: 4, L: 5 }
 export const RANK_PRICE: Record<Rank, number> = { C: 4, U: 6, R: 8, L: 20 }
-export type WorkerRole = 'flag' | 'brick' | 'box' | 'coin' | 'stamp' | 'shovel' | 'binoc' | 'hero' | 'hammer' | 'torch'
+export type WorkerRole = 'flag' | 'brick' | 'box' | 'coin' | 'stamp' | 'shovel' | 'binoc' | 'hero' | 'hammer' | 'torch' | 'none'
 
 export interface ComradeInst { uid: string; id: string; baneCleared?: boolean; state: Record<string, number> }
 export interface PaydayCtx { add: (label: string, amount: number) => void; subtotal: () => number; tetrises: number; comboBreaks: number }
@@ -55,7 +55,7 @@ export interface Hooks {
   payday?: (p: PaydayCtx, me: ComradeInst) => void
   quotaEnd?: (q: QuotaEndCtx, me: ComradeInst) => void
 }
-export interface ComradeDef extends Hooks { id: string; name: string; rank: Rank; cat: string; boon: string; bane?: string; role: WorkerRole }
+export interface ComradeDef extends Hooks { id: string; name: string; rank: Rank; cat: string; boon: string; bane?: string; role: WorkerRole; outfit?: string }
 export interface BaneDef extends Hooks { id: string; name: string; text: string; power: number }
 
 const addMult = (s: ScoreCtx, me: ComradeInst, label: string, n: number) => { s.mult += n; s.steps.push({ label, value: `${n >= 0 ? '+' : ''}${n} zeal`, uid: me.uid }) }
@@ -99,48 +99,48 @@ export const BANES: Record<string, BaneDef> = {
 const C = (d: ComradeDef) => d
 export const COMRADES: ComradeDef[] = [
   // Workers
-  C({ id: 'stakhanovite', name: 'The Stakhanovite', rank: 'C', cat: 'Zeal', role: 'flag', boon: '+4 Zeal on every clear.', score: (s, me) => addMult(s, me, 'Stakhanovite', 4) }),
-  C({ id: 'shockworker', name: 'The Shock Worker', rank: 'C', cat: 'Zeal', role: 'flag', bane: 'combofee', boon: '+2 Zeal for each link in the current combo.', score: (s, me) => { if (s.chain > 1) addMult(s, me, 'Shock Worker', 2 * (s.chain - 1)) } }),
-  C({ id: 'redguard', name: 'The Red Guard', rank: 'C', cat: 'Zeal', role: 'flag', bane: 'redsurplus', boon: '+1 Zeal for each red cell left on the board when you clear.', score: (s, me) => { const n = s.board.flat().filter(c => c && (c.paint === 'red' || (!c.paint && c.s === 'Z'))).length; if (n) addMult(s, me, 'Red Guard', n) } }),
-  C({ id: 'miner', name: 'The Miner', rank: 'C', cat: 'Zeal', role: 'hammer', bane: 'housing', boon: '+3 Zeal.', score: (s, me) => addMult(s, me, 'Miner', 3) }),
-  C({ id: 'bricklayer', name: 'The Bricklayer', rank: 'C', cat: 'Bricks', role: 'brick', boon: 'Cleared cells give 2 Bricks instead of 1.', score: (s, me) => addChips(s, me, 'Bricklayer', s.cleared.length) }),
-  C({ id: 'piledriver', name: 'The Pile Driver', rank: 'C', cat: 'Bricks', role: 'hammer', bane: 'discipline', boon: '+2 Bricks per row hard-dropped since the last clear.', score: (s, me) => { if (s.hardDropRows) addChips(s, me, 'Pile Driver', 2 * s.hardDropRows) } }),
-  C({ id: 'lumberjack', name: 'The Lumberjack', rank: 'C', cat: 'Supply', role: 'box', bane: 'surplus', boon: 'I weight +4.', mods: r => w(r, 'I', v => v + 4) }),
-  C({ id: 'tractor', name: 'The Tractor Driver', rank: 'C', cat: 'Economy', role: 'coin', boon: '+1к at payday for each Tetris this quota.', payday: p => { if (p.tetrises) p.add('Tractor Driver', p.tetrises) } }),
-  C({ id: 'pawnbroker', name: 'The Pawnbroker', rank: 'C', cat: 'Economy', role: 'coin', bane: 'shortshift', boon: '+4к at every payday.', payday: p => p.add('Pawnbroker', 4) }),
-  C({ id: 'forecaster', name: 'The Forecaster', rank: 'C', cat: 'Information', role: 'binoc', boon: '+2 preview slots.', mods: r => { r.preview += 2 } }),
-  C({ id: 'pensioner', name: 'The Pensioner', rank: 'C', cat: 'Tempo', role: 'stamp', bane: 'goslow', boon: 'Gravity −2 levels.', mods: r => { r.gravity -= 2 } }),
+  C({ id: 'stakhanovite', name: 'The Stakhanovite', rank: 'C', cat: 'Zeal', role: 'hammer', outfit: 'miner', boon: '+4 Zeal on every clear.', score: (s, me) => addMult(s, me, 'Stakhanovite', 4) }),
+  C({ id: 'shockworker', name: 'The Shock Worker', rank: 'C', cat: 'Zeal', role: 'hammer', outfit: 'shock', bane: 'combofee', boon: '+2 Zeal for each link in the current combo.', score: (s, me) => { if (s.chain > 1) addMult(s, me, 'Shock Worker', 2 * (s.chain - 1)) } }),
+  C({ id: 'redguard', name: 'The Red Guard', rank: 'C', cat: 'Zeal', role: 'flag', outfit: 'redguard', bane: 'redsurplus', boon: '+1 Zeal for each red cell left on the board when you clear.', score: (s, me) => { const n = s.board.flat().filter(c => c && (c.paint === 'red' || (!c.paint && c.s === 'Z'))).length; if (n) addMult(s, me, 'Red Guard', n) } }),
+  C({ id: 'miner', name: 'The Miner', rank: 'C', cat: 'Zeal', role: 'hammer', outfit: 'miner', bane: 'housing', boon: '+3 Zeal.', score: (s, me) => addMult(s, me, 'Miner', 3) }),
+  C({ id: 'bricklayer', name: 'The Bricklayer', rank: 'C', cat: 'Bricks', role: 'brick', outfit: 'worker', boon: 'Cleared cells give 2 Bricks instead of 1.', score: (s, me) => addChips(s, me, 'Bricklayer', s.cleared.length) }),
+  C({ id: 'piledriver', name: 'The Pile Driver', rank: 'C', cat: 'Bricks', role: 'hammer', outfit: 'hardhat', bane: 'discipline', boon: '+2 Bricks per row hard-dropped since the last clear.', score: (s, me) => { if (s.hardDropRows) addChips(s, me, 'Pile Driver', 2 * s.hardDropRows) } }),
+  C({ id: 'lumberjack', name: 'The Lumberjack', rank: 'C', cat: 'Supply', role: 'hammer', outfit: 'lumberjack', bane: 'surplus', boon: 'I weight +4.', mods: r => w(r, 'I', v => v + 4) }),
+  C({ id: 'tractor', name: 'The Tractor Driver', rank: 'C', cat: 'Economy', role: 'coin', outfit: 'farmer', boon: '+1к at payday for each Tetris this quota.', payday: p => { if (p.tetrises) p.add('Tractor Driver', p.tetrises) } }),
+  C({ id: 'pawnbroker', name: 'The Pawnbroker', rank: 'C', cat: 'Economy', role: 'coin', outfit: 'pawn', bane: 'shortshift', boon: '+4к at every payday.', payday: p => p.add('Pawnbroker', 4) }),
+  C({ id: 'forecaster', name: 'The Forecaster', rank: 'C', cat: 'Information', role: 'binoc', outfit: 'labcoat', boon: '+2 preview slots.', mods: r => { r.preview += 2 } }),
+  C({ id: 'pensioner', name: 'The Pensioner', rank: 'C', cat: 'Tempo', role: 'none', outfit: 'pensioner', bane: 'goslow', boon: 'Gravity −2 levels.', mods: r => { r.gravity -= 2 } }),
   // Foremen
-  C({ id: 'ghostwriter', name: 'The Ghostwriter', rank: 'U', cat: 'Zeal', role: 'stamp', bane: 'redacted', boon: '+8 Zeal.', score: (s, me) => addMult(s, me, 'Ghostwriter', 8) }),
-  C({ id: 'believer', name: 'The True Believer', rank: 'U', cat: 'Zeal', role: 'flag', bane: 'needtoknow', boon: '×2 Zeal.', score: (s, me) => mulMult(s, me, 'True Believer', 2) }),
-  C({ id: 'steeplejack', name: 'The Steeplejack', rank: 'U', cat: 'Zeal', role: 'hammer', bane: 'accelerated', boon: '×(1 + gravity ÷ 4) Zeal.', score: (s, me) => mulMult(s, me, 'Steeplejack', 1 + s.gravity / 4) }),
-  C({ id: 'nightshift', name: 'The Night Shift', rank: 'U', cat: 'Zeal', role: 'torch', bane: 'overtime', boon: '×2 Zeal in the last 8 pieces of a quota.', score: (s, me) => { if (s.piecesLeft < 8) mulMult(s, me, 'Night Shift', 2) } }),
-  C({ id: 'radio', name: 'The Radio Listener', rank: 'U', cat: 'Zeal', role: 'binoc', bane: 'disinfo', boon: '+12 Zeal.', score: (s, me) => addMult(s, me, 'Radio Listener', 12) }),
-  C({ id: 'architect', name: 'The Architect', rank: 'U', cat: 'Bricks', role: 'brick', bane: 'rubble', boon: '+4 Bricks for every occupied row when you clear.', score: (s, me) => { const n = s.board.filter(r => r.some(Boolean)).length; if (n) addChips(s, me, 'Architect', 4 * n) } }),
-  C({ id: 'electrician', name: 'The Electrician', rank: 'U', cat: 'Bricks', role: 'torch', bane: 'blackout', boon: '+3 Bricks per cleared cell.', score: (s, me) => addChips(s, me, 'Electrician', 3 * s.cleared.length) }),
-  C({ id: 'egalitarian', name: 'The Egalitarian', rank: 'U', cat: 'Bricks', role: 'brick', bane: 'egal', boon: '+60 Bricks on every clear.', score: (s, me) => addChips(s, me, 'Egalitarian', 60) }),
-  C({ id: 'snowplough', name: 'The Snowplough Driver', rank: 'U', cat: 'Scaling', role: 'shovel', bane: 'melt', boon: 'Gains +6 Bricks permanently for every Tetris.', score: (s, me) => { if (me.state.bonus) addChips(s, me, 'Snowplough', me.state.bonus) }, onClear: (c, me) => { if (c === 'tetris') me.state.bonus = (me.state.bonus ?? 0) + 6; else if (c === 'single') me.state.bonus = Math.max(0, (me.state.bonus ?? 0) - 12) } }),
-  C({ id: 'hoarder', name: 'The Hoarder', rank: 'U', cat: 'Economy', role: 'coin', bane: 'kickback', boon: '+1 Zeal per 4к you hold.', score: (s, me) => { const n = Math.floor(s.money / 4); if (n > 0) addMult(s, me, 'Hoarder', n) } }),
-  C({ id: 'banker', name: 'The Reformed Banker', rank: 'U', cat: 'Economy', role: 'coin', bane: 'westwind', boon: '+3к at every payday.', payday: p => p.add('Reformed Banker', 3) }),
-  C({ id: 'ballerina', name: 'The Ballerina', rank: 'U', cat: 'Tempo', role: 'flag', bane: 'nospin', boon: 'Lock delay never runs out while you keep rotating.', mods: r => { r.infiniteSpin = true } }),
-  C({ id: 'clerk', name: 'The Clerk', rank: 'U', cat: 'Tempo', role: 'stamp', bane: 'delay', boon: '+500 ms lock delay and +1 preview slot.', mods: r => { r.lockDelay += 500; r.preview += 1 } }),
-  C({ id: 'railwayman', name: 'The Railwayman', rank: 'U', cat: 'Board', role: 'shovel', bane: 'wagons', boon: 'The board is 8 columns wide: lines fill faster.', mods: r => { r.cols = 8 } }),
-  C({ id: 'toolsmith', name: 'The Toolsmith', rank: 'U', cat: 'Tools', role: 'hammer', bane: 'requisition', boon: '+1 random Tool at the start of every quota.' }),
+  C({ id: 'ghostwriter', name: 'The Ghostwriter', rank: 'U', cat: 'Zeal', role: 'stamp', outfit: 'writer', bane: 'redacted', boon: '+8 Zeal.', score: (s, me) => addMult(s, me, 'Ghostwriter', 8) }),
+  C({ id: 'believer', name: 'The True Believer', rank: 'U', cat: 'Zeal', role: 'flag', outfit: 'pioneer', bane: 'needtoknow', boon: '×2 Zeal.', score: (s, me) => mulMult(s, me, 'True Believer', 2) }),
+  C({ id: 'steeplejack', name: 'The Steeplejack', rank: 'U', cat: 'Zeal', role: 'hammer', outfit: 'hardhat', bane: 'accelerated', boon: '×(1 + gravity ÷ 4) Zeal.', score: (s, me) => mulMult(s, me, 'Steeplejack', 1 + s.gravity / 4) }),
+  C({ id: 'nightshift', name: 'The Night Shift', rank: 'U', cat: 'Zeal', role: 'torch', outfit: 'miner', bane: 'overtime', boon: '×2 Zeal in the last 8 pieces of a quota.', score: (s, me) => { if (s.piecesLeft < 8) mulMult(s, me, 'Night Shift', 2) } }),
+  C({ id: 'radio', name: 'The Radio Listener', rank: 'U', cat: 'Zeal', role: 'none', outfit: 'radio', bane: 'disinfo', boon: '+12 Zeal.', score: (s, me) => addMult(s, me, 'Radio Listener', 12) }),
+  C({ id: 'architect', name: 'The Architect', rank: 'U', cat: 'Bricks', role: 'stamp', outfit: 'suit', bane: 'rubble', boon: '+4 Bricks for every occupied row when you clear.', score: (s, me) => { const n = s.board.filter(r => r.some(Boolean)).length; if (n) addChips(s, me, 'Architect', 4 * n) } }),
+  C({ id: 'electrician', name: 'The Electrician', rank: 'U', cat: 'Bricks', role: 'torch', outfit: 'hardhat', bane: 'blackout', boon: '+3 Bricks per cleared cell.', score: (s, me) => addChips(s, me, 'Electrician', 3 * s.cleared.length) }),
+  C({ id: 'egalitarian', name: 'The Egalitarian', rank: 'U', cat: 'Bricks', role: 'brick', outfit: 'worker', bane: 'egal', boon: '+60 Bricks on every clear.', score: (s, me) => addChips(s, me, 'Egalitarian', 60) }),
+  C({ id: 'snowplough', name: 'The Snowplough Driver', rank: 'U', cat: 'Scaling', role: 'shovel', outfit: 'snow', bane: 'melt', boon: 'Gains +6 Bricks permanently for every Tetris.', score: (s, me) => { if (me.state.bonus) addChips(s, me, 'Snowplough', me.state.bonus) }, onClear: (c, me) => { if (c === 'tetris') me.state.bonus = (me.state.bonus ?? 0) + 6; else if (c === 'single') me.state.bonus = Math.max(0, (me.state.bonus ?? 0) - 12) } }),
+  C({ id: 'hoarder', name: 'The Hoarder', rank: 'U', cat: 'Economy', role: 'coin', outfit: 'pawn', bane: 'kickback', boon: '+1 Zeal per 4к you hold.', score: (s, me) => { const n = Math.floor(s.money / 4); if (n > 0) addMult(s, me, 'Hoarder', n) } }),
+  C({ id: 'banker', name: 'The Reformed Banker', rank: 'U', cat: 'Economy', role: 'coin', outfit: 'banker', bane: 'westwind', boon: '+3к at every payday.', payday: p => p.add('Reformed Banker', 3) }),
+  C({ id: 'ballerina', name: 'The Ballerina', rank: 'U', cat: 'Tempo', role: 'none', outfit: 'ballerina', bane: 'nospin', boon: 'Lock delay never runs out while you keep rotating.', mods: r => { r.infiniteSpin = true } }),
+  C({ id: 'clerk', name: 'The Clerk', rank: 'U', cat: 'Tempo', role: 'stamp', outfit: 'clerk', bane: 'delay', boon: '+500 ms lock delay and +1 preview slot.', mods: r => { r.lockDelay += 500; r.preview += 1 } }),
+  C({ id: 'railwayman', name: 'The Railwayman', rank: 'U', cat: 'Board', role: 'shovel', outfit: 'conductor', bane: 'wagons', boon: 'The board is 8 columns wide: lines fill faster.', mods: r => { r.cols = 8 } }),
+  C({ id: 'toolsmith', name: 'The Toolsmith', rank: 'U', cat: 'Tools', role: 'hammer', outfit: 'smith', bane: 'requisition', boon: '+1 random Tool at the start of every quota.' }),
   // Commissars
-  C({ id: 'driller', name: 'The Driller', rank: 'R', cat: 'Zeal', role: 'hammer', bane: 'smalltax', boon: '×3 Zeal on Tetrises and Pentrises.', score: (s, me) => { if (s.clear === 'tetris' || s.clear === 'pentris' || s.clear === 'monotetris') mulMult(s, me, 'Driller', 3) } }),
-  C({ id: 'trucker', name: 'The Trucker', rank: 'R', cat: 'Zeal', role: 'box', bane: 'steppe', boon: '×2 Zeal on all clears.', score: (s, me) => mulMult(s, me, 'Trucker', 2) }),
-  C({ id: 'chair', name: 'The Committee Chair', rank: 'R', cat: 'Zeal', role: 'stamp', bane: 'committee', boon: '×2.5 Zeal.', score: (s, me) => mulMult(s, me, 'Committee Chair', 2.5) }),
-  C({ id: 'acrobat', name: 'The Acrobat', rank: 'R', cat: 'Zeal', role: 'flag', bane: 'hangover', boon: 'T-Spins get ×3 Zeal.', score: (s, me) => { if (s.clear.startsWith('tspin')) mulMult(s, me, 'Acrobat', 3) } }),
-  C({ id: 'purist', name: 'The Purist', rank: 'R', cat: 'Supply', role: 'box', bane: 'delay', boon: 'S and Z are removed from the Supply Plan.', mods: r => { r.weights.S = 0; r.weights.Z = 0 } }),
-  C({ id: 'pentathlete', name: 'The Pentathlete', rank: 'R', cat: 'Supply', role: 'flag', bane: 'crooked', boon: 'Unlocks Pentris. Clears with pentomino cells get ×2 Zeal.', score: (s, me) => { if (s.pentaHit) mulMult(s, me, 'Pentathlete', 2) } }),
-  C({ id: 'kolkhoz', name: 'The Kolkhoz Farmer', rank: 'R', cat: 'Supply', role: 'shovel', bane: 'zealcut', boon: 'Only I, O, J and L pieces. Mono lines become easy.', mods: r => { r.weights.S = 0; r.weights.Z = 0; r.weights.T = 0 } }),
-  C({ id: 'planner', name: 'The Planner', rank: 'R', cat: 'Scaling', role: 'binoc', bane: 'revision', boon: 'Gains ×0.25 Zeal each time you meet a quota with 8+ pieces to spare.', score: (s, me) => { const k = me.state.k ?? 0; if (k) mulMult(s, me, 'Planner', 1 + 0.25 * k) }, quotaEnd: (q, me) => { if (!q.passed) return; if (q.left >= 8) me.state.k = (me.state.k ?? 0) + 1; else if (q.left < 3) me.state.k = 0 } }),
+  C({ id: 'driller', name: 'The Driller', rank: 'R', cat: 'Zeal', role: 'hammer', outfit: 'hardhat', bane: 'smalltax', boon: '×3 Zeal on Tetrises and Pentrises.', score: (s, me) => { if (s.clear === 'tetris' || s.clear === 'pentris' || s.clear === 'monotetris') mulMult(s, me, 'Driller', 3) } }),
+  C({ id: 'trucker', name: 'The Trucker', rank: 'R', cat: 'Zeal', role: 'box', outfit: 'trucker', bane: 'steppe', boon: '×2 Zeal on all clears.', score: (s, me) => mulMult(s, me, 'Trucker', 2) }),
+  C({ id: 'chair', name: 'The Committee Chair', rank: 'R', cat: 'Zeal', role: 'stamp', outfit: 'chair', bane: 'committee', boon: '×2.5 Zeal.', score: (s, me) => mulMult(s, me, 'Committee Chair', 2.5) }),
+  C({ id: 'acrobat', name: 'The Acrobat', rank: 'R', cat: 'Zeal', role: 'none', outfit: 'acrobat', bane: 'hangover', boon: 'T-Spins get ×3 Zeal.', score: (s, me) => { if (s.clear.startsWith('tspin')) mulMult(s, me, 'Acrobat', 3) } }),
+  C({ id: 'purist', name: 'The Purist', rank: 'R', cat: 'Supply', role: 'box', outfit: 'labcoat', bane: 'delay', boon: 'S and Z are removed from the Supply Plan.', mods: r => { r.weights.S = 0; r.weights.Z = 0 } }),
+  C({ id: 'pentathlete', name: 'The Pentathlete', rank: 'R', cat: 'Supply', role: 'flag', outfit: 'athlete', bane: 'crooked', boon: 'Unlocks Pentris. Clears with pentomino cells get ×2 Zeal.', score: (s, me) => { if (s.pentaHit) mulMult(s, me, 'Pentathlete', 2) } }),
+  C({ id: 'kolkhoz', name: 'The Kolkhoz Farmer', rank: 'R', cat: 'Supply', role: 'shovel', outfit: 'farmer', bane: 'zealcut', boon: 'Only I, O, J and L pieces. Mono lines become easy.', mods: r => { r.weights.S = 0; r.weights.Z = 0; r.weights.T = 0 } }),
+  C({ id: 'planner', name: 'The Planner', rank: 'R', cat: 'Scaling', role: 'binoc', outfit: 'suit', bane: 'revision', boon: 'Gains ×0.25 Zeal each time you meet a quota with 8+ pieces to spare.', score: (s, me) => { const k = me.state.k ?? 0; if (k) mulMult(s, me, 'Planner', 1 + 0.25 * k) }, quotaEnd: (q, me) => { if (!q.passed) return; if (q.left >= 8) me.state.k = (me.state.k ?? 0) + 1; else if (q.left < 3) me.state.k = 0 } }),
   // Heroes
-  C({ id: 'engineer', name: 'The Engineer', rank: 'L', cat: 'Hero', role: 'hero', boon: '×1.5 Zeal for each comrade in your brigade who has a bane.', score: (s, me) => { if (s.banes) mulMult(s, me, 'Engineer', Math.pow(1.5, s.banes)) } }),
-  C({ id: 'borderguard', name: 'The Border Guard', rank: 'L', cat: 'Hero', role: 'hero', boon: '+1 Amnesty at the start of every Plan.' }),
-  C({ id: 'cosmonaut', name: 'The Cosmonaut', rank: 'L', cat: 'Hero', role: 'hero', boon: 'Launches level their clear twice.' }),
-  C({ id: 'peddler', name: 'The Peddler', rank: 'L', cat: 'Hero', role: 'hero', boon: 'The first item in every Commissary visit is free.' }),
-  C({ id: 'babushka', name: 'The Babushka', rank: 'L', cat: 'Hero', role: 'hero', boon: 'Copies the boon of the comrade to her right, without the bane.' }),
+  C({ id: 'engineer', name: 'The Engineer', rank: 'L', cat: 'Hero', role: 'hammer', outfit: 'labcoat', boon: '×1.5 Zeal for each comrade in your brigade who has a bane.', score: (s, me) => { if (s.banes) mulMult(s, me, 'Engineer', Math.pow(1.5, s.banes)) } }),
+  C({ id: 'borderguard', name: 'The Border Guard', rank: 'L', cat: 'Hero', role: 'none', outfit: 'soldier', boon: '+1 Amnesty at the start of every Plan.' }),
+  C({ id: 'cosmonaut', name: 'The Cosmonaut', rank: 'L', cat: 'Hero', role: 'flag', outfit: 'cosmonaut', boon: 'Launches level their clear twice.' }),
+  C({ id: 'peddler', name: 'The Peddler', rank: 'L', cat: 'Hero', role: 'none', outfit: 'pedlar', boon: 'The first item in every Commissary visit is free.' }),
+  C({ id: 'babushka', name: 'The Babushka', rank: 'L', cat: 'Hero', role: 'none', outfit: 'babushka', boon: 'Copies the boon of the comrade to her right, without the bane.' }),
 ]
 export const COMRADE_BY: Record<string, ComradeDef> = Object.fromEntries(COMRADES.map(c => [c.id, c]))
 
