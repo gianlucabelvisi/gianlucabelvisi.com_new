@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { useMutation, useQuery } from 'convex/react'
+import { useMutation, useQueries } from 'convex/react'
+import type { FunctionReference } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import { convex } from '../../lib/convex'
 import { loadBest, loadName, playerId, saveName } from '../../lib/tetratro/storage'
@@ -7,6 +8,16 @@ import type { RunState } from '../../lib/tetratro/run'
 import styles from './Tetratro.module.css'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
+
+/**
+ * Like useQuery, but a server error comes back as `null` instead of being thrown, so a missing deployment
+ * (functions not pushed yet) doesn't trip the dev overlay or the game. undefined = loading.
+ */
+function useSafeQuery<Q extends FunctionReference<'query'>>(query: Q, args: Q['_args']): Q['_returnType'] | null | undefined {
+  const res = useQueries({ q: { query, args } }).q
+  if (res instanceof Error) return null
+  return res as Q['_returnType'] | undefined
+}
 
 /** Keeps a failing Convex query (e.g. functions not deployed yet) from taking the whole game down */
 class ConvexBoundary extends React.Component<{ fallback: React.ReactNode; children: React.ReactNode }, { failed: boolean }> {
@@ -28,7 +39,8 @@ function LocalRecord() {
  * so the game still works without a backend (local record only).
  */
 function LiveBoard({ limit = 10 }: { limit?: number }) {
-  const rows = useQuery(api.tetratro.top, { limit })
+  const rows = useSafeQuery(api.tetratro.top, { limit })
+  if (rows === null) return OFFLINE_BOARD
   if (!rows) return <p className={styles.dim}>Loading the Honour Board…</p>
   if (!rows.length) return <p className={styles.dim}>Nobody has finished a run yet. Be the first name on the board.</p>
   return (
@@ -46,7 +58,7 @@ export function Leaderboard(props: { limit?: number }) {
 }
 
 function LiveRecord() {
-  const rec = useQuery(api.tetratro.player, { player: playerId() })
+  const rec = useSafeQuery(api.tetratro.player, { player: playerId() })
   const local = loadBest()
   const r = rec ?? local
   if (!r.runs) return null
