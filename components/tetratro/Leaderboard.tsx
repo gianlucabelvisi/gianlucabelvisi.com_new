@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useMutation, useQueries } from 'convex/react'
 import type { FunctionReference } from 'convex/server'
 import { api } from '../../convex/_generated/api'
@@ -14,7 +14,10 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * (functions not pushed yet) doesn't trip the dev overlay or the game. undefined = loading.
  */
 function useSafeQuery<Q extends FunctionReference<'query'>>(query: Q, args: Q['_args']): Q['_returnType'] | null | undefined {
-  const res = useQueries({ q: { query, args } }).q
+  // useQueries resubscribes whenever this object changes identity, so it must be memoized (useQuery does the same)
+  const key = JSON.stringify(args)
+  const queries = useMemo(() => ({ q: { query, args: JSON.parse(key) as Q['_args'] } }), [query, key])
+  const res = useQueries(queries).q
   if (res instanceof Error) return null
   return res as Q['_returnType'] | undefined
 }
@@ -58,7 +61,8 @@ export function Leaderboard(props: { limit?: number }) {
 }
 
 function LiveRecord() {
-  const rec = useSafeQuery(api.tetratro.player, { player: playerId() })
+  const [pid] = useState(playerId) // stable even if storage is blocked and a fresh id is made each call
+  const rec = useSafeQuery(api.tetratro.player, { player: pid })
   const local = loadBest()
   const r = rec ?? local
   if (!r.runs) return null
