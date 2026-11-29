@@ -8,6 +8,21 @@ import styles from './Tetratro.module.css'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
+/** Keeps a failing Convex query (e.g. functions not deployed yet) from taking the whole game down */
+class ConvexBoundary extends React.Component<{ fallback: React.ReactNode; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch(error: unknown) { console.warn('[tetratro] Convex unavailable, using local scores only', error) }
+  render() { return this.state.failed ? this.props.fallback : this.props.children }
+}
+const OFFLINE_BOARD = <p className={styles.dim}>The Honour Board is unreachable right now.</p>
+
+function LocalRecord() {
+  const r = loadBest()
+  if (!r.runs) return null
+  return <p className={styles.dim}>Your record: {r.runs} run{r.runs === 1 ? '' : 's'}, {r.wins} won, best Plan {r.bestPlan}, best Production {fmt(r.bestProduction)}.</p>
+}
+
 /**
  * The high-score table and the submit form. Live parts use Convex hooks; the wrappers check `convex` first
  * so the game still works without a backend (local record only).
@@ -27,7 +42,7 @@ function LiveBoard({ limit = 10 }: { limit?: number }) {
 
 export function Leaderboard(props: { limit?: number }) {
   if (!convex) return <p className={styles.dim}>The Honour Board appears when the site&rsquo;s backend is connected.</p>
-  return <LiveBoard {...props} />
+  return <ConvexBoundary fallback={OFFLINE_BOARD}><LiveBoard {...props} /></ConvexBoundary>
 }
 
 function LiveRecord() {
@@ -38,12 +53,8 @@ function LiveRecord() {
   return <p className={styles.dim}>Your record: {r.runs} run{r.runs === 1 ? '' : 's'}, {r.wins} won, best Plan {r.bestPlan}, best Production {fmt(r.bestProduction)}.</p>
 }
 export function PlayerRecord() {
-  if (!convex) {
-    const r = loadBest()
-    if (!r.runs) return null
-    return <p className={styles.dim}>Your record: {r.runs} run{r.runs === 1 ? '' : 's'}, {r.wins} won, best Plan {r.bestPlan}, best Production {fmt(r.bestProduction)}.</p>
-  }
-  return <LiveRecord />
+  if (!convex) return <LocalRecord />
+  return <ConvexBoundary fallback={<LocalRecord />}><LiveRecord /></ConvexBoundary>
 }
 
 function LiveSubmit({ run }: { run: RunState }) {
@@ -80,5 +91,5 @@ function LiveSubmit({ run }: { run: RunState }) {
 }
 export function SubmitRun({ run }: { run: RunState }) {
   if (!convex) return <p className={styles.dim}>Scores are saved on this device only until the backend is connected.</p>
-  return <LiveSubmit run={run} />
+  return <ConvexBoundary fallback={<p className={styles.dim}>The Honour Board is unreachable, so this run is saved on this device only.</p>}><LiveSubmit run={run} /></ConvexBoundary>
 }
