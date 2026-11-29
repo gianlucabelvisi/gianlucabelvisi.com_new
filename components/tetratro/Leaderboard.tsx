@@ -1,0 +1,84 @@
+import React, { useState } from 'react'
+import { useMutation, useQuery } from 'convex/react'
+import { api } from '../../convex/_generated/api'
+import { convex } from '../../lib/convex'
+import { loadBest, loadName, playerId, saveName } from '../../lib/tetratro/storage'
+import type { RunState } from '../../lib/tetratro/run'
+import styles from './Tetratro.module.css'
+
+const fmt = (n: number) => n.toLocaleString('en-US')
+
+/**
+ * The high-score table and the submit form. Live parts use Convex hooks; the wrappers check `convex` first
+ * so the game still works without a backend (local record only).
+ */
+function LiveBoard({ limit = 10 }: { limit?: number }) {
+  const rows = useQuery(api.tetratro.top, { limit })
+  if (!rows) return <p className={styles.dim}>Loading the Honour Board…</p>
+  if (!rows.length) return <p className={styles.dim}>Nobody has finished a run yet. Be the first name on the board.</p>
+  return (
+    <ol className={styles.board}>
+      {rows.map((r, i) => (
+        <li key={i}><span className={styles.boardPos}>{i + 1}</span><span className={styles.boardName}>{r.name}</span><span>{r.won ? '★ ' : ''}Plan {r.plan}</span><span className={styles.mono}>{fmt(r.production)}</span></li>
+      ))}
+    </ol>
+  )
+}
+
+export function Leaderboard(props: { limit?: number }) {
+  if (!convex) return <p className={styles.dim}>The Honour Board appears when the site&rsquo;s backend is connected.</p>
+  return <LiveBoard {...props} />
+}
+
+function LiveRecord() {
+  const rec = useQuery(api.tetratro.player, { player: playerId() })
+  const local = loadBest()
+  const r = rec ?? local
+  if (!r.runs) return null
+  return <p className={styles.dim}>Your record: {r.runs} run{r.runs === 1 ? '' : 's'}, {r.wins} won, best Plan {r.bestPlan}, best Production {fmt(r.bestProduction)}.</p>
+}
+export function PlayerRecord() {
+  if (!convex) {
+    const r = loadBest()
+    if (!r.runs) return null
+    return <p className={styles.dim}>Your record: {r.runs} run{r.runs === 1 ? '' : 's'}, {r.wins} won, best Plan {r.bestPlan}, best Production {fmt(r.bestProduction)}.</p>
+  }
+  return <LiveRecord />
+}
+
+function LiveSubmit({ run }: { run: RunState }) {
+  const submit = useMutation(api.tetratro.submit)
+  const [name, setName] = useState(loadName)
+  const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle')
+  const [position, setPosition] = useState<number | null>(null)
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setState('sending')
+    saveName(name)
+    try {
+      const res = await submit({
+        player: playerId(), name, plan: run.plan, production: run.totalProduction, bestClear: run.bestClear,
+        won: run.plan > 8, ministry: run.ministry, tetrises: run.tetrises,
+      })
+      setPosition(res.position)
+      setState('done')
+    } catch {
+      setState('error')
+    }
+  }
+  if (state === 'done') return <p className={styles.note}>Filed with the Ministry. You are number {position} on the Honour Board.</p>
+  return (
+    <form className={styles.submit} onSubmit={send}>
+      <label htmlFor="tt-name" className={styles.kicker}>Your name for the Honour Board</label>
+      <div>
+        <input id="tt-name" value={name} maxLength={24} placeholder="Comrade…" onChange={e => setName(e.target.value)} />
+        <button className={styles.btnBig} disabled={state === 'sending'}>{state === 'sending' ? 'Filing…' : 'File the report'}</button>
+      </div>
+      {state === 'error' && <p className={styles.red}>The report got lost in the post. Try again.</p>}
+    </form>
+  )
+}
+export function SubmitRun({ run }: { run: RunState }) {
+  if (!convex) return <p className={styles.dim}>Scores are saved on this device only until the backend is connected.</p>
+  return <LiveSubmit run={run} />
+}

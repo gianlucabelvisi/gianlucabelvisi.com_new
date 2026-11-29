@@ -56,6 +56,17 @@ export const PROJECTS: Project[] = [
     verbs: ['Walk', 'Open things', 'Day & night'],
     enter: 'Walk in',
   },
+  {
+    slug: 'tetratro',
+    href: '/tetratro',
+    title: 'Tetratro',
+    shortTitle: 'Tetratro',
+    kicker: 'Game',
+    blurb: 'A Tetris roguelike in the People\u2019s Republic of Tetrograd: meet the quota, hire comrades who bend the rules, pay for every boon with a bane.',
+    image: '/projects/tetratro.jpg',
+    verbs: ['Play', 'Hire comrades', 'Meet the quota'],
+    enter: 'Clock in',
+  },
 ]
 
 /** The project whose page this is, if any */

@@ -1,0 +1,42 @@
+/** Browser-side memory: an anonymous player id for the leaderboard, the run in progress, and a local record. */
+import type { RunState, Shop } from './run'
+
+const KEY_RUN = 'tetratro:run'
+const KEY_PLAYER = 'tetratro:player'
+const KEY_BEST = 'tetratro:best'
+const KEY_MUTE = 'tetratro:muted'
+const KEY_NAME = 'tetratro:name'
+
+function store(): Storage | null {
+  if (typeof window === 'undefined') return null
+  try { return window.localStorage } catch { return null }
+}
+const read = <T,>(k: string): T | null => { try { const v = store()?.getItem(k); return v ? (JSON.parse(v) as T) : null } catch { return null } }
+const write = (k: string, v: unknown) => { try { store()?.setItem(k, JSON.stringify(v)) } catch { /* storage full or blocked */ } }
+
+export function playerId(): string {
+  let id = read<string>(KEY_PLAYER)
+  if (!id) { id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`; write(KEY_PLAYER, id) }
+  return id
+}
+
+export interface SavedRun { run: RunState; shop: Shop | null; screen: 'order' | 'shop'; inRound: boolean }
+export const saveRun = (s: SavedRun) => write(KEY_RUN, s)
+export const loadRun = () => read<SavedRun>(KEY_RUN)
+export const clearRun = () => { try { store()?.removeItem(KEY_RUN) } catch { /* ignore */ } }
+
+export interface LocalBest { runs: number; wins: number; bestPlan: number; bestProduction: number; bestClear: number }
+export const loadBest = (): LocalBest => read<LocalBest>(KEY_BEST) ?? { runs: 0, wins: 0, bestPlan: 0, bestProduction: 0, bestClear: 0 }
+export function recordRun(run: RunState): LocalBest {
+  const b = loadBest()
+  const n: LocalBest = {
+    runs: b.runs + 1, wins: b.wins + (run.plan > 8 ? 1 : 0), bestPlan: Math.max(b.bestPlan, run.plan),
+    bestProduction: Math.max(b.bestProduction, run.totalProduction), bestClear: Math.max(b.bestClear, run.bestClear),
+  }
+  write(KEY_BEST, n)
+  return n
+}
+export const loadMuted = () => read<boolean>(KEY_MUTE) ?? false
+export const saveMuted = (m: boolean) => write(KEY_MUTE, m)
+export const loadName = () => read<string>(KEY_NAME) ?? ''
+export const saveName = (n: string) => write(KEY_NAME, n)

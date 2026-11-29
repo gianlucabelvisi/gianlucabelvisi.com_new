@@ -28,4 +28,28 @@ export default defineSchema({
     key: v.string(),
     count: v.number(),
   }).index('by_subject', ['kind', 'subject', 'key']),
+  // Tetratro (convex/tetratro.ts): one row per finished run, and one record per anonymous player
+  tetratroRuns: defineTable({
+    player: v.string(),
+    name: v.string(),
+    plan: v.number(),
+    production: v.number(),
+    bestClear: v.number(),
+    won: v.boolean(),
+    ministry: v.string(),
+    tetrises: v.number(),
+    /** plan × 1e12 + production: one number to sort the Honour Board by */
+    rank: v.number(),
+  })
+    .index('by_rank', ['rank'])
+    .index('by_player', ['player']),
+  tetratroPlayers: defineTable({
+    player: v.string(),
+    runs: v.number(),
+    wins: v.number(),
+    bestPlan: v.number(),
+    bestProduction: v.number(),
+    bestClear: v.number(),
+    tetrises: v.number(),
+  }).index('by_player', ['player']),
 })
