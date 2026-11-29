@@ -4,7 +4,7 @@
  */
 import { BASE, type Paint, type Shape } from './pieces'
 import {
-  BANES, CLEARS, COMRADES, COMRADE_BY, INSPECTORS, INSPECTOR_BY, LAUNCHES, POSTERS, POSTER_BY, QUOTA_NAMES,
+  BANES, CLEARS, COMRADES, COMRADE_BY, INSPECTORS, MINISTRIES, INSPECTOR_BY, LAUNCHES, POSTERS, POSTER_BY, QUOTA_NAMES,
   RANK_PRICE, SECRETS, TICKETS, TOOLS, TOOL_BY, VOUCHERS, baseGravity, hasBane, paceOf, quotaTarget,
   type ComradeInst, type PaydayCtx, type Rank,
 } from './content'
@@ -53,8 +53,9 @@ function inspectorFor(plan: number): string {
 
 export function newRun(ministry: string): RunState {
   const levels = Object.fromEntries(Object.keys(CLEARS).map(k => [k, 1])) as Record<ClearId, number>
+  const starter = MINISTRIES.find(m => m.id === ministry)?.starter
   return {
-    ministry, plan: 1, quota: 0, money: 4, brigade: [], slots: 5, levels,
+    ministry, plan: 1, quota: 0, money: 4, brigade: starter ? [{ uid: 'c0', id: starter, state: {} }] : [], slots: 5, levels,
     weightDelta: {}, upgrades: {}, paints: {}, tools: [], amnesty: 1, extraRows: 0, board: null,
     vouchers: [], inspectors: Array.from({ length: 8 }, (_, i) => inspectorFor(i + 1)),
     doublePay: false, calmShift: false, lastUsed: null, discovered: [],

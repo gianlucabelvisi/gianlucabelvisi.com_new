@@ -1,6 +1,6 @@
 import React from 'react'
 import {
-  BANES, COMRADE_BY, LAUNCHES, CLEARS, POSTER_BY, RANK_NAME, SECRET_BY, TOOL_BY, VOUCHER_BY, paceOf,
+  BANES, COMRADE_BY, KIND_INFO, LAUNCHES, CLEARS, POSTER_BY, RANK_NAME, SECRET_BY, TOOL_BY, VOUCHER_BY, paceOf,
   type ComradeInst,
 } from '../../lib/tetratro/content'
 import type { Offer, RunState } from '../../lib/tetratro/run'
@@ -28,6 +28,7 @@ export function ComradeCard({ inst, id, price, action, disabledNote, fired, smal
         <p className={`${styles.bane} ${cleared ? styles.baneCleared : ''}`}>▼ <b>{bane.name}.</b> {bane.text}{cleared ? ' (rehabilitated)' : ''}</p>
       ) : <p className={styles.noBane}>No bane</p>}
       {pace > 0 && <p className={styles.pace}>PACE +{pace} · gravity</p>}
+      {!small && <p className={styles.kindLine}><span className={`${styles.kindBadge} ${styles.kb_comrade}`}>Comrade</span> {KIND_INFO.comrade.short}</p>}
       <div className={styles.cardFoot}><span>{price !== undefined ? (price === 0 ? 'FREE' : `${price}к`) : ''}</span><span>COMRADE</span></div>
       {action}
       {disabledNote && <div className={styles.cardNote}>{disabledNote}</div>}
@@ -43,6 +44,7 @@ function SimpleCard({ kind, top, title, text, price, action, disabledNote, num }
       {num && <div className={styles.cardNum}>{num}</div>}
       <h4>{title}</h4>
       <p className={styles.boon}>{text}</p>
+      <p className={styles.kindLine}><span className={`${styles.kindBadge} ${styles['kb_' + kind.toLowerCase()]}`}>{KIND_INFO[kind.toLowerCase()].name}</span> {KIND_INFO[kind.toLowerCase()].short}</p>
       <div className={styles.cardFoot}><span>{price !== undefined ? (price === 0 ? 'FREE' : `${price}к`) : ''}</span><span>{kind.toUpperCase()}</span></div>
       {action}
       {disabledNote && <div className={styles.cardNote}>{disabledNote}</div>}

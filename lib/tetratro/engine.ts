@@ -14,7 +14,7 @@ export type Action = 'left' | 'right' | 'rotcw' | 'rotccw' | 'hard' | 'hold' | '
 export type GameEvent =
   | { type: 'score'; name: string; chips: number; mult: number; score: number; steps: ScoreStep[]; lines: number; perfect: boolean; taxed: boolean; fired: string[] }
   | { type: 'lock' }
-  | { type: 'clear'; rows: number[] }
+  | { type: 'clear'; rows: number[]; colors: string[][]; chain: number }
   | { type: 'amnesty' }
   | { type: 'burn' }
   | { type: 'tool'; id: ToolId }
@@ -451,7 +451,7 @@ export class Round {
       this.lastClearAt = this.clock
       if (r.blackout) this.blackoutUntil = this.clock + 1000
       const fired = s ? [...new Set(s.steps.map(st => st.uid).filter((u): u is string => !!u))] : []
-      this.events.push({ type: 'clear', rows: full })
+      this.events.push({ type: 'clear', rows: full, colors: lines.map(row => row.map(c => Round.cellColor(c))), chain: this.chain })
       this.events.push({ type: 'score', name: def.name, chips: s ? s.chips : 0, mult: s ? +s.mult.toFixed(2) : 0, score, steps: s ? s.steps : [], lines: n, perfect, taxed, fired })
     }
 

@@ -77,7 +77,7 @@ function kick(t: number, dest: AudioNode, vol = 0.5) {
   os.start(t); os.stop(t + 0.3)
 }
 
-export type Sfx = 'lock' | 'clear' | 'tetris' | 'mult' | 'coin' | 'burn' | 'top' | 'move' | 'rot' | 'pass' | 'boom' | 'tool' | 'buy' | 'amnesty' | 'tick' | 'deny'
+export type Sfx = 'lock' | 'clear' | 'tetris' | 'mult' | 'coin' | 'burn' | 'top' | 'move' | 'rot' | 'pass' | 'boom' | 'tool' | 'buy' | 'amnesty' | 'tick' | 'deny' | 'step'
 export function sfx(k: Sfx, n = 1) {
   if (muted || !ac() || !AC) return
   const t = AC.currentTime + 0.01
@@ -98,6 +98,7 @@ export function sfx(k: Sfx, n = 1) {
     case 'tool': tone(520, t, 0.05, { vol: 0.06 }); tone(780, t + 0.05, 0.08, { vol: 0.06 }); break
     case 'tick': tone(1500, t, 0.03, { vol: 0.04 }); break
     case 'deny': tone(180, t, 0.12, { type: 'square', vol: 0.06 }); break
+    case 'step': tone(520 * Math.pow(1.07, Math.min(n, 20)), t, 0.06, { type: 'square', vol: 0.05 }); tone(1040 * Math.pow(1.07, Math.min(n, 20)), t, 0.04, { type: 'sine', vol: 0.03 }); break
   }
 }
 

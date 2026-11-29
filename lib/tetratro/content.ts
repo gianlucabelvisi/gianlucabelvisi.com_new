@@ -40,7 +40,7 @@ export const LAUNCHES: { name: string; clears: ClearId[]; secret?: boolean }[] =
 
 // ---------------------------------------------------------------- comrades & banes
 export type Rank = 'C' | 'U' | 'R' | 'L'
-export const RANK_NAME: Record<Rank, string> = { C: 'Worker', U: 'Foreman', R: 'Commissar', L: 'Hero' }
+export const RANK_NAME: Record<Rank, string> = { C: 'Apprentice', U: 'Foreman', R: 'Commissar', L: 'Hero' }
 export const RANK_POWER: Record<Rank, number> = { C: 1, U: 2, R: 4, L: 5 }
 export const RANK_PRICE: Record<Rank, number> = { C: 4, U: 6, R: 8, L: 20 }
 export type WorkerRole = 'flag' | 'brick' | 'box' | 'coin' | 'stamp' | 'shovel' | 'binoc' | 'hero' | 'hammer' | 'torch'
@@ -250,20 +250,30 @@ export const INSPECTORS: InspectorDef[] = [
 export const INSPECTOR_BY: Record<string, InspectorDef> = Object.fromEntries(INSPECTORS.map(i => [i.id, i]))
 
 // ---------------------------------------------------------------- ministries & pacing
-export interface MinistryDef { id: string; name: string; text: string }
+export interface MinistryDef { id: string; name: string; text: string; starter: string }
 export const MINISTRIES: MinistryDef[] = [
-  { id: 'construction', name: 'Ministry of Construction', text: 'An even supply of all seven shapes. No twist.' },
-  { id: 'fuel', name: 'Ministry of Fuel', text: '+1 Burn every quota.' },
-  { id: 'labour', name: 'Ministry of Labour', text: '+4 pieces every quota.' },
+  { id: 'construction', name: 'Ministry of Construction', text: 'Starts with the Stakhanovite (+4 Zeal on every clear). The recommended first run.', starter: 'stakhanovite' },
+  { id: 'fuel', name: 'Ministry of Fuel', text: 'Starts with the Shock Worker (Zeal for combos). +1 Burn every quota.', starter: 'shockworker' },
+  { id: 'labour', name: 'Ministry of Labour', text: 'Starts with the Bricklayer (double Bricks per cell). +4 pieces every quota.', starter: 'bricklayer' },
 ]
 
+/** One-line answers to "what is this card?", shown on every card and in the Handbook */
+export const KIND_INFO: Record<string, { name: string; short: string; long: string }> = {
+  comrade: { name: 'Comrade', short: 'Hired. Works on every clear, left to right.', long: 'Comrades are the engine of a run. Up to five work in your brigade and trigger on every clear, from left to right. Each one brings a boon, and most bring a bane too. Whatever the bane does not pay for, they charge in Pace: extra gravity while they work.' },
+  poster: { name: 'Poster', short: 'Used once. Changes a shape for the rest of the run.', long: 'Posters are single-use propaganda. You aim them at shapes: upgrade them (Gold, Glass, Steel…), repaint them so Mono lines come easier, or change how often they appear in the Supply Plan.' },
+  launch: { name: 'Launch', short: 'Used once. Levels up one clear type for good.', long: 'Launches are the space programme. Each one permanently levels up a clear type, adding to its base Bricks and Zeal. Pick the clear you make most often and keep launching.' },
+  tool: { name: 'Tool', short: 'Kept on the toolbelt. Use it mid-shift with 1, 2, 3.', long: 'Tools are emergency fixes you carry on your toolbelt (3 slots) and use during a shift: blow a hole with Dynamite, harvest the bottom row with the Sickle, swap the piece for an I with the Crane. Tetrises, T-Spin Triples and perfect clears drop free Tools at payday.' },
+  secret: { name: 'State Secret', short: 'Rare and powerful, always at a price.', long: 'State Secrets break the rules: level every clear at once, clear a comrade\u2019s bane, or blow up part of the Supply Plan for cash.' },
+  voucher: { name: 'Voucher', short: 'Permanent upgrade for the whole run.', long: 'Vouchers are permanent run upgrades, one on offer per Commissary visit: more pieces, more Burns, a bigger brigade, cheaper prices, slower gravity.' },
+}
+
 export const QUOTA_NAMES = ['Small Quota', 'Big Quota', 'Inspector'] as const
-const BASE_QUOTA = [200, 600, 1500, 3500, 7500, 14000, 25000, 42000]
+const BASE_QUOTA = [300, 900, 2400, 6000, 14000, 30000, 60000, 110000]
 export function quotaTarget(plan: number, q: number): number {
-  const b = plan <= 8 ? BASE_QUOTA[plan - 1] : Math.round(42000 * Math.pow(1.6, plan - 8))
+  const b = plan <= 8 ? BASE_QUOTA[plan - 1] : Math.round(110000 * Math.pow(1.7, plan - 8))
   return Math.round(b * [1, 1.5, 2][q])
 }
-export const baseGravity = (plan: number) => (plan <= 8 ? [1, 1, 2, 2, 3, 3, 4, 5][plan - 1] : 5 + (plan - 8))
+export const baseGravity = (plan: number) => (plan <= 8 ? [2, 3, 3, 4, 5, 6, 7, 8][plan - 1] : 8 + (plan - 8))
 /** Tetris guideline drop interval in ms per row, from level 1 (1 s) up to 20 (instant) */
 export const gravityMs = (level: number) => {
   const l = Math.max(1, Math.min(20, level))

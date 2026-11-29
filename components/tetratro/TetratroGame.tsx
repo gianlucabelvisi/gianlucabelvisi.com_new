@@ -12,6 +12,7 @@ import RoundView from './RoundView'
 import Shop from './Shop'
 import Worker from './Worker'
 import { Leaderboard, PlayerRecord, SubmitRun } from './Leaderboard'
+import { Handbook, TipCard, tipSeen, type TipId } from './Onboarding'
 import styles from './Tetratro.module.css'
 
 type Screen = 'title' | 'order' | 'round' | 'payday' | 'shop' | 'over' | 'victory'
@@ -35,6 +36,10 @@ export default function TetratroGame() {
   const [abandoned, setAbandoned] = useState(wasInRound)
   const [muted, setMutedState] = useState(boot.muted)
   const [roundKey, setRoundKey] = useState(0)
+  const [tip, setTip] = useState<TipId | null>(() => (!wasInRound && !tipSeen('welcome') ? 'welcome' : null))
+  const [handbook, setHandbook] = useState(false)
+  const [clockAfterTip, setClockAfterTip] = useState(false)
+  const maybeTip = (id: TipId) => { if (!tipSeen(id)) setTip(id) }
   const booted = useRef(false)
 
   useEffect(() => {
@@ -55,12 +60,18 @@ export default function TetratroGame() {
     setRun(r); setShop(null); setReport(null); setTicket(null); setNote(null); setAbandoned(false)
     saveRun({ run: r, shop: null, screen: 'order', inRound: false })
     setScreen('order')
+    maybeTip('order')
   }
   const resume = () => {
     if (!saved) return
     setRun(saved.run); setShop(saved.shop); setScreen(saved.screen === 'shop' && saved.shop ? 'shop' : 'order'); setSaved(null)
   }
   const clockIn = () => {
+    if (!run) return
+    if (!tipSeen('controls')) { setTip('controls'); setClockAfterTip(true); return }
+    startShift()
+  }
+  const startShift = () => {
     if (!run) return
     const { run: r, note: n } = startQuota(run)
     setRun(r); setNote(n); setTicket(null)
@@ -82,6 +93,7 @@ export default function TetratroGame() {
     if (!rep.passed) { recordRun(r); clearRun(); setScreen('over'); return }
     saveRun({ run: r, shop: null, screen: 'order', inRound: false })
     setScreen('payday')
+    maybeTip('payday')
   }
   const toCommissary = () => {
     if (!run) return
@@ -90,6 +102,7 @@ export default function TetratroGame() {
     setShop(s)
     saveRun({ run, shop: s, screen: 'shop', inRound: false })
     setScreen('shop')
+    maybeTip('commissary')
   }
   const retire = () => { if (run) { recordRun(run); clearRun() } setScreen('over') }
   const endless = () => { if (!run) return; const r = continueEndless(run); setRun(r); const s = makeShop(r); setShop(s); saveRun({ run: r, shop: s, screen: 'shop', inRound: false }); setScreen('shop') }
@@ -100,6 +113,8 @@ export default function TetratroGame() {
         {screen !== 'round' && <Link href="/projects" className={styles.backLink} aria-label="Back to the projects">←</Link>}
         <button className={styles.logoSmall} onClick={() => { if (screen !== 'round') setScreen('title') }} disabled={screen === 'round'}>TETR<span>ATRO</span></button>
         {run && screen !== 'title' && <span className={styles.topInfo}>Plan {Math.min(run.plan, 99)} · {run.money}к · Amnesty {run.amnesty}</span>}
+        <span className={styles.spacer} />
+        {screen !== 'round' && <button className={styles.btnGhost} onClick={() => setHandbook(true)}>Handbook</button>}
         <button className={styles.btnGhost} onClick={toggleMute}>{muted ? 'Sound off' : 'Sound on'}</button>
       </div>
 
@@ -207,7 +222,7 @@ export default function TetratroGame() {
       {screen === 'shop' && run && shop && (
         <Shop run={run} shop={shop}
           onChange={(r, s) => { setRun(r); setShop(s); saveRun({ run: r, shop: s, screen: 'shop', inRound: false }) }}
-          onLeave={() => { saveRun({ run, shop: null, screen: 'order', inRound: false }); setScreen('order') }} />
+          onLeave={() => { saveRun({ run, shop: null, screen: 'order', inRound: false }); setScreen('order'); if (run.quota === 2) maybeTip('inspector') }} />
       )}
 
       {screen === 'victory' && run && (
@@ -244,6 +259,8 @@ export default function TetratroGame() {
           </div>
         </div>
       )}
+      {tip && <TipCard key={tip} id={tip} onClose={() => { const was = tip; setTip(null); if (was === 'controls' && clockAfterTip) { setClockAfterTip(false); startShift() } }} />}
+      {handbook && <Handbook onClose={() => setHandbook(false)} />}
     </div>
   )
 }

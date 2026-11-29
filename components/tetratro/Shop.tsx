@@ -85,7 +85,7 @@ export default function Shop({ run, shop, onChange, onLeave }: Props) {
       </section>
 
       <section>
-        <div className={styles.rowHead}><h3>On the counter</h3>
+        <div className={styles.rowHead}><h3>On the counter <small>comrades work every clear · posters change a shape · launches level a clear · tools fix a shift</small></h3>
           <button className={styles.btnGhost} onClick={() => { const r = restock(run, shop); if (!r) { sfx('deny'); setNote('Not enough kopeki to restock'); return } sfx('buy'); onChange(r.run, r.shop) }}>Restock · {restockCost(shop)}к</button>
         </div>
         <div className={styles.cardRow}>
