@@ -45,8 +45,10 @@ export default function Header() {
   const isHomepage = router.pathname === '/'
   const isDarkRoute = isDarkOnlyRoute(router.pathname)
   const project = projectForPath(router.pathname)
-  // project viewers are full-screen 3D pages: no tab bar there, a back bar instead
-  const showTabBar = !project
+  // project viewers are full-screen 3D pages: no tab bar there, a back bar instead.
+  // Posts don't get it either: on a phone it sat right where the eyes read. The header (logo) leads home.
+  const isPost = router.pathname === '/[...slug]'
+  const showTabBar = !project && !isPost
 
   useEffect(() => {
     lastScrollY.current = window.scrollY

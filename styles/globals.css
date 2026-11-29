@@ -435,3 +435,9 @@ html.nav-enter [data-vt-title] {
 html.nav-enter [data-vt-sheet] {
   animation: vt-sheet-up 0.62s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
+
+/* While the next page loads ahead of a transition (lib/viewTransitions.ts) */
+html.nav-loading,
+html.nav-loading * {
+  cursor: progress !important;
+}

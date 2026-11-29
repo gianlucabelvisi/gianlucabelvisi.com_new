@@ -2,12 +2,12 @@
 
 .dialogue {
   margin: 1.5em 0;
-  font-family: var(--font-display);
-  font-variation-settings: "SOFT" 100, "WONK" 0;
+  font-family: var(--font-text);
   font-style: italic;
-  font-size: 1.24em;
-  font-weight: 430;
-  line-height: 1.36;
+  /* Same face, size and weight as the body text: the italics, the room around it and the quotes set it apart */
+  font-size: 1em;
+  font-weight: 400;
+  line-height: inherit;
   letter-spacing: -0.005em;
   font-variant-numeric: normal;
   color: var(--color-text-primary);
@@ -26,15 +26,20 @@
 
 .open,
 .close {
+  font-family: var(--font-display);
   font-style: normal;
   font-weight: 600;
+  font-size: 1.4em;
+  line-height: 0;
   color: var(--color-primary);
 }
 
-/* The opening quote hangs in the margin so the words themselves line up with the paragraph above */
+/* The opening quote hangs in the margin so the words themselves line up with the paragraph above.
+   A zero-width box that overflows to the left keeps it on the same baseline as the closing quote. */
 .open {
-  position: absolute;
-  right: 100%;
+  display: inline-block;
+  width: 0;
+  direction: rtl;
   margin-right: 0.06em;
 }
 
@@ -58,7 +63,7 @@
   margin-bottom: 0.15em;
   font-family: var(--font-ui);
   font-style: normal;
-  font-size: 0.55em;
+  font-size: 0.68em;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -73,6 +78,7 @@
 }
 
 .right .open {
-  position: static;
+  width: auto;
+  direction: ltr;
   margin-right: 0.04em;
 }

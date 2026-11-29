@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ReactionData } from '../data/ReactionData';
-import { hasDone, markDone, unmarkDone } from '../lib/voter';
+import { hasDone, markDone } from '../lib/voter';
 import styles from './Reaction.module.css';
 
 interface ReactionProps {
@@ -8,23 +8,25 @@ interface ReactionProps {
   item: ReactionData;
   /** Current total, from the live query in Reactions.tsx */
   count: number;
-  /** Called with true when the reader adds this reaction, false when they take it back */
-  onToggle: (on: boolean) => void;
+  /** Called on every press: each one adds one to the count */
+  onReact: () => void;
 }
 
-/** One reaction button. It remembers in this browser whether the reader already pressed it (lib/voter.ts). */
-const Reaction = ({ id, item, count, onToggle }: ReactionProps) => {
+/**
+ * One reaction button. Every press adds one: a reader who loved a post can say so five times over.
+ * It remembers in this browser that the reader pressed it (lib/voter.ts), to keep it highlighted.
+ */
+const Reaction = ({ id, item, count, onReact }: ReactionProps) => {
   const storageKey = `reaction:${id}:${item.name}`;
   const [showTooltip, setShowTooltip] = useState(false);
   const [pulse, setPulse] = useState(false);
   // Client-only (ssr: false via PostFooter), so reading storage up front is safe
   const [reacted, setReacted] = useState(() => hasDone(storageKey));
 
-  const toggle = () => {
-    const next = !reacted;
-    setReacted(next);
-    if (next) markDone(storageKey); else unmarkDone(storageKey);
-    onToggle(next);
+  const react = () => {
+    setReacted(true);
+    markDone(storageKey);
+    onReact();
 
     setPulse(true);
     window.setTimeout(() => setPulse(false), 400);
@@ -35,12 +37,11 @@ const Reaction = ({ id, item, count, onToggle }: ReactionProps) => {
       <button
         type="button"
         className={`${styles.reactionButton} ${reacted ? styles.reacted : ''}`}
-        onClick={toggle}
+        onClick={react}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
         onFocus={() => setShowTooltip(true)}
         onBlur={() => setShowTooltip(false)}
-        aria-pressed={reacted}
         aria-label={`${item.tooltip} (${count})`}
       >
         <span className={styles.emojiContainer}>

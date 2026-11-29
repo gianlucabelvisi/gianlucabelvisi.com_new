@@ -1,8 +1,8 @@
-/* A one-question poll (components/Poll.tsx) */
+/* A one-question poll (components/Poll.tsx): a flat card, coloured answers, then a donut chart and its legend */
 
 .poll {
   margin: var(--block-gap) 0;
-  padding: 1.5rem 1.5rem 1.2rem;
+  padding: 1.5rem 1.5rem 1.15rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-background-card);
@@ -21,15 +21,17 @@
   margin: 0 0 1.15rem;
   font-family: var(--font-display);
   font-variation-settings: var(--display-wonk);
-  font-size: 1.55rem;
+  font-size: 1.5rem;
   font-weight: 520;
-  line-height: 1.12;
+  line-height: 1.15;
   letter-spacing: -0.018em;
   color: var(--color-text-primary);
   text-wrap: balance;
 }
 
-.poll .answers {
+/* ── Before voting ── */
+
+.poll .options {
   list-style: none;
   display: grid;
   gap: 0.5rem;
@@ -37,159 +39,232 @@
   padding: 0;
 }
 
-.poll .answers li {
+/* Two answers sit side by side, like the two sides of a question */
+.poll .pair {
+  grid-template-columns: 1fr 1fr;
+}
+
+.poll .options li,
+.poll .legend li {
   margin: 0;
   padding: 0;
 }
 
-/* An answer, before and after: same shape, so the list doesn't jump when the results come in */
-.option,
-.result {
-  position: relative;
+.option {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.75rem;
   width: 100%;
+  height: 100%;
   min-height: 3.25rem;
-  padding: 0.7rem 0.95rem 0.7rem 0.7rem;
+  padding: 0.7rem 0.95rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-background-main);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 0.98rem;
+  font-weight: 500;
   line-height: 1.35;
   text-align: left;
-  overflow: hidden;
-}
-
-.option {
   cursor: pointer;
   transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
 }
 
 .option:hover:not(:disabled),
 .option:focus-visible {
-  border-color: var(--color-text-primary);
-  background: var(--color-background-hover);
+  border-color: var(--answer);
+  background: color-mix(in srgb, var(--answer) 10%, var(--color-background-main));
+}
+
+.option:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .option:disabled {
   cursor: default;
 }
 
-.option:active {
-  transform: scale(0.99);
-}
-
-.letter {
-  position: relative;
+/* The answer's colour: a dot before voting, the legend key after */
+.swatch {
   flex: none;
   display: grid;
   place-items: center;
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 0.95rem;
+  height: 0.95rem;
   border-radius: 50%;
-  background: var(--color-background-hover);
-  color: var(--color-text-secondary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  background: var(--answer);
+  color: #fff;
+  font-size: 0.65rem;
 }
 
-.option:hover:not(:disabled) .letter,
-.option:focus-visible .letter {
-  background: var(--color-text-primary);
-  color: var(--color-background-main);
+/* ── After voting ── */
+
+.results {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  animation: reveal 0.45s ease both;
 }
 
-.text {
-  position: relative;
-  flex: 1;
-  min-width: 0;
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(6px); }
 }
 
-/* ── Results ── */
-
-/* The row fills from the left to this answer's share of the vote */
-.bar {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--share);
-  background: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
-  transform-origin: left;
-  animation: grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes grow {
-  from { transform: scaleX(0); }
-}
-
-.share {
+.chart {
   position: relative;
   flex: none;
-  min-width: 3ch;
-  text-align: right;
-  font-size: 0.95rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
+  width: 176px;
+  aspect-ratio: 1;
 }
 
-.leading .share {
-  font-weight: 800;
+/* The leading answer's share sits in the hole of the donut */
+.total {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.totalNumber {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 560;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
 }
 
-/* The verdict that goes with an answer, revealed with the results */
-.label {
-  display: block;
-  margin-bottom: 0.1rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+.totalLabel {
+  max-width: 6.5rem;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--kicker);
+  letter-spacing: var(--kicker-tracking);
   text-transform: uppercase;
   color: var(--color-text-light);
 }
 
-/* The reader's own choice */
-.mine {
-  border-color: var(--color-primary);
+.poll .legend {
+  flex: 1;
+  min-width: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
 }
 
-.mine .bar {
-  background: rgba(var(--color-primary-rgb), 0.24);
-}
-
-.mine .letter {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   font-size: 0.95rem;
+  line-height: 1.3;
+  color: var(--color-text-primary);
 }
 
-.mine .label {
+/* The reader's own pick: outlined and tinted in its colour (a border all round, nothing scaled or clipped) */
+.mine {
+  border-color: color-mix(in srgb, var(--answer) 55%, transparent);
+  background: color-mix(in srgb, var(--answer) 10%, transparent);
+  font-weight: 600;
+}
+
+.mine .swatch {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+}
+
+.yours {
+  display: block;
+  margin-top: 0.1rem;
+  font: var(--kicker);
+  font-size: 0.62rem;
+  letter-spacing: var(--kicker-tracking);
+  text-transform: uppercase;
+  color: var(--color-text-light);
+}
+
+.pct {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.mine .pct {
+  color: var(--color-text-primary);
+}
+
+/* ── Footer: a hint before voting, the way back after ── */
+
+.footer {
+  margin-top: 1rem;
+  min-height: 1.5rem;
+  font-size: 0.85rem;
+  color: var(--color-text-light);
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-link);
+  cursor: pointer;
+}
+
+.change:hover,
+.change:focus-visible {
+  color: var(--color-link-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.error {
   color: var(--color-link);
 }
 
-.footnote {
-  margin: 0.9rem 0 0 !important;
-  font-size: 0.8rem !important;
-  line-height: 1.4 !important;
-  color: var(--color-text-light) !important;
+@media (max-width: 640px) {
+  .poll {
+    padding: 1.25rem 1.1rem 1rem;
+  }
+
+  .poll .pair {
+    grid-template-columns: 1fr;
+  }
+
+  .results {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.25rem;
+  }
+
+  .chart {
+    align-self: center;
+    width: 168px;
+  }
 }
 
-@media (max-width: 700px) {
-  .poll {
-    padding: 1.2rem 1.1rem 1rem;
-    border-radius: var(--radius-md);
-  }
-
-  .poll .question {
-    font-size: 1.35rem;
-  }
-
-  .option,
-  .result {
-    font-size: 0.94rem;
+@media (prefers-reduced-motion: reduce) {
+  .results {
+    animation: none;
   }
 }

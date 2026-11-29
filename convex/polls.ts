@@ -20,3 +20,13 @@ export const vote = mutation({
     return bump(ctx, 'poll', checkKey(poll, 'poll'), String(option), 1)
   },
 })
+
+/** Take a vote back, so the reader can pick again. The browser forgets its vote at the same time. */
+export const unvote = mutation({
+  args: { poll: v.string(), option: v.number() },
+  returns: v.number(),
+  handler: (ctx, { poll, option }) => {
+    if (!Number.isInteger(option) || option < 0 || option >= MAX_OPTIONS) throw new ConvexError('Unknown answer')
+    return bump(ctx, 'poll', checkKey(poll, 'poll'), String(option), -1)
+  },
+})

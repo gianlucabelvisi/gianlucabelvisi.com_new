@@ -1,20 +1,26 @@
 import React, { useState } from 'react';
-import { FiCheck } from 'react-icons/fi';
+import { PieChart } from 'react-minimal-pie-chart';
+import { FiCheck, FiRotateCcw } from 'react-icons/fi';
 import { useMutation, useQuery } from 'convex/react';
+import type { OptimisticLocalStore } from 'convex/browser';
 import { api } from '../convex/_generated/api';
 import { convex } from '../lib/convex';
-import { getVote, rememberVote } from '../lib/voter';
+import { getVote, rememberVote, unmarkDone } from '../lib/voter';
 import styles from './Poll.module.css';
 
 interface PollProps {
   id: string;
   question: string;
   answers: string[];
-  /** A short verdict per answer ("Brave", "Romantic"), shown next to it once the results are out */
+  /** Shorter names for the answers, used in the results ("Tired" for "Oh my god, yes!") */
   labels?: string[];
 }
 
 type PollResults = Record<string, number>;
+
+/** One colour per answer, from the site's palette: the orange first, then the sea, gold, violet and rose */
+const COLORS = ['#ee6f37', '#58c4d2', '#d9a441', '#9c8fd6', '#e58aa0', '#7bb88f'];
+const colorOf = (index: number) => COLORS[index % COLORS.length];
 
 interface PollViewProps extends PollProps {
   /** Votes per answer index; undefined while they load */
@@ -23,111 +29,164 @@ interface PollViewProps extends PollProps {
   selected: number | null;
   /** Absent when there is no backend to vote against */
   onVote?: (index: number) => void;
-  failed?: boolean;
+  onChangeVote?: () => void;
+  error?: string | null;
 }
 
 /**
- * A one-question poll. Before voting: the answers as a list of buttons. After: the same list turns into the
- * results, each row filling up to its share of the vote, with the reader's own choice marked.
- * Votes live in Convex (convex/polls.ts) and the results are live: other readers' votes move the bars.
+ * A one-question poll. Before voting: the answers, each with its colour. After: a donut chart of everyone's
+ * votes next to a legend (shares only: the number of votes is never shown), the reader's pick marked, and a way to take the vote back and pick again.
+ * Votes live in Convex (convex/polls.ts) and the results are live: other readers' votes move the slices.
  * The reader's choice is remembered in this browser, so a reload shows the results again.
  */
 const LivePoll: React.FC<PollProps> = props => {
   const { id } = props;
+  const key = `poll:${id}`;
   const results = useQuery(api.polls.results, { poll: id });
-  const [selected, setSelected] = useState<number | null>(() => getVote(`poll:${id}`));
-  const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<number | null>(() => getVote(key));
+  const [error, setError] = useState<string | null>(null);
 
-  // Count the vote on screen straight away; the server's number replaces it when it arrives
-  const castVote = useMutation(api.polls.vote).withOptimisticUpdate((store, { poll, option }) => {
+  // Move the numbers on screen straight away; the server's replace them when they arrive
+  const adjust = (delta: 1 | -1) => (store: OptimisticLocalStore, { poll, option }: { poll: string; option: number }) => {
     const current = store.getQuery(api.polls.results, { poll });
     if (!current) return;
-    store.setQuery(api.polls.results, { poll }, { ...current, [option]: (current[option] ?? 0) + 1 });
-  });
+    store.setQuery(api.polls.results, { poll }, { ...current, [option]: Math.max(0, (current[option] ?? 0) + delta) });
+  };
+  const castVote = useMutation(api.polls.vote).withOptimisticUpdate(adjust(1));
+  const takeBack = useMutation(api.polls.unvote).withOptimisticUpdate(adjust(-1));
 
   const vote = async (index: number) => {
     if (selected !== null) return;
-    setFailed(false);
+    setError(null);
     setSelected(index);
     try {
       await castVote({ poll: id, option: index });
-      rememberVote(`poll:${id}`, index);
-    } catch (error) {
-      console.error('Error voting:', error);
+      rememberVote(key, index);
+    } catch (err) {
+      console.error('Error voting:', err);
       // The vote didn't land: put the question back rather than show a result that isn't real
       setSelected(null);
-      setFailed(true);
+      setError('That vote didn’t go through. Try again in a moment.');
     }
   };
 
-  return <PollView {...props} results={results} selected={selected} onVote={vote} failed={failed} />;
+  const changeVote = async () => {
+    if (selected === null) return;
+    const previous = selected;
+    setError(null);
+    setSelected(null);
+    try {
+      await takeBack({ poll: id, option: previous });
+      unmarkDone(key);
+    } catch (err) {
+      console.error('Error taking the vote back:', err);
+      setSelected(previous);
+      setError('Couldn’t take that vote back just now.');
+    }
+  };
+
+  return <PollView {...props} results={results} selected={selected} onVote={vote} onChangeVote={changeVote} error={error} />;
 };
 
-const PollView: React.FC<PollViewProps> = ({ question, answers, labels, results = {}, selected, onVote, failed }) => {
-  const answered = selected !== null;
+const PollView: React.FC<PollViewProps> = ({ question, answers, labels, results, selected, onVote, onChangeVote, error }) => {
+  const counts = answers.map((_answer, index) => results?.[index] ?? 0);
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  const share = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
+  const answered = selected !== null && results !== undefined;
+  // Only shares are shown, never vote counts. The hole of the donut holds the leading answer's share.
+  const leader = total > 0 ? counts.indexOf(Math.max(...counts)) : null;
 
-  const total = answers.reduce((sum, _answer, index) => sum + (results[index] || 0), 0);
-  const share = (index: number) => (total > 0 ? Math.round(((results[index] || 0) / total) * 100) : 0);
-  const top = Math.max(0, ...answers.map((_answer, index) => results[index] || 0));
+  const slices = counts
+    .map((value, index) => ({ key: index, value, color: colorOf(index), title: labels?.[index] || answers[index] }))
+    .filter(slice => slice.value > 0);
 
   return (
     <section className={styles.poll} aria-label={`Poll: ${question}`}>
       <p className={styles.kicker}>Poll</p>
       <h3 className={styles.question}>{question}</h3>
 
-      <ol className={styles.answers}>
-        {answers.map((answer, index) => {
-          const mine = selected === index;
-          const pct = share(index);
-          const leading = answered && top > 0 && (results[index] || 0) === top;
-
-          if (!answered) {
-            return (
-              <li key={index}>
-                <button type="button" className={styles.option} onClick={() => onVote?.(index)} disabled={!onVote}>
-                  <span className={styles.letter} aria-hidden="true">{String.fromCharCode(65 + index)}</span>
-                  <span className={styles.text}>{answer}</span>
-                </button>
-              </li>
-            );
-          }
-
-          return (
+      {!answered ? (
+        <ol className={`${styles.options} ${answers.length === 2 ? styles.pair : ''}`}>
+          {answers.map((answer, index) => (
             <li key={index}>
-              <div
-                className={`${styles.result} ${mine ? styles.mine : ''} ${leading ? styles.leading : ''}`}
-                style={{ '--share': `${pct}%` } as React.CSSProperties}
+              <button
+                type="button"
+                className={styles.option}
+                style={{ '--answer': colorOf(index) } as React.CSSProperties}
+                onClick={() => onVote?.(index)}
+                disabled={!onVote || (onVote !== undefined && results === undefined)}
               >
-                <span className={styles.bar} aria-hidden="true" />
-                <span className={styles.letter} aria-hidden="true">
-                  {mine ? <FiCheck /> : String.fromCharCode(65 + index)}
-                </span>
-                <span className={styles.text}>
-                  {labels?.[index] && <span className={styles.label}>{labels[index]}</span>}
-                  {answer}
-                  {mine && <span className="sr-only"> (your vote)</span>}
-                </span>
-                <span className={styles.share}>{pct}%</span>
-              </div>
+                <span className={styles.swatch} aria-hidden="true" />
+                <span>{answer}</span>
+              </button>
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ol>
+      ) : (
+        <div className={styles.results}>
+          <div className={styles.chart}>
+            <PieChart
+              data={slices}
+              lineWidth={34}
+              paddingAngle={slices.length > 1 ? 1.5 : 0}
+              rounded={false}
+              startAngle={-90}
+              animate
+              animationDuration={700}
+              segmentsShift={index => (slices[index]?.key === selected ? 1.5 : 0)}
+              radius={46}
+              background="var(--color-background-hover)"
+            />
+            {leader !== null && (
+              <div className={styles.total} aria-hidden="true">
+                <span className={styles.totalNumber}>{share(counts[leader])}%</span>
+                <span className={styles.totalLabel}>{labels?.[leader] || answers[leader]}</span>
+              </div>
+            )}
+          </div>
 
-      <p className={styles.footnote} role="status">
-        {failed
-          ? 'That vote didn\'t go through. Try again in a moment.'
-          : !onVote
-            ? 'Voting is switched off on this copy of the site.'
-            : !answered
-              ? 'Pick one to see what everyone else said.'
-              : `${total.toLocaleString('en-US')} ${total === 1 ? 'vote' : 'votes'} so far`}
-      </p>
+          <ul className={styles.legend}>
+            {answers.map((answer, index) => {
+              const mine = selected === index;
+              return (
+                <li
+                  key={index}
+                  className={`${styles.row} ${mine ? styles.mine : ''}`}
+                  style={{ '--answer': colorOf(index) } as React.CSSProperties}
+                >
+                  <span className={styles.swatch} aria-hidden="true">{mine && <FiCheck />}</span>
+                  <span className={styles.rowText}>
+                    {labels?.[index] || answer}
+                    {mine && <span className={styles.yours}>your vote</span>}
+                  </span>
+                  <span className={styles.pct}>{share(counts[index])}%</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      <div className={styles.footer} role="status">
+        {error ? (
+          <span className={styles.error}>{error}</span>
+        ) : !onVote ? (
+          'Voting is switched off on this copy of the site.'
+        ) : answered ? (
+          <button type="button" className={styles.change} onClick={onChangeVote}>
+            <FiRotateCcw aria-hidden="true" /> Change my vote
+          </button>
+        ) : total === 0 && results !== undefined ? (
+          'No votes yet. Be the first.'
+        ) : (
+          'Pick one to see what everyone else said.'
+        )}
+      </div>
     </section>
   );
 };
 
-/** Without a backend the poll still shows its question and answers, just not as buttons */
+/** Without a backend the poll still shows its question and answers, just not as working buttons */
 const Poll: React.FC<PollProps> = props =>
   convex ? <LivePoll {...props} /> : <PollView {...props} results={undefined} selected={null} />;
 

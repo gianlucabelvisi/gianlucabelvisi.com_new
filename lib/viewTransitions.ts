@@ -24,6 +24,8 @@ const HERO = 'post-hero'
 const POST_ROUTE = '/[...slug]'
 /** A click only counts as the cause of a navigation if it happened this recently (ms) */
 const CLICK_WINDOW = 800
+/** The longest we wait for the next page's code and data before starting the transition anyway (ms) */
+const WARM_LIMIT = 2500
 
 type CoreRouter = NonNullable<typeof Router.router>
 type Push = CoreRouter['push']
@@ -39,6 +41,26 @@ function pathOf(url: unknown): string {
   } catch {
     return raw
   }
+}
+
+const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
+/**
+ * Load the next page's code and data before the transition starts.
+ *
+ * A view transition freezes the screen on a snapshot of the old page until the new one is in place. The first
+ * time a post is opened its code (and, in development, its compiled route) isn't loaded yet, so the screen sat
+ * frozen while it arrived, and if that took longer than the browser allows, the transition was dropped
+ * altogether. Warming first keeps the old page alive meanwhile and gives the transition a page that is ready.
+ */
+function warm(core: CoreRouter, target: string): Promise<unknown> {
+  const jobs: Promise<unknown>[] = [core.prefetch(target).catch(() => {})]
+  // prefetch() does nothing in development, where the first visit also compiles the route: load it directly
+  const loader = (core as unknown as { pageLoader?: { loadPage?: (route: string) => Promise<unknown> } }).pageLoader
+  if (process.env.NODE_ENV !== 'production' && !core.components[POST_ROUTE] && loader?.loadPage) {
+    jobs.push(loader.loadPage(POST_ROUTE).catch(() => {}))
+  }
+  return Promise.race([Promise.all(jobs), delay(WARM_LIMIT)])
 }
 
 function onScreen(el: Element): boolean {
@@ -142,7 +164,10 @@ export function installViewTransitions(): () => void {
     const source = click && performance.now() - click.at < CLICK_WINDOW && pathOf(click.link.href) === target
       ? imageOf(click.link)
       : null
-    return run(() => push(url, as, options), source)
+    document.documentElement.classList.add('nav-loading')
+    return warm(core, target)
+      .then(() => run(() => push(url, as, options), source))
+      .finally(() => document.documentElement.classList.remove('nav-loading'))
   }) as Push
 
   // Back / forward. Returning false tells Next to stand down; the same navigation is then run inside a transition.

@@ -11,7 +11,7 @@ interface ReactionsProps {
 
 /**
  * The row of reactions under a post. One live query feeds all of them, so a reaction from another reader
- * shows up here without a reload. A click updates the number at once and the server catches up.
+ * shows up here without a reload. Every click adds one; the number updates at once and the server catches up.
  */
 const LiveReactions = ({ id }: ReactionsProps) => {
   const counts = useQuery(api.reactions.forPost, { post: id });
@@ -32,7 +32,7 @@ const LiveReactions = ({ id }: ReactionsProps) => {
           id={id}
           item={item}
           count={counts?.[item.name] ?? 0}
-          onToggle={on => toggle({ post: id, name: item.name, on }).catch(err => console.error('Could not save reaction:', err))}
+          onReact={() => toggle({ post: id, name: item.name, on: true }).catch(err => console.error('Could not save reaction:', err))}
         />
       ))}
     </div>

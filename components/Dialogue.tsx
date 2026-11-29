@@ -10,7 +10,7 @@ interface DialogueProps {
 
 /**
  * A spoken line. Set apart from the narration the way a play or a comic would do it: its own voice
- * (the display face, in italics), a hanging opening quote in the accent colour, and room to breathe.
+ * (the body face in italics, at the body's size and weight), a hanging opening quote in the accent colour, and room to breathe.
  * Lines that follow each other close up into an exchange.
  *
  * Inside a line, <GlyphRight/> … <GlyphLeft/> close and reopen the quotes around a bit of narration.
