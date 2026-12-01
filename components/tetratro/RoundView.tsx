@@ -1,26 +1,54 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Round, type GameEvent, type RoundResult } from '../../lib/tetratro/engine'
 import { buildRules, currentInspector, quotaName, target, type RunState } from '../../lib/tetratro/run'
-import { COMRADE_BY, TOOL_BY, paceOf } from '../../lib/tetratro/content'
+import { COMRADE_BY, FX_INFO, TOOL_BY, comradeFx, overPay, paceOf } from '../../lib/tetratro/content'
 import { drawBoard, drawMini } from '../../lib/tetratro/render'
 import { playMusic, sfx } from '../../lib/tetratro/audio'
 import type { Shape } from '../../lib/tetratro/pieces'
 import type { Pose } from '../../lib/tetratro/workers'
 import Worker from './Worker'
-import { markTip, tipSeen } from './Onboarding'
+import { Tour, unseen, useTour, type TourStep } from './Tour'
 import styles from './Tetratro.module.css'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const DAS = 160, ARR = 45
+const clock = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+const touch = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
-interface Props { run: RunState; onEnd: (res: RoundResult) => void }
+/** The training shift: learn the controls by doing them, then see where Production comes from. The clock waits. */
+function roundSteps(run: RunState): TourStep[] {
+  const t = touch()
+  const first = run.brigade[0] ? COMRADE_BY[run.brigade[0].id] : null
+  return [
+    { at: 'board', wait: 'move', mark: 'r-move', text: t ? 'Swipe left or right to move the piece.' : 'Move the piece with ← and →.' },
+    { at: 'board', wait: 'rotate', mark: 'r-rotate', text: t ? 'Tap anywhere to rotate it.' : 'Rotate it with ↑.' },
+    { at: 'board', wait: 'drop', mark: 'r-drop', text: t ? 'Swipe down to drop it.' : 'Drop it with Space.' },
+    { at: 'board', wait: 'clear', mark: 'r-clear', text: 'Fill a whole row to clear it. The clock waits for you.' },
+    { at: 'score', wait: 'tap', mark: 'r-score', text: <>Every clear makes <b className={styles.chipsTxt}>Bricks</b> × <b className={styles.multTxt}>Zeal</b>. That&rsquo;s your Production.</> },
+    ...(first ? [{ at: 'rail', wait: 'tap', mark: 'r-rail', text: <>{first.name} works here, on every clear. Hire more and they fire left to right.</> }] : []),
+    { at: 'quota', wait: 'tap', mark: 'r-quota', text: <>Reach {fmt(target(run))} before the whistle. Anything above it pays extra kopeki. The clock starts now.</> },
+  ]
+}
+
+interface Props { run: RunState; onEnd: (res: RoundResult) => void; training?: boolean }
 
 /** One quota on screen: the board, the HUD with its workers, keyboard (DAS) and swipe controls. No pause button. */
-export default function RoundView({ run, onEnd }: Props) {
-  const [g] = useState(() => new Round({
-    rules: buildRules(run), board: run.board, amnesty: run.amnesty, tools: run.tools,
-    brigade: run.brigade, levels: run.levels, money: run.money,
-  }))
+export default function RoundView({ run, onEnd, training = false }: Props) {
+  const [g] = useState(() => {
+    const r = new Round({
+      rules: buildRules(run), board: run.board, amnesty: run.amnesty, tools: run.tools,
+      brigade: run.brigade, levels: run.levels, money: run.money,
+    })
+    r.clockFrozen = training
+    return r
+  })
+  const [steps] = useState(() => (training ? unseen(roundSteps(run)) : []))
+  const tour = useTour(steps)
+  const tourFire = useRef(tour.fire)
+  useEffect(() => { tourFire.current = tour.fire }, [tour.fire])
+  // the clock starts once the tour is done (or skipped, or was never needed)
+  useEffect(() => { if (!tour.active) g.startClock() }, [tour.active, g])
+  const [railNote, setRailNote] = useState<{ uid: string; text: string; k: number } | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const holdCv = useRef<HTMLCanvasElement>(null)
   const nextCv = useRef<HTMLCanvasElement>(null)
@@ -34,7 +62,6 @@ export default function RoundView({ run, onEnd }: Props) {
   const [banner, setBanner] = useState<string | null>(null)
   const [shake, setShake] = useState(0)
   const [view, setView] = useState<{ name: string; chips: number; mult: number; label: string; value: string; kind: 'base' | 'chips' | 'add' | 'mul' | 'total'; score: number; n: number } | null>(null)
-  const [coach, setCoach] = useState(false)
   const [tallying, setTallying] = useState(false)
   const tally = useRef<{ ev: Extract<GameEvent, { type: 'score' }>; i: number; nextAt: number; chips: number; mult: number; every: number } | null>(null)
   const held = useRef(0)
@@ -82,11 +109,14 @@ export default function RoundView({ run, onEnd }: Props) {
         if (tally.current) held.current = 0
         held.current = ev.score
         setTallying(true)
-        tally.current = { ev, i: 0, nextAt: now + 120, chips: 0, mult: 0, every: Math.max(70, Math.min(150, 1300 / Math.max(1, ev.steps.length))) }
-        if (!tipSeen('scoring')) { markTip('scoring'); setCoach(true); setTimeout(() => setCoach(false), 9000) }
+        // slow enough to follow each comrade firing on the rail
+        tally.current = { ev, i: 0, nextAt: now + 120, chips: 0, mult: 0, every: Math.max(110, Math.min(260, 1800 / Math.max(1, ev.steps.length))) }
         break
       }
+      case 'action': tourFire.current(ev.a); break
+      case 'quota': sfx('pass'); setBanner('QUOTA MET · KEEP GOING, OVERPRODUCTION PAYS'); setTimeout(() => setBanner(null), 2600); break
       case 'clear': {
+        tourFire.current('clear')
         const pal = ev.colors
         ev.rows.forEach((y, ri) => pal[ri].forEach((col, x) => {
           for (let k = 0; k < 3; k++) particles.current.push({ x: (x + 0.5) * cs, y: (y + 0.5) * cs, vx: (Math.random() - 0.5) * 0.5, vy: -Math.random() * 0.45 - 0.05, life: 700 + Math.random() * 500, color: col, size: 3 + Math.random() * 4 })
@@ -101,7 +131,7 @@ export default function RoundView({ run, onEnd }: Props) {
       case 'boom': sfx('boom'); setShake(s => s + 1); break
       case 'shatter': setBanner(`The Glass ${ev.shape} shattered`); setTimeout(() => setBanner(null), 1800); break
       case 'end':
-        sfx(ev.passed ? 'pass' : 'top')
+        sfx(ev.passed ? 'coin' : 'top')
         if (!ended.current) {
           ended.current = true
           // let the last tally finish counting before leaving the board
@@ -158,7 +188,11 @@ export default function RoundView({ run, onEnd }: Props) {
           t.mult = Math.round(t.mult * 100) / 100
           setView({ name: t.ev.name, chips: t.chips, mult: t.mult, label: st.label, value: st.value, kind, score: t.ev.score, n: t.i + 1 })
           setBump(b => b + 1)
-          if (st.uid) { const ids = [st.uid]; setFiredIds(ids); setTimeout(() => setFiredIds(cur => (cur === ids ? [] : cur)), 450) }
+          if (st.uid) {
+            const ids = [st.uid]; setFiredIds(ids); setTimeout(() => setFiredIds(cur => (cur === ids ? [] : cur)), 650)
+            const note = { uid: st.uid, text: st.value.replace(' zeal', ' Zeal').replace(' bricks', ' Bricks'), k: now }
+            setRailNote(note); setTimeout(() => setRailNote(cur => (cur === note ? null : cur)), 1100)
+          }
           if (kind === 'mul') sfx('mult'); else sfx('step', t.i)
           t.i++
           t.nextAt = now + t.every
@@ -275,39 +309,43 @@ export default function RoundView({ run, onEnd }: Props) {
 
   const poseFor = (role: string): Pose => poses[role] ?? 'idle'
   const stokerT = Math.floor(tick * Math.min(rules.gravity, 10) / 4)
-  const left = g.budget - g.used
-  const progress = Math.min(1, (g.score - (tallying && view ? view.score : 0)) / rules.target)
+  const late = g.state === 'play' && !g.clockFrozen && g.timeLeft <= 10000
+  const clockTxt = g.clockFrozen && g.state !== 'over' ? 'waits' : clock(g.timeLeft)
+  const shown = g.score - (tallying && view ? view.score : 0)
+  const progress = Math.min(1, shown / rules.target)
+  const overPct = shown > rules.target ? Math.round((shown / rules.target - 1) * 100) : 0
 
   return (
     <div className={styles.round} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
       <div className={styles.hudTop}>
-        <div className={styles.htQuota}>
+        <div className={styles.htQuota} data-tour="quota">
           <span className={styles.kickerDark}>Plan {run.plan} · {['Small', 'Big', 'Inspector'][run.quota]}</span>
           <b>{fmt(target(run))}</b>
         </div>
-        <div className={styles.htProd}>
+        <div className={styles.htProd} data-tour="score">
           <span className={styles.kicker}>{view && tallying ? `${view.name} ${fmt(view.chips)}×${view.mult}` : 'Production'}</span>
           <b ref={scoreElTop}>0</b>
-          <div className={styles.progress}><i style={{ width: `${progress * 100}%` }} /></div>
+          <div className={`${styles.progress} ${overPct ? styles.progressOver : ''}`}><i style={{ width: `${progress * 100}%` }} /></div>
         </div>
-        <div className={`${styles.htStat} ${left <= 5 ? styles.statWarn : ''}`}><span className={styles.kicker}>Pieces</span><b>{left}</b></div>
+        <div className={`${styles.htStat} ${late ? styles.statWarn : ''}`} data-tour="clock"><span className={styles.kicker}>Clock</span><b>{clockTxt}</b></div>
         <div className={styles.htStat}><span className={styles.kicker}>Grav</span><b>{rules.gravity}</b></div>
       </div>
       <aside className={styles.hudL}>
-        <div className={styles.quotaCard}>
+        <div className={styles.quotaCard} data-tour="quota">
           <div className={styles.kickerDark}>Plan {run.plan} · {quotaName(run)} · НОРМА</div>
           <div className={styles.qcLabel}>Produce at least</div>
           <div className={styles.qcTarget}>{fmt(target(run))}</div>
-          <div className={styles.qcSmall}>{inspector ? <><b>{inspector.name}</b>: {inspector.text}</> : <>Reward <b>{[3, 4, 5][run.quota]}к</b></>}</div>
+          <div className={styles.qcSmall}>{inspector ? <><b>{inspector.name}</b>: {inspector.text}</> : <>Reward <b>{[3, 4, 5][run.quota]}к</b> + up to 6к for overproduction</>}</div>
           <Worker role="stamp" pose={poseFor('stamp')} t={tick} hat="peak" shirt="#4b4f7a" size={44} className={styles.wkQuota} />
         </div>
         <div className={styles.box}>
           <div className={styles.kicker}>Production</div>
           <div ref={scoreEl} className={styles.scoreBig}>0</div>
-          <div className={styles.progress}><i style={{ width: `${progress * 100}%` }} /></div>
+          <div className={`${styles.progress} ${overPct ? styles.progressOver : ''}`}><i style={{ width: `${progress * 100}%` }} /></div>
+          {overPct > 0 && !tallying && <div className={styles.overLine}>+{overPct}% overproduction · +{overPay(shown, rules.target)}к</div>}
           <Worker role="flag" pose={poseFor('flag')} t={tick} hat="kerchief" shirt="r" size={40} className={styles.wkTR} />
         </div>
-        <div className={styles.box}>
+        <div className={styles.box} data-tour="score">
           <Worker role="brick" pose={poseFor('brick')} t={tick} hat="c" shirt="#3d6fd9" size={28} className={styles.wkTL} />
           <div className={styles.clearName}>{last?.taxed ? `${last.name.toUpperCase()} · TAXED` : view ? view.name.toUpperCase() : '\u00a0'}</div>
           <div className={styles.cm}>
@@ -322,13 +360,8 @@ export default function RoundView({ run, onEnd }: Props) {
             {last && view ? last.steps.slice(0, view.n).slice(-6).map((s, i) => <div key={i}><span>{s.label}</span><span>{s.value}</span></div>) : null}
           </div>
         </div>
-        {coach && (
-          <div className={styles.coach} onClick={() => setCoach(false)}>
-            <b>That&rsquo;s Production.</b> Each clear makes <span className={styles.chipsTxt}>Bricks</span> × <span className={styles.multTxt}>Zeal</span>. Bigger clears have far more Zeal, and every comrade in your brigade (right) adds to it: watch them light up as they work.
-          </div>
-        )}
         <div className={styles.stats}>
-          <div className={`${styles.stat} ${left <= 5 ? styles.statWarn : ''}`}><span className={styles.kicker}>Pieces</span><b>{left}</b><Worker role="hammer" pose={poseFor('hammer')} t={tick} hat="c" shirt="#5bbf6a" size={26} className={styles.wkBR} /></div>
+          <div className={`${styles.stat} ${late ? styles.statWarn : ''}`} data-tour="clock"><span className={styles.kicker}>Clock</span><b>{clockTxt}</b><Worker role="hammer" pose={poseFor('hammer')} t={tick} hat="c" shirt="#5bbf6a" size={26} className={styles.wkBR} /></div>
           <div className={styles.stat}><span className={styles.kicker}>Burns</span><b>{g.burns}</b><Worker role="torch" pose={poseFor('torch')} t={tick} hat="ush" shirt="#f08a3c" size={26} className={styles.wkBR} /></div>
           <div className={styles.stat}><span className={styles.kicker}>Kopeki</span><b className={styles.money}>{run.money}к</b><Worker role="coin" pose={poseFor('coin')} t={tick} hat="peak" shirt="#2c2f4a" size={26} className={styles.wkBR} /></div>
           <div className={styles.stat}><span className={styles.kicker}>Gravity</span><b>{rules.gravity}</b><Worker role="shovel" pose={poseFor('shovel')} t={stokerT} hat="ush" shirt="#6a5f8a" size={26} className={styles.wkBR} /></div>
@@ -337,7 +370,7 @@ export default function RoundView({ run, onEnd }: Props) {
         </div>
       </aside>
 
-      <div className={styles.stageArea} ref={area}>
+      <div className={styles.stageArea} ref={area} data-tour="board">
         <div key={`sh${shake}`} className={`${styles.stage} ${shake ? styles.shake : ''}`}>
           <canvas ref={canvas} />
           {g.state === 'countdown' && <div className={styles.countdown}>{Math.max(1, Math.ceil(g.countdown / 800))}</div>}
@@ -349,13 +382,31 @@ export default function RoundView({ run, onEnd }: Props) {
           ))}
           {g.state === 'over' && g.result && !tallying && (
             <div className={styles.overlay}>
-              <h3 className={g.result.passed ? styles.gold : styles.red}>{g.result.passed ? 'Quota met' : g.result.reason === 'topout' ? 'Topped out' : 'Quota missed'}</h3>
-              <p>{fmt(g.score)} / {fmt(rules.target)}</p>
+              <h3 className={g.result.passed ? styles.gold : styles.red}>{g.result.reason === 'topout' ? 'Topped out' : g.result.passed ? 'Whistle! Quota met' : 'Whistle. Quota missed'}</h3>
+              <p>{fmt(g.score)} / {fmt(rules.target)}{g.result.passed && g.score > rules.target ? ` · +${Math.round((g.score / rules.target - 1) * 100)}%` : ''}</p>
             </div>
           )}
         </div>
       </div>
       <div className={styles.bar}>
+        {run.brigade.length > 0 && (
+          <div className={styles.rail} data-tour="rail" aria-label="Brigade, in firing order">
+            <span className={styles.railLabel}>Fires<br />→</span>
+            {run.brigade.map((c, i) => {
+              const d = COMRADE_BY[c.id]
+              const fx = comradeFx(c.id)
+              return (
+                <div key={c.uid} className={`${styles.railTile} ${styles['rt_' + fx]} ${firedIds.includes(c.uid) ? styles.railFired : ''}`} title={`${d.name}: ${d.boon}`}>
+                  <b className={styles.railNo}>{i + 1}</b>
+                  <Worker role={d.role} outfit={d.outfit} pose={firedIds.includes(c.uid) ? 'up' : 'idle'} t={tick} size={30} />
+                  <span>{d.name.replace('The ', '')}</span>
+                  <small>{FX_INFO[fx].name}{paceOf(c) > 0 ? ` · Pace +${paceOf(c)}` : ''}</small>
+                  {railNote?.uid === c.uid && <em key={railNote.k} className={styles.railNote}>{railNote.text}</em>}
+                </div>
+              )
+            })}
+          </div>
+        )}
         <div className={styles.touchBar}>
           <button className={styles.btnGhost} onPointerDown={e => { e.preventDefault(); g.act('burn') }}>Burn · {g.burns}</button>
           {rules.hold && <button className={styles.btnGhost} onPointerDown={e => { e.preventDefault(); g.act('hold') }}>Hold</button>}
@@ -387,16 +438,8 @@ export default function RoundView({ run, onEnd }: Props) {
             </button>
           )) : <span className={styles.dim}>Empty</span>}
         </div>
-        <div className={styles.mini}>
-          <span className={styles.kicker}>Brigade</span>
-          {run.brigade.length ? run.brigade.map(c => (
-            <div key={c.uid} title={COMRADE_BY[c.id].boon} className={`${styles.brigadeRow} ${firedIds.includes(c.uid) ? styles.brigadeFired : ''}`}>
-              <span>{COMRADE_BY[c.id].name.replace('The ', '')}</span>
-              {paceOf(c) > 0 && <small>+{paceOf(c)}</small>}
-            </div>
-          )) : <span className={styles.dim}>Nobody yet</span>}
-        </div>
       </aside>
+      <Tour step={tour.step} n={tour.i} total={steps.length} onNext={tour.next} onSkip={tour.skip} />
     </div>
   )
 }

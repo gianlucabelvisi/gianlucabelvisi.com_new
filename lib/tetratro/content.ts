@@ -47,7 +47,10 @@ export type WorkerRole = 'flag' | 'brick' | 'box' | 'coin' | 'stamp' | 'shovel' 
 
 export interface ComradeInst { uid: string; id: string; baneCleared?: boolean; state: Record<string, number> }
 export interface PaydayCtx { add: (label: string, amount: number) => void; subtotal: () => number; tetrises: number; comboBreaks: number }
-export interface QuotaEndCtx { passed: boolean; left: number }
+/** over = production ÷ target at the whistle (1.5 means 50% overproduction) */
+export interface QuotaEndCtx { passed: boolean; over: number }
+/** the last stretch of a shift, in seconds, for Overtime Rush and the Night Shift */
+export const LATE_SEC = 20
 export interface Hooks {
   mods?: (r: Rules) => void
   score?: (s: ScoreCtx, me: ComradeInst) => void
@@ -73,7 +76,7 @@ export const BANES: Record<string, BaneDef> = {
   westwind: { id: 'westwind', name: 'Market Forces', text: 'The invisible hand swaps left and right for 1 piece in 5.', power: 3, mods: r => { r.swapLR = 0.2 } },
   hangover: { id: 'hangover', name: 'Monday Morning', text: 'Every 7th piece spawns already rotated.', power: 1, mods: r => { r.hangoverEvery = 7 } },
   accelerated: { id: 'accelerated', name: 'Accelerated Plan', text: 'Gravity +3 levels.', power: 3, mods: r => { r.gravity += 3 } },
-  overtime: { id: 'overtime', name: 'Overtime Rush', text: 'Gravity doubles in the last 8 pieces of a quota.', power: 2, mods: r => { r.gravityMulLast8 = 2 } },
+  overtime: { id: 'overtime', name: 'Overtime Rush', text: 'Gravity doubles in the last 20 seconds of a shift.', power: 2, mods: r => { r.gravityMulLate = 2 } },
   surplus: { id: 'surplus', name: 'Surplus Zigzags', text: 'S and Z weight +2 each.', power: 1, mods: r => { w(r, 'S', v => v + 2); w(r, 'Z', v => v + 2) } },
   redsurplus: { id: 'redsurplus', name: 'Red Surplus', text: 'Z pieces appear twice as often.', power: 1, mods: r => { w(r, 'Z', v => v * 2) } },
   crooked: { id: 'crooked', name: 'Crooked Production', text: 'Adds pentominoes to the Supply Plan.', power: 2, mods: r => { PENTAS.forEach(p => w(r, p, v => Math.max(v, 2))) } },
@@ -81,7 +84,7 @@ export const BANES: Record<string, BaneDef> = {
   steppe: { id: 'steppe', name: 'Endless Steppe', text: 'The board is 12 columns wide.', power: 3, mods: r => { r.cols = 12 } },
   wagons: { id: 'wagons', name: 'Smaller Wagons', text: 'Fewer cells per line means fewer Bricks.', power: 1 },
   rubble: { id: 'rubble', name: 'Rubble from the Last Shift', text: 'Start each quota with 2 more garbage rows.', power: 2, mods: r => { r.startGarbage += 2 } },
-  shortshift: { id: 'shortshift', name: 'Short Shift', text: '−2 pieces per quota.', power: 2, mods: r => { r.budget -= 2 } },
+  shortshift: { id: 'shortshift', name: 'Short Shift', text: 'Every shift is 10 seconds shorter.', power: 2, mods: r => { r.shift -= 10 } },
   fuel: { id: 'fuel', name: 'Fuel Rationing', text: '−1 Burn per quota.', power: 1, mods: r => { r.burns -= 1 } },
   requisition: { id: 'requisition', name: 'Requisition', text: '20% of your kopeki are requisitioned at every payday.', power: 2, payday: p => { const t = p.subtotal(); if (t > 0) p.add('Requisition', -Math.floor(t * 0.2)) } },
   kickback: { id: 'kickback', name: 'Kickback', text: 'Commissary prices +1к.', power: 1 },
@@ -92,7 +95,7 @@ export const BANES: Record<string, BaneDef> = {
   goslow: { id: 'goslow', name: 'Go-Slow', text: '×0.75 Zeal on every clear.', power: 2, score: (s, me) => mulMult(s, me, 'Go-Slow', 0.75) },
   nospin: { id: 'nospin', name: 'Ban on Acrobatics', text: 'T-Spins are not recognised.', power: 1, mods: r => { r.tspin = false } },
   blackout: { id: 'blackout', name: 'Power Cut', text: 'The board goes dark for a second after every clear.', power: 2, mods: r => { r.blackout = true } },
-  revision: { id: 'revision', name: 'Plan Revision', text: 'Resets to ×1 if you meet a quota with fewer than 3 pieces to spare.', power: 1 },
+  revision: { id: 'revision', name: 'Plan Revision', text: 'Resets to ×1 if you overproduce by less than 10%.', power: 1 },
   melt: { id: 'melt', name: 'Thaw', text: 'Loses 12 Bricks for every Single.', power: 1 },
 }
 
@@ -114,7 +117,7 @@ export const COMRADES: ComradeDef[] = [
   C({ id: 'ghostwriter', name: 'The Ghostwriter', rank: 'U', cat: 'Zeal', role: 'stamp', outfit: 'writer', bane: 'redacted', boon: '+8 Zeal.', score: (s, me) => addMult(s, me, 'Ghostwriter', 8) }),
   C({ id: 'believer', name: 'The True Believer', rank: 'U', cat: 'Zeal', role: 'flag', outfit: 'pioneer', bane: 'needtoknow', boon: '×2 Zeal.', score: (s, me) => mulMult(s, me, 'True Believer', 2) }),
   C({ id: 'steeplejack', name: 'The Steeplejack', rank: 'U', cat: 'Zeal', role: 'hammer', outfit: 'hardhat', bane: 'accelerated', boon: '×(1 + gravity ÷ 4) Zeal.', score: (s, me) => mulMult(s, me, 'Steeplejack', 1 + s.gravity / 4) }),
-  C({ id: 'nightshift', name: 'The Night Shift', rank: 'U', cat: 'Zeal', role: 'torch', outfit: 'miner', bane: 'overtime', boon: '×2 Zeal in the last 8 pieces of a quota.', score: (s, me) => { if (s.piecesLeft < 8) mulMult(s, me, 'Night Shift', 2) } }),
+  C({ id: 'nightshift', name: 'The Night Shift', rank: 'U', cat: 'Zeal', role: 'torch', outfit: 'miner', bane: 'overtime', boon: '×2 Zeal in the last 20 seconds of a shift.', score: (s, me) => { if (s.secLeft <= LATE_SEC) mulMult(s, me, 'Night Shift', 2) } }),
   C({ id: 'radio', name: 'The Radio Listener', rank: 'U', cat: 'Zeal', role: 'none', outfit: 'radio', bane: 'disinfo', boon: '+12 Zeal.', score: (s, me) => addMult(s, me, 'Radio Listener', 12) }),
   C({ id: 'architect', name: 'The Architect', rank: 'U', cat: 'Bricks', role: 'stamp', outfit: 'suit', bane: 'rubble', boon: '+4 Bricks for every occupied row when you clear.', score: (s, me) => { const n = s.board.filter(r => r.some(Boolean)).length; if (n) addChips(s, me, 'Architect', 4 * n) } }),
   C({ id: 'electrician', name: 'The Electrician', rank: 'U', cat: 'Bricks', role: 'torch', outfit: 'hardhat', bane: 'blackout', boon: '+3 Bricks per cleared cell.', score: (s, me) => addChips(s, me, 'Electrician', 3 * s.cleared.length) }),
@@ -134,7 +137,7 @@ export const COMRADES: ComradeDef[] = [
   C({ id: 'purist', name: 'The Purist', rank: 'R', cat: 'Supply', role: 'box', outfit: 'labcoat', bane: 'delay', boon: 'S and Z are removed from the Supply Plan.', mods: r => { r.weights.S = 0; r.weights.Z = 0 } }),
   C({ id: 'pentathlete', name: 'The Pentathlete', rank: 'R', cat: 'Supply', role: 'flag', outfit: 'athlete', bane: 'crooked', boon: 'Unlocks Pentris. Clears with pentomino cells get ×2 Zeal.', score: (s, me) => { if (s.pentaHit) mulMult(s, me, 'Pentathlete', 2) } }),
   C({ id: 'kolkhoz', name: 'The Kolkhoz Farmer', rank: 'R', cat: 'Supply', role: 'shovel', outfit: 'farmer', bane: 'zealcut', boon: 'Only I, O, J and L pieces. Mono lines become easy.', mods: r => { r.weights.S = 0; r.weights.Z = 0; r.weights.T = 0 } }),
-  C({ id: 'planner', name: 'The Planner', rank: 'R', cat: 'Scaling', role: 'binoc', outfit: 'suit', bane: 'revision', boon: 'Gains ×0.25 Zeal each time you meet a quota with 8+ pieces to spare.', score: (s, me) => { const k = me.state.k ?? 0; if (k) mulMult(s, me, 'Planner', 1 + 0.25 * k) }, quotaEnd: (q, me) => { if (!q.passed) return; if (q.left >= 8) me.state.k = (me.state.k ?? 0) + 1; else if (q.left < 3) me.state.k = 0 } }),
+  C({ id: 'planner', name: 'The Planner', rank: 'R', cat: 'Scaling', role: 'binoc', outfit: 'suit', bane: 'revision', boon: 'Gains ×0.25 Zeal each time you overproduce by 50% or more.', score: (s, me) => { const k = me.state.k ?? 0; if (k) mulMult(s, me, 'Planner', 1 + 0.25 * k) }, quotaEnd: (q, me) => { if (!q.passed) return; if (q.over >= 1.5) me.state.k = (me.state.k ?? 0) + 1; else if (q.over < 1.1) me.state.k = 0 } }),
   // Heroes
   C({ id: 'engineer', name: 'The Engineer', rank: 'L', cat: 'Hero', role: 'hammer', outfit: 'labcoat', boon: '×1.5 Zeal for each comrade in your brigade who has a bane.', score: (s, me) => { if (s.banes) mulMult(s, me, 'Engineer', Math.pow(1.5, s.banes)) } }),
   C({ id: 'borderguard', name: 'The Border Guard', rank: 'L', cat: 'Hero', role: 'none', outfit: 'soldier', boon: '+1 Amnesty at the start of every Plan.' }),
@@ -203,7 +206,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'crane', name: 'Crane', text: 'Swaps the falling piece for an I piece.', price: 2 },
   { id: 'hammer', name: 'Hammer', text: 'Smashes the top cell of every column under the falling piece.', price: 2 },
   { id: 'wrecking', name: 'Wrecking Ball', text: 'Destroys the top 2 rows of your stack.', price: 4 },
-  { id: 'timecard', name: 'Time Card', text: '+3 pieces to this quota’s budget.', price: 3 },
+  { id: 'timecard', name: 'Time Card', text: '+15 seconds on this shift’s clock.', price: 3 },
   { id: 'ration', name: 'Ration Box', text: '+1 Burn this quota.', price: 2 },
   { id: 'redflag', name: 'Red Flag', text: 'The next clear gets ×2 Zeal.', price: 3 },
 ]
@@ -212,7 +215,7 @@ export const TOOL_BY = Object.fromEntries(TOOLS.map(t => [t.id, t])) as Record<T
 export interface VoucherDef { id: string; name: string; text: string }
 export const VOUCHERS: VoucherDef[] = [
   { id: 'hold', name: 'Hold Permit', text: 'Unlocks Hold (C): put the falling piece aside and bring it back later.' },
-  { id: 'overtime', name: 'Overtime Permit', text: '+3 pieces per quota.' },
+  { id: 'overtime', name: 'Overtime Permit', text: 'Every shift lasts 15 seconds longer.' },
   { id: 'spare', name: 'Spare Hands', text: '+1 Burn per quota.' },
   { id: 'brigade', name: 'Bigger Brigade', text: '+1 brigade slot.' },
   { id: 'telescope', name: 'Telescope', text: '+1 preview slot.' },
@@ -255,7 +258,7 @@ export interface MinistryDef { id: string; name: string; text: string; starter: 
 export const MINISTRIES: MinistryDef[] = [
   { id: 'construction', name: 'Ministry of Construction', text: 'Starts with the Stakhanovite (+4 Zeal on every clear). The recommended first run.', starter: 'stakhanovite' },
   { id: 'fuel', name: 'Ministry of Fuel', text: 'Starts with the Shock Worker (Zeal for combos). +1 Burn every quota.', starter: 'shockworker' },
-  { id: 'labour', name: 'Ministry of Labour', text: 'Starts with the Bricklayer (double Bricks per cell). +4 pieces every quota.', starter: 'bricklayer' },
+  { id: 'labour', name: 'Ministry of Labour', text: 'Starts with the Bricklayer (double Bricks per cell). Shifts last 15 seconds longer.', starter: 'bricklayer' },
 ]
 
 /** One-line answers to "what is this card?", shown on every card and in the Handbook */
@@ -265,15 +268,19 @@ export const KIND_INFO: Record<string, { name: string; short: string; long: stri
   launch: { name: 'Launch', short: 'Used once. Levels up one clear type for good.', long: 'Launches are the space programme. Each one permanently levels up a clear type, adding to its base Bricks and Zeal. Pick the clear you make most often and keep launching.' },
   tool: { name: 'Tool', short: 'Kept on the toolbelt. Use it mid-shift with 1, 2, 3.', long: 'Tools are emergency fixes you carry on your toolbelt (3 slots) and use during a shift: blow a hole with Dynamite, harvest the bottom row with the Sickle, swap the piece for an I with the Crane. Tetrises, T-Spin Triples and perfect clears drop free Tools at payday.' },
   secret: { name: 'State Secret', short: 'Rare and powerful, always at a price.', long: 'State Secrets break the rules: level every clear at once, clear a comrade\u2019s bane, or blow up part of the Supply Plan for cash.' },
-  voucher: { name: 'Voucher', short: 'Permanent upgrade for the whole run.', long: 'Vouchers are permanent run upgrades, one on offer per Commissary visit: more pieces, more Burns, a bigger brigade, cheaper prices, slower gravity.' },
+  voucher: { name: 'Voucher', short: 'Permanent upgrade for the whole run.', long: 'Vouchers are permanent run upgrades, one on offer per Commissary visit: longer shifts, more Burns, a bigger brigade, cheaper prices, slower gravity.' },
 }
 
 export const QUOTA_NAMES = ['Small Quota', 'Big Quota', 'Inspector'] as const
-const BASE_QUOTA = [300, 900, 2400, 6000, 14000, 30000, 60000, 110000]
+const BASE_QUOTA = [600, 1800, 4800, 12000, 28000, 60000, 120000, 220000]
 export function quotaTarget(plan: number, q: number): number {
-  const b = plan <= 8 ? BASE_QUOTA[plan - 1] : Math.round(110000 * Math.pow(1.7, plan - 8))
+  const b = plan <= 8 ? BASE_QUOTA[plan - 1] : Math.round(220000 * Math.pow(1.7, plan - 8))
   return Math.round(b * [1, 1.5, 2][q])
 }
+/** Shift length in seconds: Small and Big quotas get 90, the Inspector 105 */
+export const shiftSeconds = (q: number) => [90, 90, 105][q] ?? 90
+/** Overproduction pay at the whistle: 1к for every full 25% over the target, up to 6к */
+export const overPay = (score: number, target: number) => (target > 0 ? Math.max(0, Math.min(6, Math.floor((score / target - 1) / 0.25))) : 0)
 export const baseGravity = (plan: number) => (plan <= 8 ? [2, 3, 3, 4, 5, 6, 7, 8][plan - 1] : 8 + (plan - 8))
 /** Tetris guideline drop interval in ms per row, from level 1 (1 s) up to 20 (instant) */
 export const gravityMs = (level: number) => {
@@ -284,4 +291,114 @@ export const gravityMs = (level: number) => {
 export const totalPaceLabel = (brigade: ComradeInst[]) => {
   const p = brigade.reduce((a, c) => a + paceOf(c), 0)
   return p ? `Pace +${p} gravity` : 'no extra Pace'
+}
+
+// ---------------------------------------------------------------- build readability: what a card does, and what it goes with
+/** Play styles. Cards that share a tag work together; the Commissary says so on the card. */
+export type Tag = 'tetris' | 'tspin' | 'combo' | 'mono' | 'kopeki' | 'speed' | 'bricks' | 'safety'
+export const TAG_INFO: Record<Tag, { name: string; color: string }> = {
+  tetris: { name: 'Tetris', color: '#2fb3cc' },
+  tspin: { name: 'T-Spin', color: '#9a52d0' },
+  combo: { name: 'Combo', color: '#e07a2c' },
+  mono: { name: 'Mono', color: '#d8332b' },
+  kopeki: { name: 'Kopeki', color: '#c9951f' },
+  speed: { name: 'Speed', color: '#d94f86' },
+  bricks: { name: 'Bricks', color: '#3d6fd9' },
+  safety: { name: 'Safety', color: '#3f9d5c' },
+}
+/** What a card does to a clear's score: adds Zeal, multiplies Zeal, adds Bricks, pays kopeki, or changes a rule */
+export type Fx = 'add' | 'mul' | 'bricks' | 'money' | 'rule'
+export const FX_INFO: Record<Fx, { name: string; order: number }> = {
+  bricks: { name: '+Bricks', order: 0 },
+  add: { name: '+Zeal', order: 1 },
+  money: { name: 'Kopeki', order: 2 },
+  rule: { name: 'Rule', order: 2 },
+  mul: { name: '×Zeal', order: 3 },
+}
+const COMRADE_BUILD: Record<string, [Fx, Tag[]]> = {
+  stakhanovite: ['add', []], shockworker: ['add', ['combo']], redguard: ['add', ['mono']], miner: ['add', []],
+  bricklayer: ['bricks', ['bricks']], piledriver: ['bricks', ['speed']], lumberjack: ['rule', ['tetris']], tractor: ['money', ['tetris', 'kopeki']],
+  pawnbroker: ['money', ['kopeki']], forecaster: ['rule', ['safety']], pensioner: ['rule', ['safety']],
+  ghostwriter: ['add', []], believer: ['mul', []], steeplejack: ['mul', ['speed']], nightshift: ['mul', ['speed']], radio: ['add', []],
+  architect: ['bricks', ['bricks']], electrician: ['bricks', ['bricks']], egalitarian: ['bricks', ['bricks']], snowplough: ['bricks', ['tetris']],
+  hoarder: ['add', ['kopeki']], banker: ['money', ['kopeki']], ballerina: ['rule', ['safety']], clerk: ['rule', ['safety']],
+  railwayman: ['rule', ['combo']], toolsmith: ['rule', ['safety']],
+  driller: ['mul', ['tetris']], trucker: ['mul', []], chair: ['mul', []], acrobat: ['mul', ['tspin']], purist: ['rule', ['tetris']],
+  pentathlete: ['mul', ['tetris']], kolkhoz: ['rule', ['mono']], planner: ['mul', []],
+  engineer: ['mul', []], borderguard: ['rule', ['safety']], cosmonaut: ['rule', []], peddler: ['money', ['kopeki']], babushka: ['rule', []],
+}
+export const comradeFx = (id: string): Fx => COMRADE_BUILD[id]?.[0] ?? 'rule'
+export const comradeTags = (id: string): Tag[] => COMRADE_BUILD[id]?.[1] ?? []
+
+const UPGRADE_TAGS: Partial<Record<Upgrade, Tag[]>> = { lucky: ['kopeki'], gold: ['kopeki'], reinforced: ['bricks'], lead: ['bricks', 'speed'], wild: ['mono'] }
+const LAUNCH_TAGS: Record<string, Tag[]> = { Mir: ['tetris'], Salyut: ['tspin'], Luna: ['mono'], Venera: ['mono'], Buran: ['tetris'], Soyuz: ['mono', 'tetris'] }
+const VOUCHER_TAGS: Record<string, Tag[]> = { hold: ['safety'], calm: ['safety'], telescope: ['safety'], petition: ['safety'], savings: ['kopeki'], clearance: ['kopeki'] }
+const TOOL_TAGS: Partial<Record<ToolId, Tag[]>> = { crane: ['tetris'], redflag: [], timecard: [] }
+const SECRET_TAGS: Record<string, Tag[]> = { tunguska: ['kopeki'] }
+export function posterTags(id: string): Tag[] {
+  const e = POSTER_BY[id]?.effect
+  if (!e) return []
+  if (e.kind === 'upgrade') return UPGRADE_TAGS[e.up] ?? []
+  if (e.kind === 'paint') return ['mono']
+  if (e.kind === 'money-double' || e.kind === 'collectivise') return ['kopeki']
+  return []
+}
+export function offerTags(kind: string, id: string): Tag[] {
+  switch (kind) {
+    case 'comrade': return comradeTags(id)
+    case 'poster': return posterTags(id)
+    case 'launch': return LAUNCH_TAGS[id] ?? []
+    case 'voucher': return VOUCHER_TAGS[id] ?? []
+    case 'tool': return TOOL_TAGS[id as ToolId] ?? ['safety']
+    case 'secret': return SECRET_TAGS[id] ?? []
+  }
+  return []
+}
+
+/**
+ * Why an offer suits the brigade you have, in a few words ("Works with the Driller"), or null.
+ * Shared tags first; then the Zeal chain: +Zeal feeds ×Zeal comrades and ×Zeal multiplies +Zeal ones.
+ */
+export function worksWith(kind: string, id: string, brigade: ComradeInst[]): string | null {
+  const tags = offerTags(kind, id)
+  const mates = brigade.filter(b => b.id !== id)
+  const shared = mates.find(b => comradeTags(b.id).some(t => tags.includes(t)))
+  if (shared) return `Works with ${COMRADE_BY[shared.id].name}`
+  if (kind !== 'comrade') return null
+  const fx = comradeFx(id)
+  if (fx === 'add') { const m = mates.find(b => comradeFx(b.id) === 'mul'); if (m) return `${COMRADE_BY[m.id].name.replace('The ', '')} multiplies this` }
+  if (fx === 'mul') { const a = mates.find(b => comradeFx(b.id) === 'add' || comradeFx(b.id) === 'bricks'); if (a) return `Multiplies ${COMRADE_BY[a.id].name.replace('The ', '')}` }
+  if (id === 'babushka' && mates.length) return 'Copies whoever stands to her right'
+  return null
+}
+
+/** How many of each tag the run has collected so far: brigade, shape upgrades and paints, levelled clears */
+export function buildTags(run: { brigade: ComradeInst[]; upgrades: Partial<Record<Shape, Upgrade>>; paints: Partial<Record<Shape, Paint>>; levels: Record<ClearId, number> }): [Tag, number][] {
+  const n: Partial<Record<Tag, number>> = {}
+  const add = (ts: Tag[]) => ts.forEach(t => { n[t] = (n[t] ?? 0) + 1 })
+  run.brigade.forEach(b => add(comradeTags(b.id)))
+  Object.values(run.upgrades).forEach(u => u && add(UPGRADE_TAGS[u] ?? []))
+  if (Object.keys(run.paints).length) add(['mono'])
+  LAUNCHES.forEach(l => { if (run.levels[l.clears[0]] > 1) add(LAUNCH_TAGS[l.name] ?? []) })
+  return (Object.entries(n) as [Tag, number][]).sort((a, b) => b[1] - a[1])
+}
+
+/** True when a ×Zeal comrade fires before a +Zeal or +Bricks one (wasted multiplier) */
+export function badOrder(brigade: ComradeInst[]): boolean {
+  let seenMul = false
+  for (const b of brigade) {
+    const fx = comradeFx(b.id)
+    if (fx === 'mul') seenMul = true
+    else if (seenMul && (fx === 'add' || fx === 'bricks')) return true
+  }
+  return false
+}
+/** The brigade sorted so it fires +Bricks, then +Zeal, then the rest, then ×Zeal (the Babushka stays glued to her right-hand neighbour) */
+export function sortBrigade<T extends ComradeInst>(brigade: T[]): T[] {
+  const groups: T[][] = []
+  for (let i = 0; i < brigade.length; i++) {
+    if (brigade[i].id === 'babushka' && brigade[i + 1]) { groups.push([brigade[i], brigade[i + 1]]); i++ } else groups.push([brigade[i]])
+  }
+  const key = (g: T[]) => FX_INFO[comradeFx(g[g.length - 1].id)].order
+  return groups.map((g, i) => ({ g, i })).sort((a, b) => key(a.g) - key(b.g) || a.i - b.i).flatMap(x => x.g)
 }

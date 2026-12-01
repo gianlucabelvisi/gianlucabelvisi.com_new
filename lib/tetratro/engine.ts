@@ -5,7 +5,7 @@
  * Honouring Tetris: gravity always runs, there is no pause, and topping out ends the run unless an Amnesty is left.
  */
 import { BASE, MIRROR, PENTAS, SHAPES, isPenta, rotate, toMatrix, type Matrix, type Shape } from './pieces'
-import { CLEARS, COMRADE_BY, BANES, clearBase, gravityMs, hasBane, type ComradeInst } from './content'
+import { CLEARS, COMRADE_BY, BANES, LATE_SEC, clearBase, gravityMs, hasBane, type ComradeInst } from './content'
 import type { Board, Cell, ClearId, Rules, ScoreCtx, ScoreStep, ToolId } from './types'
 
 export interface Piece { s: Shape; m: Matrix; x: number; y: number }
@@ -21,8 +21,10 @@ export type GameEvent =
   | { type: 'boom' }
   | { type: 'shatter'; shape: Shape }
   | { type: 'end'; passed: boolean; reason: EndReason }
+  | { type: 'quota' }
+  | { type: 'action'; a: 'move' | 'rotate' | 'drop' | 'hold' }
 
-export type EndReason = 'quota' | 'budget' | 'topout'
+export type EndReason = 'whistle' | 'topout'
 
 export interface RoundStats {
   tetrises: number; singles: number; tspin3: number; perfects: number; bestClear: number
@@ -43,7 +45,8 @@ export interface RoundResult {
   passed: boolean
   reason: EndReason
   score: number
-  left: number
+  /** production ÷ target at the end */
+  over: number
   board: Board
   rows: number
   amnesty: number
@@ -77,7 +80,12 @@ export class Round {
   canHold = true
   score = 0
   used = 0
-  budget: number
+  /** ms on the shift clock; the whistle blows at 0 */
+  timeLeft: number
+  shiftMs: number
+  /** the training shift keeps the clock still until the guided tour starts it */
+  clockFrozen = false
+  quotaMet = false
   burns: number
   chain = 0
   lastHard = false
@@ -116,7 +124,7 @@ export class Round {
     this.cols = r.cols
     this.rows = r.rows
     this.board = resizeBoard(setup.board, r.cols, r.rows)
-    this.budget = Math.max(1, r.budget)
+    this.shiftMs = this.timeLeft = Math.max(10, r.shift) * 1000
     this.burns = Math.max(0, r.burns)
     this.amnesty = setup.amnesty
     this.tools = [...setup.tools]
@@ -231,16 +239,18 @@ export class Round {
     else this.exec(a)
   }
   setSoft(on: boolean) { this.soft = on && this.rules.softDrop }
+  /** End of the training shift's tour: the shift clock starts running */
+  startClock() { this.clockFrozen = false }
 
   private exec(a: Action) {
     if (this.state !== 'play' || !this.cur) return
     switch (a) {
-      case 'left': this.move(this.swapped ? 1 : -1); break
-      case 'right': this.move(this.swapped ? -1 : 1); break
-      case 'rotcw': this.rot(1); break
-      case 'rotccw': this.rot(-1); break
-      case 'hard': this.hardDrop(); break
-      case 'hold': this.doHold(); break
+      case 'left': this.move(this.swapped ? 1 : -1); this.events.push({ type: 'action', a: 'move' }); break
+      case 'right': this.move(this.swapped ? -1 : 1); this.events.push({ type: 'action', a: 'move' }); break
+      case 'rotcw': this.rot(1); this.events.push({ type: 'action', a: 'rotate' }); break
+      case 'rotccw': this.rot(-1); this.events.push({ type: 'action', a: 'rotate' }); break
+      case 'hard': this.events.push({ type: 'action', a: 'drop' }); this.hardDrop(); break
+      case 'hold': this.doHold(); this.events.push({ type: 'action', a: 'hold' }); break
       case 'burn': this.burn(); break
       default: if (a.startsWith('tool:')) this.useTool(Number(a.slice(5)))
     }
@@ -316,7 +326,7 @@ export class Round {
         for (let y = top; y < Math.min(this.rows, top + 2); y++) this.board[y] = emptyRow(this.cols)
         break
       }
-      case 'timecard': this.budget += 3; break
+      case 'timecard': this.timeLeft += 15000; this.shiftMs += 15000; break
       case 'ration': this.burns += 1; break
       case 'redflag': this.redFlag = true; break
     }
@@ -337,8 +347,11 @@ export class Round {
       if (this.state !== 'play' || !this.cur) return
     }
     const r = this.rules
-    const left = this.budget - this.used
-    const mul = r.gravityMul * (left <= 8 ? r.gravityMulLast8 : 1) * (this.lead ? 2 : 1)
+    if (!this.clockFrozen) {
+      this.timeLeft -= dt
+      if (this.timeLeft <= 0) { this.timeLeft = 0; return this.end(this.score >= r.target, 'whistle') }
+    }
+    const mul = r.gravityMul * (this.timeLeft <= LATE_SEC * 1000 ? r.gravityMulLate : 1) * (this.lead ? 2 : 1)
     let interval = gravityMs(r.gravity) / mul
     if (this.soft) interval = Math.min(interval, 30)
     if (this.grounded()) {
@@ -395,9 +408,8 @@ export class Round {
 
   private afterLock(lockOut: boolean) {
     if (this.state !== 'play') return
-    if (this.score >= this.rules.target) return this.end(true, 'quota')
+    if (!this.quotaMet && this.score >= this.rules.target) { this.quotaMet = true; this.events.push({ type: 'quota' }) }
     if (lockOut) { this.canHold = true; return this.topOut() }
-    if (this.used >= this.budget) return this.end(false, 'budget')
     this.canHold = true
     this.spawn()
   }
@@ -466,7 +478,7 @@ export class Round {
     const s: ScoreCtx = {
       clear: best, lines: n, chips: base.chips, mult: base.mult, steps: [], cleared, board: this.board,
       chain: this.chain, pentaHit: cleared.some(c => isPenta(c.s)), gravity: r.gravity,
-      piecesLeft: this.budget - this.used, money: this.money,
+      secLeft: this.timeLeft / 1000, money: this.money,
       banes: this.brigade.filter(hasBane).length, hardDropRows: this.hardRows,
     }
     s.steps.push({ label: `${def.name}${lvl > 1 ? ` lvl ${lvl}` : ''}${r.egal ? ' (Egalitarian Pay)' : ''}`, value: `${base.chips} × ${base.mult}` })
@@ -527,7 +539,7 @@ export class Round {
       passed: passed || this.score >= this.rules.target,
       reason,
       score: this.score,
-      left: Math.max(0, this.budget - this.used),
+      over: this.rules.target > 0 ? this.score / this.rules.target : 1,
       board: this.board,
       rows: this.rows,
       amnesty: this.amnesty,

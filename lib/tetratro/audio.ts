@@ -12,6 +12,9 @@ let muted = false
 function ac(): AudioContext | null {
   if (typeof window === 'undefined') return null
   if (!AC) {
+    // iOS Safari routes Web Audio through the ringer, so the silent switch mutes the game; ask for media playback instead
+    const nav = navigator as Navigator & { audioSession?: { type: string } }
+    if (nav.audioSession) { try { nav.audioSession.type = 'playback' } catch { /* older Safari */ } }
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctor) return null
     AC = new Ctor()

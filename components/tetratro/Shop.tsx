@@ -1,20 +1,39 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
-  buy, cantBuy, fire, moveComrade, needsTarget, priceOf, restock, restockCost, severance, TOOLBELT,
+  buy, cantBuy, fire, moveComrade, needsTarget, priceOf, restock, restockCost, severance, sortRun, TOOLBELT,
   type Offer, type RunState, type Shop as ShopState,
 } from '../../lib/tetratro/run'
-import { CLEARS, COMRADE_BY, TOOL_BY, UPGRADE_TEXT, hasBane, totalPaceLabel } from '../../lib/tetratro/content'
+import { CLEARS, COMRADE_BY, TAG_INFO, TOOL_BY, UPGRADE_TEXT, badOrder, buildTags, hasBane, totalPaceLabel, worksWith } from '../../lib/tetratro/content'
 import { BASE, PENTAS, type Shape } from '../../lib/tetratro/pieces'
 import { buildRules } from '../../lib/tetratro/run'
 import { drawMini } from '../../lib/tetratro/render'
 import { playMusic, sfx } from '../../lib/tetratro/audio'
 import type { ClearId } from '../../lib/tetratro/types'
 import { ComradeCard, OfferCard } from './Cards'
-import type { TipId } from './Onboarding'
+import { Tour, unseen, useTour, type TourStep } from './Tour'
 import { POSTER_BY } from '../../lib/tetratro/content'
 import styles from './Tetratro.module.css'
 
-interface Props { run: RunState; shop: ShopState; onChange: (run: RunState, shop: ShopState) => void; onLeave: () => void; onTips?: (ids: TipId[]) => void }
+interface Props { run: RunState; shop: ShopState; onChange: (run: RunState, shop: ShopState) => void; onLeave: () => void }
+
+// Only the kinds whose use isn't obvious from the card get a line (the card's own kind line covers the rest)
+const KIND_STEP: Record<string, string> = {
+  tool: 'A Tool rides on your toolbelt. Use it mid-shift with 1, 2, 3 or the buttons under the board.',
+  voucher: 'A Voucher is permanent. Start with the Hold Permit: holding a piece isn’t free here.',
+}
+/** At most three lines per visit: the essentials first, then new kinds of card (the rest wait for the next visit) */
+function shopSteps(shop: ShopState): TourStep[] {
+  const steps: TourStep[] = [
+    { at: 'counter', wait: 'tap', mark: 's-counter', text: 'Cards for sale. Tags show what each is good at; a ★ ribbon means it fits your brigade.' },
+    { at: 'brigade', wait: 'tap', mark: 's-brigade', text: 'Your brigade fires left to right on every clear: +Zeal first, ×Zeal last.' },
+  ]
+  const offers = [...shop.offers, shop.voucher]
+  offers.forEach((o, slot) => {
+    if (o && KIND_STEP[o.kind] && !steps.some(st => st.mark === 'k-' + o.kind)) steps.push({ at: `offer-${slot}`, wait: 'tap', mark: 'k-' + o.kind, text: KIND_STEP[o.kind] })
+  })
+  return unseen(steps).slice(0, 3)
+}
+const PAINT_STEP: TourStep[] = [{ at: 'supply', wait: 'tap', mark: 'k-paint', text: 'Painted shapes share a colour. Clear a row of one colour for a Mono Line: 35 × 4 instead of a Single’s 10 × 1.' }]
 
 function ShapeIcon({ s, run, size = 13 }: { s: Shape; run: RunState; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -28,17 +47,16 @@ function ShapeIcon({ s, run, size = 13 }: { s: Shape; run: RunState; size?: numb
 }
 
 /** The Commissary: hire and fire comrades, buy paperwork and Tools, stamp a Voucher, then clock in. */
-export default function Shop({ run, shop, onChange, onLeave, onTips }: Props) {
+export default function Shop({ run, shop, onChange, onLeave }: Props) {
   const [note, setNote] = useState<string | null>(null)
   const [picking, setPicking] = useState<{ slot: number; offer: Offer; kind: 'shapes' | 'comrade'; n: number } | null>(null)
   const [chosen, setChosen] = useState<string[]>([])
   useEffect(() => { playMusic('shop') }, [])
-  // first time a kind of card shows up on the counter, the Party Instructor explains it
-  const kinds = [...shop.offers, shop.voucher].filter(Boolean).map(o => o!.kind).join(',')
-  useEffect(() => {
-    const map: Record<string, TipId> = { tool: 'tool', voucher: 'voucher', poster: 'poster', launch: 'launch' }
-    onTips?.(kinds.split(',').map(k => map[k]).filter(Boolean))
-  }, [kinds, onTips])
+  const [steps] = useState(() => shopSteps(shop))
+  const tour = useTour(steps)
+  const [paintSteps] = useState(() => unseen(PAINT_STEP))
+  const paintTour = useTour(paintSteps, false)
+  const tags = buildTags(run)
 
   const rules = buildRules({ ...run, quota: Math.min(run.quota, 1) })
   const weights = rules.weights
@@ -60,7 +78,7 @@ export default function Shop({ run, shop, onChange, onLeave, onTips }: Props) {
     sfx('buy')
     setNote(res.note)
     const o = slot === 3 ? shop.voucher : shop.offers[slot]
-    if (o?.kind === 'poster' && POSTER_BY[o.id].effect.kind === 'paint') onTips?.(['paint'])
+    if (o?.kind === 'poster' && POSTER_BY[o.id].effect.kind === 'paint' && !tour.active) paintTour.start()
     setPicking(null)
     onChange(res.run, res.shop)
   }
@@ -74,15 +92,25 @@ export default function Shop({ run, shop, onChange, onLeave, onTips }: Props) {
           <div className={styles.kicker}>Commissary · КОМИССАРИАТ</div>
           <h2>Plan {run.plan}, before the {['Small Quota', 'Big Quota', 'Inspector'][run.quota]}</h2>
         </div>
-        <div className={styles.shopMoney}><span className={styles.kicker}>Kopeki</span><b>{run.money}к</b></div>
+        <div className={styles.shopMoney} data-tour="money"><span className={styles.kicker}>Kopeki</span><b>{run.money}к</b></div>
       </header>
       {note && <p className={styles.note}>{note}</p>}
 
+      <div className={styles.build} data-tour="build">
+        <span className={styles.kicker}>Your build</span>
+        {tags.length ? tags.map(([t, n]) => <span key={t} className={styles.buildTag} style={{ background: TAG_INFO[t].color }}>{TAG_INFO[t].name} {'●'.repeat(Math.min(n, 5))}</span>)
+          : <span className={styles.dim}>No direction yet. Pick a tag and buy cards that share it.</span>}
+      </div>
+
       <section>
-        <div className={styles.rowHead}><h3>Brigade <small>{run.brigade.length}/{run.slots} · {totalPaceLabel(run.brigade)}</small></h3><span className={styles.dim}>Comrades work left to right. Firing pays severance.</span></div>
-        <div className={styles.cardRow}>
+        <div className={styles.rowHead}><h3>Brigade <small>{run.brigade.length}/{run.slots} · {totalPaceLabel(run.brigade)}</small></h3><span className={styles.dim}>They fire in this order on every clear: 1 → {Math.max(run.brigade.length, 2)}</span></div>
+        {badOrder(run.brigade) && (
+          <p className={styles.orderWarn}>A ×Zeal comrade fires before a +Zeal one, so the multiplier misses it.
+            <button className={styles.btnSmall} onClick={() => { sfx('buy'); onChange(sortRun(run), shop) }}>Fix the order</button></p>
+        )}
+        <div className={styles.cardRow} data-tour="brigade">
           {run.brigade.map((c, i) => (
-            <ComradeCard key={c.uid} inst={c} id={c.id} small action={
+            <ComradeCard key={c.uid} inst={c} id={c.id} small order={i + 1} action={
               <div className={styles.cardActions}>
                 <button onClick={() => onChange(moveComrade(run, c.uid, -1), shop)} disabled={i === 0} aria-label="Move left">←</button>
                 <button onClick={() => { sfx('coin'); onChange(fire(run, c.uid), shop) }}>Fire +{severance(c)}к</button>
@@ -95,22 +123,26 @@ export default function Shop({ run, shop, onChange, onLeave, onTips }: Props) {
       </section>
 
       <section>
-        <div className={styles.rowHead}><h3>On the counter <small>comrades work every clear · posters change a shape · launches level a clear · tools fix a shift</small></h3>
+        <div className={styles.rowHead}><h3>On the counter</h3>
           <button className={styles.btnGhost} onClick={() => { const r = restock(run, shop); if (!r) { sfx('deny'); setNote('Not enough kopeki to restock'); return } sfx('buy'); onChange(r.run, r.shop) }}>Restock · {restockCost(shop)}к</button>
         </div>
-        <div className={styles.cardRow}>
+        <div className={styles.cardRow} data-tour="counter">
           {[0, 1, 2, 3].map(slot => {
             const o = slot === 3 ? shop.voucher : shop.offers[slot]
             if (!o) return <div key={slot} className={styles.emptySlot}>{slot === 3 ? 'Voucher sold' : 'Sold'}</div>
             const price = priceOf(run, shop, o)
             const why = cantBuy(run, shop, o)
-            return <OfferCard key={slot} offer={o} run={run} price={price} disabledNote={why} action={<button className={styles.buyBtn} disabled={!!why} onClick={() => tryBuy(slot)}>Buy</button>} />
+            return (
+              <div key={slot} data-tour={`offer-${slot}`} className={styles.offerWrap}>
+                <OfferCard offer={o} run={run} price={price} disabledNote={why} ribbon={worksWith(o.kind, o.id, run.brigade)} action={<button className={styles.buyBtn} disabled={!!why} onClick={() => tryBuy(slot)}>Buy</button>} />
+              </div>
+            )
           })}
         </div>
       </section>
 
       <section className={styles.shopInfo}>
-        <div className={styles.box}>
+        <div className={styles.box} data-tour="supply">
           <h3>Supply Plan</h3>
           <div className={styles.supply}>
             {shapes.map(s => (
@@ -133,9 +165,11 @@ export default function Shop({ run, shop, onChange, onLeave, onTips }: Props) {
       </section>
 
       <div className={styles.shopFoot}>
-        <button className={styles.btnBig} onClick={onLeave}>Clock in →</button>
+        <button className={styles.btnBig} onClick={onLeave} data-tour="clockin">Clock in →</button>
       </div>
 
+      <Tour step={tour.step} n={tour.i} total={steps.length} onNext={tour.next} onSkip={tour.skip} />
+      {!tour.active && <Tour step={paintTour.step} n={paintTour.i} total={paintSteps.length} onNext={paintTour.next} onSkip={paintTour.skip} />}
       {picking && (
         <div className={styles.modalBack} onClick={() => setPicking(null)}>
           <div className={styles.modal} onClick={e => e.stopPropagation()}>

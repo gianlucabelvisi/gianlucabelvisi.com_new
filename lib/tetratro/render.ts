@@ -73,8 +73,7 @@ export function drawBoard(ctx: CanvasRenderingContext2D, g: Round, cs: number) {
   ctx.lineWidth = 1
   for (let x = 1; x < g.cols; x++) { ctx.beginPath(); ctx.moveTo(x * cs + 0.5, 0); ctx.lineTo(x * cs + 0.5, H); ctx.stroke() }
   for (let y = 1; y < g.rows; y++) { ctx.beginPath(); ctx.moveTo(0, y * cs + 0.5); ctx.lineTo(W, y * cs + 0.5); ctx.stroke() }
-  const left = g.budget - g.used
-  if (g.state === 'play' && left <= 5) { ctx.fillStyle = '#e2382f12'; ctx.fillRect(0, 0, W, H) }
+  if (g.state === 'play' && !g.clockFrozen && g.timeLeft <= 10000) { ctx.fillStyle = '#e2382f12'; ctx.fillRect(0, 0, W, H) }
   // danger line near the top
   ctx.fillStyle = '#e2382f33'
   ctx.fillRect(0, 2 * cs - 1, W, 1)

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import {
-  BANES, COMRADE_BY, KIND_INFO, LAUNCHES, CLEARS, POSTER_BY, RANK_NAME, SECRET_BY, TOOL_BY, VOUCHER_BY, paceOf,
-  type ComradeInst, type PosterEffect,
+  BANES, COMRADE_BY, FX_INFO, KIND_INFO, LAUNCHES, CLEARS, POSTER_BY, RANK_NAME, SECRET_BY, TAG_INFO, TOOL_BY, VOUCHER_BY, comradeFx, offerTags, paceOf,
+  type ComradeInst, type PosterEffect, type Tag,
 } from '../../lib/tetratro/content'
 import type { Offer, RunState } from '../../lib/tetratro/run'
 import { lookFor } from '../../lib/tetratro/workers'
@@ -16,15 +16,24 @@ import styles from './Tetratro.module.css'
  * comrades are personnel files, Posters are framed propaganda, Launches are night-sky mission cards,
  * Tools are riveted steel plates, Vouchers are perforated ration tickets, State Secrets are sealed dossiers.
  */
-interface CardShell { price?: number; action?: React.ReactNode; disabledNote?: string | null; fired?: boolean; small?: boolean }
+interface CardShell { price?: number; action?: React.ReactNode; disabledNote?: string | null; fired?: boolean; small?: boolean; ribbon?: string | null; order?: number }
 
 const priceLabel = (price?: number) => (price === undefined ? '' : price === 0 ? 'FREE' : `${price}к`)
+
+/** Coloured play-style tags: cards that share one work together */
+export function Tags({ tags }: { tags: Tag[] }) {
+  if (!tags.length) return null
+  return <div className={styles.tags}>{tags.map(t => <span key={t} style={{ background: TAG_INFO[t].color }}>{TAG_INFO[t].name}</span>)}</div>
+}
+function Ribbon({ text }: { text?: string | null }) {
+  return text ? <div className={styles.ribbon}>★ {text}</div> : null
+}
 
 function KindLine({ kind }: { kind: string }) {
   return <p className={styles.kindLine}><span className={`${styles.kindBadge} ${styles['kb_' + kind]}`}>{KIND_INFO[kind].name}</span> {KIND_INFO[kind].short}</p>
 }
 
-export function ComradeCard({ inst, id, price, action, disabledNote, fired, small }: CardShell & { inst?: ComradeInst; id: string }) {
+export function ComradeCard({ inst, id, price, action, disabledNote, fired, small, ribbon, order }: CardShell & { inst?: ComradeInst; id: string }) {
   const d = COMRADE_BY[id]
   const fake: ComradeInst = inst ?? { uid: 'x', id, state: {} }
   const pace = paceOf(fake)
@@ -35,7 +44,9 @@ export function ComradeCard({ inst, id, price, action, disabledNote, fired, smal
   return (
     <article className={`${styles.card} ${styles.cComrade} ${styles['r' + d.rank]} ${fired ? styles.fired : ''} ${small ? styles.cardSmall : ''}`}>
       <div className={styles.slant} />
-      <div className={styles.cardTop}><span>{RANK_NAME[d.rank]}</span>{d.cat !== RANK_NAME[d.rank] && <span>{d.cat}</span>}</div>
+      <Ribbon text={ribbon} />
+      {order !== undefined && <div className={styles.orderNo}>{order}</div>}
+      <div className={styles.cardTop}><span>{RANK_NAME[d.rank]}</span><span className={`${styles.fx} ${styles['fx_' + comradeFx(id)]}`}>{FX_INFO[comradeFx(id)].name}</span></div>
       <Worker role={d.role} outfit={d.outfit} pose={d.role === 'flag' || d.role === 'hammer' || d.role === 'stamp' ? 'work' : 'idle'} shirt={look.shirt} hat={look.hat} size={48} animate speed={300 + (d.name.length % 5) * 40} className={styles.portrait} />
       <h4>{d.name}</h4>
       <p className={styles.boon}>▲ {d.boon}{extra}</p>
@@ -43,6 +54,7 @@ export function ComradeCard({ inst, id, price, action, disabledNote, fired, smal
         <p className={`${styles.bane} ${cleared ? styles.baneCleared : ''}`}>▼ <b>{bane.name}.</b> {bane.text}{cleared ? ' (rehabilitated)' : ''}</p>
       ) : <p className={styles.noBane}>No bane</p>}
       {pace > 0 && <p className={styles.pace}>PACE +{pace} · gravity</p>}
+      <Tags tags={offerTags('comrade', id)} />
       {!small && <KindLine kind="comrade" />}
       <div className={styles.cardFoot}><span>{priceLabel(price)}</span><span>Personnel file</span></div>
       {action}
@@ -80,13 +92,15 @@ function PosterArt({ effect, id }: { effect: PosterEffect; id: string }) {
   return <div className={styles.posterArt}><PixelIcon id={ICON_FOR[id] ?? 'redflag'} size={52} /></div>
 }
 
-function SimpleCard({ cls, kind, top, title, text, price, action, disabledNote, art, foot }: CardShell & { cls: string; kind: string; top: string; title: string; text: string; art: React.ReactNode; foot: string }) {
+function SimpleCard({ cls, kind, top, title, text, price, action, disabledNote, art, foot, ribbon, tags }: CardShell & { cls: string; kind: string; top: string; title: string; text: string; art: React.ReactNode; foot: string; tags: Tag[] }) {
   return (
     <article className={`${styles.card} ${cls}`}>
+      <Ribbon text={ribbon} />
       <div className={styles.cardTop}><span>{top}</span></div>
       <div className={styles.cardArt}>{art}</div>
       <h4>{title}</h4>
       <p className={styles.boon}>{text}</p>
+      <Tags tags={tags} />
       <KindLine kind={kind} />
       <div className={styles.cardFoot}><span>{priceLabel(price)}</span><span>{foot}</span></div>
       {action}
@@ -100,26 +114,26 @@ export function OfferCard({ offer, run, ...shell }: CardShell & { offer: Offer; 
     case 'comrade': return <ComradeCard id={offer.id} {...shell} />
     case 'poster': {
       const p = POSTER_BY[offer.id]
-      return <SimpleCard cls={styles.cPoster} kind="poster" top={`Poster ${p.num}`} title={p.name} text={p.text} art={<PosterArt effect={p.effect} id={p.id} />} foot="Плакат" {...shell} />
+      return <SimpleCard cls={styles.cPoster} kind="poster" top={`Poster ${p.num}`} title={p.name} text={p.text} art={<PosterArt effect={p.effect} id={p.id} />} foot="Плакат" tags={offerTags('poster', p.id)} {...shell} />
     }
     case 'launch': {
       const l = LAUNCHES.find(x => x.name === offer.id)!
       const lv = run.levels[l.clears[0]]
       const c = CLEARS[l.clears[0]]
       const up = run.brigade.some(b => b.id === 'cosmonaut') ? 2 : 1
-      return <SimpleCard cls={styles.cLaunch} kind="launch" top={`Mission · lvl ${lv} → ${lv + up}`} title={l.name} text={`Levels up ${l.clears.length > 1 ? 'all T-Spins' : c.name}: +${c.lc} Bricks and +${c.lm} Zeal on it, for good.`} art={<PixelIcon id="rocket" size={52} />} foot="Запуск" {...shell} />
+      return <SimpleCard cls={styles.cLaunch} kind="launch" top={`Mission · lvl ${lv} → ${lv + up}`} title={l.name} text={`Levels up ${l.clears.length > 1 ? 'all T-Spins' : c.name}: +${c.lc} Bricks and +${c.lm} Zeal on it, for good.`} art={<PixelIcon id="rocket" size={52} />} foot="Запуск" tags={offerTags('launch', l.name)} {...shell} />
     }
     case 'tool': {
       const t = TOOL_BY[offer.id]
-      return <SimpleCard cls={styles.cTool} kind="tool" top="Tool · toolbelt" title={t.name} text={t.text} art={<PixelIcon id={ICON_FOR[t.id]} size={56} />} foot="Инструмент" {...shell} />
+      return <SimpleCard cls={styles.cTool} kind="tool" top="Tool · toolbelt" title={t.name} text={t.text} art={<PixelIcon id={ICON_FOR[t.id]} size={56} />} foot="Инструмент" tags={offerTags('tool', t.id)} {...shell} />
     }
     case 'secret': {
       const s = SECRET_BY[offer.id]
-      return <SimpleCard cls={styles.cSecret} kind="secret" top="Top secret" title={s.name} text={s.text} art={<PixelIcon id={ICON_FOR[s.id] ?? 'secret'} size={52} />} foot="Секретно" {...shell} />
+      return <SimpleCard cls={styles.cSecret} kind="secret" top="Top secret" title={s.name} text={s.text} art={<PixelIcon id={ICON_FOR[s.id] ?? 'secret'} size={52} />} foot="Секретно" tags={offerTags('secret', s.id)} {...shell} />
     }
     case 'voucher': {
       const v = VOUCHER_BY[offer.id]
-      return <SimpleCard cls={styles.cVoucher} kind="voucher" top="Voucher · permanent" title={v.name} text={v.text} art={<PixelIcon id={ICON_FOR[v.id] ?? 'petition'} size={52} />} foot="Талон" {...shell} />
+      return <SimpleCard cls={styles.cVoucher} kind="voucher" top="Voucher · permanent" title={v.name} text={v.text} art={<PixelIcon id={ICON_FOR[v.id] ?? 'petition'} size={52} />} foot="Талон" tags={offerTags('voucher', v.id)} {...shell} />
     }
   }
 }

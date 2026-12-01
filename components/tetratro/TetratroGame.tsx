@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   buildRules, continueEndless, currentInspector, finishQuota, makeShop, newRun, quotaName, skipQuota, startQuota, target, totalPace,
   type QuotaReport, type RunState, type Shop as ShopState,
@@ -11,11 +11,19 @@ import RoundView from './RoundView'
 import Shop from './Shop'
 import Worker from './Worker'
 import { Leaderboard, PlayerRecord, SubmitRun } from './Leaderboard'
-import { Handbook, TipCard, resetTips, setTutorial, tipSeen, tutorialOn, type TipId } from './Onboarding'
+import { Handbook, resetTips, setTutorial, tutorialOn } from './Onboarding'
+import { Tour, unseen, useTour, type TourStep } from './Tour'
 import styles from './Tetratro.module.css'
 
 type Screen = 'title' | 'order' | 'round' | 'payday' | 'shop' | 'over' | 'victory'
 const fmt = (n: number) => n.toLocaleString('en-US')
+
+/** A one- or two-step guided look at a screen; steps already seen are dropped */
+function ScreenTour({ steps }: { steps: TourStep[] }) {
+  const [s] = useState(() => unseen(steps))
+  const t = useTour(s)
+  return <Tour step={t.step} n={t.i} total={s.length} onNext={t.next} onSkip={t.skip} />
+}
 
 /**
  * Tetratro: the whole game. A small state machine over screens; the run lives in React state and is saved
@@ -35,18 +43,8 @@ export default function TetratroGame() {
   const [abandoned, setAbandoned] = useState(wasInRound)
   const [muted, setMutedState] = useState(boot.muted)
   const [roundKey, setRoundKey] = useState(0)
-  // tips queue up: several first-time things can happen on the same screen
-  const [tips, setTips] = useState<TipId[]>([])
   const [handbook, setHandbook] = useState(false)
-  const [clockAfterTip, setClockAfterTip] = useState(false)
   const [tutorial, setTutorialState] = useState(tutorialOn)
-  const maybeTips = useCallback((ids: TipId[]) => {
-    const fresh = ids.filter(id => !tipSeen(id))
-    if (!fresh.length) return
-    setTips(t => { const add = fresh.filter(id => !t.includes(id)); return add.length ? [...t, ...add] : t })
-  }, [])
-  const maybeTip = (id: TipId) => maybeTips([id])
-  const tip = tips[0] ?? null
   const toggleTutorial = () => { const on = !tutorial; setTutorial(on); setTutorialState(on) }
   const booted = useRef(false)
 
@@ -68,17 +66,12 @@ export default function TetratroGame() {
     setRun(r); setShop(null); setReport(null); setTicket(null); setNote(null); setAbandoned(false)
     saveRun({ run: r, shop: null, screen: 'order', inRound: false })
     setScreen('order')
-    // with the tutorial on, every new run walks you through again
-    if (tutorialOn()) { resetTips(); maybeTips(['welcome', 'order']) }
+    // with the guided tour on, every new run walks you through again
+    if (tutorialOn()) resetTips()
   }
   const resume = () => {
     if (!saved) return
     setRun(saved.run); setShop(saved.shop); setScreen(saved.screen === 'shop' && saved.shop ? 'shop' : 'order'); setSaved(null)
-  }
-  const clockIn = () => {
-    if (!run) return
-    if (!tipSeen('controls')) { maybeTip('controls'); setClockAfterTip(true); return }
-    startShift()
   }
   const startShift = () => {
     if (!run) return
@@ -102,7 +95,6 @@ export default function TetratroGame() {
     if (!rep.passed) { recordRun(r); clearRun(); setScreen('over'); return }
     saveRun({ run: r, shop: null, screen: 'order', inRound: false })
     setScreen('payday')
-    maybeTips(rep.drops.length ? ['payday', 'tool'] : ['payday'])
   }
   const toCommissary = () => {
     if (!run) return
@@ -111,7 +103,6 @@ export default function TetratroGame() {
     setShop(s)
     saveRun({ run, shop: s, screen: 'shop', inRound: false })
     setScreen('shop')
-    maybeTip('commissary')
   }
   const retire = () => { if (run) { recordRun(run); clearRun() } setScreen('over') }
   const endless = () => { if (!run) return; const r = continueEndless(run); setRun(r); const s = makeShop(r); setShop(s); saveRun({ run: r, shop: s, screen: 'shop', inRound: false }); setScreen('shop') }
@@ -155,7 +146,7 @@ export default function TetratroGame() {
           </div>
           <div className={styles.titleRow}>
             <button className={`${styles.toggle} ${tutorial ? styles.toggleOn : ''}`} onClick={toggleTutorial} aria-pressed={tutorial}>
-              <i />Tutorial tips {tutorial ? 'on' : 'off'}
+              <i />Guided tour {tutorial ? 'on' : 'off'}
             </button>
             <button className={styles.btnGhost} onClick={() => setHandbook(true)}>Handbook</button>
             <PlayerRecord />
@@ -180,28 +171,32 @@ export default function TetratroGame() {
                 </div>
               ))}
             </div>
-            <div className={styles.orderCard}>
+            <div className={styles.orderCard} data-tour="orderinfo">
               <div className={styles.kickerDark}>Work order · Plan {run.plan}{run.endless ? ' · Permanent Revolution' : ''} · НАРЯД</div>
-              <h2>{quotaName(run)}: produce {fmt(target(run))}</h2>
+              <h2 data-tour="ordertitle">{quotaName(run)}: produce {fmt(target(run))} in {rules.shift} seconds</h2>
               <dl className={styles.dl}>
-                <dt>Pieces</dt><dd>{rules.budget}</dd>
+                <dt>Shift</dt><dd>{rules.shift} seconds</dd>
                 <dt>Burns</dt><dd>{rules.burns}</dd>
                 <dt>Gravity</dt><dd>{rules.gravity} <small>(base {baseGravity(run.plan)}{totalPace(run) ? `, brigade Pace +${totalPace(run)}` : ''})</small></dd>
                 <dt>Board</dt><dd>{run.board ? 'carried over from the last quota' : 'fresh'} · {rules.cols}×{rules.rows}</dd>
-                <dt>Reward</dt><dd>{[3, 4, 5][run.quota]}к + 1к per 3 spare pieces + interest</dd>
+                <dt>Reward</dt><dd>{[3, 4, 5][run.quota]}к + 1к per 25% overproduction (max 6к) + interest</dd>
                 <dt>Toolbelt</dt><dd>{run.tools.length ? run.tools.map(t => TOOL_BY[t].name).join(', ') : 'empty'}</dd>
               </dl>
-              <div className={`${styles.inspector} ${run.quota === 2 ? styles.inspectorNow : ''}`}>
+              <div className={`${styles.inspector} ${run.quota === 2 ? styles.inspectorNow : ''}`} data-tour="inspector">
                 <span className={styles.kicker}>{run.quota === 2 ? 'Inspector on duty' : 'This Plan’s Inspector'}</span>
                 <b>{insp.name}</b> {insp.text} <small>Target {fmt(quotaTarget(run.plan, 2))}.</small>
               </div>
               {ticket && <p className={styles.note}>Queue jumped. Ticket: <b>{ticket.name}</b>. {ticket.text}</p>}
               <div className={styles.orderButtons}>
                 {run.quota < 2 && <button className={styles.btnGhost} onClick={skip}>Skip the queue (get a Ticket)</button>}
-                <button className={styles.btnBig} onClick={clockIn}>Start the shift</button>
+                <button className={styles.btnBig} onClick={startShift}>Start the shift</button>
               </div>
-              <p className={styles.dim}>There is no pause. Once the shift starts, gravity runs until the quota is met or the pieces run out.</p>
+              <p className={styles.dim}>No pause: once the shift starts, it runs until the whistle.</p>
             </div>
+            <ScreenTour key={`${run.plan}-${run.quota}`} steps={[
+              { at: 'ordertitle', wait: 'tap', mark: 'o-order', text: 'Your target for the next shift. Reach it before the whistle; everything above it pays extra.' },
+              ...(run.quota === 2 ? [{ at: 'inspector', wait: 'tap', mark: 'o-inspector', text: 'The third shift of every Plan has an Inspector who changes one rule.' }] : []),
+            ]} />
           </div>
         )
       })()}
@@ -209,7 +204,7 @@ export default function TetratroGame() {
       {screen === 'round' && run && (
         <>
           {note && <p className={styles.noteFloat}>{note}</p>}
-          <RoundView key={roundKey} run={run} onEnd={roundOver} />
+          <RoundView key={roundKey} run={run} onEnd={roundOver} training={tutorial} />
         </>
       )}
 
@@ -218,7 +213,7 @@ export default function TetratroGame() {
           <div className={styles.orderCard}>
             <div className={styles.kickerDark}>Payday · ЗАРПЛАТА</div>
             <h2>Quota met{report.planCleared ? `. Plan ${run.plan - 1} fulfilled!` : ''}</h2>
-            <div className={styles.payLines}>
+            <div className={styles.payLines} data-tour="paylines">
               {report.lines.map((l, i) => <div key={i}><span>{l.label}</span><b className={l.amount < 0 ? styles.red : ''}>{l.amount > 0 ? '+' : ''}{l.amount}к</b></div>)}
               <div className={styles.payTotal}><span>Total</span><b>{report.total}к</b></div>
             </div>
@@ -227,13 +222,14 @@ export default function TetratroGame() {
             {report.planCleared && <p className={styles.dim}>New Plan, clean board. {run.amnesty} Amnesty left.</p>}
             <button className={styles.btnBig} onClick={toCommissary}>{report.won ? 'Report to the Ministry' : 'To the Commissary'}</button>
           </div>
+          <ScreenTour steps={[{ at: 'paylines', wait: 'tap', mark: 'p-pay', text: 'Payday: the quota’s reward, overproduction, and interest on what you saved.' }]} />
         </div>
       )}
 
       {screen === 'shop' && run && shop && (
-        <Shop run={run} shop={shop} onTips={maybeTips}
+        <Shop run={run} shop={shop}
           onChange={(r, s) => { setRun(r); setShop(s); saveRun({ run: r, shop: s, screen: 'shop', inRound: false }) }}
-          onLeave={() => { saveRun({ run, shop: null, screen: 'order', inRound: false }); setScreen('order'); if (run.quota === 2) maybeTip('inspector') }} />
+          onLeave={() => { saveRun({ run, shop: null, screen: 'order', inRound: false }); setScreen('order') }} />
       )}
 
       {screen === 'victory' && run && (
@@ -270,11 +266,6 @@ export default function TetratroGame() {
           </div>
         </div>
       )}
-      {tip && <TipCard key={tip} id={tip} onClose={skipped => {
-        const was = tip
-        setTips(t => (skipped ? [] : t.slice(1)))
-        if ((was === 'controls' || skipped) && clockAfterTip) { setClockAfterTip(false); startShift() }
-      }} />}
       {handbook && <Handbook onClose={() => setHandbook(false)} />}
     </div>
   )

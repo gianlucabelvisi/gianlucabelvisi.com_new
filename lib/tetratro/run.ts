@@ -5,7 +5,7 @@
 import { BASE, type Paint, type Shape } from './pieces'
 import {
   BANES, CLEARS, COMRADES, COMRADE_BY, INSPECTORS, MINISTRIES, INSPECTOR_BY, LAUNCHES, POSTERS, POSTER_BY, QUOTA_NAMES,
-  RANK_PRICE, SECRETS, TICKETS, TOOLS, TOOL_BY, VOUCHERS, baseGravity, hasBane, paceOf, quotaTarget,
+  RANK_PRICE, SECRETS, TICKETS, TOOLS, TOOL_BY, VOUCHERS, baseGravity, hasBane, overPay, paceOf, quotaTarget, shiftSeconds, sortBrigade,
   type ComradeInst, type PaydayCtx, type Rank,
 } from './content'
 import type { Board, ClearId, Rules, ToolId, Upgrade } from './types'
@@ -79,10 +79,10 @@ export function buildRules(run: RunState): Rules {
   const r: Rules = {
     cols: 10, rows: 20 + run.extraRows,
     gravity: baseGravity(run.plan) + totalPace(run) - (v('calm') ? 1 : 0),
-    gravityMulLast8: 1, gravityMul: 1, lockDelay: 500, infiniteSpin: false,
+    gravityMulLate: 1, gravityMul: 1, lockDelay: 500, infiniteSpin: false,
     preview: 3 + (v('telescope') ? 1 : 0), previewHidden: false, previewLie: 0, ghost: true, hold: run.vouchers.includes('hold'), softDrop: true,
     inputDelay: 0, swapLR: 0, committeeEvery: 0, hangoverEvery: 0, tspin: true, weights,
-    budget: 30 + (v('overtime') ? 3 : 0) + (run.ministry === 'labour' ? 4 : 0),
+    shift: shiftSeconds(run.quota) + (v('overtime') ? 15 : 0) + (run.ministry === 'labour' ? 15 : 0),
     burns: 3 + (v('spare') ? 1 : 0) + (run.ministry === 'fuel' ? 1 : 0),
     startGarbage: 0, risingEvery: 0, blackout: false, mirror: false, censorShape: null, bureaucratEvery: 0,
     monolith: false, garbageZero: false, collector: false, taxSmall: false, egal: false,
@@ -101,7 +101,7 @@ export function buildRules(run: RunState): Rules {
   r.gravity = Math.max(1, Math.min(20, r.gravity))
   r.rows = Math.max(12, r.rows)
   r.preview = Math.max(0, Math.min(6, r.preview))
-  r.budget = Math.max(8, r.budget)
+  r.shift = Math.max(45, r.shift)
   r.burns = Math.max(0, r.burns)
   if (!Object.values(r.weights).some(x => (x ?? 0) > 0)) r.weights.O = 4
   return r
@@ -133,7 +133,7 @@ export function finishQuota(run: RunState, res: RoundResult): { run: RunState; r
   next.tetrises += res.stats.tetrises
   res.stats.clears.forEach(c => { if (CLEARS[c].secret && !next.discovered.includes(c)) next.discovered.push(c) })
   res.stats.shattered.forEach(s => { delete next.upgrades[s] })
-  for (const inst of next.brigade) COMRADE_BY[inst.id].quotaEnd?.({ passed: res.passed, left: res.left }, inst)
+  for (const inst of next.brigade) COMRADE_BY[inst.id].quotaEnd?.({ passed: res.passed, over: res.over }, inst)
 
   const report: QuotaReport = { passed: res.passed, reason: res.reason, lines: [], total: 0, drops: [], shattered: res.stats.shattered, planCleared: false, won: false }
   if (!res.passed) {
@@ -145,7 +145,7 @@ export function finishQuota(run: RunState, res: RoundResult): { run: RunState; r
   const add = (label: string, amount: number) => { if (amount) lines.push({ label, amount }) }
   const subtotal = () => lines.reduce((a, l) => a + l.amount, 0)
   add(QUOTA_NAMES[next.quota], [3, 4, 5][next.quota])
-  add(`${res.left} unused pieces`, Math.floor(res.left / 3))
+  add(`Overproduction +${Math.max(0, Math.round((res.over - 1) * 100))}%`, overPay(res.over, 1))
   add('Interest', Math.min(next.vouchers.includes('savings') ? 10 : 5, Math.floor(Math.max(0, next.money) / 5)))
   add('Gold cells', res.stats.gold)
   add('Lucky cells', res.stats.luckyMoney)
@@ -359,3 +359,4 @@ export function moveComrade(run: RunState, uid: string, dir: -1 | 1): RunState {
   return next
 }
 export function continueEndless(run: RunState): RunState { const n = clone(run); n.endless = true; n.won = false; return n }
+export function sortRun(run: RunState): RunState { const n = clone(run); n.brigade = sortBrigade(n.brigade); return n }

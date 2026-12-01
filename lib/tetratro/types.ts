@@ -25,7 +25,8 @@ export interface Rules {
   cols: number
   rows: number
   gravity: number
-  gravityMulLast8: number
+  /** gravity multiplier for the last LATE_SEC seconds of a shift (Overtime Rush) */
+  gravityMulLate: number
   gravityMul: number
   lockDelay: number
   infiniteSpin: boolean
@@ -41,7 +42,8 @@ export interface Rules {
   hangoverEvery: number
   tspin: boolean
   weights: Partial<Record<Shape, number>>
-  budget: number
+  /** shift length in seconds: the whistle ends it */
+  shift: number
   burns: number
   startGarbage: number
   risingEvery: number
@@ -73,7 +75,8 @@ export interface ScoreCtx {
   chain: number
   pentaHit: boolean
   gravity: number
-  piecesLeft: number
+  /** seconds left before the whistle */
+  secLeft: number
   money: number
   banes: number
   hardDropRows: number
