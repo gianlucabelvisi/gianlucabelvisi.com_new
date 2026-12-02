@@ -1,0 +1,47 @@
+/** Rank & File, browser side: the player code, the local copy of the profile, and small settings */
+import { emptyProfile, sanitizeProfile, type Profile } from './profile'
+
+const KEY_PLAYER = 'rankfile:player'
+const KEY_PROFILE = 'rankfile:profile'
+const KEY_MUTE = 'rankfile:muted'
+const KEY_SEEN = 'rankfile:tips'
+
+function store(): Storage | null {
+  if (typeof window === 'undefined') return null
+  try { return window.localStorage } catch { return null }
+}
+const read = <T,>(k: string): T | null => { try { const v = store()?.getItem(k); return v ? (JSON.parse(v) as T) : null } catch { return null } }
+const write = (k: string, v: unknown) => { try { store()?.setItem(k, JSON.stringify(v)) } catch { /* storage full or blocked */ } }
+
+/** No 0/O or 1/I, so a code read aloud or off a phone can't be mistyped */
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+export function newCode(): string {
+  const bytes = new Uint8Array(10)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, b => ALPHABET[b % ALPHABET.length]).join('')
+}
+/** "K7QPX2MABC" → "K7QPX-2MABC" */
+export const prettyCode = (c: string) => `${c.slice(0, 5)}-${c.slice(5)}`
+/** Whatever was typed or pasted → a code, or null */
+export function parseCode(raw: string): string | null {
+  const c = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return c.length === 10 && [...c].every(ch => ALPHABET.includes(ch)) ? c : null
+}
+
+export function playerCode(): string {
+  let id = read<string>(KEY_PLAYER)
+  if (!id || !/^[A-Z0-9]{10}$/.test(id)) { id = newCode(); write(KEY_PLAYER, id) }
+  return id
+}
+export const setPlayerCode = (c: string) => write(KEY_PLAYER, c)
+
+export const loadProfile = (): Profile => { const p = read<unknown>(KEY_PROFILE); return p ? sanitizeProfile(p) : emptyProfile() }
+export const saveProfile = (p: Profile) => write(KEY_PROFILE, p)
+
+export const loadMuted = () => read<boolean>(KEY_MUTE) ?? false
+export const saveMuted = (m: boolean) => write(KEY_MUTE, m)
+
+/** Levels whose lesson card has been read */
+export const seenTips = (): string[] => read<string[]>(KEY_SEEN) ?? []
+export const markTipSeen = (id: string) => { const s = seenTips(); if (!s.includes(id)) write(KEY_SEEN, [...s, id]) }

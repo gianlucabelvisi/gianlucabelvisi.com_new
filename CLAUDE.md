@@ -76,6 +76,11 @@ The backend for everything live: view counters, reactions, polls, unicorn-button
 - `lib/voter.ts` remembers in `localStorage` what this browser already did (voted, reacted, counted a view). The server only counts; it does not know who anyone is.
 - `scripts/firebase-to-convex.mjs` is the one-off converter for the old Firebase data.
 
+### Rank & File (`/rank-and-file`)
+A Duolingo-style chess-notation trainer, listed in `lib/projects.ts`. Course (units, levels, lesson texts) in `lib/rankfile/levels.ts`; prompts and answer marking in `lib/rankfile/exercises.ts` (positions and SAN from `chess.js`; opening and trap lines in `lib/rankfile/lines.ts`); the three.js board in `lib/rankfile/board3d.ts`; screens in `components/rankfile/`.
+- Progress is one `Profile` object (`lib/rankfile/profile.ts`): XP, stars per level, per-day stats (streak is derived from them), per-square accuracy and time. It lives in localStorage and in Convex (`convex/rankfile.ts`, table `rankfilePlayers`) under an anonymous 10-character player code; saving merges with `mergeProfiles` (max of every number), so devices can't overwrite each other. Typing a code on another device adopts it.
+- `lib/rankfile/sync.ts` calls Convex with plain promises, not hooks; any failure leaves the game on its local copy.
+
 ### Theming (`contexts/ThemeContext.tsx`)
 Theme (`light`/`dark`) stored in `localStorage` under key `blog-theme`. Applied as `data-theme` attribute on `<html>`. Browse pages (home, archive, tags, search, projects) force dark ("ink"); post pages respect user preference, defaulting to light ("paper"). Every post opens on an ink hero (marked `data-ink-zone`) so browse and read feel like one site; the header wears its dark look while over it.
 

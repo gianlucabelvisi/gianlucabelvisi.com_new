@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
+import { rankfileProfile } from './rankfileValidators'
 
 /**
  * Everything the blog remembers about its readers' activity, as plain counters.
@@ -51,5 +52,10 @@ export default defineSchema({
     bestProduction: v.number(),
     bestClear: v.number(),
     tetrises: v.number(),
+  }).index('by_player', ['player']),
+  // Rank & File (convex/rankfile.ts): one progress record per anonymous player, the shape of lib/rankfile/profile.ts
+  rankfilePlayers: defineTable({
+    player: v.string(),
+    profile: rankfileProfile,
   }).index('by_player', ['player']),
 })

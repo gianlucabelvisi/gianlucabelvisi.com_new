@@ -67,6 +67,17 @@ export const PROJECTS: Project[] = [
     verbs: ['Play', 'Hire comrades', 'Meet the quota'],
     enter: 'Clock in',
   },
+  {
+    slug: 'rank-and-file',
+    href: '/rank-and-file',
+    title: 'Rank & File',
+    shortTitle: 'Rank & File',
+    kicker: 'Training',
+    blurb: 'Learn chess notation like a language: name squares and moves on a 3D board before the ten-second clock runs out, level by level, with a daily streak.',
+    image: '/projects/rank-and-file.jpg',
+    verbs: ['Spot squares', 'Name moves', 'Keep the streak'],
+    enter: 'Start training',
+  },
 ]
 
 /** The project whose page this is, if any */

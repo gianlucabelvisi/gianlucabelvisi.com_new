@@ -1,0 +1,195 @@
+/**
+ * Rank & File: a player's progress, as one plain object.
+ *
+ * The same object lives in localStorage (lib/rankfile/storage.ts) and in Convex (convex/rankfile.ts), and the
+ * two are reconciled with `mergeProfiles`, which only ever keeps the larger of two numbers. That makes syncing
+ * safe in any order and from any number of devices: merging twice changes nothing, and nothing is lost when
+ * one device was offline.
+ *
+ * Pure TypeScript, no browser or Convex imports: the Convex functions import this file too.
+ */
+
+/** One calendar day of practice, in the player's own time zone */
+export interface DayStat {
+  /** YYYY-MM-DD */
+  d: string
+  xp: number
+  /** finished lessons */
+  n: number
+  /** correct answers */
+  ok: number
+  /** all answers (timeouts count as wrong) */
+  tot: number
+  /** total thinking time over all answers, ms */
+  ms: number
+}
+
+export interface LevelStat {
+  id: string
+  /** 0 = never passed, 1-3 */
+  stars: number
+  /** best XP in one lesson */
+  best: number
+  plays: number
+}
+
+/** Per-square record, 64 entries indexed by squareIndex (a1 = 0, b1 = 1 … h8 = 63) */
+export interface SquareStats {
+  ok: number[]
+  bad: number[]
+  ms: number[]
+}
+
+export interface Profile {
+  v: 1
+  xp: number
+  levels: LevelStat[]
+  days: DayStat[]
+  sq: SquareStats
+  bestStreak: number
+  /** daily XP goal */
+  goal: number
+  updated: number
+}
+
+/** What a finished lesson adds to the profile */
+export interface LessonResult {
+  day: string
+  level: string
+  xp: number
+  stars: number
+  ok: number
+  tot: number
+  ms: number
+  /** [square index, answered right, ms] for every answer that was about a square */
+  squares: [number, boolean, number][]
+}
+
+export const MAX_DAYS = 400
+const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+export const GOALS = [30, 50, 100, 200]
+
+const zeros = () => Array.from({ length: 64 }, () => 0)
+
+export function emptyProfile(): Profile {
+  return { v: 1, xp: 0, levels: [], days: [], sq: { ok: zeros(), bad: zeros(), ms: zeros() }, bestStreak: 0, goal: 50, updated: 0 }
+}
+
+/** a1 = 0 … h8 = 63 */
+export const squareIndex = (sq: string) => (sq.charCodeAt(1) - 49) * 8 + (sq.charCodeAt(0) - 97)
+export const squareName = (i: number) => String.fromCharCode(97 + (i % 8)) + String(Math.floor(i / 8) + 1)
+
+/** Local calendar day, YYYY-MM-DD */
+export function dayKey(date = new Date()): string {
+  const y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate()
+  return `${y}-${m < 10 ? '0' : ''}${m}-${d < 10 ? '0' : ''}${d}`
+}
+/** The day before / after a YYYY-MM-DD key (noon, so daylight-saving changes can't skip a day) */
+export function shiftDay(key: string, by: number): string {
+  const [y, m, d] = key.split('-').map(Number)
+  const date = new Date(y, m - 1, d, 12)
+  date.setDate(date.getDate() + by)
+  return dayKey(date)
+}
+
+/** Days in a row with at least one finished lesson, ending today (or yesterday: today isn't over yet) */
+export function currentStreak(p: Profile, today = dayKey()): number {
+  const active = new Set(p.days.filter(d => d.n > 0).map(d => d.d))
+  let day = active.has(today) ? today : shiftDay(today, -1)
+  let n = 0
+  while (active.has(day)) { n++; day = shiftDay(day, -1) }
+  return n
+}
+
+/** The longest run of consecutive days in the record */
+export function longestStreak(p: Profile): number {
+  const days = p.days.filter(d => d.n > 0).map(d => d.d).sort()
+  let best = 0, run = 0, prev = ''
+  for (const d of days) {
+    run = prev && shiftDay(prev, 1) === d ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return Math.max(best, p.bestStreak)
+}
+
+export const dayStat = (p: Profile, d: string): DayStat => p.days.find(x => x.d === d) ?? { d, xp: 0, n: 0, ok: 0, tot: 0, ms: 0 }
+export const levelStat = (p: Profile, id: string): LevelStat => p.levels.find(l => l.id === id) ?? { id, stars: 0, best: 0, plays: 0 }
+
+export function applyLesson(p: Profile, r: LessonResult, now = Date.now()): Profile {
+  const prev = p.days.find(d => d.d === r.day)
+  const day: DayStat = prev
+    ? { ...prev, xp: prev.xp + r.xp, n: prev.n + 1, ok: prev.ok + r.ok, tot: prev.tot + r.tot, ms: prev.ms + r.ms }
+    : { d: r.day, xp: r.xp, n: 1, ok: r.ok, tot: r.tot, ms: r.ms }
+  const days = [...p.days.filter(d => d.d !== r.day), day].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-MAX_DAYS)
+
+  const old = levelStat(p, r.level)
+  const lvl: LevelStat = { id: r.level, stars: Math.max(old.stars, r.stars), best: Math.max(old.best, r.xp), plays: old.plays + 1 }
+  const levels = [...p.levels.filter(l => l.id !== r.level), lvl].sort(byId)
+
+  const sq = { ok: [...p.sq.ok], bad: [...p.sq.bad], ms: [...p.sq.ms] }
+  for (const [i, right, ms] of r.squares) {
+    if (i < 0 || i > 63) continue
+    if (right) sq.ok[i]++
+    else sq.bad[i]++
+    sq.ms[i] += Math.round(ms)
+  }
+  const next: Profile = { ...p, xp: p.xp + r.xp, days, levels, sq, updated: now }
+  next.bestStreak = Math.max(p.bestStreak, currentStreak(next, r.day))
+  return next
+}
+
+/** Combine two copies of a profile: every number keeps its larger value. Order doesn't matter. */
+export function mergeProfiles(a: Profile, b: Profile): Profile {
+  const days = new Map<string, DayStat>()
+  for (const d of [...a.days, ...b.days]) {
+    const o = days.get(d.d)
+    days.set(d.d, o ? { d: d.d, xp: Math.max(o.xp, d.xp), n: Math.max(o.n, d.n), ok: Math.max(o.ok, d.ok), tot: Math.max(o.tot, d.tot), ms: Math.max(o.ms, d.ms) } : d)
+  }
+  const levels = new Map<string, LevelStat>()
+  for (const l of [...a.levels, ...b.levels]) {
+    const o = levels.get(l.id)
+    levels.set(l.id, o ? { id: l.id, stars: Math.max(o.stars, l.stars), best: Math.max(o.best, l.best), plays: Math.max(o.plays, l.plays) } : l)
+  }
+  const max = (x: number[], y: number[]) => Array.from({ length: 64 }, (_, i) => Math.max(x[i] ?? 0, y[i] ?? 0))
+  return {
+    v: 1,
+    xp: Math.max(a.xp, b.xp),
+    days: [...days.values()].sort((x, y) => (x.d < y.d ? -1 : 1)).slice(-MAX_DAYS),
+    levels: [...levels.values()].sort(byId),
+    sq: { ok: max(a.sq.ok, b.sq.ok), bad: max(a.sq.bad, b.sq.bad), ms: max(a.sq.ms, b.sq.ms) },
+    bestStreak: Math.max(a.bestStreak, b.bestStreak),
+    // the goal is a setting, not a score: the most recently edited copy wins
+    goal: a.updated >= b.updated ? a.goal : b.goal,
+    updated: Math.max(a.updated, b.updated),
+  }
+}
+
+/** Repairs anything malformed (an old or hand-edited copy) instead of failing on it */
+export function sanitizeProfile(raw: unknown): Profile {
+  const base = emptyProfile()
+  if (!raw || typeof raw !== 'object') return base
+  const r = raw as Partial<Profile>
+  const num = (n: unknown, max = 1e12) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0)
+  const arr = (x: unknown) => Array.from({ length: 64 }, (_, i) => num(Array.isArray(x) ? x[i] : 0))
+  return {
+    v: 1,
+    xp: num(r.xp),
+    levels: Array.isArray(r.levels)
+      ? r.levels.filter(l => l && typeof l.id === 'string').slice(0, 64).map(l => ({ id: l.id.slice(0, 32), stars: num(l.stars, 3), best: num(l.best), plays: num(l.plays) }))
+      : [],
+    days: Array.isArray(r.days)
+      ? r.days.filter(d => d && typeof d.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.d)).slice(-MAX_DAYS)
+        .map(d => ({ d: d.d, xp: num(d.xp), n: num(d.n), ok: num(d.ok), tot: num(d.tot), ms: num(d.ms) }))
+      : [],
+    sq: { ok: arr(r.sq?.ok), bad: arr(r.sq?.bad), ms: arr(r.sq?.ms) },
+    bestStreak: num(r.bestStreak, 1e5),
+    goal: GOALS.includes(r.goal as number) ? (r.goal as number) : base.goal,
+    updated: num(r.updated, 1e15),
+  }
+}
+
+/** true when b holds nothing that a lacks (so there's no need to upload a) */
+export function sameProfile(a: Profile, b: Profile): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}

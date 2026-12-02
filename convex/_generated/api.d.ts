@@ -11,6 +11,8 @@
 import type * as counters from "../counters.js";
 import type * as migrations from "../migrations.js";
 import type * as polls from "../polls.js";
+import type * as rankfile from "../rankfile.js";
+import type * as rankfileValidators from "../rankfileValidators.js";
 import type * as reactions from "../reactions.js";
 import type * as tetratro from "../tetratro.js";
 import type * as unicorns from "../unicorns.js";
@@ -26,6 +28,8 @@ declare const fullApi: ApiFromModules<{
   counters: typeof counters;
   migrations: typeof migrations;
   polls: typeof polls;
+  rankfile: typeof rankfile;
+  rankfileValidators: typeof rankfileValidators;
   reactions: typeof reactions;
   tetratro: typeof tetratro;
   unicorns: typeof unicorns;
