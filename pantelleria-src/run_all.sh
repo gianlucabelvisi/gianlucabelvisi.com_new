@@ -20,6 +20,7 @@ python3 coast_sea.py
 python3 coast_overlay.py
 python3 house_pads.py
 python3 ground_fix.py
+python3 street_furniture.py
 python3 build.py > /tmp/build.log 2>&1
 python3 web_assets.py
 python3 assemble.py web

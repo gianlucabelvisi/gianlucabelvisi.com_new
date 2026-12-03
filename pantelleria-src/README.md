@@ -517,3 +517,7 @@ Gianluca: the steep road up to Tracino's square now feels right, but it had cent
 ### b36 (2026-11-18) full screen on phones + blog menu
 - Phones (upright or sideways): /pantelleria is full screen over the site header and footer, nothing scrolls behind it (Apartment.module.css .immersive, globals.css html.map-immersive).
 - The map's top-left button is now ☰: it posts {type: "pantelleria:menu"} to the page, which opens a bottom sheet with the blog sections (Home, Archive, Tags, Projects, Search) and Back to the map (pages/pantelleria.tsx, styles/PantelleriaMenu.module.css). Desktop unchanged.
+
+### b37 (2026-12-03) street furniture review
+- Gianluca: too many scooters, signs and bins, some where they would never be (a roundabout island). The viewer used to drop one item every 9-16 m on every town pavement (~2,280).
+- New step street_furniture.py (after ground_fix): only along house fronts on pavements >= 1.2 m wide; never on roundabouts or traffic islands, never within 7 m of a corner, never on a carriageway; scooters in twos or threes every 60-120 m (side by side on wide pavements, one behind the other on narrow ones); flower pots by doors; bins only as 3-bin collection points at least 160 m apart; a sign only at about a third of junctions, one per 45 m, on the kerb. Thinner away from the centre. Now 150 scooters (~60 groups), 54 pots, 71 bins (23 points), 100 signs.
