@@ -12,4 +12,6 @@ export const rankfileProfile = v.object({
   updated: v.number(),
   /** optional: records saved before prestige existed don't have it */
   prestige: v.optional(v.number()),
+  name: v.optional(v.string()),
+  avatar: v.optional(v.union(v.null(), v.object({ p: v.number(), c: v.number(), e: v.number(), m: v.number(), x: v.number(), b: v.number() }))),
 })

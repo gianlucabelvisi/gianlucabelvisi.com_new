@@ -23,6 +23,8 @@ export interface LessonOutcome {
   xp: number
   stars: number
   bonus: number
+  /** the average (ms) a flawless lesson had to beat for the third star */
+  fast: number
 }
 
 type Phase = 'setup' | 'watch' | 'answer' | 'feedback'
@@ -134,7 +136,7 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
     const bonus = passed ? Math.round((10 + (mistakes === 0 ? 10 : 0)) * xpMult) : 0
     const xp = all.reduce((s, a) => s + a.xp, 0) + bonus
     sfx(passed ? 'win' : 'lose')
-    onDone({ passed, answers: all, xp, stars, bonus })
+    onDone({ passed, answers: all, xp, stars, bonus, fast })
   }, [fast, onDone, xpMult])
 
   // the running tally, also kept in refs so the auto-advance timer reads current values
@@ -280,17 +282,19 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
       <div className={styles.lessonBody}>
         <div className={styles.stage}>
           <BoardView onReady={b => { board.current = b; setBoardReady(true) }} onPick={onPick} />
-          <div key={ex?.pov} className={`${styles.povBadge} ${ex?.pov === 'b' ? styles.povBlack : ''}`}>
-            <Icon name={ex?.pov === 'b' ? 'kingDark' : 'king'} size="1.5em" />
-            <span><small>You play</small><b>{side}</b></span>
-          </div>
           {combo >= 3 && <div className={styles.combo} key={combo}><Icon name="flame" /> {combo} in a row</div>}
         </div>
 
         <div className={styles.panel}>
-          <div className={styles.timer} data-low={secs <= 3 && phase === 'answer' ? '1' : undefined}>
-            <div className={styles.timerBar}><div style={{ transform: `scaleX(${phase === 'watch' || phase === 'setup' ? 1 : left / LIMIT})` }} /></div>
-            <span className={styles.timerNum}>{phase === 'answer' ? secs : phase === 'feedback' ? '' : '…'}</span>
+          <div className={styles.panelTop}>
+            <div key={ex?.pov} className={`${styles.povBadge} ${ex?.pov === 'b' ? styles.povBlack : ''}`}>
+              <Icon name={ex?.pov === 'b' ? 'kingDark' : 'king'} size="1.4em" />
+              <span><small>You play</small><b>{side}</b></span>
+            </div>
+            <div className={styles.timer} data-low={secs <= 3 && phase === 'answer' ? '1' : undefined}>
+              <div className={styles.timerBar}><div style={{ transform: `scaleX(${phase === 'watch' || phase === 'setup' ? 1 : left / LIMIT})` }} /></div>
+              <span className={styles.timerNum}>{phase === 'answer' ? secs : phase === 'feedback' ? '' : '…'}</span>
+            </div>
           </div>
 
           <div className={styles.prompt}>

@@ -62,7 +62,7 @@ def _cop(lon_, lat_):
         if not os.path.exists(p): continue
         c = rasterio.open(p); B = c.read(1).astype(np.float64)
         col = (lon_ - c.bounds.left) / c.res[0] - 0.5; row = (c.bounds.top - lat_) / c.res[1] - 0.5
-        ok = (col >= 0) & (col <= B.shape[1] - 1) & (row >= 0) & (row <= B.shape[0] - 1)
+        ok = (col >= -0.5) & (col <= B.shape[1] - 0.5) & (row >= -0.5) & (row <= B.shape[0] - 0.5)   # 2026-12-06: half a pixel each side, or the seam between the two tiles (lon 12 E) was left uncorrected: a 7 m 'canyon' down Montagna Grande
         v = ndimage.map_coordinates(B, [np.clip(row, 0, B.shape[0] - 1), np.clip(col, 0, B.shape[1] - 1)], order=1)
         out = np.where(ok & np.isnan(out), v, out)
     return out

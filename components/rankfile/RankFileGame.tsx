@@ -15,9 +15,14 @@ import Results from './Results'
 import Stats from './Stats'
 import Icon, { type IconName } from './Icons'
 import Crest, { roman, tierFor } from './Crest'
+import Avatar from './Avatar'
+import AvatarMaker from './AvatarMaker'
+import Title from './Title'
 import styles from './RankFile.module.css'
 
 type Screen =
+  | { name: 'title' }
+  | { name: 'avatar' }
   | { name: 'home' }
   | { name: 'lesson'; levelId: string; exercises: Exercise[]; key: number }
   | { name: 'results'; levelId: string; outcome: LessonOutcome; streakGrew: boolean }
@@ -92,7 +97,7 @@ export default function RankFileGame() {
   const [profile, setProfile] = useState<Profile>(() => loadProfile())
   const [code, setCode] = useState(() => playerCode())
   const [sync, setSync] = useState<SyncStatus>(hasBackend() ? 'syncing' : 'local')
-  const [screen, setScreen] = useState<Screen>({ name: 'home' })
+  const [screen, setScreen] = useState<Screen>({ name: 'title' })
   const [card, setCard] = useState<string | null>(null)
   const [muted, setMutedState] = useState(() => loadMuted())
   const profileRef = useRef(profile)
@@ -260,19 +265,66 @@ export default function RankFileGame() {
     )
   }
 
-  const topbar = (
-    <header className={styles.topbar}>
-      <button className={styles.logo} onClick={() => setScreen({ name: 'home' })} aria-label="Rank & File"><b className={styles.logoLong}>Rank<span>&amp;</span>File</b><b className={styles.logoShort}>R<span>&amp;</span>F</b></button>
-      {run > 0 && <button className={styles.crestBtn} onClick={() => setScreen({ name: 'stats' })} aria-label={`Prestige ${roman(run)}: ${tierFor(run).name}`}><Crest prestige={run} size={34} /></button>}
-      <span className={styles.spacer} />
-      <span className={styles.chip} title={`${streak} day streak`} data-on={streak > 0 && dayStat(profile, today).n > 0 ? '1' : undefined}><Icon name="flame" /> {streak}</span>
-      <span className={styles.chip} title={`${todayXp} of ${profile.goal} XP today`}><GoalRing value={todayXp} goal={profile.goal} /> {todayXp}<small>/{profile.goal}</small></span>
-      <button className={styles.iconBtn} onClick={() => setScreen(screen.name === 'stats' ? { name: 'home' } : { name: 'stats' })} aria-label="Stats"><Icon name="chart" /></button>
+  const controls = (
+    <>
       <button className={styles.iconBtn} onClick={toggleMusic} aria-label={musicOn ? 'Music off' : 'Music on'} data-on={musicOn ? '1' : undefined}><Icon name={musicOn ? 'music' : 'musicOff'} /></button>
       <button className={styles.iconBtn} onClick={toggleMute} aria-label={muted ? 'Sound on' : 'Sound off'}><Icon name={muted ? 'mute' : 'sound'} /></button>
       <button className={`${styles.iconBtn} ${styles.menuBtn}`} aria-label="Blog menu" onClick={menu}><Icon name="menu" /></button>
+    </>
+  )
+
+  const topbar = (
+    <header className={styles.topbar}>
+      <button className={styles.logo} onClick={() => setScreen({ name: 'title' })} aria-label="Rank & File: title screen"><b className={styles.logoLong}>Rank<span>&amp;</span>File</b><b className={styles.logoShort}>R<span>&amp;</span>F</b></button>
+      <button className={styles.crestBtn} onClick={() => setScreen({ name: 'avatar' })} aria-label={`${profile.name || 'Your player'}${run ? `, prestige ${roman(run)} ${tierFor(run).name}` : ''}: edit`} title={profile.name}>
+        <Avatar spec={profile.avatar} size={38} prestige={run} />
+      </button>
+      <span className={styles.spacer} />
+      <span className={styles.chip} title={`${streak} day streak`} data-on={streak > 0 && dayStat(profile, today).n > 0 ? '1' : undefined}><Icon name="flame" /> {streak}</span>
+      <span className={`${styles.chip} ${styles.chipGoal}`} title={`${todayXp} of ${profile.goal} XP today`}><GoalRing value={todayXp} goal={profile.goal} /> {todayXp}<small>/{profile.goal}</small></span>
+      <button className={styles.iconBtn} onClick={() => setScreen(screen.name === 'stats' ? { name: 'home' } : { name: 'stats' })} aria-label="Stats"><Icon name="chart" /></button>
+      {controls}
     </header>
   )
+
+  if (screen.name === 'title') {
+    return (
+      <div className={styles.game}>
+        <Title
+          avatar={profile.avatar}
+          name={profile.name}
+          prestige={run}
+          streak={streak}
+          xp={profile.xp}
+          controls={controls}
+          onPlay={() => { sfx('tap'); setScreen({ name: 'home' }) }}
+          onPractice={() => start(PRACTICE_ID)}
+          onProgress={() => { sfx('tap'); setScreen({ name: 'stats' }) }}
+          onEdit={() => { sfx('tap'); setScreen({ name: 'avatar' }) }}
+        />
+      </div>
+    )
+  }
+
+  if (screen.name === 'avatar') {
+    const first = !profile.avatar || !profile.name
+    return (
+      <div className={styles.game}>
+        <AvatarMaker
+          initial={profile.avatar}
+          initialName={profile.name}
+          prestige={run}
+          first={first}
+          onSave={(avatar, name) => {
+            commit({ ...profile, avatar, name, updated: Date.now() })
+            sfx('win')
+            setScreen(first ? { name: 'home' } : { name: 'title' })
+          }}
+          onCancel={() => setScreen({ name: 'title' })}
+        />
+      </div>
+    )
+  }
 
   if (screen.name === 'stats') {
     return (

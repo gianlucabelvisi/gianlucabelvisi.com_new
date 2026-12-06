@@ -40,6 +40,20 @@ export interface SquareStats {
   ms: number[]
 }
 
+/** The player's avatar: an index into each list of options in components/rankfile/Avatar.tsx */
+export interface AvatarSpec {
+  /** piece: pawn, knight, bishop, rook, queen, king */
+  p: number
+  /** body colour */
+  c: number
+  e: number
+  m: number
+  /** extra: glasses, moustache, bow tie… */
+  x: number
+  /** background colour */
+  b: number
+}
+
 export interface Profile {
   v: 1
   xp: number
@@ -52,6 +66,10 @@ export interface Profile {
   updated: number
   /** times the course was finished and restarted on a faster clock (0 = first run) */
   prestige: number
+  /** display name, '' until chosen */
+  name: string
+  /** null until the player has made one */
+  avatar: AvatarSpec | null
 }
 
 /** What a finished lesson adds to the profile */
@@ -74,7 +92,7 @@ export const GOALS = [30, 50, 100, 200]
 const zeros = () => Array.from({ length: 64 }, () => 0)
 
 export function emptyProfile(): Profile {
-  return { v: 1, xp: 0, levels: [], days: [], sq: { ok: zeros(), bad: zeros(), ms: zeros() }, bestStreak: 0, goal: 50, updated: 0, prestige: 0 }
+  return { v: 1, xp: 0, levels: [], days: [], sq: { ok: zeros(), bad: zeros(), ms: zeros() }, bestStreak: 0, goal: 50, updated: 0, prestige: 0, name: '', avatar: null }
 }
 
 /** a1 = 0 … h8 = 63 */
@@ -174,6 +192,8 @@ export function mergeProfiles(a: Profile, b: Profile): Profile {
     bestStreak: Math.max(a.bestStreak, b.bestStreak),
     // the goal is a setting, not a score: the most recently edited copy wins
     goal: a.updated >= b.updated ? a.goal : b.goal,
+    name: (a.updated >= b.updated ? a.name : b.name) || a.name || b.name,
+    avatar: (a.updated >= b.updated ? a.avatar : b.avatar) ?? a.avatar ?? b.avatar,
     updated: Math.max(a.updated, b.updated),
     prestige: Math.max(a.prestige, b.prestige),
   }
@@ -201,7 +221,20 @@ export function sanitizeProfile(raw: unknown): Profile {
     goal: GOALS.includes(r.goal as number) ? (r.goal as number) : base.goal,
     updated: num(r.updated, 1e15),
     prestige: Math.floor(num(r.prestige, 50)),
+    name: cleanName(r.name),
+    avatar: cleanAvatar(r.avatar),
   }
+}
+
+export const MAX_NAME = 16
+export function cleanName(raw: unknown): string {
+  return typeof raw === 'string' ? raw.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, MAX_NAME) : ''
+}
+function cleanAvatar(raw: unknown): AvatarSpec | null {
+  if (!raw || typeof raw !== 'object') return null
+  const a = raw as Record<string, unknown>
+  const n = (k: string) => (typeof a[k] === 'number' && Number.isFinite(a[k]) ? Math.max(0, Math.min(31, Math.floor(a[k] as number))) : 0)
+  return { p: n('p'), c: n('c'), e: n('e'), m: n('m'), x: n('x'), b: n('b') }
 }
 
 /** true when b holds nothing that a lacks (so there's no need to upload a) */

@@ -98,6 +98,18 @@ road_buf = unary_union([LineString([p_[:2] for p_ in r['pts']]).buffer(r['w'] / 
                         if len(r['pts']) > 1 and r['cls'] not in ('footway', 'path', 'steps', 'pedestrian')
                         and BOX[0] - 50 < r['pts'][0][0] < BOX[2] + 50 and BOX[1] - 50 < r['pts'][0][1] < BOX[3] + 50])
 RB = _prep(road_buf)
+# the verandas on the banchina stand on it: no notch in the quay under them (it showed as a pit with quay walls)
+_ver = [Polygon(d['pts']).buffer(0) for d in T['blds'] if d['kind'] == 'veranda']
+_np = []
+for pr in T.get('promenade', []):
+    pg = Polygon(pr).buffer(0)
+    for v in _ver:
+        if pg.distance(v) < 1.5: pg = unary_union([pg, v.buffer(1.0, join_style=2)]).buffer(0.5, join_style=2).buffer(-0.5, join_style=2)
+    for g in getattr(pg, 'geoms', [pg]):
+        if g.geom_type == 'Polygon' and g.area > 40: _np.append([[round(x, 2), round(y, 2)] for x, y in g.simplify(0.6).exterior.coords[:-1]])
+T['promenade'] = _np
+T['bollards'] = [b for b in T['bollards'] if not any(v.buffer(1.6).contains(Point(b)) for v in _ver)]
+T['benches'] = [b for b in T.get('benches', []) if not any(v.buffer(1.0).contains(Point(b[0], b[1])) for v in _ver)]
 T['promZ'] = []
 for pr in T.get('promenade', []):
     pg = Polygon(pr).buffer(0); T['promZ'].append(QUAY)

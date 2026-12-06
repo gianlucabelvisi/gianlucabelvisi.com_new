@@ -42,6 +42,15 @@ export default function Results({ outcome, level, streak, streakGrew, goal, toda
           </div>
         )}
         {!passed && <p className={styles.dim}>Three mistakes end a lesson. The XP you earned still counts.</p>}
+        {passed && level && stars < 3 && (
+          <p className={styles.starHint}>
+            {misses.length === 0
+              ? <>Third star: no mistakes <b>and</b> an average under <b>{secs(outcome.fast)}s</b>. You were {secs(avg - outcome.fast)}s off.</>
+              : misses.length === 1
+                ? <>Third star: no mistakes, averaging under {secs(outcome.fast)}s.</>
+                : <>Two stars: at most one mistake. Three: none, averaging under {secs(outcome.fast)}s.</>}
+          </p>
+        )}
 
         <div className={styles.tiles}>
           <div className={styles.tile} style={{ ['--tile' as string]: '#ffb020' }}><span>Total XP</span><b>+{xp}</b>{bonus > 0 && <small>incl. {bonus} bonus</small>}</div>

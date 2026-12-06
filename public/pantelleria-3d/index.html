@@ -621,12 +621,21 @@ function setupCoastAtlas(ca) {
 }
 // the banchina slab (harbour.py): the island ground is cut away under it, so nothing pokes through the tiles (2026-12-06)
 const PROM_MASK = { t: { value: COAST_DETAIL.u.value }, b: { value: new THREE.Vector4(0, 0, -1, -1) } };
+const _pzc = new Map();
+function promZAt(x, y) {   // the banchina's level at (x, y): the nearest drawn road edge + a 14 cm kerb (never below 1 m)
+  const k = Math.round(x) + ',' + Math.round(y); let v = _pzc.get(k); if (v !== undefined) return v;
+  const r = nearestRoad(x, y, 2); v = 1.5;
+  if (r && r.d < 60) { const e = Math.min(1, (r.r.w / 2) / Math.max(r.d, 1e-3)); v = Math.max(1.0, carZ(r.px + (x - r.px) * e, r.py + (y - r.py) * e) + 0.14); }
+  _pzc.set(k, v); return v;
+}
 function setPromMask(polys) {
   if (!polys.length) return;
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const P of polys) for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  x0 -= 2; y0 -= 2; x1 += 2; y1 += 2; const W = Math.min(2048, Math.ceil((x1 - x0) * 2)), H = Math.min(2048, Math.ceil((y1 - y0) * 2));
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.fillStyle = '#fff';
-  for (const P of polys) { g.beginPath(); P.forEach(([x, y], k) => { const u = (x - x0) / (x1 - x0) * W, v = (1 - (y - y0) / (y1 - y0)) * H; k ? g.lineTo(u, v) : g.moveTo(u, v); }); g.closePath(); g.fill(); }
+  x0 -= 6; y0 -= 6; x1 += 6; y1 += 6; const W = Math.min(2048, Math.ceil((x1 - x0) * 2)), H = Math.min(2048, Math.ceil((y1 - y0) * 2));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const path = (P) => { g.beginPath(); P.forEach(([x, y], k) => { const u = (x - x0) / (x1 - x0) * W, v = (1 - (y - y0) / (y1 - y0)) * H; k ? g.lineTo(u, v) : g.moveTo(u, v); }); g.closePath(); };
+  g.strokeStyle = '#0f0'; g.lineWidth = 6 * W / (x1 - x0); for (const P of polys) { path(P); g.stroke(); }   // a 3 m ring round it: low ground there (shore under the quay wall) goes too
+  g.fillStyle = '#f00'; for (const P of polys) { path(P); g.fill(); }
   const t = new THREE.CanvasTexture(cv); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
   PROM_MASK.t.value = t; PROM_MASK.b.value.set(x0, y0, x1, y1);
 }
@@ -655,7 +664,7 @@ function buildTerrain(colorTex) {
       sh.uniforms.uCA = COAST_ATLAS.tex; sh.uniforms.uCAI = COAST_ATLAS.idx; sh.uniforms.uCAB = COAST_ATLAS.b; sh.uniforms.uCAS = COAST_ATLAS.s; sh.uniforms.uCAN = COAST_ATLAS.n;
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         { vec2 pw = vec2(vWP.x, -vWP.z), pu = (pw - uPromB.xy) / (uPromB.zw - uPromB.xy);
-          if (pu.x > 0.0 && pu.x < 1.0 && pu.y > 0.0 && pu.y < 1.0 && vWP.y < 6.0 && texture2D(uPromM, pu).r > 0.5) discard; }
+          if (pu.x > 0.0 && pu.x < 1.0 && pu.y > 0.0 && pu.y < 1.0 && vWP.y < 8.0) { vec4 pm = texture2D(uPromM, pu); if (pm.r > 0.5 || (pm.g > 0.5 && vWP.y < 1.0)) discard; } }
         { vec2 cw = vec2(vWP.x, -vWP.z), tc = (cw - uCAB.xy) / uCAB.z, ti = floor(tc), tf = tc - ti;
           vec4 ix = texture2D(uCAI, (ti + 0.5) / uCAN);
           float fadeA = 1.0 - smoothstep(1800.0, 3500.0, length(vViewPosition));      // far off, the baked base texture carries it
@@ -1445,7 +1454,7 @@ function scatter(list, x0, y0, step, test, jitter, salt) {
     const r1 = rnd(a + x0, b + y0, salt), r2 = rnd(b + x0, a + y0, salt + 7);
     const x = x0 + (b + 0.5 + (r1 - 0.5) * jitter) * step, y = y0 + (a + 0.5 + (r2 - 0.5) * jitter) * step;
     const k = test(x, y, r1, r2); if (!k) continue;
-    if (blockedAt(x, y) || steepAt(x, y)) continue;
+    if (blockedAt(x, y) || steepAt(x, y) || PROM.some((P) => inPoly(P, x, y)) || PLATF2.some((t) => inPoly(t.pts, x, y))) continue;   // nothing grows on the quay or on decks
     list.push(x, y, k);
   }
 }
@@ -1609,7 +1618,7 @@ LAP('t:instanced'); yield; _lt = performance.now();   // small stuff: only in th
           prism(b, hex(0.2), z - 0.05, z + 0.34, POT, 0, 2); const fc = FL[Math.floor(hrand(d.seed, 50 + k) * FL.length)], hp = hex(0.3); prism(b, hp, z + 0.34, z + 0.72, fc, 0, 2); tCap(b, hp, z + 0.72, fc, 2); } }
       // an agave or a prickly pear off a corner; bougainvillea against a wall
       { const c = pts[Math.floor(hrand(d.seed, 35) * n)], ang = hrand(d.seed, 36) * 6.283, x = c[0] + Math.cos(ang) * 2.6, y = c[1] + Math.sin(ang) * 2.6, r = hrand(d.seed, 37);
-        if (r < 0.5 && free(x, y, 1.5)) (r < 0.28 ? agaves : pears2).push(x, y, 0.8 + hrand(d.seed, 38) * 0.6); }
+        if (r < 0.5 && free(x, y, 1.5) && !PROM.some((P) => inPoly(P, x, y))) (r < 0.28 ? agaves : pears2).push(x, y, 0.8 + hrand(d.seed, 38) * 0.6); }
       if (pe && hrand(d.seed, 39) < 0.22) { const nx = pe.uy, ny = -pe.ux, t = (hrand(d.seed, 41) - 0.5) * (pe.L - 2), x = (pe.a[0] + pe.c[0]) / 2 + pe.ux * t + nx * 0.7, y = (pe.a[1] + pe.c[1]) / 2 + pe.uy * t + ny * 0.7; if (free(x, y, 1.2)) bougs.push(x, y, 0.75 + hrand(d.seed, 42) * 0.4); }
     }
     const m = finishTB(b, MAT.Town); if (m) close.add(m);
@@ -1666,9 +1675,10 @@ function parseBld(buf) {
   }
 }
 function inPoly(P, x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+const OPEN_NUMS = new Set();   // open structures you walk into (the banchina verandas): not solid as a block (2026-12-06)
 function buildingAt(x, y) {
   const L = bldIdx.get(tkey(x, y)); if (!L) return null;
-  for (const i of L) { const b = BLD[i]; if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue; if (inPoly(b.pts, x, y)) return b; }
+  for (const i of L) { const b = BLD[i]; if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1 || OPEN_NUMS.has(b.num)) continue; if (inPoly(b.pts, x, y)) return b; }
   return null;
 }
 // far buildings (GLB walls/roofs, instanced domes) disappear where the close-up layer owns them: by building centroid,
@@ -1778,7 +1788,8 @@ function dammuso(b, d, opt = {}) {
     if (rw > 1.6) for (let k = 0; k < nd; k++) for (let q = 0; q < nw; q++) {
       const off = ((k + 0.5) / nd - 0.5) * o.L, offw = ((q + 0.5) / nw - 0.5) * o.W, cx = o.cx + o.ux * off - o.uy * offw, cy = o.cy + o.uy * off + o.ux * offw;
       if (!inPoly(pts, cx, cy)) continue;
-      cupola(b, cx, cy, o.ux, o.uy, ra, rw, zt - 0.02, Math.min(1.5, 0.35 + Math.min(ra, rw) * 0.2), DPAL.lime);
+      const onRoof = PLATF2.some((t) => t.roof && inPoly(t.pts, cx, cy));   // a roof people sit on (Sesiventi): low, shallow domes you can step over
+      cupola(b, cx, cy, o.ux, o.uy, ra, rw, zt - 0.02, onRoof ? 0.4 : Math.min(1.5, 0.35 + Math.min(ra, rw) * 0.2), DPAL.lime);
     }
     // the cannolo chimney on a third of them
     if (hrand(d.seed, 2) < 0.35) {
@@ -2411,7 +2422,7 @@ function risacca(b, d) {   // La Risacca: lava-stone vaulted warehouse (arches, 
   prism(b, inset(ccw(q), -0.35), top + 2.7, top + 2.95, TPAL[0], 0, 9);
 }
 function townVeranda(b, d, deco) {   // white canopy on slim posts, green fascia; tables under it (Tikirriki, Alchimia) or empty (Policardo)
-  const pts = ccw(d.pts), o = obb(pts), z = Math.max(heightCubic(o.cx, o.cy), 0.6) + 0.16, H = 2.8;
+  const pts = ccw(d.pts), o = obb(pts), z = PROM.some((P) => inPoly(P, o.cx, o.cy)) ? promZAt(o.cx, o.cy) + 0.04 : Math.max(heightCubic(o.cx, o.cy), 0.6) + 0.16, H = 2.8;   /* on the banchina: its level */
   const at = (s, t) => [o.cx + o.ux * s - o.uy * t, o.cy + o.uy * s + o.ux * t];
   const nS = Math.max(2, Math.round(o.L / 3.2) + 1);
   for (const t of [-o.W / 2 + 0.15, o.W / 2 - 0.15]) for (let i = 0; i < nS; i++) {
@@ -2657,7 +2668,7 @@ function instAt(geo, mats, list, stride, fn, colors) {
 }
 let PLATF = [];
 const _fwc = new THREE.Vector3(-4120, 15, -4985);   // the walled plots behind Conad City (three coords)
-function townGround(x, y) { let h = heightCubic(x, y); for (const t of PLATF) if (inPoly(t.pts, x, y)) h = Math.max(h, t.z); return h; }
+function townGround(x, y) { let h = heightCubic(x, y); for (const t of PLATF) if (inPoly(t.pts, x, y)) h = t.zf ? t.zf(x, y) : Math.max(h, t.z); return h; }
 function craneGeo() {   // tower crane: lattice mast (as a box), jib, counter-jib with ballast, cab, hook
   const Y = '#e0b030';
   return mergeGeos([colorize(boxG(1.4, 26, 1.4, 0, 13, 0), Y), colorize(boxG(30, 1.1, 1.1, 11, 26.6, 0), Y), colorize(boxG(10, 1.0, 1.0, -6, 26.6, 0), Y),
@@ -3045,6 +3056,8 @@ function cicci() {
 // staircase from the coast road down to a sea cave under an overhang, warm pools inside, a cold one outside.
 let PLATF2 = [];
 function westCoast() {
+  const WCS = [];   // solids for walking (2026-12-06: buildings you could walk straight through)
+  const solidRing = (pts, h = 1.5, t = 0.3) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length]; WCS.push(a[0], a[1], c[0], c[1], h, t); } };
   const make = (ox, oy, fn) => {
     const g0 = heightCubic(ox, oy), parts = [];
     const gz = (e, n) => heightCubic(ox + e, oy + n) - g0;
@@ -3118,6 +3131,11 @@ function westCoast() {
     for (const [e, w, h, door] of [[-2.5, 1.1, 2.1, 1], [1.2, 1.4, 1.2, 0], [4.4, 1.1, 2.1, 1], [7.2, 1.4, 1.2, 0], [9.6, 1.0, 2.1, 1]]) {
       B(w + 0.24, 0.1, h + 0.24, e, -3.52, u + (door ? 0 : 0.95) - 0.02, WHT); B(w, 0.12, h, e, -3.55, u + (door ? 0.05 : 1.05), GLASS); }
     B(36, 0.4, 0.55, 4.5, -10.15, u, LAVA);                                                                           // low wall at the edge of the terrace
+    // 2026-12-06: steps up onto the ledge from the track behind (it stood 1-1.5 m proud all round: you could not get on it)
+    { let k = 0; for (const e0 of [12.0]) for (let n = 5.15 + 0.35, z = u - 0.25; z > K.gz(...W(e0, n)) - 0.05 && k < 20; n += 0.4, z -= 0.25, k++) {
+        B(2.4, 0.42, z - K.gz(...W(e0, n)) + 0.5, e0, n, K.gz(...W(e0, n)) - 0.5, LAVA);
+        const q = [[-1.2, n - 0.21], [1.2, n - 0.21], [1.2, n + 0.21], [-1.2, n + 0.21]].map(([de, dn]) => { const [a, b] = W(e0 + de, dn); return [-4881 + a, 1214 + b]; });
+        PLATF2.push({ pts: q, z: K.g0 + z }); } }
     // gazebo: white posts, dark timber hip roof, wooden tables and chairs
     for (const e of [14, 20]) for (const n of [-3, 3]) K.parts.push(colorize(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6).translate(e, u + 1.3, -n), WHT));
     B(7, 7, 0.1, 17, 0, u - 0.06, '#c9b08a');
@@ -3131,8 +3149,9 @@ function westCoast() {
     try { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = '#2a2624'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#f3f0e8'; x.font = 'italic 900 96px "Comic Sans MS", "Marker Felt", cursive'; x.textBaseline = 'middle'; x.fillText('Shurhuq', 18, 68);
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6), new THREE.MeshBasicMaterial({ map: tx }));
       const [se, sn] = W(-7.2, -3.56), o = b2t(-4881 + se, 1214 + sn, K.g0 + u + 2.0); sg.position.copy(o); sg.rotation.y = TH; sg.userData.noInk = true; TOWN.group.add(sg); } catch (e) { console.warn('shurhuq sign', e); }
-    const q = [[-13.5, -10.2], [22.5, -10.2], [22.5, -3.1], [-13.5, -3.1]].map(([e, n]) => { const [a, b] = W(e, n); return [-4881 + a, 1214 + b]; });
-    PLATF2.push({ pts: q, z: K.g0 + u });
+    const q = [[-13.5, -10.35], [22.5, -10.35], [22.5, 5.15], [-13.5, 5.15]].map(([e, n]) => { const [a, b] = W(e, n); return [-4881 + a, 1214 + b]; });
+    PLATF2.push({ pts: q, z: K.g0 + u });                                                                             // the whole ledge: terrace, gazebo, the path round the back
+    solidRing([[-11, -3.5], [11, -3.5], [11, 3.5], [-11, 3.5]].map(([e, n]) => { const [a, b] = W(e, n); return [-4881 + a, 1214 + b]; }), 3, 0.2);   // the building
   });
   make(-4905, 1192, (K) => {      // down on the rocks: white loungers with straw mattresses, white parasols (some furled), kayaks, the sea ladder
     let i = 0;
@@ -3324,9 +3343,39 @@ function westCoast() {
         for (let t = 3; t < len - 3; t += 2.6) { const e = p[0] + ux * t - mid[0] * k, n = p[1] + uy * t - mid[1] * k; lounger(K, e, n, L, rot + Math.PI / 2, '#f3f0e8'); if (Math.round(t / 2.6) % 2) parasol(K, e + ux * 1.3, n + uy * 1.3, L, '#f3f0e8', 1.3); } }
       if (bar) { const [e, n] = [deck[1][0] * 0.78, deck[1][1] * 0.78]; K.box(3.6, 1.0, 1.1, e, n, L, WHT); K.box(4.4, 3.0, 0.14, e, n + 0.6, L + 2.5, '#b79f6c'); for (const [a, c] of [[-2, -0.7], [2, -0.7], [-2, 1.9], [2, 1.9]]) K.cyl(0.07, 2.5, e + a, n + c, L, WOOD, 6); for (const a of [-1.2, 0, 1.2]) { K.cyl(0.17, 0.05, e + a, n - 0.9, L + 0.74, '#3d6fa8', 8); K.cyl(0.03, 0.74, e + a, n - 0.9, L, '#8d8a84', 5); } }
       PLATF2.push({ pts: deck.map(([e, n]) => [cx + e, cy + n]), z: K.g0 + L });
+      solidRing(wat.map(([e, n]) => [cx + e, cy + n]), 0.3, 0.05);   // the pool edge: you walk round the water, not on it
     });
   }
 
+  // --- Trattoria Runcune, Via Roncone Pigna 22 (2026-12-06; Gianluca asked for it. Guides: 'outdoor area… sea views', terrace,
+  // outdoor seating, free parking. Aerial: a large shaded courtyard west of the dammuso, under a pale grey shade cloth on
+  // posts; the dammuso itself has a paved roof terrace). A level stone floor inside a low lava wall, open to the lane on its
+  // south-west side, white posts carrying a shade cloth, tables with chairs, string lights; steps up to the roof terrace. ---
+  make(2887, 2155, (K) => {
+    const C = [[2872.2, 2155.0], [2892.6, 2170.6], [2901.0, 2155.0], [2893.8, 2139.4]].map(([x, y]) => [x - 2887, y - 2155]);
+    const gs = C.map(([e, n]) => K.gz(e, n)), u = Math.max(...gs) + 0.15, lo = Math.min(...gs) - 0.4, PAVE = '#e4ddcd', CLOTH = '#d8d4c8';
+    const prism = (pts, y0, y1, col) => { const sh = new THREE.Shape(pts.map(([e, n]) => new THREE.Vector2(e, n))); K.parts.push(colorize(new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0, 0), col)); };
+    prism(C, lo, u - 0.12, LAVA); prism(C, u - 0.12, u, PAVE);
+    const W = []; for (let i = 0; i < 4; i++) { const a = C[i], c = C[(i + 1) % 4]; if (i === 3) continue;   // C[3]->C[0] (south-west, on the lane) stays open
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]); K.box(L, 0.45, 0.75, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, u, LAVA, -Math.atan2(c[1] - a[1], c[0] - a[0]));
+      W.push([2887 + a[0], 2155 + a[1], 2887 + c[0], 2155 + c[1]]); }
+    // posts on a grid inside the floor and the shade cloth over them (slightly sagging between the rows)
+    const cx = (C[0][0] + C[2][0]) / 2, cy = (C[0][1] + C[2][1]) / 2, ax = (C[1][0] - C[3][0]) / 2, ay = (C[1][1] - C[3][1]) / 2, bx = (C[2][0] - C[0][0]) / 2, by = (C[2][1] - C[0][1]) / 2;
+    const P = (s, t) => [cx + ax * s * 0.82 + bx * t * 0.82, cy + ay * s * 0.82 + by * t * 0.82];
+    for (const s of [-1, 0, 1]) for (const t of [-1, 0, 1]) { const [e, n] = P(s, t); K.cyl(0.09, 2.7, e, n, u, WHT, 6); }
+    for (const s of [-1, 0]) for (const t of [-1, 0]) { const q = [P(s, t), P(s + 1, t), P(s + 1, t + 1), P(s, t + 1)], m = P(s + 0.5, t + 0.5);
+      const pos = []; for (let k = 0; k < 4; k++) { const a = q[k], c = q[(k + 1) % 4]; for (const v of [[a[0], u + 2.7, a[1]], [c[0], u + 2.7, c[1]], [m[0], u + 2.45, m[1]], [c[0], u + 2.7, c[1]], [a[0], u + 2.7, a[1]], [m[0], u + 2.45, m[1]]]) pos.push(v[0], v[1], -v[2]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); K.parts.push(colorize(g, CLOTH)); }
+    // tables (white cloths) with four chairs each, between the posts
+    for (const s of [-0.5, 0.5]) for (const t of [-0.75, -0.25, 0.25, 0.75]) { const [e, n] = P(s, t);
+      K.box(1.0, 1.0, 0.05, e, n, u + 0.74, '#f6f3ec'); K.box(1.04, 1.04, 0.18, e, n, u + 0.6, '#f6f3ec'); K.cyl(0.05, 0.6, e, n, u, '#3a3a3c', 5);
+      for (const [de, dn] of [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) { K.box(0.42, 0.42, 0.05, e + de, n + dn, u + 0.45, '#7a5a3c'); K.box(0.06 + Math.abs(dn) * 0.36, 0.06 + Math.abs(de) * 0.36, 0.45, e + de * 1.25, n + dn * 1.25, u + 0.45, '#7a5a3c');
+        for (const [fe, fn] of [[0.17, 0.17], [-0.17, 0.17], [0.17, -0.17], [-0.17, -0.17]]) K.box(0.04, 0.04, 0.45, e + de + fe, n + dn + fn, u, '#5a4430'); } }
+    for (const s of [-1, 0, 1]) for (let k = 1; k < 10; k++) { const [e1, n1] = P(s, -1), [e2, n2] = P(s, 1), q = k / 10;   // string lights under the cloth
+      K.parts.push(colorize(new THREE.SphereGeometry(0.06, 5, 4).translate(e1 + (e2 - e1) * q, u + 2.5 - Math.sin(q * Math.PI) * 0.25, -(n1 + (n2 - n1) * q)), '#ffd98a')); }
+    PLATF2.push({ pts: C.map(([e, n]) => [2887 + e, 2155 + n]), z: K.g0 + u });
+    for (const w of W) WCS.push(...w, 0.8, 0.45);
+  });
   // --- Mursia hotel: the white tower at the north-east end of the long arcaded block ---
   make(-5541, 3402, (K) => {
     const u = Math.min(K.gz(-3, -3), K.gz(3, 3), K.gz(0, 0)) - 0.3, WH = '#f3f0e8';
@@ -3334,6 +3383,37 @@ function westCoast() {
     K.box(5.6, 5.6, 1.1, 0, 0, u + 17.65, WH, -0.41);
     for (const h of [4.5, 8, 11.5, 15]) for (const s of [-1, 1]) K.box(0.9, 0.12, 1.3, Math.cos(0.41) * s * 1.6 + Math.sin(0.41) * 3.5, Math.sin(0.41) * s * 1.6 - Math.cos(0.41) * 3.5, u + h, '#3b4a5a', -0.41);
   });
+  // --- La Risacca (Gianluca 2026-10-27: 'no outside tables but a large inside terrace'): the glass room on the roof of the
+  // lava warehouse is the dining room. 2026-12-06: you can go up — a stone stair along the side from the street end, the open
+  // roof by the gable, a door into the glass room, tables inside; the glass walls are solid. ---
+  try { const R = TOWN.data && TOWN.data.blds.find((d) => d.kind === 'risacca');
+    if (R) { const pts = ccw(R.pts), o = obb(pts), top = R.z + R.h, at = (s_, t) => [o.cx + o.ux * s_ - o.uy * t, o.cy + o.uy * s_ + o.ux * t];
+      const sea = clsAt(o.cx - o.ux * (o.L / 2 + 12), o.cy - o.uy * (o.L / 2 + 12)) === 0 || heightCubic(o.cx - o.ux * (o.L / 2 + 8), o.cy - o.uy * (o.L / 2 + 8)) < heightCubic(o.cx + o.ux * (o.L / 2 + 8), o.cy + o.uy * (o.L / 2 + 8)) ? -1 : 1;
+      const gl = o.L * 0.62, gs = sea * (o.L / 2 - gl / 2 - 0.5), hw = o.W / 2 - 0.5;   // glass room: centre gs along u, half width hw
+      const b = TB(), ST = new THREE.Color('#cfc8b8'), WD = new THREE.Color('#7a5a3c'), TC = new THREE.Color('#f6f3ec');
+      // the stair: on the long side with ground under it, climbing from the street end towards the middle
+      const side = [1, -1].map((t) => { const [x, y] = at(-sea * (o.L / 2 - 4), t * (o.W / 2 + 1.0)); return { t, ok: !buildingAt(x, y) && heightCubic(x, y) > 0.4 }; }).find((q) => q.ok) || { t: 1 };
+      const tS = side.t * (o.W / 2 + 0.75), n = Math.ceil((top - R.z) / 0.18), run = 0.3;
+      for (let k = 0; k < n; k++) { const s0 = -sea * (o.L / 2 - 0.5 - k * run), zk = R.z + (k + 1) * (top - R.z) / n;
+        const q = [at(s0, tS - 0.7), at(s0 - (-sea) * run, tS - 0.7), at(s0 - (-sea) * run, tS + 0.7), at(s0, tS + 0.7)];
+        prism(b, ccw(q), Math.min(R.z, heightCubic(...at(s0, tS))) - 0.3, zk, ST, 0, 2); tCap(b, ccw(q), zk, ST, 2);
+        PLATF2.push({ pts: q, z: zk, roof: true }); }
+      { const s1 = -sea * (o.L / 2 - 0.5 - n * run), s0 = -sea * (o.L / 2 - 0.5);   // the stair's outer parapet
+        WCS.push(...at(s0, tS + side.t * 0.75), ...at(s1, tS + side.t * 0.75), 1.0, 0.15); }
+      PLATF2.push({ pts: R.pts, z: top, roof: true });
+      // the glass room: walls solid except a door in its landward end; tables with cloths and chairs inside
+      const g0 = gs - sea * gl / 2, g1 = gs + sea * gl / 2;   // landward end g0, seaward end g1
+      const C4 = [at(g0, -hw), at(g1, -hw), at(g1, hw), at(g0, hw)];
+      WCS.push(...C4[0], ...C4[1], 2.6, 0.08, ...C4[1], ...C4[2], 2.6, 0.08, ...C4[2], ...C4[3], 2.6, 0.08);
+      WCS.push(...C4[3], ...at(g0, 0.8), 2.6, 0.08, ...at(g0, -0.8), ...C4[0], 2.6, 0.08);   // landward end with a 1.6 m door
+      const nt = Math.max(2, Math.floor(gl / 2.6));
+      for (let i = 0; i < nt; i++) for (const t of [-hw / 2, hw / 2]) { const [x, y] = at(g0 + (g1 - g0) * (i + 0.5) / nt, t);
+        boxAt(b, x, y, o.ux, o.uy, 1.0, 1.0, top + 0.6, top + 0.78, TC, 2); boxAt(b, x, y, o.ux, o.uy, 0.12, 0.12, top, top + 0.6, new THREE.Color('#3a3a3c'), 2);
+        for (const [ds, dt] of [[0.85, 0], [-0.85, 0]]) { const [cx, cy] = [x + o.ux * ds - o.uy * dt, y + o.uy * ds + o.ux * dt]; boxAt(b, cx, cy, o.ux, o.uy, 0.42, 0.42, top + 0.42, top + 0.47, WD, 2);
+          boxAt(b, cx + o.ux * Math.sign(ds) * 0.2, cy + o.uy * Math.sign(ds) * 0.2, o.ux, o.uy, 0.05, 0.42, top + 0.47, top + 0.95, WD, 2); } }
+      const m = finishTB(b, MAT.Town); if (m) TOWN.group.add(m);
+    } } catch (e) { console.warn('risacca', e); }
+  TOWN.solid = new Float32Array([...(TOWN.solid || []), ...WCS]);
 }
 // ---- Campobello props (campo.json: Street View + crowns from the photo) ----
 const CAMPO_GEO = {};
@@ -3832,6 +3912,8 @@ function buildTown(T) {
     TOWNZ = { p: T.zone, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; }
   const b = TB(), deco = { clocks: [], domes: [], tables: [], cranes: [] }, tanks = [];
   const wsegs = [], solid = [];                     // town walls drawn as rubble (and solid), solid-only edges
+  for (const d of T.blds) if (d.kind === 'veranda' && d.num) OPEN_NUMS.add(d.num);
+  PROM = (T.promenade || []);
   for (const d of T.blds) {
     if (d.kind === 'house' || d.kind === 'hotel' || d.kind === 'townhall') d.z = Math.min(d.z, footGround(d.pts)[0] - 0.2);   // seated on the low side of the plot
     if (d.kind === 'castle') castle(b, d, deco);
@@ -3908,17 +3990,18 @@ function buildTown(T) {
   add(instAt(stallGeo(), MAT.Prop, (T.stalls || []).flat(), 3, (k, p, q, s) => { const [x, y, a] = T.stalls[k]; p.set(x, townGround(x, y), -y); q.setFromAxisAngle(up, a); s.set(1, 1, 1); }));
   // paved squares and the banchina: draped on the ground in 1 m cells (big flat triangles floated or sank)
   const pv = TB(), slab = new THREE.Color('#ffffff');
-  const drape = (poly, lift, kind) => {
+  const drape = (poly, lift, kind, notQuay) => {
     const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
     const G = 0.5;   // 0.5 m cells: the quay edge follows the outline closely
     for (let x = Math.floor(Math.min(...xs)); x < Math.max(...xs); x += G) for (let y = Math.floor(Math.min(...ys)); y < Math.max(...ys); y += G) {
       if (!inPoly(poly, x + G / 2, y + G / 2)) continue;
+      if (notQuay && (T.promenade || []).some((P) => inPoly(P, x + G / 2, y + G / 2))) continue;
       const z = (a, c) => Math.max(heightCubic(a, c), 0.6) + lift;
       const q = [[x, y, z(x, y)], [x + G, y, z(x + G, y)], [x + G, y + G, z(x + G, y + G)], [x, y + G, z(x, y + G)]];
       for (const i of [0, 1, 2, 0, 2, 3]) tPush(pv, q[i][0], q[i][1], q[i][2], [0, 0, 1], slab, q[i][0], q[i][1], 0, kind);
     }
   };
-  for (const pz of T.piazzas) drape(pz, 0.1, 13);
+  for (const pz of T.piazzas) drape(pz, 0.1, 13, true);
   const quay = TB();
   setPromMask((T.promenade || []).filter((p, i) => (T.promZ || [])[i] !== undefined));
   (T.promenade || []).forEach((pr, ip) => {
@@ -3926,18 +4009,24 @@ function buildTown(T) {
     if (Q === undefined) { drape(pr, 0.16, 13); return; }
     // 2026-12-06 (Gianluca: 'a pier… square angles, no sand, no changes of levels, regular tiles, with water'): the banchina is
     // one level stone slab at Q m with straight edges; a dark quay wall drops into the sea, a stone face meets the ground
-    const P = ccw(pr), V = P.map((p) => new THREE.Vector2(p[0], p[1]));
-    for (const t of THREE.ShapeUtils.triangulateShape(V, [])) for (const k of t) tPush(pv, P[k][0], P[k][1], Q, [0, 0, 1], slab, P[k][0], P[k][1], 0, 13);
+    // 2026-12-06 (Gianluca: 'why two levels? road and banchina are at the same level'): the slab's height everywhere is the
+    // drawn road edge nearest to it plus a kerb (14 cm, as the sidewalks), so it runs level with the road and follows it
+    const zq = promZAt;
+    const P0 = ccw(pr), P = [];
+    for (let i = 0; i < P0.length; i++) { const a = P0[i], c = P0[(i + 1) % P0.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
+      for (let k = 0; k < n; k++) P.push([a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n]); }
+    const V = P.map((p) => new THREE.Vector2(p[0], p[1])), Z = P.map(([x, y]) => zq(x, y));
+    for (const t of THREE.ShapeUtils.triangulateShape(V, [])) for (const k of t) tPush(pv, P[k][0], P[k][1], Z[k], [0, 0, 1], slab, P[k][0], P[k][1], 0, 13);
     for (let i = 0; i < P.length; i++) {
-      const a = P[i], c = P[(i + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.2) continue;
+      const j = (i + 1) % P.length, a = P[i], c = P[j], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.05) continue;
       const nx = (c[1] - a[1]) / L, ny = -(c[0] - a[0]) / L, mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2;
       const sea = heightCubic(mx + nx * 2.5, my + ny * 2.5) < 0.3 || clsAt(mx + nx * 3, my + ny * 3) === 0;
-      if (sea) { tQuad(quay, [a[0], a[1], -1.8, Q], [c[0], c[1], -1.8, Q], [nx, ny, 0], TPAL[0], 0, L, 0, 0, 0, 3);
-        tQuad(quay, [a[0] + nx * 0.02, a[1] + ny * 0.02, Q - 0.12, Q + 0.06], [c[0] + nx * 0.02, c[1] + ny * 0.02, Q - 0.12, Q + 0.06], [nx, ny, 0], new THREE.Color('#e9e4d8'), 0, L, 0, 0, 0, 13); }   /* a pale capping line along the edge */
-      else { const g = Math.max(heightCubic(mx + nx * 0.6, my + ny * 0.6), 0.3), lo = Math.min(g, Q) - 0.3, hi = Math.max(g, Q) + 0.02;
+      if (sea) { tQuad(quay, [a[0], a[1], -1.8, Z[i]], [c[0], c[1], -1.8, Z[j]], [nx, ny, 0], TPAL[0], 0, L, 0, 0, 0, 3);
+        tQuad(quay, [a[0] + nx * 0.02, a[1] + ny * 0.02, Z[i] - 0.12, Z[i] + 0.06], [c[0] + nx * 0.02, c[1] + ny * 0.02, Z[j] - 0.12, Z[j] + 0.06], [nx, ny, 0], new THREE.Color('#e9e4d8'), 0, L, 0, 0, 0, 13); }
+      else { const g = Math.max(carZ(mx + nx * 0.6, my + ny * 0.6), 0.3), zm = (Z[i] + Z[j]) / 2, lo = Math.min(g, zm) - 0.25, hi = Math.max(g, zm) + 0.01;   /* a kerb, not a wall */
         tQuad(quay, [a[0], a[1], lo, hi], [c[0], c[1], lo, hi], [nx, ny, 0], slab, 0, L, 0, 0, 0, 13); tQuad(quay, [c[0], c[1], lo, hi], [a[0], a[1], lo, hi], [-nx, -ny, 0], slab, 0, L, 0, 0, 0, 13); }
     }
-    PLATF.push({ pts: pr, z: Q });
+    PLATF.push({ pts: pr, z: Q, zf: zq });
   });
   // the petrol station canopy (2026-11-13): a flat roof with a yellow band on four red columns, two pumps under it
   if (T.petrol) { const q = T.petrol.pts, z = Math.max(T.petrol.z, ...q.map((p) => heightCubic(p[0], p[1]))), RED = new THREE.Color('#b3261e'), YEL = new THREE.Color('#ffc400'), WH = new THREE.Color('#ecebe6'), GR = new THREE.Color('#5a5d60');
@@ -5976,7 +6065,7 @@ function setCam(c) {
 // On touch the stick walks and a drag anywhere else looks. Houses, walls and the sea stop you; you stand on whatever
 // is drawn (road surface, ground, the church parvis).
 const WALK = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bob: 0, v: 0, look: null };
-function walkGround(x, y) { let g = carZ(x, y); for (const t of PLATF || []) if (inPoly(t.pts, x, y)) g = Math.max(g, t.z); for (const t of PLATF2) if (inPoly(t.pts, x, y)) g = Math.max(g, t.z); return g + (onSidewalk(x, y) ? 0.14 : 0); }
+function walkGround(x, y) { let g = carZ(x, y); for (const t of PLATF || []) if (inPoly(t.pts, x, y)) g = t.zf ? t.zf(x, y) : Math.max(g, t.z); for (const t of PLATF2) if (inPoly(t.pts, x, y)) g = Math.max(g, t.z); return g + (onSidewalk(x, y) ? 0.14 : 0); }
 const SWIDX = new Map();   // sidewalk slabs by 6 m cell, for stepping up onto the kerb
 function sidewalkIndex(T) { SWIDX.clear();
   for (const rb of T.sidewalks || []) for (let k = 0; k + 1 < rb.length; k++) { const a = rb[k], c = rb[k + 1], q = [[a[0], a[1]], [c[0], c[1]], [c[2], c[3]], [a[2], a[3]]];
@@ -5986,7 +6075,7 @@ function walkBlocked(x, y) {
   for (const t of PLATF2) if (t.roof && inPoly(t.pts, x, y)) return false;   // walkable roofs and their stairs (reached only step by step: see the step-up limit in stepWalk)
   for (const [a, b] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (buildingAt(x + a, y + b)) return true;
   if (wallHit(x, y, 0.2)) return true;
-  if (heightCubic(x, y) < 0.2 && !PROM.some((P) => inPoly(P, x, y))) return true;   // the sea
+  if (heightCubic(x, y) < 0.2 && !PROM.some((P) => inPoly(P, x, y)) && !PLATF2.some((t) => inPoly(t.pts, x, y)) && !(PLATF || []).some((t) => inPoly(t.pts, x, y))) return true;   // the sea (quays and decks over it are walkable)
   return false;
 }
 function spawnWalk(was) {
@@ -6520,7 +6609,7 @@ function junctionCheck(bx0, by0, bx1, by1, tol = 0.12) {
   }
   return { n, bad };
 }
-window.__pan = { TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
+window.__pan = { walkGround2: (x, y) => walkGround(x, y), walkBlocked2: (x, y) => walkBlocked(x, y), TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
   perf: () => ({ ms: ftimes.reduce((a, b) => a + b, 0) / Math.max(1, ftimes.length), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() }) };
 </script>
 
