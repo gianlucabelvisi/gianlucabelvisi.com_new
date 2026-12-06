@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { LEVELS, UNITS } from '../../lib/rankfile/levels'
-import { currentStreak, dayKey, dayStat, GOALS, levelStat, longestStreak, shiftDay, squareName, type Profile } from '../../lib/rankfile/profile'
+import { currentStreak, dayKey, dayStat, GOALS, levelStat, longestStreak, runKey, secondsFor, shiftDay, squareName, type Profile } from '../../lib/rankfile/profile'
+import Crest, { roman, TIERS, tierFor } from './Crest'
 import { prettyCode } from '../../lib/rankfile/storage'
 import type { SyncStatus } from '../../lib/rankfile/sync'
 import Icon, { type IconName } from './Icons'
@@ -218,10 +219,26 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
       </section>
 
       <section className={styles.card}>
-        <h3>Levels</h3>
+        <div className={styles.cardHead}>
+          <h3>Prestige</h3>
+          <span className={styles.dim}>{profile.prestige ? `${roman(profile.prestige)} · ${tierFor(profile.prestige).name} · ${secondsFor(profile.prestige)}s clock` : 'Finish every level to prestige'}</span>
+        </div>
+        <div className={styles.tierRow}>
+          {TIERS.slice(1).map((t, k) => (
+            <div key={t.name} className={styles.tierItem} data-reached={profile.prestige >= k + 1 ? '1' : undefined}>
+              <Crest prestige={k + 1} size={58} />
+              <span>{t.name}</span>
+              <small>{secondsFor(k + 1)}s</small>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className={styles.card}>
+        <h3>Levels{profile.prestige ? ` · run ${profile.prestige + 1}` : ''}</h3>
         <ul className={styles.levelList}>
           {LEVELS.map(l => {
-            const s = levelStat(profile, l.id)
+            const s = levelStat(profile, runKey(l.id, profile.prestige))
             const u = UNITS[l.unit - 1]
             return (
               <li key={l.id} style={{ ['--unit' as string]: u.color }}>

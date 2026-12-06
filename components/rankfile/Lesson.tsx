@@ -27,25 +27,28 @@ export interface LessonOutcome {
 
 type Phase = 'setup' | 'watch' | 'answer' | 'feedback'
 
-const LIMIT = SECONDS * 1000
 const PIECE_NAMES: Record<string, string> = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' }
 
-/** XP for one right answer: 10, plus up to 5 for speed */
-const answerXp = (ms: number) => 10 + Math.ceil(Math.max(0, LIMIT - ms) / 2000)
+/** XP for one right answer: 10, plus up to 5 for speed (both scaled by the prestige multiplier) */
+const answerXp = (ms: number, limit: number, mult: number) => Math.round((10 + Math.ceil((Math.max(0, limit - ms) / limit) * 5)) * mult)
 
 /**
  * One lesson: LESSON_LENGTH prompts, three hearts, ten seconds each.
  * The board is driven imperatively (Board3D); everything else is React state.
  */
-export default function Lesson({ title, exercises, fast, color, onDone, onQuit }: {
+export default function Lesson({ title, exercises, fast, color, seconds = SECONDS, xpMult = 1, onDone, onQuit }: {
   title: string
   exercises: Exercise[]
   /** average ms under which a flawless lesson earns three stars */
   fast: number
+  /** seconds per prompt (shorter after each prestige) */
+  seconds?: number
+  xpMult?: number
   color: string
   onDone: (o: LessonOutcome) => void
   onQuit: () => void
 }) {
+  const LIMIT = seconds * 1000
   const board = useRef<Board3D | null>(null)
   const [i, setI] = useState(0)
   const [phase, setPhase] = useState<Phase>('setup')
@@ -120,7 +123,7 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [phase])
+  }, [phase, LIMIT])
 
   /* ---------------- answering */
   const finish = useCallback((all: Answer[], livesLeft: number) => {
@@ -128,11 +131,11 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
     const mistakes = all.filter(a => !a.ok).length
     const avg = all.reduce((s, a) => s + a.ms, 0) / Math.max(1, all.length)
     const stars = !passed ? 0 : mistakes === 0 && avg <= fast ? 3 : mistakes <= 1 ? 2 : 1
-    const bonus = passed ? 10 + (mistakes === 0 ? 10 : 0) : 0
+    const bonus = passed ? Math.round((10 + (mistakes === 0 ? 10 : 0)) * xpMult) : 0
     const xp = all.reduce((s, a) => s + a.xp, 0) + bonus
     sfx(passed ? 'win' : 'lose')
     onDone({ passed, answers: all, xp, stars, bonus })
-  }, [fast, onDone])
+  }, [fast, onDone, xpMult])
 
   // the running tally, also kept in refs so the auto-advance timer reads current values
   const livesRef = useRef(LIVES)
@@ -150,7 +153,7 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
       setPhase('setup')
       setI(i + 1)
     }
-  }, [exercises.length, finish, i])
+  }, [exercises.length, finish, i, LIMIT])
 
   const submit = useCallback((typed: string | null) => {
     if (!ex || phase !== 'answer') return
@@ -162,7 +165,7 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
       if (ex.kind === 'find-square' || ex.kind === 'find-piece') ok = typed === ex.square
       else { const v = mark(ex, typed); ok = v.ok; note = v.note }
     }
-    const a: Answer = { ex, typed, ok, ms, xp: ok ? answerXp(ms) : 0, note }
+    const a: Answer = { ex, typed, ok, ms, xp: ok ? answerXp(ms, LIMIT, xpMult) : 0, note }
     setPhase('feedback')
     setFeedback(a)
     answersRef.current = [...answersRef.current, a]
@@ -186,7 +189,7 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
       setLives(livesRef.current)
       advanceTimer.current = setTimeout(next, 2600)
     }
-  }, [combo, ex, next, phase])
+  }, [combo, ex, next, phase, LIMIT, xpMult])
   useEffect(() => { submitRef.current = submit }, [submit])
   useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current) }, [])
 

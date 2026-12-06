@@ -27,6 +27,7 @@ for p in F['piers']:
     if p['closed']: pg = Polygon(a).buffer(0)
     else: pg = LineString(a).buffer((7 if p.get('kind') == 'breakwater' else 5) / 2, cap_style=2)
     if pg.area > 30: polys.append((pg, p.get('kind')))
+allp = unary_union([pg for pg, _ in polys])
 out = {'wall': [], 'bollards': [], 'armour': [], 'lights': []}
 rng = np.random.default_rng(5)
 # the two rubble breakwaters are the big closed 'pier' polygons: in OSM they are the armour strip itself (the mole's deck
@@ -85,6 +86,46 @@ for (ax, ay), (bx, by), side in [((-4339, 5462), (-4359, 5419), 1), ((-4361, 541
 # harbour lights on the mole heads (aerial): west mole head green, east breakwater head red (IALA A)
 out['lights'] = [[-4384.0, 5521.0, 'green'], [-4251.0, 5352.0, 'red']]
 json.dump(F, open('prep/features.json', 'w'), separators=(',', ':'))
+# ---- the banchina (Lungomare) as one flat stone quay (2026-12-06; Gianluca: 'a pier… with square angles, not with the
+# sand, not with these changes of levels… regular tiles… with water'). The viewer draws each promenade polygon as a level
+# slab at QUAY m with a vertical wall into the sea; here the ground under it goes below that level, and the strip of
+# 'sand' between its sea edge and the water (the OSM coast is a few metres out) becomes sea. ----
+QUAY = 1.5
+from shapely.geometry import MultiPoint
+from shapely.prepared import prep as _prep
+Zg = G['z'].copy(); LANDg = G['land'].copy(); nlow = nsea = 0
+road_buf = unary_union([LineString([p_[:2] for p_ in r['pts']]).buffer(r['w'] / 2 + 10.0) for r in F['roads']
+                        if len(r['pts']) > 1 and r['cls'] not in ('footway', 'path', 'steps', 'pedestrian')
+                        and BOX[0] - 50 < r['pts'][0][0] < BOX[2] + 50 and BOX[1] - 50 < r['pts'][0][1] < BOX[3] + 50])
+RB = _prep(road_buf)
+T['promZ'] = []
+for pr in T.get('promenade', []):
+    pg = Polygon(pr).buffer(0); T['promZ'].append(QUAY)
+    # sea edges: outline pieces with water (grid z < 0.3 or OSM sea) a few metres out
+    sea_edge = []
+    cs = list(pg.exterior.coords)
+    for (ax, ay), (bx, by) in zip(cs[:-1], cs[1:]):
+        L = math.hypot(bx - ax, by - ay)
+        if L < 0.3: continue
+        nx, ny = (by - ay) / L, -(bx - ax) / L
+        mx, my = (ax + bx) / 2, (ay + by) / 2
+        if pg.contains(Point(mx + nx * 1.0, my + ny * 1.0)): nx, ny = -nx, -ny
+        if zat(mx + nx * 6, my + ny * 6) < 0.6 or basin.contains(Point(mx + nx * 6, my + ny * 6)) and not pg.contains(Point(mx + nx * 6, my + ny * 6)):
+            sea_edge.append(LineString([(ax, ay), (bx, by)]))
+    SE = unary_union(sea_edge) if sea_edge else None
+    PP = _prep(pg)
+    x0, y0, x1, y1 = pg.bounds
+    for i in range(int((y0 - 20 - Y0) / C), int((y1 + 20 - Y0) / C) + 2):
+        for j in range(int((x0 - 20 - X0) / C), int((x1 + 20 - X0) / C) + 2):
+            x, y = X0 + j * C, Y0 + i * C; p = Point(x, y)
+            if RB.contains(p): continue                         # never move ground the roads sit on
+            if PP.contains(p):
+                if Zg[i, j] > QUAY - 0.45: Zg[i, j] = QUAY - 0.45; nlow += 1
+            elif SE is not None and SE.distance(p) < 9 and pg.distance(p) > 0.5 and not allp.contains(p):
+                if Zg[i, j] > -1.5: Zg[i, j] = -1.5; LANDg[i, j] = False; nsea += 1
+G2 = dict(G); G2['z'] = Zg; G2['land'] = LANDg
+np.savez('prep/grid.npz', **G2)
+print('banchina: quay level', QUAY, 'm · ground nodes lowered under it', nlow, '· nodes turned to sea off its edge', nsea)
 T['harbour'] = out
 json.dump(T, open('prep/town.json', 'w'), separators=(',', ':'))
 print('harbour: piers', len(polys), '· wave walls', len(out['wall']), '· bollards', len(out['bollards']), '· armour blocks', len(out['armour']), '· lights', out['lights'])

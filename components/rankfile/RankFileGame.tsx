@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { makeLesson, weakSquaresLesson, type Exercise } from '../../lib/rankfile/exercises'
 import { LEVELS, PRACTICE_ID, UNITS, levelById, unlocked, type LevelDef } from '../../lib/rankfile/levels'
 import {
-  applyLesson, currentStreak, dayKey, dayStat, levelStat, mergeProfiles, sameProfile, shiftDay, squareIndex,
+  applyLesson, currentStreak, dayKey, dayStat, levelStat, mergeProfiles, runKey, sameProfile, secondsFor, shiftDay, squareIndex, xpMultiplier,
   type LessonResult, type Profile,
 } from '../../lib/rankfile/profile'
 import { loadMuted, loadMusic, saveMusic, loadProfile, markTipSeen, parseCode, playerCode, saveMuted, saveProfile, seenTips, setPlayerCode } from '../../lib/rankfile/storage'
@@ -14,6 +14,7 @@ import Lesson, { type LessonOutcome } from './Lesson'
 import Results from './Results'
 import Stats from './Stats'
 import Icon, { type IconName } from './Icons'
+import Crest, { roman, tierFor } from './Crest'
 import styles from './RankFile.module.css'
 
 type Screen =
@@ -40,7 +41,7 @@ function GoalRing({ value, goal }: { value: number; goal: number }) {
 }
 
 /** The level's card: what it trains, the lesson text (open the first time), and Start */
-function LevelCard({ level, stars, locked, onStart, onClose }: { level: LevelDef; stars: number; locked: boolean; onStart: () => void; onClose: () => void }) {
+function LevelCard({ level, stars, locked, seconds, onStart, onClose }: { level: LevelDef; stars: number; locked: boolean; seconds: number; onStart: () => void; onClose: () => void }) {
   const [open, setOpen] = useState(() => !seenTips().includes(level.id))
   const unit = UNITS[level.unit - 1]
   useEffect(() => {
@@ -72,7 +73,7 @@ function LevelCard({ level, stars, locked, onStart, onClose }: { level: LevelDef
         ) : (
           <button className={styles.linkBtn} onClick={() => setOpen(true)}>Read the lesson again</button>
         )}
-        <p className={styles.dim}>10 prompts · 10 seconds each · 3 hearts. Three stars: no mistakes, averaging under {(level.fast / 1000).toFixed(1)}s.</p>
+        <p className={styles.dim}>10 prompts · {seconds} seconds each · 3 hearts. Three stars: no mistakes, averaging under {((level.fast * seconds) / 10000).toFixed(1)}s.</p>
         <div className={styles.row}>
           {locked ? <p className={styles.dim}>Finish level {level.n - 1} to unlock this one.</p> : <button className={styles.btn} onClick={onStart} autoFocus>Start lesson</button>}
           <button className={styles.btnGhost} onClick={onClose}>Close</button>
@@ -154,7 +155,17 @@ export default function RankFileGame() {
   }, [code, push])
 
   /* ---------------- lessons */
-  const starsOf = useCallback((id: string) => levelStat(profile, id).stars, [profile])
+  // stars belong to the current run: each prestige starts the path over
+  const run = profile.prestige
+  const seconds = secondsFor(run)
+  const starsOf = useCallback((id: string) => levelStat(profile, runKey(id, profile.prestige)).stars, [profile])
+  const finished = LEVELS.every(l => starsOf(l.id) > 0)
+  const [promoting, setPromoting] = useState<null | 'ask' | 'done'>(null)
+  const prestige = () => {
+    commit({ ...profile, prestige: profile.prestige + 1, updated: Date.now() })
+    setPromoting('done')
+    sfx('win')
+  }
   const openIds = useMemo(() => LEVELS.filter(l => unlocked(l.n, starsOf)).map(l => l.id), [starsOf])
   const current = LEVELS.find(l => unlocked(l.n, starsOf) && starsOf(l.id) === 0)
 
@@ -170,7 +181,7 @@ export default function RankFileGame() {
     const before = currentStreak(profile, today)
     const result: LessonResult = {
       day: today,
-      level: levelId,
+      level: levelId === PRACTICE_ID ? levelId : runKey(levelId, profile.prestige),
       xp: outcome.xp,
       stars: outcome.stars,
       ok: outcome.answers.filter(a => a.ok).length,
@@ -213,7 +224,9 @@ export default function RankFileGame() {
           key={screen.key}
           title={level ? level.title : 'Practice'}
           exercises={screen.exercises}
-          fast={level?.fast ?? 4500}
+          fast={(level?.fast ?? 4500) * (seconds / 10)}
+          seconds={seconds}
+          xpMult={xpMultiplier(run)}
           color={level ? UNITS[level.unit - 1].color : PRACTICE_COLOR}
           onDone={o => done(screen.levelId, o)}
           onQuit={() => setScreen({ name: 'home' })}
@@ -242,7 +255,7 @@ export default function RankFileGame() {
           onRetry={() => start(screen.levelId)}
           onNext={nextLevel ? () => setCard(nextLevel.id) : undefined}
         />
-        {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} onStart={() => start(card)} onClose={() => setCard(null)} />}
+        {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} seconds={seconds} onStart={() => start(card)} onClose={() => setCard(null)} />}
       </div>
     )
   }
@@ -250,6 +263,7 @@ export default function RankFileGame() {
   const topbar = (
     <header className={styles.topbar}>
       <button className={styles.logo} onClick={() => setScreen({ name: 'home' })} aria-label="Rank & File"><b className={styles.logoLong}>Rank<span>&amp;</span>File</b><b className={styles.logoShort}>R<span>&amp;</span>F</b></button>
+      {run > 0 && <button className={styles.crestBtn} onClick={() => setScreen({ name: 'stats' })} aria-label={`Prestige ${roman(run)}: ${tierFor(run).name}`}><Crest prestige={run} size={34} /></button>}
       <span className={styles.spacer} />
       <span className={styles.chip} title={`${streak} day streak`} data-on={streak > 0 && dayStat(profile, today).n > 0 ? '1' : undefined}><Icon name="flame" /> {streak}</span>
       <span className={styles.chip} title={`${todayXp} of ${profile.goal} XP today`}><GoalRing value={todayXp} goal={profile.goal} /> {todayXp}<small>/{profile.goal}</small></span>
@@ -287,8 +301,20 @@ export default function RankFileGame() {
           <div className={styles.hero}>
             <div className={styles.heroStage}><BoardView idle onReady={(b: Board3D) => b.setPosition(START_FEN)} /></div>
             <div className={styles.heroText}>
-              <p className={styles.kicker}>Chess notation, like a language</p>
-              <h1>Learn to read the board in ten seconds flat.</h1>
+              {run > 0 ? (
+                <div className={styles.heroRun}>
+                  <Crest prestige={run} size={56} />
+                  <div>
+                    <p className={styles.kicker}>Prestige {roman(run)} · {tierFor(run).name}</p>
+                    <h1>{seconds} seconds a prompt. ×{xpMultiplier(run)} XP.</h1>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className={styles.kicker}>Chess notation, like a language</p>
+                  <h1>Learn to read the board in ten seconds flat.</h1>
+                </>
+              )}
             </div>
           </div>
           <div className={styles.card}>
@@ -335,7 +361,7 @@ export default function RankFileGame() {
               </div>
               <ol className={styles.nodes}>
                 {LEVELS.filter(l => l.unit === u.n).map((l, k) => {
-                  const st = levelStat(profile, l.id)
+                  const st = levelStat(profile, runKey(l.id, run))
                   const open = openIds.includes(l.id)
                   const isCurrent = current?.id === l.id
                   return (
@@ -359,10 +385,53 @@ export default function RankFileGame() {
               </ol>
             </section>
           ))}
-          <p className={styles.pathEnd}><Icon name="king" /> That’s the whole course. Keep the streak with Daily practice. <Icon name="kingDark" /></p>
+          {finished ? (
+            <div className={styles.prestigeCard} style={{ ['--tier' as string]: tierFor(run + 1).color, ['--tierShade' as string]: tierFor(run + 1).shade }}>
+              <div className={styles.promo}>
+                <Crest prestige={run} size={72} />
+                <Icon name="back" className={styles.promoArrow} />
+                <Crest prestige={run + 1} size={96} />
+              </div>
+              <h2>Course complete!</h2>
+              <p>Prestige to promote your avatar to <b>{tierFor(run + 1).name}</b> and walk the path again on a faster clock: <b>{secondsFor(run + 1)} seconds</b> per prompt, <b>×{xpMultiplier(run + 1)} XP</b>.</p>
+              <button className={styles.btnPrestige} onClick={() => setPromoting('ask')}>Prestige {roman(run + 1)}</button>
+            </div>
+          ) : (
+            <p className={styles.pathEnd}>
+              <Icon name="crown" /> Finish every level to prestige: a promoted avatar and a {secondsFor(run + 1)}-second clock.
+            </p>
+          )}
         </main>
       </div>
-      {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} onStart={() => start(card)} onClose={() => setCard(null)} />}
+      {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} seconds={seconds} onStart={() => start(card)} onClose={() => setCard(null)} />}
+      {promoting === 'ask' && (
+        <div className={styles.modalWrap} onClick={() => setPromoting(null)}>
+          <div className={styles.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Prestige">
+            <h2>Prestige {roman(run + 1)}?</h2>
+            <p>Your stars reset and the levels lock again, from White’s view onwards. Your XP, streak, calendar and square stats all stay.</p>
+            <ul className={styles.prestigeList}>
+              <li><Icon name="clock" /> {secondsFor(run + 1)} seconds per prompt, instead of {seconds}</li>
+              <li><Icon name="bolt" /> ×{xpMultiplier(run + 1)} XP on everything</li>
+              <li><Icon name="crown" /> Avatar: {tierFor(run + 1).name}</li>
+            </ul>
+            <div className={styles.row}>
+              <button className={styles.btnPrestige} onClick={prestige}>Promote me</button>
+              <button className={styles.btnGhost} onClick={() => setPromoting(null)}>Not yet</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {promoting === 'done' && (
+        <div className={styles.modalWrap} onClick={() => setPromoting(null)}>
+          <div className={`${styles.modal} ${styles.promoted}`} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Promoted">
+            <div className={styles.promotedCrest}><Crest prestige={run} size={150} /></div>
+            <p className={styles.kicker}>Prestige {roman(run)}</p>
+            <h2>Promoted to {tierFor(run).name}!</h2>
+            <p className={styles.dim}>The path starts again, now with {seconds} seconds a prompt. Good luck.</p>
+            <button className={styles.btnPrestige} onClick={() => setPromoting(null)} autoFocus>Let’s go</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

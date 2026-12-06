@@ -10,4 +10,6 @@ export const rankfileProfile = v.object({
   bestStreak: v.number(),
   goal: v.number(),
   updated: v.number(),
+  /** optional: records saved before prestige existed don't have it */
+  prestige: v.optional(v.number()),
 })

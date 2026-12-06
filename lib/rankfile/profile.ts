@@ -50,6 +50,8 @@ export interface Profile {
   /** daily XP goal */
   goal: number
   updated: number
+  /** times the course was finished and restarted on a faster clock (0 = first run) */
+  prestige: number
 }
 
 /** What a finished lesson adds to the profile */
@@ -72,7 +74,7 @@ export const GOALS = [30, 50, 100, 200]
 const zeros = () => Array.from({ length: 64 }, () => 0)
 
 export function emptyProfile(): Profile {
-  return { v: 1, xp: 0, levels: [], days: [], sq: { ok: zeros(), bad: zeros(), ms: zeros() }, bestStreak: 0, goal: 50, updated: 0 }
+  return { v: 1, xp: 0, levels: [], days: [], sq: { ok: zeros(), bad: zeros(), ms: zeros() }, bestStreak: 0, goal: 50, updated: 0, prestige: 0 }
 }
 
 /** a1 = 0 … h8 = 63 */
@@ -114,6 +116,17 @@ export function longestStreak(p: Profile): number {
 }
 
 export const dayStat = (p: Profile, d: string): DayStat => p.days.find(x => x.d === d) ?? { d, xp: 0, n: 0, ok: 0, tot: 0, ms: 0 }
+/**
+ * Prestige: each finished course can be restarted on a faster clock. Stars are kept per run, under
+ * "<level>@<run>" (plain "<level>" for the first run), so merging copies never mixes runs up.
+ */
+export const runKey = (id: string, prestige: number) => (prestige ? `${id}@${prestige}` : id)
+const CLOCK = [10, 8, 7, 6, 5]
+/** Seconds per prompt at a prestige level: 10, 8, 7, 6, 5, then 4 for good */
+export const secondsFor = (prestige: number) => CLOCK[prestige] ?? 4
+/** XP multiplier at a prestige level: +25% per prestige */
+export const xpMultiplier = (prestige: number) => 1 + prestige * 0.25
+
 export const levelStat = (p: Profile, id: string): LevelStat => p.levels.find(l => l.id === id) ?? { id, stars: 0, best: 0, plays: 0 }
 
 export function applyLesson(p: Profile, r: LessonResult, now = Date.now()): Profile {
@@ -162,6 +175,7 @@ export function mergeProfiles(a: Profile, b: Profile): Profile {
     // the goal is a setting, not a score: the most recently edited copy wins
     goal: a.updated >= b.updated ? a.goal : b.goal,
     updated: Math.max(a.updated, b.updated),
+    prestige: Math.max(a.prestige, b.prestige),
   }
 }
 
@@ -176,7 +190,7 @@ export function sanitizeProfile(raw: unknown): Profile {
     v: 1,
     xp: num(r.xp),
     levels: Array.isArray(r.levels)
-      ? r.levels.filter(l => l && typeof l.id === 'string').slice(0, 64).map(l => ({ id: l.id.slice(0, 32), stars: num(l.stars, 3), best: num(l.best), plays: num(l.plays) }))
+      ? r.levels.filter(l => l && typeof l.id === 'string').slice(0, 400).map(l => ({ id: l.id.slice(0, 32), stars: num(l.stars, 3), best: num(l.best), plays: num(l.plays) }))
       : [],
     days: Array.isArray(r.days)
       ? r.days.filter(d => d && typeof d.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.d)).slice(-MAX_DAYS)
@@ -186,6 +200,7 @@ export function sanitizeProfile(raw: unknown): Profile {
     bestStreak: num(r.bestStreak, 1e5),
     goal: GOALS.includes(r.goal as number) ? (r.goal as number) : base.goal,
     updated: num(r.updated, 1e15),
+    prestige: Math.floor(num(r.prestige, 50)),
   }
 }
 

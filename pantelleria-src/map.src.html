@@ -617,6 +617,17 @@ function setupCoastAtlas(ca) {
   COAST_ATLAS.idx.value = it; COAST_ATLAS.b.value.set(ca.x0, ca.y0, ca.tile, 1); COAST_ATLAS.s.value.set(ca.slot, ca.gutter, ca.size, 1); COAST_ATLAS.n.value.set(ca.nti, ca.ntj);
   loadTex(MEDIA + 'coast_atlas.webp').then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; COAST_ATLAS.tex.value = t; shadowDirty = true; }).catch(() => {});
 }
+// the banchina slab (harbour.py): the island ground is cut away under it, so nothing pokes through the tiles (2026-12-06)
+const PROM_MASK = { t: { value: COAST_DETAIL.u.value }, b: { value: new THREE.Vector4(0, 0, -1, -1) } };
+function setPromMask(polys) {
+  if (!polys.length) return;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const P of polys) for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  x0 -= 2; y0 -= 2; x1 += 2; y1 += 2; const W = Math.min(2048, Math.ceil((x1 - x0) * 2)), H = Math.min(2048, Math.ceil((y1 - y0) * 2));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.fillStyle = '#fff';
+  for (const P of polys) { g.beginPath(); P.forEach(([x, y], k) => { const u = (x - x0) / (x1 - x0) * W, v = (1 - (y - y0) / (y1 - y0)) * H; k ? g.lineTo(u, v) : g.moveTo(u, v); }); g.closePath(); g.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  PROM_MASK.t.value = t; PROM_MASK.b.value.set(x0, y0, x1, y1);
+}
 function buildTerrain(colorTex) {
   // object-space normal map at full 10 m resolution so coarse LODs still shade with all the detail
   const nd = new Uint8Array(NX * NY * 4);
@@ -637,9 +648,12 @@ function buildTerrain(colorTex) {
   const cd = META.coastDetail;
   for (const m of [terrainMats.cel, terrainMats.std]) {
     m.onBeforeCompile = (sh) => {
+      sh.uniforms.uPromM = PROM_MASK.t; sh.uniforms.uPromB = PROM_MASK.b;
       sh.uniforms.uCoast = COAST_DETAIL.u; sh.uniforms.uCoastB = { value: cd ? new THREE.Vector4(cd.x0, cd.y0, cd.x1, cd.y1) : new THREE.Vector4(0, 0, -1, -1) };
       sh.uniforms.uCA = COAST_ATLAS.tex; sh.uniforms.uCAI = COAST_ATLAS.idx; sh.uniforms.uCAB = COAST_ATLAS.b; sh.uniforms.uCAS = COAST_ATLAS.s; sh.uniforms.uCAN = COAST_ATLAS.n;
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 pw = vec2(vWP.x, -vWP.z), pu = (pw - uPromB.xy) / (uPromB.zw - uPromB.xy);
+          if (pu.x > 0.0 && pu.x < 1.0 && pu.y > 0.0 && pu.y < 1.0 && vWP.y < 6.0 && texture2D(uPromM, pu).r > 0.5) discard; }
         { vec2 cw = vec2(vWP.x, -vWP.z), tc = (cw - uCAB.xy) / uCAB.z, ti = floor(tc), tf = tc - ti;
           vec4 ix = texture2D(uCAI, (ti + 0.5) / uCAN);
           float fadeA = 1.0 - smoothstep(1800.0, 3500.0, length(vViewPosition));      // far off, the baked base texture carries it
@@ -676,7 +690,7 @@ function buildTerrain(colorTex) {
             float fine = 1.0 - smoothstep(25.0, 110.0, dcam);     // right under your feet: grit and pebbles
             if (fine > 0.0) { float g1 = dnoise(q * 5.0 + 3.3); diffuseColor.rgb *= 1.0 + (g1 - 0.5) * 0.04 * fine; }
           } }`);
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vWP; uniform sampler2D uCoast; uniform vec4 uCoastB; uniform sampler2D uCA; uniform sampler2D uCAI; uniform vec4 uCAB; uniform vec4 uCAS; uniform vec2 uCAN;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vWP; uniform sampler2D uPromM; uniform vec4 uPromB; uniform sampler2D uCoast; uniform vec4 uCoastB; uniform sampler2D uCA; uniform sampler2D uCAI; uniform vec4 uCAB; uniform vec4 uCAS; uniform vec2 uCAN;
         float dhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float dnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(dhash(i), dhash(i + vec2(1.0, 0.0)), f.x), mix(dhash(i + vec2(0.0, 1.0)), dhash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -2936,7 +2950,19 @@ function cicci() {
   box(17, 12, 0.22, 0, 0, -0.1, '#a9a49a');
   box(15, 9, 0.26, 0, -11, -0.14, '#9d978b');                                     // platform under the sails
   // cabin (west half): prefab panels, white shutters
-  box(8, 7, 2.65, -3.6, 1.5, 0.12, YEL);
+  // 2026-12-06 (Gianluca: 'in that yellowish wall there isn't a wall: there is a whole bar counter with stools… I cannot go
+  // into the patio'): the cabin is three prefab walls; its veranda side is the bar — a counter at waist height, the hatch
+  // open above it, shelves and a fridge inside, stools along it. The veranda is a deck you can walk onto through a gap in
+  // the rail; only the cabin walls, the counter and the rail are solid.
+  box(8, 0.14, 2.65, -3.6, -1.93, 0.12, YEL); box(8, 0.14, 2.65, -3.6, 4.93, 0.12, YEL); box(0.14, 7, 2.65, -7.53, 1.5, 0.12, YEL);   // south, north, west walls
+  box(0.14, 7, 1.0, 0.33, 1.5, 0.12, YEL); box(0.14, 7, 0.55, 0.33, 1.5, 2.22, YEL);                // the bar side: low wall under the counter, header over the hatch
+  box(0.7, 7.1, 0.07, 0.45, 1.5, 1.12, '#efe9dc');                                                  // counter top, overhanging the veranda
+  box(8, 7, 0.1, -3.6, 1.5, 2.67, '#d2b75f'); box(7.7, 6.7, 0.06, -3.6, 1.5, 0.14, '#cfc6b4');      // cabin ceiling, tiled floor
+  box(0.45, 5.2, 0.9, -1.0, 1.5, 0.14, '#7a5a3c'); box(0.5, 5.2, 0.05, -1.0, 1.5, 1.04, '#3a2c22'); // back bench (bottles go on the shelf behind it)
+  box(0.3, 5.6, 0.06, -2.2, 1.5, 1.55, '#7a5a3c'); box(0.3, 5.6, 0.06, -2.2, 1.5, 1.95, '#7a5a3c');  // shelves on the back wall of the bar
+  for (let k = 0; k < 18; k++) { const n = -1.1 + k * 0.3, c = ['#3d6b3a', '#7a2e22', '#d9c48a', '#2f4f6a'][k % 4]; cyl(0.045, 0.28, -2.2, n, 1.58, c, 6); if (k % 2) cyl(0.04, 0.24, -2.2, n + 0.1, 1.98, c, 6); }
+  box(0.7, 0.7, 1.9, -3.0, 4.3, 0.14, '#e6e6e2'); box(0.02, 0.5, 1.2, -2.64, 4.3, 0.7, '#9fc3d6');  // drinks fridge with a glass door
+  for (let k = 0; k < 6; k++) { const n = -1.0 + k * 1.15; cyl(0.2, 0.05, 1.05, n, 0.82, '#2b2b2d', 10); cyl(0.04, 0.82, 1.05, n, 0.0, STEEL, 5); cyl(0.17, 0.03, 1.05, n, 0.28, STEEL, 8); }   // bar stools
   for (const e of [-6.2, -4.0]) { box(0.9, 0.06, 1.0, e, -2.03, 1.15, WHT); box(0.95, 0.04, 0.08, e, -2.05, 2.18, WHT); }   // shutters (south)
   box(0.95, 0.07, 2.0, -1.4, -2.03, 0.15, WHT);                                   // door to the veranda
   box(0.06, 0.9, 1.0, -7.63, 2.5, 1.15, WHT); box(0.06, 0.9, 1.0, -7.63, 0.2, 1.15, WHT);   // west shutters
@@ -2945,10 +2971,10 @@ function cicci() {
   // veranda (east half and along the cabin front): deck, white posts, black fascia
   box(7.3, 10, 0.2, 3.85, 0, 0.12, '#b7ae9e'); box(8, 3, 0.2, -3.6, -3.5, 0.12, '#b7ae9e');
   for (const [e, n] of [[0.25, -4.9], [2.6, -4.9], [5.0, -4.9], [7.4, -4.9], [7.4, -2.4], [7.4, 0.1], [7.4, 2.6], [7.4, 4.9], [5.0, 4.9], [2.6, 4.9], [-2.6, -4.9], [-5.1, -4.9], [-7.5, -4.9]]) box(0.2, 0.2, 2.45, e, n, 0.3, WHT);
-  for (const [e, n, we, dn] of [[3.85, -4.95, 7.4, 0.08], [7.45, 0, 0.08, 9.9]]) box(we, dn, 0.06, e, n, 1.0, WHT);   // low white rail
+  for (const [e, n, we, dn] of [[1.6, -4.95, 2.9, 0.08], [6.05, -4.95, 2.9, 0.08], [7.45, 0, 0.08, 9.9]]) box(we, dn, 0.06, e, n, 1.0, WHT);   // low white rail, a gap to walk in (e 3.05-4.6)
   box(15.6, 10.6, 0.16, 0, 0, 2.77, RED);                                         // one roof over all
   box(15.6, 0.12, 0.42, 0, -5.3, 2.45, '#1c1c1e'); box(0.12, 10.6, 0.32, 7.8, 0, 2.5, WHT); box(0.12, 10.6, 0.32, -7.8, 0, 2.5, WHT);
-  for (const [e, n] of [[1.8, -3.2], [4.4, -3.2], [6.3, -3.2], [1.8, -0.4], [4.4, -0.4], [6.3, -0.4], [1.8, 2.6], [4.4, 2.6], [-5.5, -3.6], [-3.2, -3.6]]) {
+  for (const [e, n] of [[3.4, -2.6], [5.9, -2.6], [3.4, 0.4], [5.9, 0.4], [3.4, 3.2], [5.9, 3.2], [-5.5, -3.6], [-3.2, -3.6]]) {
     box(0.8, 0.8, 0.05, e, n, 1.05, '#2b2b2d'); cyl(0.05, 0.75, e, n, 0.3, '#2b2b2d', 5);
     for (const sd of [-1, 1]) { box(0.42, 0.42, 0.05, e + sd * 0.62, n, 0.75, '#9ea2a3'); box(0.06, 0.42, 0.45, e + sd * 0.82, n, 0.78, '#9ea2a3'); }
   }
@@ -3004,7 +3030,11 @@ function cicci() {
   // solid: cabin + veranda block, the rail
   const rect = (e0, n0, e1, n1) => { const c = [[e0, n0], [e1, n0], [e1, n1], [e0, n1]]; for (let k = 0; k < 4; k++) { const a = c[k], b = c[(k + 1) % 4]; solid.push(ox + a[0], oy + a[1], ox + b[0], oy + b[1], 1, 0.4); } };
   for (const n of [10.5, 31.5]) solid.push(ox - 32.5, oy + n, ox - 1.5, oy + n, 0.5, 0.5);
-  rect(-7.8, -5.3, 7.8, 5.3); solid.push(ox - 10.5, oy - 14, ox - 10.5, oy + 6.8, 1, 0.6);
+  rect(-7.6, -2.0, 0.45, 5.0);                                          // the cabin (bar counter on its east side)
+  for (const [e0, n0, e1, n1] of [[0.15, -4.95, 3.05, -4.95], [4.6, -4.95, 7.5, -4.95], [7.45, -4.95, 7.45, 4.95]]) solid.push(ox + e0, oy + n0, ox + e1, oy + n1, 1.05, 0.12);   // the rail
+  solid.push(ox - 10.5, oy - 14, ox - 10.5, oy + 6.8, 1, 0.6);
+  // the decks are floors you walk on
+  for (const [e0, n0, e1, n1] of [[0.2, -5, 7.5, 5], [-7.6, -5, 0.4, -2]]) PLATF2.push({ pts: [[ox + e0, oy + n0], [ox + e1, oy + n0], [ox + e1, oy + n1], [ox + e0, oy + n1]], z: g0 + 0.32 });
   TOWN.solid = TOWN.solid ? new Float32Array([...TOWN.solid, ...solid]) : new Float32Array(solid);
 }
 // ---- West coast, town -> Scauri (Gianluca 2026-11-13): Sesiventi over Mursia, the Lido Shurhuq at Suvaki, the Sataria cave ----
@@ -3394,7 +3424,7 @@ function minardi(M) {
   const T = M.terrace, tc = [T.reduce((s, p) => s + p[0], 0) / T.length, T.reduce((s, p) => s + p[1], 0) / T.length];
   const gs = T.map(([x, y]) => heightCubic(x, y)), tz = gs.slice().sort((a, b) => a - b)[gs.length >> 1] + 0.2, zlo = Math.min(...gs) - 0.4;   // a level terrace: its edge is a low wall on the downhill side
   { const shp = new THREE.Shape(T.map(([x, y]) => new THREE.Vector2(x - tc[0], y - tc[1]))), pad = new THREE.ExtrudeGeometry(shp, { depth: tz - zlo, bevelEnabled: false }).rotateX(-Math.PI / 2);
-    const pm = vMesh(colorize(pad, '#d8a99a')); pm.position.copy(b2t(tc[0], tc[1], zlo)); TOWN.group.add(pm); ring(T, tz - zlo); }
+    const pm = vMesh(colorize(pad, '#d8a99a')); pm.position.copy(b2t(tc[0], tc[1], zlo)); TOWN.group.add(pm); PLATF2.push({ pts: T, z: tz }); }   /* 2026-12-06: a terrace you walk onto (was a solid ring) */
   const parts = [];
   const bx = (w, d, h, e, n, u, c) => parts.push(colorize(boxG(w, h, d, e, u + h / 2, -n), c));
   for (const e of [-6, -2, 2, 6]) for (const n of [-3.5, 3.5]) bx(0.25, 0.25, 2.9, e, n, 0.15, '#3a2a20');   // pergola posts
@@ -3888,19 +3918,25 @@ function buildTown(T) {
   };
   for (const pz of T.piazzas) drape(pz, 0.1, 13);
   const quay = TB();
-  for (const pr of T.promenade || []) {
-    drape(pr, 0.16, 13);
-    // the quay wall: dark ashlar dropping into the water along the sea side of the promenade
-    const P = ccw(pr);
+  setPromMask((T.promenade || []).filter((p, i) => (T.promZ || [])[i] !== undefined));
+  (T.promenade || []).forEach((pr, ip) => {
+    const Q = (T.promZ || [])[ip];
+    if (Q === undefined) { drape(pr, 0.16, 13); return; }
+    // 2026-12-06 (Gianluca: 'a pier… square angles, no sand, no changes of levels, regular tiles, with water'): the banchina is
+    // one level stone slab at Q m with straight edges; a dark quay wall drops into the sea, a stone face meets the ground
+    const P = ccw(pr), V = P.map((p) => new THREE.Vector2(p[0], p[1]));
+    for (const t of THREE.ShapeUtils.triangulateShape(V, [])) for (const k of t) tPush(pv, P[k][0], P[k][1], Q, [0, 0, 1], slab, P[k][0], P[k][1], 0, 13);
     for (let i = 0; i < P.length; i++) {
       const a = P[i], c = P[(i + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.2) continue;
       const nx = (c[1] - a[1]) / L, ny = -(c[0] - a[0]) / L, mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2;
       const sea = heightCubic(mx + nx * 2.5, my + ny * 2.5) < 0.3 || clsAt(mx + nx * 3, my + ny * 3) === 0;
-      const za = Math.max(heightCubic(a[0], a[1]), 0.6) + 0.16, zc = Math.max(heightCubic(c[0], c[1]), 0.6) + 0.16;
-      if (sea) tQuad(quay, [a[0], a[1], -1.5, za], [c[0], c[1], -1.5, zc], [nx, ny, 0], TPAL[0], 0, L, 0, 0, 0, 3);
-      else tQuad(quay, [a[0], a[1], za - 0.5, za], [c[0], c[1], zc - 0.5, zc], [nx, ny, 0], slab, 0, L, 0, 0, 0, 13);   // kerb
+      if (sea) { tQuad(quay, [a[0], a[1], -1.8, Q], [c[0], c[1], -1.8, Q], [nx, ny, 0], TPAL[0], 0, L, 0, 0, 0, 3);
+        tQuad(quay, [a[0] + nx * 0.02, a[1] + ny * 0.02, Q - 0.12, Q + 0.06], [c[0] + nx * 0.02, c[1] + ny * 0.02, Q - 0.12, Q + 0.06], [nx, ny, 0], new THREE.Color('#e9e4d8'), 0, L, 0, 0, 0, 13); }   /* a pale capping line along the edge */
+      else { const g = Math.max(heightCubic(mx + nx * 0.6, my + ny * 0.6), 0.3), lo = Math.min(g, Q) - 0.3, hi = Math.max(g, Q) + 0.02;
+        tQuad(quay, [a[0], a[1], lo, hi], [c[0], c[1], lo, hi], [nx, ny, 0], slab, 0, L, 0, 0, 0, 13); tQuad(quay, [c[0], c[1], lo, hi], [a[0], a[1], lo, hi], [-nx, -ny, 0], slab, 0, L, 0, 0, 0, 13); }
     }
-  }
+    PLATF.push({ pts: pr, z: Q });
+  });
   // the petrol station canopy (2026-11-13): a flat roof with a yellow band on four red columns, two pumps under it
   if (T.petrol) { const q = T.petrol.pts, z = Math.max(T.petrol.z, ...q.map((p) => heightCubic(p[0], p[1]))), RED = new THREE.Color('#b3261e'), YEL = new THREE.Color('#ffc400'), WH = new THREE.Color('#ecebe6'), GR = new THREE.Color('#5a5d60');
     prism(pv, q, z + 4.4, z + 4.95, YEL, 0, 2); tCap(pv, q, z + 4.95, WH, 2); { const dn = q.slice().reverse(); for (const t of THREE.ShapeUtils.triangulateShape(dn.map((p) => new THREE.Vector2(p[0], p[1])), [])) for (const k of t) tPush(pv, dn[k][0], dn[k][1], z + 4.4, [0, 0, -1], WH, 0, 0, 0, 2); }
@@ -3949,7 +3985,7 @@ function buildTown(T) {
   // bollards, benches, raised planters round the palms
   const bollG = mergeGeos([paint(new THREE.CylinderGeometry(0.16, 0.2, 0.55, 8).translate(0, 0.27, 0), '#2a2a2c', '#3a3a3e', 0, 0.55), paint(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 8).translate(0, 0.58, 0), '#2a2a2c', '#3a3a3e', 0, 1)]);
   const BOL = [...(T.bollards || []), ...((T.harbour || {}).bollards || [])];
-  add(instAt(bollG, MAT.Prop, BOL.flat(), 2, (k, p, q, s) => { const x = BOL[k][0], y = BOL[k][1]; p.set(x, Math.max(heightCubic(x, y), 0.6) + 0.16, -y); q.identity(); s.set(1, 1, 1); }));
+  add(instAt(bollG, MAT.Prop, BOL.flat(), 2, (k, p, q, s) => { const x = BOL[k][0], y = BOL[k][1]; p.set(x, townGround(x, y) + (PLATF.some((t) => inPoly(t.pts, x, y)) ? 0 : 0.16), -y); q.identity(); s.set(1, 1, 1); }));
   // the harbour (harbour.py, 2026-12-06): concrete armour blocks piled along the open-sea side of both moles, a wave wall
   // on their land side, harbour lights on the mole heads (west green, east red)
   if (T.harbour) { const H = T.harbour;
@@ -3972,9 +4008,9 @@ function buildTown(T) {
   }
   const benchG = mergeGeos([paint(boxG(0.45, 0.06, 1.8, 0, 0.45, 0), '#7a5a3a', '#9a7a52', 0, 1), paint(boxG(0.06, 0.4, 1.8, -0.22, 0.68, 0), '#7a5a3a', '#9a7a52', 0, 1),
     paint(boxG(0.4, 0.42, 0.08, 0, 0.21, 0.8), '#2c2c2e', '#2c2c2e', 0, 1), paint(boxG(0.4, 0.42, 0.08, 0, 0.21, -0.8), '#2c2c2e', '#2c2c2e', 0, 1)]);
-  add(instAt(benchG, MAT.Prop, (T.benches || []).flat(), 3, (k, p, q, s) => { const [x, y, a] = T.benches[k]; p.set(x, Math.max(heightCubic(x, y), 0.6) + 0.16, -y); q.setFromAxisAngle(up, a); s.set(1, 1, 1); }));
+  add(instAt(benchG, MAT.Prop, (T.benches || []).flat(), 3, (k, p, q, s) => { const [x, y, a] = T.benches[k]; p.set(x, townGround(x, y) + (PLATF.some((t) => inPoly(t.pts, x, y)) ? 0 : 0.16), -y); q.setFromAxisAngle(up, a); s.set(1, 1, 1); }));
   const plG = mergeGeos([paint(boxG(1.9, 0.5, 1.9, 0, 0.25, 0), '#c9c3b6', '#ddd8cc', 0, 0.5), paint(boxG(1.6, 0.06, 1.6, 0, 0.5, 0), '#5a4a36', '#5a4a36', 0, 1)]);
-  add(instAt(plG, MAT.Prop, (T.planters || []).flat(), 2, (k, p, q, s) => { const [x, y] = T.planters[k]; p.set(x, Math.max(heightCubic(x, y), 0.6) + 0.16, -y); q.identity(); s.set(1, 1, 1); }));
+  add(instAt(plG, MAT.Prop, (T.planters || []).flat(), 2, (k, p, q, s) => { const [x, y] = T.planters[k]; p.set(x, townGround(x, y) + (PLATF.some((t) => inPoly(t.pts, x, y)) ? 0 : 0.16), -y); q.identity(); s.set(1, 1, 1); }));
   styleMeshes(TOWN.group);
   // town labels: bars, restaurants, squares, quays, landmarks (shown when zoomed in)
   const KP = { landmark: 3, port: 4, square: 5, quay: 6, civic: 6, hotel: 7, food: 7, bar: 7, shop: 8 };

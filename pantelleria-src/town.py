@@ -388,7 +388,7 @@ prom = prom.intersection(zone.buffer(250))
 promenade, bollards, benches, planters = [], [], [], []
 for g in getattr(prom, 'geoms', [prom]):
     if g.geom_type != 'Polygon' or g.area < 60 or g.distance(harbour) > 2.5: continue
-    g = g.simplify(0.4)
+    g = g.simplify(1.0)   # 2026-12-06: straight quay edges, square corners (Gianluca: 'square angles… a regular shape')
     promenade.append([[round(x, 2), round(y, 2)] for x, y in g.exterior.coords[:-1]])
     # quay edge = the part of the outline next to the water: bollards every 7 m, benches facing the sea every ~26 m
     ring = g.exterior
