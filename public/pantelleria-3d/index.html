@@ -621,12 +621,24 @@ function setupCoastAtlas(ca) {
 }
 // the banchina slab (harbour.py): the island ground is cut away under it, so nothing pokes through the tiles (2026-12-06)
 const PROM_MASK = { t: { value: COAST_DETAIL.u.value }, b: { value: new THREE.Vector4(0, 0, -1, -1) } };
+function clipToCell(poly, x0, y0, x1, y1) {   // Sutherland-Hodgman: a (concave) outline cut by a square cell
+  let out = poly;
+  for (const [keep, cut] of [[(p) => p[0] >= x0, (a, b) => [x0, a[1] + (b[1] - a[1]) * (x0 - a[0]) / (b[0] - a[0])]], [(p) => p[0] <= x1, (a, b) => [x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0])]],
+    [(p) => p[1] >= y0, (a, b) => [a[0] + (b[0] - a[0]) * (y0 - a[1]) / (b[1] - a[1]), y0]], [(p) => p[1] <= y1, (a, b) => [a[0] + (b[0] - a[0]) * (y1 - a[1]) / (b[1] - a[1]), y1]]]) {
+    const inp = out; out = []; if (!inp.length) break;
+    for (let i = 0; i < inp.length; i++) { const a = inp[(i + inp.length - 1) % inp.length], b = inp[i]; if (keep(b)) { if (!keep(a)) out.push(cut(a, b)); out.push(b); } else if (keep(a)) out.push(cut(a, b)); }
+  }
+  return out;
+}
 const _pzc = new Map();
-function promZAt(x, y) {   // the banchina's level at (x, y): the nearest drawn road edge + a 14 cm kerb (never below 1 m)
-  const k = Math.round(x) + ',' + Math.round(y); let v = _pzc.get(k); if (v !== undefined) return v;
-  const r = nearestRoad(x, y, 2); v = 1.5;
-  if (r && r.d < 60) { const e = Math.min(1, (r.r.w / 2) / Math.max(r.d, 1e-3)); v = Math.max(1.0, carZ(r.px + (x - r.px) * e, r.py + (y - r.py) * e) + 0.14); }
-  _pzc.set(k, v); return v;
+function promZRaw(x, y) {
+  const r = nearestRoad(x, y, 2); if (!r || r.d > 60) return 1.5;
+  const e = Math.min(1, (r.r.w / 2) / Math.max(r.d, 1e-3)); return Math.max(1.0, carZ0(r.px + (x - r.px) * e, r.py + (y - r.py) * e) + 0.14);
+}
+function promZAt(x, y) {   // the banchina's level: the nearest drawn road edge + a 14 cm kerb, averaged over ~8 m so it is a smooth sheet, not creased where the nearest road changes
+  const k = Math.round(x * 4) + ',' + Math.round(y * 4); let v = _pzc.get(k); if (v !== undefined) return v;
+  let s = 0, n = 0; for (const dx of [-2.5, 0, 2.5]) for (const dy of [-2.5, 0, 2.5]) { s += promZRaw(x + dx, y + dy); n++; }
+  v = s / n; _pzc.set(k, v); return v;
 }
 function setPromMask(polys) {
   if (!polys.length) return;
@@ -2422,7 +2434,9 @@ function risacca(b, d) {   // La Risacca: lava-stone vaulted warehouse (arches, 
   prism(b, inset(ccw(q), -0.35), top + 2.7, top + 2.95, TPAL[0], 0, 9);
 }
 function townVeranda(b, d, deco) {   // white canopy on slim posts, green fascia; tables under it (Tikirriki, Alchimia) or empty (Policardo)
-  const pts = ccw(d.pts), o = obb(pts), z = PROM.some((P) => inPoly(P, o.cx, o.cy)) ? promZAt(o.cx, o.cy) + 0.04 : Math.max(heightCubic(o.cx, o.cy), 0.6) + 0.16, H = 2.8;   /* on the banchina: its level */
+  const pts0 = ccw(d.pts), onQ = PROM.some((P) => inPoly(P, ...pts0[0]) || inPoly(P, (pts0[0][0] + pts0[2][0]) / 2, (pts0[0][1] + pts0[2][1]) / 2));
+  const qz = pts0.map(([x, y]) => onQ ? promZAt(x, y) : Math.max(heightCubic(x, y), 0.6) + 0.12), zlo = Math.min(...qz);
+  const pts = pts0, o = obb(pts), z = Math.max(...qz) + 0.04, H = 2.8;   /* deck at the highest corner of the quay under it, its skirt down to the lowest: never sunk, never floating */   /* on the banchina: its level */
   const at = (s, t) => [o.cx + o.ux * s - o.uy * t, o.cy + o.uy * s + o.ux * t];
   const nS = Math.max(2, Math.round(o.L / 3.2) + 1);
   for (const t of [-o.W / 2 + 0.15, o.W / 2 - 0.15]) for (let i = 0; i < nS; i++) {
@@ -2432,7 +2446,8 @@ function townVeranda(b, d, deco) {   // white canopy on slim posts, green fascia
   prism(b, roof, z + H, z + H + 0.3, GREENTRIM, 0, 2); tCap(b, roof, z + H + 0.32, TPAL[0], 9);
   for (const i of [0, 2, 1, 0, 3, 2]) { const v = roof[[0, 1, 2, 3][i]]; tPush(b, v[0], v[1], z + H, [0, 0, -1], TPAL[0], 0, 0, 0, 2); }   // white soffit
   // low glazed screen on the sea side and the ends, timber deck
-  boxAt(b, o.cx, o.cy, o.ux, o.uy, o.L, o.W, z - 0.15, z + 0.08, new THREE.Color('#8a6a4c'), 2);
+  boxAt(b, o.cx, o.cy, o.ux, o.uy, o.L, o.W, zlo - 0.1, z + 0.08, new THREE.Color('#8a6a4c'), 2);
+  PLATF2.push({ pts: pts.map((p) => p.slice()), z: z + 0.08 });   // you stand on the deck, at the chairs' level
   if (d.seats) {
     const nx_ = Math.max(1, Math.floor((o.L - 1.2) / 2.3)), ny_ = Math.max(1, Math.floor((o.W - 0.6) / 2.1));
     for (let i = 0; i < nx_; i++) for (let j = 0; j < ny_; j++) { const [x, y] = at(-o.L / 2 + 1.2 + (o.L - 2.4) * (nx_ > 1 ? i / (nx_ - 1) : 0.5), -o.W / 2 + 1.05 + (o.W - 2.1) * (ny_ > 1 ? j / (ny_ - 1) : 0.5)); deco.tables.push(x, y, Math.atan2(o.uy, o.ux), z + 0.08); }
@@ -2651,12 +2666,15 @@ function lampGeo() {
     paint(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 4).rotateZ(Math.PI / 2).translate(0.35, 4.1, 0), '#1e2a26', '#1e2a26', 0, 1),
     paint(new THREE.ConeGeometry(0.28, 0.45, 6).translate(0.72, 3.95, 0), '#e9e3c8', '#fff7d6', 3.7, 4.2)]);
 }
-function cafeGeo() {
-  return mergeGeos([paint(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 10).translate(0, 0.75, 0), '#e8e2d6', '#f2ede2', 0, 1),
-    paint(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 4).translate(0, 0.37, 0), '#3a3a3a', '#3a3a3a', 0, 1),
-    paint(boxG(0.42, 0.45, 0.42, 0.62, 0.22, 0), '#7a5a3a', '#9a7a52', 0, 0.45), paint(boxG(0.42, 0.45, 0.42, -0.62, 0.22, 0), '#7a5a3a', '#9a7a52', 0, 0.45),
-    paint(boxG(0.42, 0.5, 0.06, 0.62, 0.7, 0.2), '#7a5a3a', '#9a7a52', 0, 1), paint(boxG(0.42, 0.5, 0.06, -0.62, 0.7, -0.2), '#7a5a3a', '#9a7a52', 0, 1),
-    paint(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 4).translate(0, 1.15, 0), '#d8d4c8', '#d8d4c8', 0, 1)]);
+function cafeGeo() {   // round bistro table, two chairs facing it (seat 45 cm, four legs, back on the far side), umbrella pole
+  const W = '#7a5a3a', W2 = '#9a7a52', parts = [paint(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 14).translate(0, 0.74, 0), '#e8e2d6', '#f2ede2', 0, 1),
+    paint(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 6).translate(0, 0.36, 0), '#3a3a3a', '#3a3a3a', 0, 1), paint(new THREE.CylinderGeometry(0.22, 0.24, 0.03, 10).translate(0, 0.015, 0), '#3a3a3a', '#3a3a3a', 0, 1),
+    paint(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 4).translate(0, 1.15, 0), '#d8d4c8', '#d8d4c8', 0, 1)];
+  for (const sd of [-1, 1]) { const cx = sd * 0.68;
+    parts.push(paint(boxG(0.42, 0.04, 0.42, cx, 0.45, 0), W, W2, 0, 1));
+    for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) parts.push(paint(boxG(0.03, 0.45, 0.03, cx + lx, 0.225, lz), '#3a3a3a', '#3a3a3a', 0, 1));
+    parts.push(paint(boxG(0.03, 0.42, 0.4, cx + sd * 0.2, 0.68, 0), W, W2, 0, 1)); }
+  return mergeGeos(parts);
 }
 const UMB = ['#f3eee2', '#e9e2cf', '#2f6fb0', '#2e7f7a'].map((h) => new THREE.Color(h));
 function instAt(geo, mats, list, stride, fn, colors) {
@@ -3068,7 +3086,15 @@ function westCoast() {
     const mesh = vMesh(mergeGeos(parts)); mesh.position.copy(b2t(ox, oy, g0)); mesh.updateMatrixWorld(); TOWN.group.add(mesh);
   };
   const parasol = (K, e, n, u, col, R = 1.5) => { K.cyl(0.04, 2.2, e, n, u, '#d9d4c8', 5); K.cone(R, 0.5, e, n, u + 2.05, col, 8); };
-  const lounger = (K, e, n, u, rot, col = '#f2efe6') => { K.box(0.65, 1.9, 0.08, e, n, u + 0.28, col, rot); K.box(0.65, 0.6, 0.08, e + Math.sin(rot) * 0.75, n + Math.cos(rot) * 0.75, u + 0.5, col, rot); K.box(0.55, 1.6, 0.26, e, n, u, '#8a6a48', rot); };
+  const lounger = (K, e, n, u, rot, col = '#f2efe6') => {   // sun lounger: slim frame on four legs at 32 cm, a mattress, the back raised ~40 deg at the head end
+    const p0 = K.parts.length, F = '#d9d4c8';
+    for (const [x, y] of [[-0.3, -0.85], [0.3, -0.85], [-0.3, 0.55], [0.3, 0.55]]) K.parts.push(colorize(boxG(0.04, 0.32, 0.04, x, 0.16, -y), F));
+    K.parts.push(colorize(boxG(0.64, 0.05, 1.45, 0, 0.345, 0.15), F));                                  // frame, foot and middle
+    K.parts.push(colorize(boxG(0.6, 0.06, 1.4, 0, 0.4, 0.15), col));                                    // mattress
+    K.parts.push(colorize(boxG(0.6, 0.07, 0.7, 0, 0, 0).rotateX(0.7).translate(0, 0.58, -0.78), col));   // raised back
+    K.parts.push(colorize(boxG(0.64, 0.04, 0.72, 0, -0.04, 0).rotateX(0.7).translate(0, 0.56, -0.78), F));
+    for (let k = p0; k < K.parts.length; k++) K.parts[k].rotateY(rot).translate(e, u, -n);
+  };
   const WOOD = '#8a6a48', WHT = '#f3f0e8', LAVA = '#3b302a';
 
   // --- Sesiventi (Gianluca's photos, 2026-11-14): a cluster of lava-stone dammusi with white lime roofs and shallow domes that
@@ -3126,6 +3152,8 @@ function westCoast() {
     const u = Math.max(...smp) + 0.1, ulo = Math.min(...smp), DARK = '#2a2624', GLASS = '#3b4a5a', p0 = K.parts.length;
     const B = (we, dn, h, e, n, uu, col) => K.parts.push(colorize(boxG(we, h, dn, e, uu + h / 2, -n), col));          // unrotated; turned below
     B(36, 15.5, u - ulo + 0.6, 4.5, -2.6, ulo - 0.6, LAVA);                                                           // the rock ledge / lava plinth under it all
+    for (let k = 0; k < 26; k++) { const t = k / 26, e = -13.5 + 36 * t + ((k * 37) % 7) * 0.2, n = (k % 2 ? 5.15 : -10.35) + (k % 2 ? 0.5 : -0.5), r = 0.9 + ((k * 53) % 5) * 0.25;   // rough lava blocks along the foot: a ledge, not a box
+      K.parts.push(colorize(new THREE.DodecahedronGeometry(r, 0).scale(1.3, 0.8, 1).translate(e, ulo - 0.2 + r * 0.3, -n), k % 3 ? '#2e2825' : '#3b322c')); }
     B(36, 7.5, 0.1, 4.5, -6.6, u - 0.08, '#4a423c');                                                                  // dark gravel terrace on the sea side
     B(22, 7, 3.1, 0, 0, u, DARK); B(22.3, 7.3, 0.14, 0, 0, u + 3.1, '#3a3532');                                      // the building, flat roof
     for (const [e, w, h, door] of [[-2.5, 1.1, 2.1, 1], [1.2, 1.4, 1.2, 0], [4.4, 1.1, 2.1, 1], [7.2, 1.4, 1.2, 0], [9.6, 1.0, 2.1, 1]]) {
@@ -3156,7 +3184,7 @@ function westCoast() {
   make(-4905, 1192, (K) => {      // down on the rocks: white loungers with straw mattresses, white parasols (some furled), kayaks, the sea ladder
     let i = 0;
     for (let a = -22; a <= 22; a += 5.5) for (let b = -14; b <= 14; b += 7) { i++; const e = a + (i * 37 % 5) * 0.6, n = b + (i * 53 % 7) * 0.5, g = K.gz(e, n); if (K.g0 + g < 0.9 || K.g0 + g > 6) continue;
-      const rot = 0.6 + (i % 3) * 0.3; lounger(K, e, n, g, rot, '#f3f0e8'); K.box(0.6, 1.2, 0.07, e, n, g + 0.36, '#e6d79a', rot);
+      const rot = 0.6 + (i % 3) * 0.3; lounger(K, e, n, g, rot, '#e6d79a');   /* straw mattress */
       if (i % 2) { K.cyl(0.04, 2.2, e + 1.1, n, g, '#e8e4da', 5); if (i % 4 === 1) K.cone(1.4, 0.45, e + 1.1, n, g + 2.05, '#f3f0e8', 8); else K.cone(0.16, 1.3, e + 1.1, n, g + 0.9, '#f3f0e8', 6); } }
     for (const [k, col] of [[0, '#e0452f'], [1, '#f0b13a'], [2, '#2f8fb8']]) { const e = -8 + k * 1.0, n = -6, g = Math.max(K.gz(e, n), 0.7 - K.g0); K.parts.push(colorize(new THREE.SphereGeometry(1, 8, 5).scale(0.36, 0.2, 2.0), col).rotateY(0.3).translate(e, g + 0.25, -n)); }
   });
@@ -3347,35 +3375,6 @@ function westCoast() {
     });
   }
 
-  // --- Trattoria Runcune, Via Roncone Pigna 22 (2026-12-06; Gianluca asked for it. Guides: 'outdoor area… sea views', terrace,
-  // outdoor seating, free parking. Aerial: a large shaded courtyard west of the dammuso, under a pale grey shade cloth on
-  // posts; the dammuso itself has a paved roof terrace). A level stone floor inside a low lava wall, open to the lane on its
-  // south-west side, white posts carrying a shade cloth, tables with chairs, string lights; steps up to the roof terrace. ---
-  make(2887, 2155, (K) => {
-    const C = [[2872.2, 2155.0], [2892.6, 2170.6], [2901.0, 2155.0], [2893.8, 2139.4]].map(([x, y]) => [x - 2887, y - 2155]);
-    const gs = C.map(([e, n]) => K.gz(e, n)), u = Math.max(...gs) + 0.15, lo = Math.min(...gs) - 0.4, PAVE = '#e4ddcd', CLOTH = '#d8d4c8';
-    const prism = (pts, y0, y1, col) => { const sh = new THREE.Shape(pts.map(([e, n]) => new THREE.Vector2(e, n))); K.parts.push(colorize(new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0, 0), col)); };
-    prism(C, lo, u - 0.12, LAVA); prism(C, u - 0.12, u, PAVE);
-    const W = []; for (let i = 0; i < 4; i++) { const a = C[i], c = C[(i + 1) % 4]; if (i === 3) continue;   // C[3]->C[0] (south-west, on the lane) stays open
-      const L = Math.hypot(c[0] - a[0], c[1] - a[1]); K.box(L, 0.45, 0.75, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, u, LAVA, -Math.atan2(c[1] - a[1], c[0] - a[0]));
-      W.push([2887 + a[0], 2155 + a[1], 2887 + c[0], 2155 + c[1]]); }
-    // posts on a grid inside the floor and the shade cloth over them (slightly sagging between the rows)
-    const cx = (C[0][0] + C[2][0]) / 2, cy = (C[0][1] + C[2][1]) / 2, ax = (C[1][0] - C[3][0]) / 2, ay = (C[1][1] - C[3][1]) / 2, bx = (C[2][0] - C[0][0]) / 2, by = (C[2][1] - C[0][1]) / 2;
-    const P = (s, t) => [cx + ax * s * 0.82 + bx * t * 0.82, cy + ay * s * 0.82 + by * t * 0.82];
-    for (const s of [-1, 0, 1]) for (const t of [-1, 0, 1]) { const [e, n] = P(s, t); K.cyl(0.09, 2.7, e, n, u, WHT, 6); }
-    for (const s of [-1, 0]) for (const t of [-1, 0]) { const q = [P(s, t), P(s + 1, t), P(s + 1, t + 1), P(s, t + 1)], m = P(s + 0.5, t + 0.5);
-      const pos = []; for (let k = 0; k < 4; k++) { const a = q[k], c = q[(k + 1) % 4]; for (const v of [[a[0], u + 2.7, a[1]], [c[0], u + 2.7, c[1]], [m[0], u + 2.45, m[1]], [c[0], u + 2.7, c[1]], [a[0], u + 2.7, a[1]], [m[0], u + 2.45, m[1]]]) pos.push(v[0], v[1], -v[2]); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); K.parts.push(colorize(g, CLOTH)); }
-    // tables (white cloths) with four chairs each, between the posts
-    for (const s of [-0.5, 0.5]) for (const t of [-0.75, -0.25, 0.25, 0.75]) { const [e, n] = P(s, t);
-      K.box(1.0, 1.0, 0.05, e, n, u + 0.74, '#f6f3ec'); K.box(1.04, 1.04, 0.18, e, n, u + 0.6, '#f6f3ec'); K.cyl(0.05, 0.6, e, n, u, '#3a3a3c', 5);
-      for (const [de, dn] of [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) { K.box(0.42, 0.42, 0.05, e + de, n + dn, u + 0.45, '#7a5a3c'); K.box(0.06 + Math.abs(dn) * 0.36, 0.06 + Math.abs(de) * 0.36, 0.45, e + de * 1.25, n + dn * 1.25, u + 0.45, '#7a5a3c');
-        for (const [fe, fn] of [[0.17, 0.17], [-0.17, 0.17], [0.17, -0.17], [-0.17, -0.17]]) K.box(0.04, 0.04, 0.45, e + de + fe, n + dn + fn, u, '#5a4430'); } }
-    for (const s of [-1, 0, 1]) for (let k = 1; k < 10; k++) { const [e1, n1] = P(s, -1), [e2, n2] = P(s, 1), q = k / 10;   // string lights under the cloth
-      K.parts.push(colorize(new THREE.SphereGeometry(0.06, 5, 4).translate(e1 + (e2 - e1) * q, u + 2.5 - Math.sin(q * Math.PI) * 0.25, -(n1 + (n2 - n1) * q)), '#ffd98a')); }
-    PLATF2.push({ pts: C.map(([e, n]) => [2887 + e, 2155 + n]), z: K.g0 + u });
-    for (const w of W) WCS.push(...w, 0.8, 0.45);
-  });
   // --- Mursia hotel: the white tower at the north-east end of the long arcaded block ---
   make(-5541, 3402, (K) => {
     const u = Math.min(K.gz(-3, -3), K.gz(3, 3), K.gz(0, 0)) - 0.3, WH = '#f3f0e8';
@@ -3383,36 +3382,6 @@ function westCoast() {
     K.box(5.6, 5.6, 1.1, 0, 0, u + 17.65, WH, -0.41);
     for (const h of [4.5, 8, 11.5, 15]) for (const s of [-1, 1]) K.box(0.9, 0.12, 1.3, Math.cos(0.41) * s * 1.6 + Math.sin(0.41) * 3.5, Math.sin(0.41) * s * 1.6 - Math.cos(0.41) * 3.5, u + h, '#3b4a5a', -0.41);
   });
-  // --- La Risacca (Gianluca 2026-10-27: 'no outside tables but a large inside terrace'): the glass room on the roof of the
-  // lava warehouse is the dining room. 2026-12-06: you can go up — a stone stair along the side from the street end, the open
-  // roof by the gable, a door into the glass room, tables inside; the glass walls are solid. ---
-  try { const R = TOWN.data && TOWN.data.blds.find((d) => d.kind === 'risacca');
-    if (R) { const pts = ccw(R.pts), o = obb(pts), top = R.z + R.h, at = (s_, t) => [o.cx + o.ux * s_ - o.uy * t, o.cy + o.uy * s_ + o.ux * t];
-      const sea = clsAt(o.cx - o.ux * (o.L / 2 + 12), o.cy - o.uy * (o.L / 2 + 12)) === 0 || heightCubic(o.cx - o.ux * (o.L / 2 + 8), o.cy - o.uy * (o.L / 2 + 8)) < heightCubic(o.cx + o.ux * (o.L / 2 + 8), o.cy + o.uy * (o.L / 2 + 8)) ? -1 : 1;
-      const gl = o.L * 0.62, gs = sea * (o.L / 2 - gl / 2 - 0.5), hw = o.W / 2 - 0.5;   // glass room: centre gs along u, half width hw
-      const b = TB(), ST = new THREE.Color('#cfc8b8'), WD = new THREE.Color('#7a5a3c'), TC = new THREE.Color('#f6f3ec');
-      // the stair: on the long side with ground under it, climbing from the street end towards the middle
-      const side = [1, -1].map((t) => { const [x, y] = at(-sea * (o.L / 2 - 4), t * (o.W / 2 + 1.0)); return { t, ok: !buildingAt(x, y) && heightCubic(x, y) > 0.4 }; }).find((q) => q.ok) || { t: 1 };
-      const tS = side.t * (o.W / 2 + 0.75), n = Math.ceil((top - R.z) / 0.18), run = 0.3;
-      for (let k = 0; k < n; k++) { const s0 = -sea * (o.L / 2 - 0.5 - k * run), zk = R.z + (k + 1) * (top - R.z) / n;
-        const q = [at(s0, tS - 0.7), at(s0 - (-sea) * run, tS - 0.7), at(s0 - (-sea) * run, tS + 0.7), at(s0, tS + 0.7)];
-        prism(b, ccw(q), Math.min(R.z, heightCubic(...at(s0, tS))) - 0.3, zk, ST, 0, 2); tCap(b, ccw(q), zk, ST, 2);
-        PLATF2.push({ pts: q, z: zk, roof: true }); }
-      { const s1 = -sea * (o.L / 2 - 0.5 - n * run), s0 = -sea * (o.L / 2 - 0.5);   // the stair's outer parapet
-        WCS.push(...at(s0, tS + side.t * 0.75), ...at(s1, tS + side.t * 0.75), 1.0, 0.15); }
-      PLATF2.push({ pts: R.pts, z: top, roof: true });
-      // the glass room: walls solid except a door in its landward end; tables with cloths and chairs inside
-      const g0 = gs - sea * gl / 2, g1 = gs + sea * gl / 2;   // landward end g0, seaward end g1
-      const C4 = [at(g0, -hw), at(g1, -hw), at(g1, hw), at(g0, hw)];
-      WCS.push(...C4[0], ...C4[1], 2.6, 0.08, ...C4[1], ...C4[2], 2.6, 0.08, ...C4[2], ...C4[3], 2.6, 0.08);
-      WCS.push(...C4[3], ...at(g0, 0.8), 2.6, 0.08, ...at(g0, -0.8), ...C4[0], 2.6, 0.08);   // landward end with a 1.6 m door
-      const nt = Math.max(2, Math.floor(gl / 2.6));
-      for (let i = 0; i < nt; i++) for (const t of [-hw / 2, hw / 2]) { const [x, y] = at(g0 + (g1 - g0) * (i + 0.5) / nt, t);
-        boxAt(b, x, y, o.ux, o.uy, 1.0, 1.0, top + 0.6, top + 0.78, TC, 2); boxAt(b, x, y, o.ux, o.uy, 0.12, 0.12, top, top + 0.6, new THREE.Color('#3a3a3c'), 2);
-        for (const [ds, dt] of [[0.85, 0], [-0.85, 0]]) { const [cx, cy] = [x + o.ux * ds - o.uy * dt, y + o.uy * ds + o.ux * dt]; boxAt(b, cx, cy, o.ux, o.uy, 0.42, 0.42, top + 0.42, top + 0.47, WD, 2);
-          boxAt(b, cx + o.ux * Math.sign(ds) * 0.2, cy + o.uy * Math.sign(ds) * 0.2, o.ux, o.uy, 0.05, 0.42, top + 0.47, top + 0.95, WD, 2); } }
-      const m = finishTB(b, MAT.Town); if (m) TOWN.group.add(m);
-    } } catch (e) { console.warn('risacca', e); }
   TOWN.solid = new Float32Array([...(TOWN.solid || []), ...WCS]);
 }
 // ---- Campobello props (campo.json: Street View + crowns from the photo) ----
@@ -4015,8 +3984,14 @@ function buildTown(T) {
     const P0 = ccw(pr), P = [];
     for (let i = 0; i < P0.length; i++) { const a = P0[i], c = P0[(i + 1) % P0.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
       for (let k = 0; k < n; k++) P.push([a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n]); }
-    const V = P.map((p) => new THREE.Vector2(p[0], p[1])), Z = P.map(([x, y]) => zq(x, y));
-    for (const t of THREE.ShapeUtils.triangulateShape(V, [])) for (const k of t) tPush(pv, P[k][0], P[k][1], Z[k], [0, 0, 1], slab, P[k][0], P[k][1], 0, 13);
+    const Z = P.map(([x, y]) => zq(x, y));
+    // the top: the outline cut into 2 m cells, each piece at the quay level of its own corners, so what is drawn is the level
+    // the car and the walker use (one big triangulation left them up to 20 cm in the paving)
+    { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      for (let cx = Math.floor(x0 / 2) * 2; cx < x1; cx += 2) for (let cy = Math.floor(y0 / 2) * 2; cy < y1; cy += 2) {
+        const piece = clipToCell(P, cx, cy, cx + 2, cy + 2); if (piece.length < 3) continue;
+        const pc = ccw(piece);
+        for (const t of THREE.ShapeUtils.triangulateShape(pc.map((p) => new THREE.Vector2(p[0], p[1])), [])) for (const k of t) tPush(pv, pc[k][0], pc[k][1], zq(pc[k][0], pc[k][1]), [0, 0, 1], slab, pc[k][0], pc[k][1], 0, 13); } }
     for (let i = 0; i < P.length; i++) {
       const j = (i + 1) % P.length, a = P[i], c = P[j], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.05) continue;
       const nx = (c[1] - a[1]) / L, ny = -(c[0] - a[0]) / L, mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2;
@@ -4044,6 +4019,7 @@ function buildTown(T) {
     }
     for (let k = 0; k + 1 < V.length; k++) {
       const a = V[k], c = V[k + 1];
+      if (PROM.some((P) => inPoly(P, (a.xo + c.xo) / 2, (a.yo + c.yo) / 2))) continue;   // along the banchina the quay itself is the pavement
       const top = [[a.xi, a.yi, a.zt, a.u, 0], [c.xi, c.yi, c.zt, c.u, 0], [c.xo, c.yo, c.zo, c.u, c.w], [a.xo, a.yo, a.zo, a.u, a.w]];
       const flip = (c.xi - a.xi) * (a.yo - a.yi) - (c.yi - a.yi) * (a.xo - a.xi) < 0;   // keep the top facing up on either side of the road
       for (const i of (flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3])) tPush(pv, top[i][0], top[i][1], top[i][2], [0, 0, 1], slab, top[i][3], top[i][4], 0, 18);
@@ -5395,7 +5371,9 @@ function wallHit(x, y, r) {
 // rolling resistance by surface (m/s²): the engine is the same everywhere, the ground decides how fast you go
 const CAR_ROLL = { asphalt: [0.14, 0], cement: [0.22, 0.004], dirt: [0.5, 0.045], 'off road': [1.2, 0.09] };   // base + per m/s (bumps)
 const CAR_GEARS = [0, 7, 13, 20, 28, 99], CAR_GEARS_R = [0, 11, 19, 28, 38, 48, 99];
-function carZ(x, y) {   // ground under the car: main roads use their smooth profile, blended out at the verge
+function carZ(x, y) { if (PROM.length && PROM.some((P) => inPoly(P, x, y)) && !onRoadEdge(x, y)) return promZAt(x, y); return carZ0(x, y); }
+function onRoadEdge(x, y) { const q = nearestRoad(x, y, 2); return !!(q && q.r.w >= 1.2 && q.d <= q.r.w / 2 + 0.15); }
+function carZ0(x, y) {   // ground under the car: main roads use their smooth profile, blended out at the verge
   const h = groundTop(x, y);   // what is drawn (site surface, or the higher of bicubic / 5 m mesh)
   { const q = nearestRoad(x, y, 2);   // on a road: exactly the drawn road surface
     if (q && q.r.w >= 1.2) {

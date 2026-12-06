@@ -264,7 +264,6 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
   /* ---------------- view */
   const progress = (i + (phase === 'feedback' ? 1 : 0)) / exercises.length
   const secs = Math.ceil(left / 1000)
-  const side = ex?.pov === 'b' ? 'Black' : 'White'
   const who = ex?.mover === 'b' ? 'Black' : 'White'
 
   return (
@@ -287,10 +286,6 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
 
         <div className={styles.panel}>
           <div className={styles.panelTop}>
-            <div key={ex?.pov} className={`${styles.povBadge} ${ex?.pov === 'b' ? styles.povBlack : ''}`}>
-              <Icon name={ex?.pov === 'b' ? 'kingDark' : 'king'} size="1.4em" />
-              <span><small>You play</small><b>{side}</b></span>
-            </div>
             <div className={styles.timer} data-low={secs <= 3 && phase === 'answer' ? '1' : undefined}>
               <div className={styles.timerBar}><div style={{ transform: `scaleX(${phase === 'watch' || phase === 'setup' ? 1 : left / LIMIT})` }} /></div>
               <span className={styles.timerNum}>{phase === 'answer' ? secs : phase === 'feedback' ? '' : '…'}</span>
@@ -313,8 +308,10 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
             {ex?.kind === 'name-move' && (
               <>
                 <p className={styles.kicker}>{ex.label ? ex.label : `${who} moved`}{ex.strictCheck ? ' · with + or #' : ''}</p>
-                <h2>{phase === 'watch' || phase === 'setup' ? 'Watch the move…' : 'Name the move'}</h2>
-                {phase === 'answer' && <button className={styles.linkBtn} onClick={replay}><Icon name="replay" /> Replay</button>}
+                <div className={styles.promptRow}>
+                  <h2>{phase === 'watch' || phase === 'setup' ? 'Watch the move…' : 'Name the move'}</h2>
+                  {phase === 'answer' && <button className={styles.linkBtn} onClick={replay}><Icon name="replay" /> Replay</button>}
+                </div>
               </>
             )}
           </div>
@@ -326,26 +323,29 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
             </div>
           )}
 
-          {feedback && (
-            <div className={`${styles.feedback} ${feedback.ok ? styles.feedbackOk : styles.feedbackBad}`} onClick={next}>
-              {feedback.ok ? (
-                <><b>{['Nice!', 'Correct!', 'Spot on!', 'Yes!', 'Sharp!'][i % 5]}</b> <span>+{feedback.xp} XP</span>{feedback.note && <p>{feedback.note}</p>}</>
-              ) : (
-                <>
-                  <b>{feedback.typed === null ? 'Time’s up' : 'Not quite'}</b>
-                  {(feedback.ex.kind === 'find-square' || feedback.ex.kind === 'find-piece')
-                    ? <p>{feedback.typed ? <>You tapped <code>{feedback.typed}</code>. </> : null}It’s the green square, {feedback.ex.square}</p>
-                    : feedback.ex.kind === 'name-piece'
-                      ? <p>It’s the {PIECE_NAMES[feedback.ex.answer]}: <code>{feedback.ex.answer}</code></p>
-                      : <p>It’s <code>{feedback.ex.answer}</code>{feedback.note ? `. ${feedback.note}` : ''}</p>}
-                  <span className={styles.tapNext}>Enter or tap to continue</span>
-                </>
-              )}
-            </div>
-          )}
-
           {ex && !tapMode && <Keypad mode={squareMode ? 'square' : pieceMode ? 'piece' : 'move'} onKey={press} disabled={phase !== 'answer'} canSubmit={!!input} />}
           {tapMode && !feedback && <p className={styles.tapHint}><Icon name="hand" /> Press on the board, slide to adjust, let go to choose.</p>}
+          {feedback && (
+            // a sheet over the bottom of the panel: it covers the keys instead of pushing the board around
+            <div className={`${styles.feedback} ${feedback.ok ? styles.feedbackOk : styles.feedbackBad}`} onClick={next} role="status">
+              <span className={styles.feedbackIcon}><Icon name={feedback.ok ? 'check' : feedback.typed === null ? 'clock' : 'cross'} /></span>
+              <div className={styles.feedbackText}>
+                {feedback.ok ? (
+                  <><b>{['Nice!', 'Correct!', 'Spot on!', 'Yes!', 'Sharp!'][i % 5]} <span className={styles.feedbackXp}>+{feedback.xp} XP</span></b>{feedback.note && <p>{feedback.note}</p>}</>
+                ) : (
+                  <>
+                    <b>{feedback.typed === null ? 'Time’s up' : 'Not quite'}</b>
+                    {(feedback.ex.kind === 'find-square' || feedback.ex.kind === 'find-piece')
+                      ? <p>{feedback.typed ? <>You tapped <code>{feedback.typed}</code>. </> : null}It’s the green square, <code>{feedback.ex.square}</code></p>
+                      : feedback.ex.kind === 'name-piece'
+                        ? <p>It’s the {PIECE_NAMES[feedback.ex.answer]}: <code>{feedback.ex.answer}</code></p>
+                        : <p>It’s <code>{feedback.ex.answer}</code>{feedback.note ? `. ${feedback.note}` : ''}</p>}
+                  </>
+                )}
+              </div>
+              {!feedback.ok && <button className={styles.feedbackNext} onClick={e => { e.stopPropagation(); next() }}>Continue</button>}
+            </div>
+          )}
         </div>
       </div>
 
