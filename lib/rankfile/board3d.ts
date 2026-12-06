@@ -52,70 +52,118 @@ function lathe(points: [number, number][], segments = 32) {
   return new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments)
 }
 
-const BASE: [number, number][] = [[0, 0], [0.34, 0], [0.35, 0.04], [0.33, 0.08], [0.27, 0.1], [0.25, 0.14]]
+const BASE: [number, number][] = [[0, 0], [0.34, 0], [0.355, 0.035], [0.34, 0.075], [0.28, 0.1], [0.26, 0.14]]
 
+/** Dark back-face shell drawn around every piece: a cartoon outline that keeps silhouettes readable on any square */
+const OUTLINE = new THREE.MeshBasicMaterial({ color: '#0f0a24', side: THREE.BackSide })
+/** The slit of the bishop's mitre and other cut details */
+const INK = new THREE.MeshStandardMaterial({ color: '#140e2e', roughness: 0.6 })
+
+/**
+ * Pieces are told apart first by height and outline, then by their tops:
+ * pawn short and round, rook a squat tower, knight a horse head in profile, bishop a slit mitre,
+ * queen a crown of points, king the tallest with a cross.
+ */
 function pieceGroup(type: PieceType, mat: THREE.Material): THREE.Group {
   const g = new THREE.Group()
-  const add = (geo: THREE.BufferGeometry, y = 0, x = 0, z = 0) => {
-    const m = new THREE.Mesh(geo, mat)
-    m.position.set(x, y, z)
-    m.castShadow = true
-    m.receiveShadow = true
-    g.add(m)
-    return m
+  const add = (geo: THREE.BufferGeometry, y = 0, x = 0, z = 0, m: THREE.Material = mat, outline = 0.035) => {
+    const mesh = new THREE.Mesh(geo, m)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    g.add(mesh)
+    if (outline) {
+      geo.computeBoundingSphere()
+      const r = geo.boundingSphere!.radius || 0.2
+      const shell = new THREE.Mesh(geo, OUTLINE)
+      shell.scale.setScalar(1 + outline / r)
+      // grow around the shape's own centre, not its base
+      const c = geo.boundingSphere!.center
+      shell.position.copy(c).multiplyScalar(-outline / r)
+      mesh.add(shell)
+    }
+    return mesh
   }
   switch (type) {
     case 'p':
-      add(lathe([...BASE, [0.17, 0.2], [0.11, 0.36], [0.1, 0.42], [0.17, 0.45], [0.17, 0.48], [0.08, 0.5], [0, 0.5]]))
-      add(new THREE.SphereGeometry(0.14, 28, 20), 0.6)
+      add(lathe([[0, 0], [0.29, 0], [0.3, 0.035], [0.28, 0.07], [0.22, 0.09], [0.2, 0.12], [0.14, 0.2], [0.1, 0.32], [0.09, 0.36], [0.16, 0.38], [0.16, 0.41], [0.07, 0.43], [0, 0.43]]))
+      add(new THREE.SphereGeometry(0.135, 28, 20), 0.53)
       break
     case 'r':
-      add(lathe([...BASE, [0.22, 0.2], [0.2, 0.5], [0.25, 0.54], [0.26, 0.66], [0.17, 0.66], [0.17, 0.62], [0, 0.62]]))
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + Math.PI / 4
-        const m = add(new THREE.BoxGeometry(0.11, 0.1, 0.13), 0.7, Math.cos(a) * 0.205, Math.sin(a) * 0.205)
+      add(lathe([...BASE, [0.24, 0.2], [0.22, 0.5], [0.28, 0.54], [0.29, 0.62], [0.2, 0.62], [0.2, 0.6], [0, 0.6]]))
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2
+        const m = add(new THREE.BoxGeometry(0.1, 0.13, 0.12), 0.68, Math.cos(a) * 0.235, Math.sin(a) * 0.235, mat, 0.025)
         m.rotation.y = -a
       }
       break
-    case 'b':
-      add(lathe([...BASE, [0.18, 0.2], [0.12, 0.42], [0.11, 0.5], [0.18, 0.52], [0.18, 0.55], [0.09, 0.58], [0, 0.58]]))
-      {
-        const head = add(new THREE.SphereGeometry(0.15, 28, 20), 0.72)
-        head.scale.set(1, 1.35, 1)
-        add(new THREE.SphereGeometry(0.055, 16, 12), 0.95)
-      }
+    case 'b': {
+      add(lathe([...BASE, [0.19, 0.2], [0.12, 0.44], [0.11, 0.52], [0.2, 0.55], [0.2, 0.58], [0.09, 0.61], [0, 0.61]]))
+      const head = add(new THREE.SphereGeometry(0.16, 28, 20), 0.79)
+      head.scale.set(1, 1.45, 1)
+      add(new THREE.SphereGeometry(0.06, 16, 12), 1.07)
+      // the slit, cut diagonally across the mitre, facing both ways
+      const slit = add(new THREE.BoxGeometry(0.34, 0.045, 0.06), 0.84, 0, 0.12, INK, 0)
+      slit.rotation.z = -0.75
+      const slit2 = add(new THREE.BoxGeometry(0.34, 0.045, 0.06), 0.84, 0, -0.12, INK, 0)
+      slit2.rotation.z = 0.75
       break
+    }
     case 'q':
-      add(lathe([...BASE, [0.2, 0.2], [0.12, 0.5], [0.11, 0.6], [0.2, 0.63], [0.2, 0.66], [0.13, 0.69], [0.2, 0.84], [0.0, 0.8]]))
+      add(lathe([...BASE, [0.21, 0.2], [0.13, 0.55], [0.12, 0.66], [0.22, 0.69], [0.22, 0.72], [0.14, 0.75], [0.23, 0.9], [0, 0.86]]))
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2
-        add(new THREE.SphereGeometry(0.04, 12, 10), 0.86, Math.cos(a) * 0.19, Math.sin(a) * 0.19)
+        const spike = add(new THREE.ConeGeometry(0.045, 0.16, 10), 0.97, Math.cos(a) * 0.2, Math.sin(a) * 0.2, mat, 0.02)
+        spike.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35)
+        add(new THREE.SphereGeometry(0.035, 10, 8), 1.06, Math.cos(a) * 0.23, Math.sin(a) * 0.23, mat, 0)
       }
-      add(new THREE.SphereGeometry(0.07, 18, 14), 0.9)
+      add(new THREE.SphereGeometry(0.08, 18, 14), 1.0)
       break
     case 'k':
-      add(lathe([...BASE, [0.21, 0.2], [0.13, 0.52], [0.12, 0.64], [0.21, 0.67], [0.21, 0.7], [0.14, 0.72], [0.18, 0.86], [0, 0.86]]))
-      add(new THREE.BoxGeometry(0.07, 0.24, 0.07), 0.98)
-      add(new THREE.BoxGeometry(0.2, 0.07, 0.07), 1.0)
+      add(lathe([...BASE, [0.22, 0.2], [0.14, 0.6], [0.13, 0.72], [0.23, 0.75], [0.23, 0.78], [0.15, 0.8], [0.2, 0.96], [0, 0.97]]))
+      add(new THREE.BoxGeometry(0.08, 0.3, 0.08), 1.12, 0, 0, mat, 0.025)
+      add(new THREE.BoxGeometry(0.24, 0.08, 0.08), 1.15, 0, 0, mat, 0.025)
       break
     case 'n': {
-      add(lathe([...BASE, [0.24, 0.2], [0, 0.2]]))
+      add(lathe([...BASE, [0.26, 0.2], [0, 0.2]]))
       const s = new THREE.Shape()
       const pts: [number, number][] = [
-        [0.22, 0.17], [0.25, 0.42], [0.2, 0.62], [0.1, 0.8], [0.04, 0.9], [-0.02, 0.82], [-0.16, 0.73], [-0.3, 0.56],
-        [-0.34, 0.46], [-0.27, 0.41], [-0.15, 0.45], [-0.05, 0.38], [-0.14, 0.17],
+        [0.24, 0.17], [0.27, 0.45], [0.22, 0.66], [0.13, 0.84], [0.1, 0.98], [0.02, 0.9], [-0.06, 0.88], [-0.2, 0.78],
+        [-0.33, 0.6], [-0.37, 0.49], [-0.29, 0.43], [-0.17, 0.47], [-0.06, 0.4], [-0.15, 0.17],
       ]
       s.moveTo(...pts[0])
       for (const p of pts.slice(1)) s.lineTo(...p)
       s.closePath()
-      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 3, curveSegments: 4 })
-      geo.translate(0, 0, -0.1)
+      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 3, curveSegments: 4 })
+      geo.translate(0, 0, -0.11)
       geo.computeVertexNormals()
       add(geo)
+      // eyes, one on each side of the head
+      add(new THREE.SphereGeometry(0.035, 10, 8), 0.72, -0.12, 0.16, INK, 0)
+      add(new THREE.SphereGeometry(0.035, 10, 8), 0.72, -0.12, -0.16, INK, 0)
       break
     }
   }
   return g
+}
+
+/** "WHITE" / "BLACK" lettering for the edge strips, with small kings between the words */
+function labelTexture(side: Side): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 2048; c.height = 102
+  const g = c.getContext('2d')!
+  g.fillStyle = side === 'w' ? '#2b1f4f' : '#ffffff'
+  g.font = '900 70px Nunito, "Arial Rounded MT Bold", system-ui, sans-serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  const word = side === 'w' ? 'W H I T E' : 'B L A C K'
+  const king = side === 'w' ? '\u2654' : '\u265A'
+  ;[256, 1024, 1792].forEach((x, i) => g.fillText(i === 1 ? word : king, x, 54))
+  ;[640, 1408].forEach(x => g.fillText('\u00B7', x, 54))
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 8
+  return t
 }
 
 /* ------------------------------------------------------------------ board */
@@ -148,6 +196,11 @@ export class Board3D {
   private idle: boolean
   private disposed = false
   private shakeUntil = 0
+  private slant = 1.1
+  private viewMode: 'play' | 'pick' | 'pieces' = 'play'
+  private pressing = false
+  private pickRing: THREE.Mesh
+  private arrow: THREE.Mesh
 
   constructor(private host: HTMLElement, private opts: { onPick?: (sq: string) => void; idle?: boolean } = {}) {
     this.idle = !!opts.idle
@@ -195,13 +248,20 @@ export class Board3D {
     inner.position.y = -0.2
     inner.receiveShadow = true
     this.world.add(inner)
-    for (const [side, z] of [['w', 4.32], ['b', -4.32]] as const) {
-      const lip = new THREE.Mesh(
-        new RoundedBoxGeometry(8.2, 0.12, 0.26, 2, 0.05),
-        new THREE.MeshStandardMaterial({ color: side === 'w' ? PALETTE.whiteEdge : PALETTE.blackEdge, roughness: 0.4, emissive: side === 'w' ? '#000000' : PALETTE.blackEdge, emissiveIntensity: side === 'w' ? 0 : 0.25 }),
+    // a name strip on each player's edge, written to be read from that side: it turns with the board,
+    // so the strip nearest you always says which army is yours
+    for (const [side, z] of [['w', 4.33], ['b', -4.33]] as const) {
+      const strip = new THREE.Mesh(
+        new RoundedBoxGeometry(8.3, 0.1, 0.42, 2, 0.05),
+        new THREE.MeshStandardMaterial({ color: side === 'w' ? PALETTE.whiteEdge : PALETTE.blackEdge, roughness: 0.45, emissive: side === 'w' ? '#000000' : PALETTE.blackEdge, emissiveIntensity: side === 'w' ? 0 : 0.2 }),
       )
-      lip.position.set(0, -0.16, z)
-      this.world.add(lip)
+      strip.position.set(0, -0.17, z)
+      this.world.add(strip)
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(8, 0.4), new THREE.MeshBasicMaterial({ map: labelTexture(side), transparent: true, toneMapped: false }))
+      label.rotation.x = -Math.PI / 2
+      if (side === 'b') label.rotation.z = Math.PI
+      label.position.set(0, -0.115, z)
+      this.world.add(label)
     }
     const tileGeo = new RoundedBoxGeometry(0.97, 0.3, 0.97, 2, 0.07)
     for (let f = 0; f < 8; f++) {
@@ -221,12 +281,24 @@ export class Board3D {
     this.ring.rotation.x = -Math.PI / 2
     this.ring.visible = false
     this.world.add(this.ring)
+    this.pickRing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 12, 48), new THREE.MeshStandardMaterial({ color: PALETTE.hover, emissive: PALETTE.hover, emissiveIntensity: 1.2 }))
+    this.pickRing.rotation.x = -Math.PI / 2
+    this.pickRing.visible = false
+    this.world.add(this.pickRing)
+    // a bobbing pointer over the piece a prompt is about
+    this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 4), new THREE.MeshStandardMaterial({ color: PALETTE.glow, emissive: PALETTE.glow, emissiveIntensity: 0.9, flatShading: true }))
+    this.arrow.rotation.x = Math.PI
+    this.arrow.visible = false
+    this.world.add(this.arrow)
 
     this.scene.add(this.world)
 
-    this.renderer.domElement.addEventListener('pointermove', this.onMove)
-    this.renderer.domElement.addEventListener('pointerleave', this.onLeave)
-    this.renderer.domElement.addEventListener('pointerdown', this.onDown)
+    const el = this.renderer.domElement
+    el.addEventListener('pointermove', this.onMove)
+    el.addEventListener('pointerleave', this.onLeave)
+    el.addEventListener('pointerdown', this.onDown)
+    el.addEventListener('pointerup', this.onUp)
+    el.addEventListener('pointercancel', this.onCancel)
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(host)
     this.resize()
@@ -239,10 +311,15 @@ export class Board3D {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight)
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
-    // place the camera along a fixed slant, then pull it back until the whole board fits
-    const dir = new THREE.Vector3(0, 1.1, 1).normalize()
-    const target = new THREE.Vector3(0, -0.3, 0.25)
-    const corners = [-4.6, 4.6].flatMap(x => [-4.6, 4.6].flatMap(z => [-0.7, 0.4].map(y => new THREE.Vector3(x, y, z))))
+    if (this.viewMode === 'pick') this.slant = this.pickSlant()
+    this.fit()
+  }
+
+  /** Place the camera along the current slant, then pull it back until the whole board fits */
+  private fit() {
+    const dir = new THREE.Vector3(0, this.slant, 1).normalize()
+    const target = new THREE.Vector3(0, -0.3, 0.25 / this.slant)
+    const corners = [-4.5, 4.5].flatMap(x => [-4.5, 4.5].flatMap(z => [-0.7, 0.4].map(y => new THREE.Vector3(x, y, z))))
     let d = 14
     for (let i = 0; i < 4; i++) {
       this.camera.position.copy(target).addScaledVector(dir, d)
@@ -251,11 +328,26 @@ export class Board3D {
       this.camera.updateMatrixWorld()
       let m = 0
       for (const c of corners) { const p = c.clone().project(this.camera); m = Math.max(m, Math.abs(p.x), Math.abs(p.y)) }
-      d *= m / 0.94
+      d *= m / 0.95
     }
     this.camera.position.copy(target).addScaledVector(dir, d)
     this.camera.lookAt(target)
     this.camera.updateProjectionMatrix()
+    this.camera.updateMatrixWorld()
+  }
+
+  private pickSlant() { return this.camera.aspect < 0.8 ? 3.6 : 1.9 }
+
+  /**
+   * 'pick' looks down steeply (straight down on phones) so far squares are bigger targets on an empty board;
+   * 'pieces' is a little steeper than 'play' but keeps the pieces' profiles readable
+   */
+  setView(mode: 'play' | 'pick' | 'pieces') {
+    this.viewMode = mode
+    // tall narrow screens look almost straight down when tapping: every square as big as the width allows
+    const from = this.slant, to = mode === 'pick' ? this.pickSlant() : mode === 'pieces' ? 1.45 : 1.1
+    if (Math.abs(from - to) < 1e-3) return
+    this.tween(450, p => { this.slant = from + (to - from) * ease(p); this.fit() })
   }
 
   setPov(side: Side, animate = true) {
@@ -310,7 +402,9 @@ export class Board3D {
   /* ---------------- marks */
 
   /** The glowing, raised square of a "name this square" prompt (null clears it) */
-  glow(sq: string | null) {
+  glow(sq: string | null, opts: { arrow?: boolean } = {}) {
+    this.arrow.visible = !!(sq && opts.arrow)
+    if (sq && opts.arrow) this.arrow.position.set(sqX(sq), 1.6, sqZ(sq))
     const prev = this.glowSquare
     this.glowSquare = sq
     if (prev && prev !== sq) {
@@ -349,7 +443,16 @@ export class Board3D {
   setPickable(on: boolean) {
     this.pickable = on
     this.renderer.domElement.style.cursor = on ? 'pointer' : 'default'
-    if (!on) this.hoverSquare = null
+    this.renderer.domElement.style.touchAction = on ? 'none' : 'manipulation'
+    if (!on) { this.setHover(null); this.pressing = false }
+    this.paint()
+  }
+
+  private setHover(sq: string | null) {
+    if (sq === this.hoverSquare) return
+    this.hoverSquare = sq
+    this.pickRing.visible = !!sq && this.pickable
+    if (sq) this.pickRing.position.set(sqX(sq), 0.12, sqZ(sq))
     this.paint()
   }
 
@@ -357,11 +460,11 @@ export class Board3D {
     const r = this.renderer.domElement.getBoundingClientRect()
     this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
     this.raycaster.setFromCamera(this.pointer, this.camera)
-    const hit = this.raycaster.intersectObjects([...this.tiles.values()], false)[0]
-    if (hit) return hit.object.userData.square as string
-    // a piece standing on the square counts too
+    // a piece counts for the square it stands on (checked first: a tall piece hides the tiles behind it)
     const ph = this.raycaster.intersectObjects([...this.pieces.values()], true)[0]
     if (ph) { for (const [sq, o] of this.pieces) { let n: THREE.Object3D | null = ph.object; while (n) { if (n === o) return sq; n = n.parent } } }
+    const hit = this.raycaster.intersectObjects([...this.tiles.values()], false)[0]
+    if (hit) return hit.object.userData.square as string
     // the thin gaps between tiles: take the square under the point where the ray meets the board's surface
     const p = new THREE.Vector3()
     if (!this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p)) return null
@@ -369,17 +472,29 @@ export class Board3D {
     const f = Math.round(p.x + 3.5), k = Math.round(3.5 - p.z)
     return f >= 0 && f < 8 && k >= 0 && k < 8 && Math.abs(p.x) < 4.1 && Math.abs(p.z) < 4.1 ? FILES[f] + (k + 1) : null
   }
+
+  // Picking: press shows the square under the pointer, sliding moves it, letting go chooses it.
+  // On a phone that means you can put a finger down, see the ring, slide to the right square, and lift.
   private onMove = (e: PointerEvent) => {
-    if (!this.pickable || e.pointerType === 'touch') return
-    const sq = this.squareAt(e)
-    if (sq !== this.hoverSquare) { this.hoverSquare = sq; this.paint() }
+    if (!this.pickable) return
+    if (e.pointerType === 'touch' && !this.pressing) return
+    this.setHover(this.squareAt(e))
   }
-  private onLeave = () => { if (this.hoverSquare) { this.hoverSquare = null; this.paint() } }
+  private onLeave = () => { if (!this.pressing) this.setHover(null) }
   private onDown = (e: PointerEvent) => {
     if (!this.pickable) return
-    const sq = this.squareAt(e)
+    this.pressing = true
+    try { this.renderer.domElement.setPointerCapture(e.pointerId) } catch { /* not capturable */ }
+    this.setHover(this.squareAt(e))
+  }
+  private onUp = (e: PointerEvent) => {
+    if (!this.pickable || !this.pressing) return
+    this.pressing = false
+    const sq = this.squareAt(e) ?? this.hoverSquare
+    if (e.pointerType === 'touch') this.setHover(null)
     if (sq) this.opts.onPick?.(sq)
   }
+  private onCancel = () => { this.pressing = false; this.setHover(null) }
 
   /* ---------------- motion */
 
@@ -388,7 +503,7 @@ export class Board3D {
   }
 
   /** Animate a move; resolves when the pieces have landed */
-  playMove(m: MoveToPlay, dur = 620): Promise<void> {
+  playMove(m: MoveToPlay, dur = 1050): Promise<void> {
     return new Promise(resolve => {
       const piece = this.pieces.get(m.from)
       if (!piece) { resolve(); return }
@@ -485,6 +600,8 @@ export class Board3D {
       if (!this.marks.has(this.glowSquare)) mat.emissiveIntensity = 0.45 + 0.25 * Math.sin(t * 6)
       this.ring.position.y = 0.16 + 0.05 * Math.sin(t * 4)
     }
+    if (this.arrow.visible) { this.arrow.position.y = 1.55 + 0.1 * Math.sin(t * 4); this.arrow.rotation.y = t * 1.5 }
+    if (this.pickRing.visible) this.pickRing.scale.setScalar(1 + 0.06 * Math.sin(t * 8))
     if (this.idle) this.world.rotation.y = (this.pov === 'w' ? 0 : Math.PI) + Math.sin(t * 0.35) * 0.28
     this.world.position.x = now < this.shakeUntil ? Math.sin(now * 0.08) * 0.12 * ((this.shakeUntil - now) / 380) : 0
     this.renderer.render(this.scene, this.camera)
@@ -494,9 +611,12 @@ export class Board3D {
     this.disposed = true
     cancelAnimationFrame(this.raf)
     this.ro.disconnect()
-    this.renderer.domElement.removeEventListener('pointermove', this.onMove)
-    this.renderer.domElement.removeEventListener('pointerleave', this.onLeave)
-    this.renderer.domElement.removeEventListener('pointerdown', this.onDown)
+    const el = this.renderer.domElement
+    el.removeEventListener('pointermove', this.onMove)
+    el.removeEventListener('pointerleave', this.onLeave)
+    el.removeEventListener('pointerdown', this.onDown)
+    el.removeEventListener('pointerup', this.onUp)
+    el.removeEventListener('pointercancel', this.onCancel)
     const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>()
     const collect = (o: THREE.Object3D) => o.traverse(n => {
       if (n instanceof THREE.Mesh) { geos.add(n.geometry); (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => mats.add(m)) }

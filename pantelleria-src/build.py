@@ -294,6 +294,11 @@ for d_ in DOMES: dome(bm, *d_[:5], seg=10, rings=3)
 finish(bm, 'domes', M['Roof'], smooth=True)
 # instances for the web viewer: domes (x,y,z,r,h) and trees (x,y,z,kind,scale) as int16/uint8
 dm = np.array(DOMES, dtype=np.float64)
+_G = np.load('prep/grid.npz'); _Z = _G['z']; _gy, _gx = np.gradient(_Z, float(_G['cell']))
+def _steep(x, y):   # no trees on cliffs steeper than ~43 deg (2026-12-05)
+    i = int(round((y - float(_G['y0'])) / float(_G['cell']))); j = int(round((x - float(_G['x0'])) / float(_G['cell'])))
+    return 0 <= i < _Z.shape[0] and 0 <= j < _Z.shape[1] and np.hypot(_gx[i, j], _gy[i, j]) > 0.93
+_nt = len(F['trees']); F['trees'] = [t for t in F['trees'] if not _steep(t[0], t[1])]; print('trees on cliffs dropped', _nt - len(F['trees']))
 tr = np.array([t[:3] + [t[4]] for t in F['trees']], dtype=np.float64); tk = np.array([t[3] for t in F['trees']], dtype=np.uint8)
 with open(os.path.join(OUT, 'instances.bin'), 'wb') as fh:
     hdr = np.array([len(dm), len(tr)], dtype=np.uint32); fh.write(hdr.tobytes())
@@ -309,7 +314,7 @@ for p in F['piers']:
     if p['closed']:
         q = pts[:-1] if pts[0] == pts[-1] else pts
         if SPoly(q).exterior.is_ccw is False: q = q[::-1]
-        poly_prism(bm, q, -3, 1.6)
+        poly_prism(bm, q, -3, -0.5 if p.get('kind') == 'armour' else 1.6)   # armour strips: blocks drawn by the viewer (harbour.py)
     else:
         P3 = [[x, y, 1.6] for x, y in pts]
         V, Q = ribbon(P3, 7 if p['kind'] == 'breakwater' else 5, 0)

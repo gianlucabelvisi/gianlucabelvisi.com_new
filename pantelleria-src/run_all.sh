@@ -8,6 +8,7 @@ python3 terrain_edits.py
 python3 village_survey.py
 python3 roads_smooth.py
 python3 town.py
+python3 harbour.py
 python3 sites/airport.py
 python3 sites/cliffs.py
 python3 coast_atlas.py
@@ -23,6 +24,7 @@ python3 ground_fix.py
 python3 street_furniture.py
 python3 build.py > /tmp/build.log 2>&1
 python3 web_assets.py
+python3 stylise.py
 python3 assemble.py web
 python3 check_roads.py
 node tests/road_check.mjs

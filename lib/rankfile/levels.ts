@@ -11,6 +11,8 @@ export type Spec =
   | { kind: 'name-square'; pov: Pov }
   | { kind: 'find-square'; pov: Pov }
   | { kind: 'name-move'; set: MoveSet; pov: Pov }
+  | { kind: 'name-piece'; pov: Pov }
+  | { kind: 'find-piece'; pov: Pov }
 
 export interface Tip {
   title: string
@@ -24,6 +26,7 @@ export interface LevelDef {
   n: number
   unit: number
   title: string
+  /** an IconName from components/rankfile/Icons.tsx */
   icon: string
   /** one line under the title on the path */
   goal: string
@@ -47,9 +50,10 @@ export const SECONDS = 10
 
 export const UNITS: UnitDef[] = [
   { n: 1, title: 'The board', blurb: 'Sixty-four squares, sixty-four names.', color: '#ff4d8d', shade: '#c4245f' },
-  { n: 2, title: 'Pieces on the move', blurb: 'A letter for the piece, a square for where it lands.', color: '#33b7f5', shade: '#1683b8' },
-  { n: 3, title: 'The fine print', blurb: 'Castling, promotion, ambiguity and checks.', color: '#ffb020', shade: '#c47f00' },
-  { n: 4, title: 'Real chess', blurb: 'Famous openings and traps, move by move.', color: '#8fd14f', shade: '#5c9a22' },
+  { n: 2, title: 'Meet the pieces', blurb: 'Six pieces, five letters, and a pawn with none.', color: '#b57bff', shade: '#7d45d6' },
+  { n: 3, title: 'Pieces on the move', blurb: 'A letter for the piece, a square for where it lands.', color: '#33b7f5', shade: '#1683b8' },
+  { n: 4, title: 'The fine print', blurb: 'Castling, promotion, ambiguity and checks.', color: '#ffb020', shade: '#c47f00' },
+  { n: 5, title: 'Real chess', blurb: 'Famous openings and traps, move by move.', color: '#8fd14f', shade: '#5c9a22' },
 ]
 
 const MOVES_ALL: Spec[] = [
@@ -63,7 +67,7 @@ const MOVES_ALL: Spec[] = [
 
 export const LEVELS: LevelDef[] = [
   {
-    id: 'white', n: 1, unit: 1, title: 'White’s view', icon: '♔', goal: 'Name the glowing square', fast: 3500,
+    id: 'white', n: 1, unit: 1, title: 'White’s view', icon: 'king', goal: 'Name the glowing square', fast: 3500,
     mix: [{ kind: 'name-square', pov: 'w' }],
     tip: {
       title: 'Every square has a name',
@@ -76,7 +80,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'black', n: 2, unit: 1, title: 'Black’s view', icon: '♚', goal: 'Same names, board turned round', fast: 4000,
+    id: 'black', n: 2, unit: 1, title: 'Black’s view', icon: 'kingDark', goal: 'Same names, board turned round', fast: 4000,
     mix: [{ kind: 'name-square', pov: 'b' }],
     tip: {
       title: 'Sitting on the other side',
@@ -89,7 +93,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'flip', n: 3, unit: 1, title: 'Flip side', icon: '↻', goal: 'The board turns between prompts', fast: 4000,
+    id: 'flip', n: 3, unit: 1, title: 'Flip side', icon: 'flip', goal: 'The board turns between prompts', fast: 4000,
     mix: [{ kind: 'name-square', pov: 'mix' }],
     tip: {
       title: 'Keep track of the turn',
@@ -100,7 +104,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'point', n: 4, unit: 1, title: 'Point to it', icon: '☝', goal: 'Tap the named square', fast: 3500,
+    id: 'point', n: 4, unit: 1, title: 'Point to it', icon: 'target', goal: 'Tap the named square', fast: 3500,
     mix: [{ kind: 'find-square', pov: 'mix' }],
     tip: {
       title: 'Now the other way round',
@@ -111,7 +115,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'speed', n: 5, unit: 1, title: 'Square sprint', icon: '⚡', goal: 'Both directions, both sides', fast: 3000,
+    id: 'speed', n: 5, unit: 1, title: 'Square sprint', icon: 'bolt', goal: 'Both directions, both sides', fast: 3000,
     mix: [{ kind: 'name-square', pov: 'mix' }, { kind: 'find-square', pov: 'mix' }],
     tip: {
       title: 'Speed round',
@@ -122,7 +126,43 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'pieces', n: 6, unit: 2, title: 'Piece letters', icon: '♞', goal: 'Letter + square: Nf3', fast: 5000,
+    id: 'meet', n: 6, unit: 2, title: 'Name the piece', icon: 'tag', goal: 'A piece glows: type its letter', fast: 2500,
+    mix: [{ kind: 'name-piece', pov: 'w' }],
+    tip: {
+      title: 'One letter per piece',
+      body: [
+        'In notation every piece has a capital letter: K king, Q queen, R rook, B bishop, N knight. The knight is N because K was already taken by the king.',
+        'Pawns get no letter in a move, but when you talk about one it is a P. Here, type P for a pawn.',
+        'A piece lights up: press its letter. One key, no Enter.',
+      ],
+      examples: [['the tallest, with a cross', 'K'], ['the crown of points', 'Q'], ['the castle tower', 'R'], ['the pointed hat with a slit', 'B'], ['the horse', 'N'], ['the small round one', 'P']],
+    },
+  },
+  {
+    id: 'spot', n: 7, unit: 2, title: 'Find the piece', icon: 'hand', goal: 'Tap the piece you’re asked for', fast: 3000,
+    mix: [{ kind: 'find-piece', pov: 'mix' }],
+    tip: {
+      title: 'Which one is the knight?',
+      body: [
+        'Now you get the piece and its colour, and you tap it. The board may be turned round, so check whose side you are on.',
+        'If there are two of them, the prompt adds the square, the way notation would: Nf3 is the knight on f3, Rh8 the rook on h8.',
+      ],
+      examples: [['White’s queen', 'Q'], ['Black’s knight on c6', 'Nc6'], ['White’s pawn on e4', 'e4']],
+    },
+  },
+  {
+    id: 'army', n: 8, unit: 2, title: 'Full armies', icon: 'queen', goal: 'Name and find, from both sides', fast: 2800,
+    mix: [{ kind: 'name-piece', pov: 'mix' }, { kind: 'find-piece', pov: 'mix' }],
+    tip: {
+      title: 'Both directions',
+      body: [
+        'Name the glowing piece, or find the one asked for, with the board seen from White’s or Black’s side.',
+        'This is the vocabulary the rest of the course is written in.',
+      ],
+    },
+  },
+  {
+    id: 'pieces', n: 9, unit: 3, title: 'Piece letters', icon: 'knight', goal: 'Letter + square: Nf3', fast: 5000,
     mix: [{ kind: 'name-move', set: 'quiet', pov: 'w' }],
     tip: {
       title: 'Writing a move',
@@ -135,7 +175,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'pawns', n: 7, unit: 2, title: 'Pawn pushes', icon: '♟', goal: 'Pawns have no letter', fast: 4500,
+    id: 'pawns', n: 10, unit: 3, title: 'Pawn pushes', icon: 'pawn', goal: 'Pawns have no letter', fast: 4500,
     mix: [{ kind: 'name-move', set: 'pawns', pov: 'mix' }, { kind: 'name-move', set: 'quiet', pov: 'b' }],
     tip: {
       title: 'Just the square',
@@ -147,7 +187,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'captures', n: 8, unit: 2, title: 'Captures', icon: '✖', goal: 'An x for every take', fast: 5000,
+    id: 'captures', n: 11, unit: 3, title: 'Captures', icon: 'cross', goal: 'An x for every take', fast: 5000,
     mix: [{ kind: 'name-move', set: 'captures', pov: 'mix' }],
     tip: {
       title: 'x marks the capture',
@@ -159,7 +199,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'both', n: 9, unit: 2, title: 'Both armies', icon: '⚔', goal: 'Every kind of move, either side', fast: 5000,
+    id: 'both', n: 12, unit: 3, title: 'Both armies', icon: 'shuffle', goal: 'Every kind of move, either side', fast: 5000,
     mix: [
       { kind: 'name-move', set: 'quiet', pov: 'mix' },
       { kind: 'name-move', set: 'pawns', pov: 'mix' },
@@ -174,7 +214,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'special', n: 10, unit: 3, title: 'Special moves', icon: '♜', goal: 'O-O, e8=Q and en passant', fast: 5500,
+    id: 'special', n: 13, unit: 4, title: 'Special moves', icon: 'rook', goal: 'O-O, e8=Q and en passant', fast: 5500,
     mix: [{ kind: 'name-move', set: 'special', pov: 'mix' }],
     tip: {
       title: 'Moves with their own spelling',
@@ -187,7 +227,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'which', n: 11, unit: 3, title: 'Which one?', icon: '❓', goal: 'Two knights, one square', fast: 6000,
+    id: 'which', n: 14, unit: 4, title: 'Which one?', icon: 'question', goal: 'Two knights, one square', fast: 6000,
     mix: [{ kind: 'name-move', set: 'disambig', pov: 'mix' }],
     tip: {
       title: 'When two pieces could go there',
@@ -200,7 +240,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'check', n: 12, unit: 3, title: 'Check and mate', icon: '♕', goal: 'Here + and # count', fast: 5500,
+    id: 'check', n: 15, unit: 4, title: 'Check and mate', icon: 'plus', goal: 'Here + and # count', fast: 5500,
     mix: [{ kind: 'name-move', set: 'check', pov: 'mix' }],
     tip: {
       title: 'Plus for check, hash for mate',
@@ -212,7 +252,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'openings', n: 13, unit: 4, title: 'Openings', icon: '\u{1F4D6}', goal: 'Play famous lines move by move', fast: 5000,
+    id: 'openings', n: 16, unit: 5, title: 'Openings', icon: 'book', goal: 'Play famous lines move by move', fast: 5000,
     mix: [{ kind: 'name-move', set: 'openings', pov: 'mix' }],
     tip: {
       title: 'Reading a real game',
@@ -223,7 +263,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'traps', n: 14, unit: 4, title: 'Famous traps', icon: '\u{1FAA4}', goal: 'Short games with a sting', fast: 5000,
+    id: 'traps', n: 17, unit: 5, title: 'Famous traps', icon: 'spark', goal: 'Short games with a sting', fast: 5000,
     mix: [{ kind: 'name-move', set: 'traps', pov: 'mix' }],
     tip: {
       title: 'Games that end early',
@@ -234,8 +274,8 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'master', n: 15, unit: 4, title: 'Grandmaster', icon: '\u{1F451}', goal: 'Everything, anywhere', fast: 4500,
-    mix: [{ kind: 'name-square', pov: 'mix' }, { kind: 'find-square', pov: 'mix' }, ...MOVES_ALL],
+    id: 'master', n: 18, unit: 5, title: 'Grandmaster', icon: 'crown', goal: 'Everything, anywhere', fast: 4500,
+    mix: [{ kind: 'name-square', pov: 'mix' }, { kind: 'find-square', pov: 'mix' }, { kind: 'name-piece', pov: 'mix' }, { kind: 'find-piece', pov: 'mix' }, ...MOVES_ALL],
     tip: {
       title: 'The final exam',
       body: [
@@ -250,8 +290,11 @@ export const PRACTICE_ID = 'practice'
 
 export const levelById = (id: string) => LEVELS.find(l => l.id === id)
 
+/** Open when the level before has a star, or when this one was already played (levels can be added in between) */
 export function unlocked(levelN: number, starsOf: (id: string) => number): boolean {
   if (levelN <= 1) return true
+  const self = LEVELS.find(l => l.n === levelN)
+  if (self && starsOf(self.id) > 0) return true
   const prev = LEVELS.find(l => l.n === levelN - 1)
   return !!prev && starsOf(prev.id) > 0
 }

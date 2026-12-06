@@ -5,6 +5,7 @@ import { LIVES, SECONDS } from '../../lib/rankfile/levels'
 import { sfx } from '../../lib/rankfile/audio'
 import BoardView from './BoardView'
 import Keypad from './Keypad'
+import Icon, { pieceIcon } from './Icons'
 import styles from './RankFile.module.css'
 
 export interface Answer {
@@ -27,6 +28,7 @@ export interface LessonOutcome {
 type Phase = 'setup' | 'watch' | 'answer' | 'feedback'
 
 const LIMIT = SECONDS * 1000
+const PIECE_NAMES: Record<string, string> = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' }
 
 /** XP for one right answer: 10, plus up to 5 for speed */
 const answerXp = (ms: number) => 10 + Math.ceil(Math.max(0, LIMIT - ms) / 2000)
@@ -70,19 +72,25 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
     b.setPickable(false)
     b.setPov(e.pov)
     b.setPosition(e.fen)
+    const tapping = e.kind === 'find-square' || e.kind === 'find-piece'
+    b.setView(e.kind === 'find-square' ? 'pick' : e.kind === 'find-piece' ? 'pieces' : 'play')
     if (e.kind === 'name-move' && e.move) {
-      await new Promise(r => setTimeout(r, 450))
+      // a beat to look at the position, the moving piece's square lit, then an unhurried move
+      await new Promise(r => setTimeout(r, 650))
       if (!alive()) return
       onWatch()
+      b.mark(e.move.from, 'from')
+      await new Promise(r => setTimeout(r, 550))
+      if (!alive()) return
       sfx('move')
       await b.playMove(e.move)
-      b.mark(e.move.from, 'from')
       b.mark(e.move.to, 'to')
     } else {
-      await new Promise(r => setTimeout(r, 250))
+      await new Promise(r => setTimeout(r, tapping ? 450 : 250))
       if (!alive()) return
       if (e.kind === 'name-square') b.glow(e.square)
-      if (e.kind === 'find-square') b.setPickable(true)
+      if (e.kind === 'name-piece') b.glow(e.square, { arrow: true })
+      if (tapping) b.setPickable(true)
     }
   }, [])
 
@@ -151,7 +159,7 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
     let ok = false
     let note: string | undefined
     if (typed !== null) {
-      if (ex.kind === 'find-square') ok = typed === ex.square
+      if (ex.kind === 'find-square' || ex.kind === 'find-piece') ok = typed === ex.square
       else { const v = mark(ex, typed); ok = v.ok; note = v.note }
     }
     const a: Answer = { ex, typed, ok, ms, xp: ok ? answerXp(ms) : 0, note }
@@ -171,7 +179,7 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
       setCombo(0)
       sfx('bad')
       b?.shake()
-      if (ex.kind === 'find-square' && typed) b?.mark(typed, 'bad')
+      if ((ex.kind === 'find-square' || ex.kind === 'find-piece') && typed) b?.mark(typed, 'bad')
       b?.glow(null)
       b?.mark(ex.square, 'hint')
       livesRef.current -= 1
@@ -184,9 +192,19 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
 
   /* ---------------- typing */
   const squareMode = ex?.kind === 'name-square'
+  const pieceMode = ex?.kind === 'name-piece'
+  const tapMode = ex?.kind === 'find-square' || ex?.kind === 'find-piece'
   const press = useCallback((key: string) => {
     if (phase === 'feedback') { if (key === 'Enter') next(); return }
-    if (phase !== 'answer' || !ex || ex.kind === 'find-square') return
+    if (phase !== 'answer' || !ex || tapMode) return
+    if (pieceMode) {
+      const k = key.toUpperCase()
+      if (!/^[KQRBNP]$/.test(k)) return
+      sfx('tap')
+      setInput(k)
+      submit(k)
+      return
+    }
     if (key === 'Enter') { if (input) submit(input); return }
     if (key === 'Backspace') { setInput(s => s.slice(0, -1)); return }
     sfx('tap')
@@ -203,7 +221,7 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
     if (key === 'O-O' || key === 'O-O-O') { setInput(key); return }
     if (input.length >= 8) return
     setInput(s => s + key)
-  }, [ex, input, next, phase, squareMode, submit])
+  }, [ex, input, next, phase, pieceMode, squareMode, submit, tapMode])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -212,7 +230,7 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
       let k = e.key
       if (k === 'Enter' || k === 'Backspace') { e.preventDefault(); press(k); return }
       if (k.length !== 1) return
-      if (!squareMode) {
+      if (!squareMode && !pieceMode) {
         // piece letters may be typed in lower case, except b (that's a file): Shift+B for a bishop
         if (/^[kqrn]$/.test(k) && !input) k = k.toUpperCase()
         else if (k === 'o' || k === '0') k = 'O'
@@ -224,9 +242,9 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [confirmQuit, input, press, squareMode])
+  }, [confirmQuit, input, pieceMode, press, squareMode])
 
-  const onPick = useCallback((sq: string) => { if (ex?.kind === 'find-square') { sfx('tap'); submit(sq) } }, [ex, submit])
+  const onPick = useCallback((sq: string) => { if (tapMode) { sfx('tap'); submit(sq) } }, [tapMode, submit])
 
   const replay = async () => {
     const b = board.current
@@ -247,20 +265,23 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
   return (
     <div className={styles.lesson} style={{ ['--unit' as string]: color }}>
       <div className={styles.lessonTop}>
-        <button className={styles.iconBtn} aria-label="Quit lesson" onClick={() => setConfirmQuit(true)}>✕</button>
+        <button className={styles.iconBtn} aria-label="Quit lesson" onClick={() => setConfirmQuit(true)}><Icon name="close" /></button>
         <div className={styles.progress} role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={title}>
           <div style={{ width: `${progress * 100}%` }} />
         </div>
         <div className={styles.hearts} aria-label={`${lives} hearts left`}>
-          {Array.from({ length: LIVES }, (_, k) => <span key={k} className={k < lives ? styles.heart : styles.heartGone}>♥</span>)}
+          {Array.from({ length: LIVES }, (_, k) => <Icon key={k} name="heart" className={k < lives ? styles.heart : styles.heartGone} />)}
         </div>
       </div>
 
       <div className={styles.lessonBody}>
         <div className={styles.stage}>
           <BoardView onReady={b => { board.current = b; setBoardReady(true) }} onPick={onPick} />
-          <div className={`${styles.povBadge} ${ex?.pov === 'b' ? styles.povBlack : ''}`}>{ex?.pov === 'b' ? '♚' : '♔'} You are {side}</div>
-          {combo >= 3 && <div className={styles.combo} key={combo}>🔥 {combo} in a row</div>}
+          <div key={ex?.pov} className={`${styles.povBadge} ${ex?.pov === 'b' ? styles.povBlack : ''}`}>
+            <Icon name={ex?.pov === 'b' ? 'kingDark' : 'king'} size="1.5em" />
+            <span><small>You play</small><b>{side}</b></span>
+          </div>
+          {combo >= 3 && <div className={styles.combo} key={combo}><Icon name="flame" /> {combo} in a row</div>}
         </div>
 
         <div className={styles.panel}>
@@ -272,18 +293,28 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
           <div className={styles.prompt}>
             {ex?.kind === 'name-square' && <><p className={styles.kicker}>Which square is glowing?</p><h2>Type its name</h2></>}
             {ex?.kind === 'find-square' && <><p className={styles.kicker}>Tap this square</p><h2 className={styles.bigSquare}>{ex.square}</h2></>}
+            {ex?.kind === 'name-piece' && <><p className={styles.kicker}>Which piece is under the arrow?</p><h2>Press its letter</h2></>}
+            {ex?.kind === 'find-piece' && ex.piece && (
+              <>
+                <p className={styles.kicker}>Tap {ex.piece.color === 'w' ? 'White' : 'Black'}’s {PIECE_NAMES[ex.piece.letter]}{ex.piece.named.length > 1 ? ' on ' + ex.square : ''}</p>
+                <h2 className={styles.bigPiece}>
+                  <span className={`${styles.pieceChip} ${ex.piece.color === 'b' ? styles.pieceChipDark : ''}`}><Icon name={pieceIcon(ex.piece.letter)} /></span>
+                  <code>{ex.piece.named}</code>
+                </h2>
+              </>
+            )}
             {ex?.kind === 'name-move' && (
               <>
                 <p className={styles.kicker}>{ex.label ? ex.label : `${who} moved`}{ex.strictCheck ? ' · with + or #' : ''}</p>
                 <h2>{phase === 'watch' || phase === 'setup' ? 'Watch the move…' : 'Name the move'}</h2>
-                {phase === 'answer' && <button className={styles.linkBtn} onClick={replay}>↻ Replay</button>}
+                {phase === 'answer' && <button className={styles.linkBtn} onClick={replay}><Icon name="replay" /> Replay</button>}
               </>
             )}
           </div>
 
-          {ex?.kind !== 'find-square' && (
+          {ex && !tapMode && (
             <div className={`${styles.answer} ${feedback ? (feedback.ok ? styles.answerOk : styles.answerBad) : ''}`} aria-live="polite">
-              {input || (phase === 'feedback' && feedback?.typed === null ? '⌛' : <span className={styles.placeholder}>{squareMode ? 'e4' : 'Nf3'}</span>)}
+              {input || (phase === 'feedback' && feedback?.typed === null ? <Icon name="clock" /> : <span className={styles.placeholder}>{squareMode ? 'e4' : pieceMode ? 'N' : 'Nf3'}</span>)}
               {phase === 'answer' && <span className={styles.caret} />}
             </div>
           )}
@@ -295,15 +326,19 @@ export default function Lesson({ title, exercises, fast, color, onDone, onQuit }
               ) : (
                 <>
                   <b>{feedback.typed === null ? 'Time’s up' : 'Not quite'}</b>
-                  {feedback.ex.kind === 'find-square' && feedback.typed ? <p>You tapped <code>{feedback.typed}</code>: {feedback.ex.square} is the green one</p> : <p>It’s <code>{feedback.ex.answer}</code>{feedback.note ? `. ${feedback.note}` : ''}</p>}
+                  {(feedback.ex.kind === 'find-square' || feedback.ex.kind === 'find-piece')
+                    ? <p>{feedback.typed ? <>You tapped <code>{feedback.typed}</code>. </> : null}It’s the green square, {feedback.ex.square}</p>
+                    : feedback.ex.kind === 'name-piece'
+                      ? <p>It’s the {PIECE_NAMES[feedback.ex.answer]}: <code>{feedback.ex.answer}</code></p>
+                      : <p>It’s <code>{feedback.ex.answer}</code>{feedback.note ? `. ${feedback.note}` : ''}</p>}
                   <span className={styles.tapNext}>Enter or tap to continue</span>
                 </>
               )}
             </div>
           )}
 
-          {ex && ex.kind !== 'find-square' && <Keypad mode={squareMode ? 'square' : 'move'} onKey={press} disabled={phase !== 'answer'} canSubmit={!!input} />}
-          {ex?.kind === 'find-square' && !feedback && <p className={styles.dim}>Click or tap the square on the board.</p>}
+          {ex && !tapMode && <Keypad mode={squareMode ? 'square' : pieceMode ? 'piece' : 'move'} onKey={press} disabled={phase !== 'answer'} canSubmit={!!input} />}
+          {tapMode && !feedback && <p className={styles.tapHint}><Icon name="hand" /> Press on the board, slide to adjust, let go to choose.</p>}
         </div>
       </div>
 

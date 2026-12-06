@@ -123,6 +123,20 @@ land_dem = land
 land = sd > 0
 # land heights: smoothed DEM; where the DEM thinks it's sea but OSM says land, a low shelf
 z = np.where(land, np.maximum(np.where(land_dem, z, 0.4), 0.4), 0.0)
+# 2026-12-05 coast pass: where the OSM shore lies seaward of the DEM's, the gap became a flat 0.4 m shelf 20-40 m wide at
+# the foot of 100 m sea cliffs (Cala delle Capre, Le Calette, Nika...): the 5 m mesh dipped below the sea there and showed
+# turquoise pools on land. Under a cliff the shelf now rises from the waterline at ~68 deg to the cliff (low shores stay low).
+_sh = land & ~land_dem
+if _sh.any():
+    _, (_si, _sj) = ndimage.distance_transform_edt(~(land & land_dem), return_indices=True)
+    _zn = z[_si, _sj]
+    _cliff = np.clip((_zn - 8.0) / 12.0, 0, 1)
+    _keep = np.zeros(z.shape, bool)
+    for x0_, y0_, x1_, y1_ in [(-4600, 4500, -3300, 5800), (-640, 3070, 60, 3990), (-3330, 5850, -2870, 6080), (-2700, -2000, -2150, -1700), (3080, 2900, 3260, 3060)]:   # town, lake, Bue Marino, Scauri Scalo, Gadir
+        _keep |= (GX > x0_) & (GX < x1_) & (GY > y0_) & (GY < y1_)
+    _zs = np.minimum(_zn, np.maximum(0.4, sd * 2.5))
+    z = np.where(_sh & ~_keep, z * (1 - _cliff) + _zs * _cliff, z)
+    print('coast shelf under cliffs raised:', int((_sh & ~_keep & (_cliff > 0)).sum()), 'cells')
 # sea cells: continue the coastal slope so the z=0 contour (the waterline) follows the OSM coast smoothly
 _, (ni, nj) = ndimage.distance_transform_edt(~land, return_indices=True)
 k = np.clip(z[ni, nj] / np.maximum(sd[ni, nj], 2.0), 0.12, 3.0)

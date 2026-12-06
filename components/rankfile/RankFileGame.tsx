@@ -5,14 +5,15 @@ import {
   applyLesson, currentStreak, dayKey, dayStat, levelStat, mergeProfiles, sameProfile, shiftDay, squareIndex,
   type LessonResult, type Profile,
 } from '../../lib/rankfile/profile'
-import { loadMuted, loadProfile, markTipSeen, parseCode, playerCode, saveMuted, saveProfile, seenTips, setPlayerCode } from '../../lib/rankfile/storage'
+import { loadMuted, loadMusic, saveMusic, loadProfile, markTipSeen, parseCode, playerCode, saveMuted, saveProfile, seenTips, setPlayerCode } from '../../lib/rankfile/storage'
 import { hasBackend, pullProfile, pushProfile, type SyncStatus } from '../../lib/rankfile/sync'
-import { setMuted, sfx } from '../../lib/rankfile/audio'
+import { setMuted, setMusicLevel, sfx, startMusic, stopMusic } from '../../lib/rankfile/audio'
 import type { Board3D } from '../../lib/rankfile/board3d'
 import BoardView from './BoardView'
 import Lesson, { type LessonOutcome } from './Lesson'
 import Results from './Results'
 import Stats from './Stats'
+import Icon, { type IconName } from './Icons'
 import styles from './RankFile.module.css'
 
 type Screen =
@@ -23,6 +24,8 @@ type Screen =
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const PRACTICE_COLOR = '#ff7a1a'
+/** The silhouettes in the background of each unit on the path */
+const UNIT_GHOSTS: IconName[][] = [['rook', 'pawn', 'bishop'], ['knight', 'queen', 'pawn'], ['bishop', 'knight', 'rook'], ['queen', 'rook', 'king'], ['king', 'knight', 'crown']]
 
 /** Progress ring for the daily goal */
 function GoalRing({ value, goal }: { value: number; goal: number }) {
@@ -49,12 +52,12 @@ function LevelCard({ level, stars, locked, onStart, onClose }: { level: LevelDef
     <div className={styles.modalWrap} onClick={onClose}>
       <div className={styles.modal} style={{ ['--unit' as string]: unit.color, ['--unitShade' as string]: unit.shade }} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={level.title}>
         <div className={styles.cardTop}>
-          <span className={styles.cardIcon}>{level.icon}</span>
+          <span className={styles.cardIcon}><Icon name={level.icon as IconName} /></span>
           <div>
             <p className={styles.kicker}>Unit {unit.n} · Level {level.n}</p>
             <h2>{level.title}</h2>
           </div>
-          <span className={styles.levelStars}>{[1, 2, 3].map(k => <span key={k} className={k <= stars ? styles.starOn : styles.starOff}>★</span>)}</span>
+          <span className={styles.levelStars}>{[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= stars ? styles.starOn : styles.starOff} />)}</span>
         </div>
         {open ? (
           <div className={styles.tip}>
@@ -94,6 +97,24 @@ export default function RankFileGame() {
   const profileRef = useRef(profile)
   useEffect(() => { profileRef.current = profile }, [profile])
   useEffect(() => { setMuted(muted) }, [muted])
+
+  // music can only start after a tap or key press (browser autoplay rules), so the first one starts it
+  const [musicOn, setMusicOn] = useState(() => loadMusic())
+  useEffect(() => {
+    if (!musicOn) { stopMusic(); return }
+    const go = () => startMusic()
+    window.addEventListener('pointerdown', go, { once: true })
+    window.addEventListener('keydown', go, { once: true })
+    return () => { window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go) }
+  }, [musicOn])
+  useEffect(() => () => stopMusic(), [])
+  useEffect(() => { setMusicLevel(screen.name === 'lesson' ? 0.55 : 1) }, [screen.name])
+  const toggleMusic = () => {
+    const on = !musicOn
+    setMusicOn(on)
+    saveMusic(on)
+    if (on) startMusic()
+  }
 
   /* ---------------- sync: local first, the server merged in when it answers */
   const push = useCallback(async (p: Profile, player: string) => {
@@ -228,13 +249,14 @@ export default function RankFileGame() {
 
   const topbar = (
     <header className={styles.topbar}>
-      <button className={styles.logo} onClick={() => setScreen({ name: 'home' })}>Rank<span>&amp;</span>File</button>
+      <button className={styles.logo} onClick={() => setScreen({ name: 'home' })} aria-label="Rank & File"><b className={styles.logoLong}>Rank<span>&amp;</span>File</b><b className={styles.logoShort}>R<span>&amp;</span>F</b></button>
       <span className={styles.spacer} />
-      <span className={styles.chip} title={`${streak} day streak`} data-on={streak > 0 && dayStat(profile, today).n > 0 ? '1' : undefined}>🔥 {streak}</span>
+      <span className={styles.chip} title={`${streak} day streak`} data-on={streak > 0 && dayStat(profile, today).n > 0 ? '1' : undefined}><Icon name="flame" /> {streak}</span>
       <span className={styles.chip} title={`${todayXp} of ${profile.goal} XP today`}><GoalRing value={todayXp} goal={profile.goal} /> {todayXp}<small>/{profile.goal}</small></span>
-      <button className={styles.iconBtn} onClick={() => setScreen(screen.name === 'stats' ? { name: 'home' } : { name: 'stats' })} aria-label="Stats">📊</button>
-      <button className={styles.iconBtn} onClick={toggleMute} aria-label={muted ? 'Sound on' : 'Sound off'}>{muted ? '🔇' : '🔊'}</button>
-      <button className={`${styles.iconBtn} ${styles.menuBtn}`} aria-label="Blog menu" onClick={menu}>☰</button>
+      <button className={styles.iconBtn} onClick={() => setScreen(screen.name === 'stats' ? { name: 'home' } : { name: 'stats' })} aria-label="Stats"><Icon name="chart" /></button>
+      <button className={styles.iconBtn} onClick={toggleMusic} aria-label={musicOn ? 'Music off' : 'Music on'} data-on={musicOn ? '1' : undefined}><Icon name={musicOn ? 'music' : 'musicOff'} /></button>
+      <button className={styles.iconBtn} onClick={toggleMute} aria-label={muted ? 'Sound on' : 'Sound off'}><Icon name={muted ? 'mute' : 'sound'} /></button>
+      <button className={`${styles.iconBtn} ${styles.menuBtn}`} aria-label="Blog menu" onClick={menu}><Icon name="menu" /></button>
     </header>
   )
 
@@ -276,7 +298,7 @@ export default function RankFileGame() {
                 return (
                   <div key={d} className={styles.weekDay} data-on={s.n > 0 ? '1' : undefined} data-today={d === today ? '1' : undefined}>
                     <span>{new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'narrow' })}</span>
-                    <b>{s.n > 0 ? '🔥' : '·'}</b>
+                    <b>{s.n > 0 ? <Icon name="flame" /> : <span className={styles.weekDot} />}</b>
                   </div>
                 )
               })}
@@ -293,7 +315,7 @@ export default function RankFileGame() {
               <button className={current ? styles.btnGhost : styles.btn} onClick={() => start(PRACTICE_ID)}>Daily practice</button>
             </div>
             <p className={styles.syncNote}>
-              {sync === 'synced' ? '☁ Saved online' : sync === 'syncing' ? '☁ Syncing…' : sync === 'offline' ? '⚠ Offline: saved in this browser' : 'Saved in this browser'}
+              <Icon name={sync === 'synced' || sync === 'syncing' ? 'cloud' : 'cloudOff'} /> {sync === 'synced' ? 'Saved online' : sync === 'syncing' ? 'Syncing…' : sync === 'offline' ? 'Offline: saved in this browser' : 'Saved in this browser'}
               {' · '}<button className={styles.linkBtn} onClick={() => setScreen({ name: 'stats' })}>stats &amp; device code</button>
             </p>
           </div>
@@ -302,6 +324,10 @@ export default function RankFileGame() {
         <main className={styles.path}>
           {UNITS.map(u => (
             <section key={u.n} className={styles.unit} style={{ ['--unit' as string]: u.color, ['--unitShade' as string]: u.shade }}>
+              <div className={styles.unitDeco} aria-hidden="true">
+                <div className={styles.checker} />
+                {UNIT_GHOSTS[u.n - 1].map((g, k) => <Icon key={k} name={g} size={[190, 140, 90][k]} className={styles.ghost} />)}
+              </div>
               <div className={styles.unitBanner}>
                 <p className={styles.kicker}>Unit {u.n}</p>
                 <h2>{u.title}</h2>
@@ -322,18 +348,18 @@ export default function RankFileGame() {
                         onClick={() => { sfx('tap'); setCard(l.id) }}
                         aria-label={`Level ${l.n}: ${l.title}${open ? '' : ' (locked)'}`}
                       >
-                        <span>{open ? l.icon : '🔒'}</span>
+                        <Icon name={open ? (l.icon as IconName) : 'lock'} />
                       </button>
                       <span className={styles.nodeTitle}>{l.title}</span>
                       <span className={styles.nodeGoal}>{l.goal}</span>
-                      {st.stars > 0 && <span className={styles.levelStars}>{[1, 2, 3].map(s => <span key={s} className={s <= st.stars ? styles.starOn : styles.starOff}>★</span>)}</span>}
+                      {st.stars > 0 && <span className={styles.levelStars}>{[1, 2, 3].map(s => <Icon key={s} name="star" className={s <= st.stars ? styles.starOn : styles.starOff} />)}</span>}
                     </li>
                   )
                 })}
               </ol>
             </section>
           ))}
-          <p className={styles.pathEnd}>♔ That’s the whole course. Keep the streak with Daily practice. ♚</p>
+          <p className={styles.pathEnd}><Icon name="king" /> That’s the whole course. Keep the streak with Daily practice. <Icon name="kingDark" /></p>
         </main>
       </div>
       {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} onStart={() => start(card)} onClose={() => setCard(null)} />}

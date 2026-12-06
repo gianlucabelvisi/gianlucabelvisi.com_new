@@ -239,6 +239,7 @@
   <button id="qStreets" aria-pressed="true" title="Street names (S)"><i>S</i><span>Street names</span></button>
   <button id="qTime" aria-pressed="false" title="Time of day (H)"><i>H</i><span>Time of day · <span id="qTimeOut">17:00</span></span></button>
   <button id="mSound" aria-pressed="true" title="Sound (M while driving or flying)"><i>M</i><span>Sound</span></button>
+  <button id="mWeather" aria-pressed="false" title="Weather: clear, few clouds, many clouds, storm"><i>☁</i><span id="mWeatherOut">Weather</span></button>
   <button id="mAuto" aria-pressed="true" title="Lower the resolution for a moment when frames run slow"><i>A</i><span>Automatic resolution</span></button>
   <button id="mQuality" aria-pressed="false" title="Detail distance: Auto, High or Low (reloads the map)"><i>Q</i><span id="mQualityOut">Detail: auto</span></button>
   <button id="mPhoto" aria-pressed="false" title="Hide the interface (P)"><i>P</i><span>Photo mode</span></button>
@@ -418,6 +419,9 @@ controls.rotateSpeed = 0.6;
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 
 const STYLE = { cel: true, labels: true, streets: true, trees: true, buildings: true, hour: 17 };
+const WEATHER = { mode: (() => { try { const m = localStorage.getItem('pan.weather'); return ['clear', 'few', 'many', 'storm'].includes(m) ? m : 'few'; } catch (e) { return 'few'; } })(),
+  group: null, clouds: [], wind: new THREE.Vector2(4, -3), dark: 0, shT: 0 };
+const W_LABEL = { clear: 'clear', few: 'few clouds', many: 'many clouds', storm: 'storm' };
 const FOG = new THREE.Color('#cfe2ec');
 scene.fog = new THREE.FogExp2(FOG, 0.0000115);
 
@@ -650,12 +654,16 @@ function buildTerrain(colorTex) {
           if (cuv.x > 0.0 && cuv.x < 1.0 && cuv.y > 0.0 && cuv.y < 1.0) diffuseColor.rgb = mix(diffuseColor.rgb, co.rgb, co.a); }
         { vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
           float up = abs(dot(fn, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
-          float rock = 1.0 - smoothstep(0.42, 0.6, up);
-          // dark grey lava with rusty-ochre lichen patches and lighter streaks (the north cliffs, photos)
-          vec2 rq = floor(vec2(vWP.x, vWP.z) / 3.0 + vec2(0.0, vWP.y / 4.0));
-          float rh = fract(sin(dot(rq, vec2(12.9898, 78.233))) * 43758.5453), rh2 = fract(sin(dot(floor(vec2(vWP.x, vWP.z) / 9.0), vec2(39.3, 11.7))) * 9137.31);
-          vec3 lavaC = mix(vec3(0.10, 0.10, 0.11), vec3(0.20, 0.19, 0.19), rh);
-          lavaC = mix(lavaC, vec3(0.30, 0.22, 0.14), step(0.88, rh2) * 0.4);
+          // 2026-12-05: from ~45 deg (was ~60): the 40-60 deg sea cliffs showed the photo smeared into diagonal streaks
+          float rock = 1.0 - smoothstep(0.5, 0.74, up);
+          // layered rock: lava flows and trachyte in horizontal beds a metre or two thick, wavy, broken into blocks along
+          // them; dark grey with brown-ochre beds and rusty lichen (the south and east cliffs, photos)
+          float bed = vWP.y / 1.7 + (dnoise(vWP.xz * 0.04) - 0.5) * 3.0;
+          vec2 rq = vec2(floor(bed), floor((vWP.x + vWP.z) / 23.0 + dnoise(vWP.xz * 0.11 + floor(bed)) * 1.6 + floor(bed) * 0.37));
+          float rh = fract(sin(dot(rq, vec2(12.9898, 78.233))) * 43758.5453), rh2 = dnoise(vWP.xz * 0.02 + vec2(0.0, vWP.y * 0.03));
+          vec3 lavaC = mix(vec3(0.115, 0.105, 0.10), vec3(0.19, 0.17, 0.155), rh);
+          lavaC = mix(lavaC, vec3(0.29, 0.21, 0.15), smoothstep(0.6, 0.8, rh2) * 0.5);
+          lavaC *= 0.8 + 0.2 * smoothstep(0.0, 0.18, fract(bed));      // a dark seam under each bed
           diffuseColor.rgb = mix(diffuseColor.rgb, lavaC, rock * 0.9);
           // near the camera: cel-style ground blotches (tufts, stones, bare patches) so close-ups aren't one flat texel
           float dcam = length(vViewPosition);
@@ -663,10 +671,10 @@ function buildTerrain(colorTex) {
           if (fade > 0.0) {
             vec2 q = vWP.xz;
             float n1 = dnoise(q * 0.45), n2 = dnoise(q * 1.7 + 13.1), n3 = dnoise(q * 0.09 + 5.7);
-            float b = step(0.62, n1 * 0.65 + n2 * 0.35) * 0.08 - step(n1 * 0.6 + n2 * 0.4, 0.3) * 0.07 + (n3 - 0.5) * 0.10;
+            float b = (n3 - 0.5) * 0.08 + (n1 - 0.5) * 0.025;   /* 2026-12-06: no more 2 m speckle (it read as rough, unintended ground); only broad, soft shading */
             diffuseColor.rgb *= 1.0 + b * fade;
             float fine = 1.0 - smoothstep(25.0, 110.0, dcam);     // right under your feet: grit and pebbles
-            if (fine > 0.0) { float g1 = dnoise(q * 5.0 + 3.3), g2 = dnoise(q * 13.0 + 9.1); diffuseColor.rgb *= 1.0 + ((g1 - 0.5) * 0.12 + (g2 - 0.5) * 0.08) * fine; }
+            if (fine > 0.0) { float g1 = dnoise(q * 5.0 + 3.3); diffuseColor.rgb *= 1.0 + (g1 - 0.5) * 0.04 * fine; }
           } }`);
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vWP; uniform sampler2D uCoast; uniform vec4 uCoastB; uniform sampler2D uCA; uniform sampler2D uCAI; uniform vec4 uCAB; uniform vec4 uCAS; uniform vec2 uCAN;
         float dhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1012,9 +1020,9 @@ const VEG = {
     paint(blob(1, 1.9, 0.9, 1.8, -1.3, 6.0, 0.6), '#2b4423', '#4c7736', 5.2, 6.9),
     paint(blob(1, 1.7, 0.85, 1.7, 0.9, 5.7, -1.2), '#2b4423', '#517d38', 4.9, 6.6)]),
   // macchia: lentisk / myrtle / juniper cushions in three looks
-  shrubA: mergeGeos([paint(blob(1, 1.3, 0.8, 1.2, 0, 0.55, 0), '#3b5428', '#6f9443', 0, 1.3), paint(blob(1, 0.8, 0.6, 0.8, 0.8, 0.45, 0.4), '#3b5428', '#7a9c4a', 0, 1)]),
-  shrubB: mergeGeos([paint(blob(1, 1.0, 0.75, 1.1, 0, 0.5, 0), '#45542c', '#87924f', 0, 1.2)]),
-  shrubC: mergeGeos([paint(blob(1, 1.4, 0.95, 1.3, 0, 0.7, 0), '#2e4a27', '#5e8a44', 0, 1.6), paint(blob(1, 0.9, 0.7, 0.9, -0.9, 0.5, -0.5), '#2e4a27', '#678f46', 0, 1.2)]),
+  shrubA: mergeGeos([paint(blob(1, 1.3, 0.8, 1.2, 0, 0.55, 0), '#33472a', '#5f7a40', 0, 1.3), paint(blob(1, 0.8, 0.6, 0.8, 0.8, 0.45, 0.4), '#33472a', '#68824a', 0, 1)]),
+  shrubB: mergeGeos([paint(blob(1, 1.0, 0.75, 1.1, 0, 0.5, 0), '#474e30', '#7c8152', 0, 1.2)]),
+  shrubC: mergeGeos([paint(blob(1, 1.4, 0.95, 1.3, 0, 0.7, 0), '#2a4026', '#4f7339', 0, 1.6), paint(blob(1, 0.9, 0.7, 0.9, -0.9, 0.5, -0.5), '#2a4026', '#587a40', 0, 1.2)]),
   olive: mergeGeos([trunk(0.28, 0.16, 1.7, 0.1, 0, 0.18, '#6a5642'), trunk(0.2, 0.12, 1.4, -0.2, 0.1, -0.35, '#6a5642'),
     paint(blob(1, 1.6, 0.9, 1.5, 0.3, 2.2, 0), '#56653f', '#a4b17c', 1.5, 3.1), paint(blob(1, 1.1, 0.7, 1.1, -0.8, 1.9, 0.5), '#56653f', '#9caa74', 1.3, 2.6)]),
   vine: mergeGeos([trunk(0.07, 0.05, 0.35, 0, 0, 0, '#5a4636'), paint(blob(1, 0.75, 0.45, 0.75, 0, 0.45, 0), '#46682a', '#86a849', 0.1, 0.9)]),
@@ -1411,13 +1419,17 @@ function terraceSegs(x0, y0, segs) {
     }
   }
 }
+function steepAt(x, y) {   // nothing grows on a face steeper than ~43 deg (sea cliffs, crater walls): bare rock there (2026-12-05)
+  const gx = heightCubic(x + 2, y) - heightCubic(x - 2, y), gy = heightCubic(x, y + 2) - heightCubic(x, y - 2);
+  return gx * gx + gy * gy > 16 * 0.93 * 0.93;
+}
 function scatter(list, x0, y0, step, test, jitter, salt) {
   const n = Math.round(DT / step);
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const r1 = rnd(a + x0, b + y0, salt), r2 = rnd(b + x0, a + y0, salt + 7);
     const x = x0 + (b + 0.5 + (r1 - 0.5) * jitter) * step, y = y0 + (a + 0.5 + (r2 - 0.5) * jitter) * step;
     const k = test(x, y, r1, r2); if (!k) continue;
-    if (blockedAt(x, y)) continue;
+    if (blockedAt(x, y) || steepAt(x, y)) continue;
     list.push(x, y, k);
   }
 }
@@ -1510,6 +1522,7 @@ LAP('t:wallgeo'); yield; _lt = performance.now();   // trees from the island-wid
   const pines = [], bigShrubs = [];
   for (const k of treeIdx.get(tx + ',' + ty) || []) {
     const x = TREES.xyz[k * 3] / 2, y = TREES.xyz[k * 3 + 1] / 2, sc = TREES.ks[k * 2 + 1] / 100;
+    if (steepAt(x, y)) continue;
     (TREES.ks[k * 2] === 0 ? pines : bigShrubs).push(x, y, sc);
   }
   const shA = [], shB = [], shC = [], olives = [], citrus = [];
@@ -2729,6 +2742,13 @@ function buildLandmarks() {
       prism(b, [[A[0], A[1]], [B[0], B[1]], [B[0], B[1] + 0.25], [A[0], A[1] + 0.25]], z, z + 0.08, new THREE.Color('#7a5a3c'), 0.1, 2); } }   // timber steps
   // Faro di Punta Spadillo (Street View): a slim white round tower rising out of the white keeper's house, gallery, lantern
   lighthouse(b, 2002.8, 4357.8, 17.5);
+  // Faro di Punta Li Marsi (lighthouse list: a 5 m round white 'bottle' light, no keeper's house) at its OSM node
+  { const x = 3757.4, y = -5027.9, z = heightCubic(x, y), W = new THREE.Color('#f1f0ea'), Gr = new THREE.Color('#7d8285'), Gl = new THREE.Color('#33454c');
+    const ring = (r) => { const p = []; for (let k = 0; k < 16; k++) { const a = 2 * Math.PI * k / 16; p.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return p; };
+    const disc = (r, z0, z1, col, r1) => { prism(b, ring(r), z0, z1, col, 0, 2); tCap(b, ring(r1 ?? r), z1, col, 2); };
+    disc(1.6, z - 0.6, z + 0.5, new THREE.Color('#d9d6cc'));                         // plinth
+    for (let k = 0; k < 6; k++) { const t0 = k / 6, t1 = (k + 1) / 6; disc(1.05 - 0.35 * t0 * t0, z + 0.5 + t0 * 3.2, z + 0.5 + t1 * 3.2, W, 1.05 - 0.35 * t1 * t1); }   // bottle body, narrowing
+    disc(0.62, z + 3.7, z + 4.6, Gl); disc(0.72, z + 4.6, z + 4.85, Gr); disc(0.25, z + 4.85, z + 5.2, Gr); }
   const m = finishTB(b, MAT.Town); if (m) { m.receiveShadow = true; TOWN.group.add(m); styleMeshes(TOWN.group); }
 }
 function lighthouse(b, x, y, h) {
@@ -2786,8 +2806,8 @@ async function buildSite(S) {
   const N = g.attributes.normal.array;
   for (let v = 0; v < P.length / 3; v++) {
     const steep = THREE.MathUtils.smoothstep(1 - N[v * 3 + 1], 0.3, 0.7), x = P[v * 3], y = -P[v * 3 + 2], z = P[v * 3 + 1];
-    const col = 0.78 + 0.3 * rnd(Math.round(x / 0.8) + Math.round(y / 0.8) * 7.1, 3) + (z < 0.4 ? -0.25 : 0);
-    const t = (1 - steep * (1 - col * 0.62)) * (0.93 + 0.14 * rnd(Math.round(x * 2) + 5, Math.round(y * 2), 9));   // grain
+    const col = 0.82 + 0.14 * rnd(Math.round(x / 2.4) + Math.round(y / 2.4) * 7.1, 3) + (z < 0.4 ? -0.25 : 0);   /* 2026-12-06: broad columns, no 0.5 m speckle */
+    const t = 1 - steep * (1 - col * 0.62);
     C.push(t, t * 0.985, t * 0.97);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
@@ -2804,9 +2824,9 @@ async function buildSite(S) {
         float sn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(sh1(i), sh1(i + vec2(1, 0)), f.x), mix(sh1(i + vec2(0, 1)), sh1(i + vec2(1, 1)), f.x), f.y); }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
-        { vec2 q = vSiteW.xz; float g = sn(q * 1.3) * 0.55 + sn(q * 4.1) * 0.3 + sn(q * 11.0) * 0.15;
+        { vec2 q = vSiteW.xz; float g = sn(q * 0.25) * 0.7 + sn(q * 0.9) * 0.3;   /* broad soft shading only */
           float fade = 1.0 - smoothstep(60.0, 220.0, length(cameraPosition - vSiteW));
-          diffuseColor.rgb *= mix(1.0, 0.8 + 0.4 * g, fade); }`);
+          diffuseColor.rgb *= mix(1.0, 0.93 + 0.14 * g, fade); }`);
     };
     mm.customProgramCacheKey = () => 'site_grain';
   }
@@ -3145,6 +3165,57 @@ function westCoast() {
     PLATF2.push({ pts: Array.from({ length: 8 }, (_, k) => { const a = k / 8 * Math.PI * 2 + Math.PI / 8; return [-5505 + Math.cos(a) * 8.5, 3702 + Math.sin(a) * 8.5]; }), z: K.g0 + u });
   });
 
+  // --- Gadir (2026-12-05; aerial + Street View 'Scalo Antico delle Lance Pantesche'): the old boat harbour is a narrow
+  // concrete-edged basin with a channel to the sea. Quays ~1.3 m above the water: the car-park quay to the north, a mole on the
+  // east with a timber deck and a steel ladder, stepped concrete along the south side of the channel and the west end.
+  // The hot springs come up in small round tubs at the basin's edge. Gozzi moored in the basin. The basin itself is cut into
+  // the height grid (terrain_edits.py). ---
+  make(3140, 2978, (K) => {
+    const Q = 1.0 - K.g0, F = -2.2 - K.g0, CON = '#cfc9bc', CON2 = '#b9b2a4', DECK = '#8a6a48';
+    const slab = (x0, y0, x1, y1, col = CON, top = Q) => { const e = (x0 + x1) / 2 - 3140, n = (y0 + y1) / 2 - 2978; K.box(x1 - x0, y1 - y0, top - F, e, n, F, col);
+      PLATF2.push({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z: top + K.g0 }); };
+    // never over a road: Via Gadir comes down the west end (x ~3121-3133) at 0.4-1.1 m and turns along the north quay
+    slab(3141, 2996, 3162, 3004);                       // north quay
+    slab(3154, 2966, 3163, 2996, CON2);                 // the mole between the basin and the sea
+    slab(3129.5, 2967, 3133.5, 2990, CON2, 0.62 - K.g0);   // west edge, at the road's level
+    slab(3128, 2948, 3173, 2955);                       // south side of the channel
+    // timber deck along the mole's inner edge, planks across, a steel ladder into the water
+    K.box(2.6, 29, 0.12, 3155.4 - 3140, 2981 - 2978, Q, DECK);
+    for (let n = 2967.5; n < 2996; n += 1.1) K.box(2.7, 0.06, 0.02, 3155.4 - 3140, n - 2978, Q + 0.12, '#6f5236');
+    for (const s of [-0.28, 0.28]) K.cyl(0.035, 3.6, 3153.8 - 3140, 2972 + s - 2978, F + 1.0, '#c9cdd0', 5);
+    for (let k = 0; k < 7; k++) K.box(0.06, 0.6, 0.05, 3153.8 - 3140, 2972 - 2978, F + 1.4 + k * 0.42, '#c9cdd0');
+    // stepped concrete edge (three steps down to the water) along the south side and the west end
+    for (let k = 1; k <= 3; k++) { const top = Q - k * 0.3; K.box(45, 0.55, top - F, 3150.5 - 3140, 2955 + (k - 0.5) * 0.55 - 2978, F, CON2); }
+    // the hot springs: round concrete tubs at the basin's edge, pale milky water
+    for (const [x, y, r] of [[3135.6, 2971.5, 1.5], [3135.4, 2976.5, 1.2], [3135.8, 2981, 1.0]]) {
+      K.cyl(r + 0.25, Q - F - 0.6, x - 3140, y - 2978, F, '#bdb6a8', 14); K.cyl(r, 0.05, x - 3140, y - 2978, Q - 0.55, '#9fd9d2', 14); }
+    // bollards on the quays, a lamp post, two palms by the west end
+    for (const [x, y] of [[3145, 2995.6], [3152, 2995.6], [3157, 2988], [3157, 2978], [3135, 2955.6], [3148, 2955.6], [3162, 2955.6]]) { K.cyl(0.16, 0.42, x - 3140, y - 2978, Q, '#2b2b2d', 8); K.cyl(0.22, 0.06, x - 3140, y - 2978, Q + 0.42, '#2b2b2d', 8); }
+    K.cyl(0.07, 6, 3158 - 3140, 3002 - 2978, Q, '#8f9492', 6); K.box(0.9, 0.12, 0.1, 3158.4 - 3140, 3002 - 2978, Q + 5.9, '#8f9492');
+    for (const [x, y, h] of [[3161, 3001, 7], [3131, 2951.5, 6]]) { K.cyl(0.24, h, x - 3140, y - 2978, Q, '#6b5238', 6, 0.18);
+      for (let k = 0; k < 11; k++) { const a = k / 11 * Math.PI * 2, L = 2.8 + (k % 3) * 0.4, dr = 0.2 + (k % 4) * 0.22; K.parts.push(colorize(new THREE.ConeGeometry(0.34, L, 3).rotateZ(-Math.PI / 2 - dr).translate(Math.cos(dr) * L / 2, h - Math.sin(dr) * L / 2, 0).rotateY(a).translate(x - 3140, Q, -(y - 2978)), k % 2 ? '#3f7a34' : '#4f8a3a')); } }
+    // gozzi moored in the basin and the channel
+    const boat = BOATS[0].body(), band = BOATS[0].acc();
+    for (const [x, y, hd, col] of [[3140, 2990.5, -1.57, '#c0392b'], [3146.5, 2990, -1.57, '#2f8f5a'], [3150.3, 2978, 3.14, '#2f6fa8'], [3141, 2961, 0.05, '#e0a030'], [3152, 2960.5, 0.05, '#ffffff']]) {
+      for (const [g0, c] of [[boat, null], [band, col]]) { const g = c ? colorize(g0.clone(), c) : g0.clone(); g.rotateY(hd); K.parts.push(g.translate(x - 3140, -K.g0 - 0.08, -(y - 2978))); } }
+  });
+
+  // --- Cala Nika (2026-12-05; aerial + guides: hot water rises among the shore rocks and mixes with the sea; reached on a
+  // steep path). Bathers stack lava stones into a basin at the waterline: a ring of black boulders round milky warm water
+  // on the pale rock platform under the white house, a few rough stone steps down to it. ---
+  make(-452, -4448, (K) => {
+    const u = Math.max(K.gz(0, 0), 0.25);
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = 2.3 + 0.25 * Math.sin(k * 2.7);
+      K.parts.push(colorize(new THREE.DodecahedronGeometry(0.45 + 0.15 * Math.sin(k * 1.9), 0).scale(1, 0.7, 1).translate(Math.cos(a) * r, u + 0.15, -Math.sin(a) * r), k % 3 ? '#2a2522' : '#3a322c')); }
+    K.cyl(2.1, 0.08, 0, 0, u - 0.15, '#a9d8cf', 14);                                       // warm milky water
+    for (let k = 0; k < 4; k++) { const e = 3 + k * 1.1, n = 2.2 + k * 0.9; K.box(1.3, 0.8, Math.max(0.3, K.gz(e, n) - u + 0.35 + k * 0.05), e, n, u - 0.2, '#4a413a', 0.6); }   // rough steps up the platform
+  });
+  // --- Balata dei Turchi (2026-12-05; aerial + guides: a long, steep, bumpy dirt road, then a short walk down smooth, wave-
+  // worn black lava slabs to deep water; no bar, no shade). Where the drivable track ends, a trodden dirt patch with a few
+  // parked cars; the slabs themselves are the coast colouring. ---
+  { const P = [[2899, -5452, 2.4, 3], [2904, -5456, 2.2, 5], [2891, -5458, 0.9, 1], [2885, -5452, 0.7, 7]];
+    make(2894, -5455, (K) => { for (let k = 0; k < 5; k++) for (let j = 0; j < 4; j++) { const e = -10 + k * 5, n = -7 + j * 4.5; K.box(5.2, 4.7, 0.6, e, n, K.gz(e, n) - 0.52, '#8b7a63'); } });
+    const sol = parkedCars(P, (x, y) => heightCubic(x, y) + 0.06, TOWN.group); TOWN.solid = new Float32Array([...(TOWN.solid || []), ...sol]); }
   // --- Scauri Scalo, the little harbour (Street View 2012 + aerial): two concrete moles, flat decks ~1.6 m above the sea with a
   // stepped edge; big rough stone/concrete blocks piled along the open-sea side; a lamp post, bollards; gozzi moored inside. ---
   make(-2289, -1863, (K) => {
@@ -3877,7 +3948,28 @@ function buildTown(T) {
   const qm = finishTB(quay, MAT.Town, false); if (qm) add(qm);
   // bollards, benches, raised planters round the palms
   const bollG = mergeGeos([paint(new THREE.CylinderGeometry(0.16, 0.2, 0.55, 8).translate(0, 0.27, 0), '#2a2a2c', '#3a3a3e', 0, 0.55), paint(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 8).translate(0, 0.58, 0), '#2a2a2c', '#3a3a3e', 0, 1)]);
-  add(instAt(bollG, MAT.Prop, (T.bollards || []).flat(), 2, (k, p, q, s) => { const x = T.bollards[k][0], y = T.bollards[k][1]; p.set(x, Math.max(heightCubic(x, y), 0.6) + 0.16, -y); q.identity(); s.set(1, 1, 1); }));
+  const BOL = [...(T.bollards || []), ...((T.harbour || {}).bollards || [])];
+  add(instAt(bollG, MAT.Prop, BOL.flat(), 2, (k, p, q, s) => { const x = BOL[k][0], y = BOL[k][1]; p.set(x, Math.max(heightCubic(x, y), 0.6) + 0.16, -y); q.identity(); s.set(1, 1, 1); }));
+  // the harbour (harbour.py, 2026-12-06): concrete armour blocks piled along the open-sea side of both moles, a wave wall
+  // on their land side, harbour lights on the mole heads (west green, east red)
+  if (T.harbour) { const H = T.harbour;
+    const armG = paint(new THREE.BoxGeometry(1, 0.85, 1, 1, 1, 1).translate(0, 0, 0), '#4a4642', '#6e6862', -0.45, 0.45);
+    add(instAt(armG, MAT.Prop, H.armour.map((a) => [a[0], a[1]]).flat(), 2, (k, p, q, s) => { const [x, y, z, sz, a, t] = H.armour[k];
+      p.set(x, z, -y); q.setFromEuler(new THREE.Euler(t * 0.7, a, t * 0.5 - 0.15, 'YXZ')); s.set(sz, sz, sz * (0.9 + (k % 5) * 0.05)); }));
+    const wb = TB(), WALLC = new THREE.Color('#bdb5a6'), TOPC = new THREE.Color('#d6cfc2');
+    for (const run of H.wall) for (let i = 0; i + 1 < run.length; i++) {
+      const [ax, ay] = run[i], [bx, by] = run[i + 1], L = Math.hypot(bx - ax, by - ay); if (L < 0.3 || L > 6) continue;
+      const nx = -(by - ay) / L * 0.45, ny = (bx - ax) / L * 0.45, za = Math.max(heightCubic(ax, ay), 1.0), zb = Math.max(heightCubic(bx, by), 1.0), z0 = Math.min(za, zb) - 0.6, z1 = Math.max(za, zb) + 1.25;
+      prism(wb, [[ax - nx, ay - ny], [bx - nx, by - ny], [bx + nx, by + ny], [ax + nx, ay + ny]], z0, z1, WALLC, 0, 2); tCap(wb, [[ax - nx, ay - ny], [bx - nx, by - ny], [bx + nx, by + ny], [ax + nx, ay + ny]], z1, TOPC, 2); }
+    const wm = finishTB(wb, MAT.Town); if (wm) add(wm);
+    const lb = TB();
+    for (const [x, y, c] of H.lights) { const z = Math.max(heightCubic(x, y), 1.6), col = new THREE.Color(c === 'red' ? '#c8352b' : '#2f8f4e'), W = new THREE.Color('#f1efe9');
+      const ring = (r) => { const p = []; for (let k = 0; k < 14; k++) { const a = 2 * Math.PI * k / 14; p.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return p; };
+      prism(lb, ring(1.3), z - 0.5, z + 0.6, W, 0, 2); tCap(lb, ring(1.3), z + 0.6, W, 2);
+      prism(lb, ring(0.75), z + 0.6, z + 5.2, col, 0, 2); prism(lb, ring(0.8), z + 2.4, z + 3.0, W, 0, 2);   /* tower in the light's colour, a white band */
+      prism(lb, ring(0.45), z + 5.2, z + 6.0, new THREE.Color('#33454c'), 0, 2); prism(lb, ring(0.55), z + 6.0, z + 6.25, col, 0, 2); tCap(lb, ring(0.55), z + 6.25, col, 2); }
+    const lm = finishTB(lb, MAT.Town); if (lm) add(lm);
+  }
   const benchG = mergeGeos([paint(boxG(0.45, 0.06, 1.8, 0, 0.45, 0), '#7a5a3a', '#9a7a52', 0, 1), paint(boxG(0.06, 0.4, 1.8, -0.22, 0.68, 0), '#7a5a3a', '#9a7a52', 0, 1),
     paint(boxG(0.4, 0.42, 0.08, 0, 0.21, 0.8), '#2c2c2e', '#2c2c2e', 0, 1), paint(boxG(0.4, 0.42, 0.08, 0, 0.21, -0.8), '#2c2c2e', '#2c2c2e', 0, 1)]);
   add(instAt(benchG, MAT.Prop, (T.benches || []).flat(), 3, (k, p, q, s) => { const [x, y, a] = T.benches[k]; p.set(x, Math.max(heightCubic(x, y), 0.6) + 0.16, -y); q.setFromAxisAngle(up, a); s.set(1, 1, 1); }));
@@ -3983,6 +4075,7 @@ function updateSun(h) {
   renderer.toneMappingExposure = 0.95 + 0.25 * (1 - day);
   const hh = Math.floor(h), mm = Math.round((h - hh) * 60) % 60;
   $('qTimeOut').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  applyWeatherLight();
   shadowDirty = true;
 }
 const _sp = new THREE.Vector3();
@@ -4363,6 +4456,8 @@ $('qTime').onclick = () => { const p = $('timePop'); p.hidden = !p.hidden; setPr
 function closePops(except) { for (const [id, btn] of [['menu', 'qMenu'], ['places', 'qPlaces']]) if (id !== except) { $(id).hidden = true; setPressed(btn, false); } }
 $('qMenu').onclick = () => { const m = $('menu'); closePops('menu'); m.hidden = !m.hidden; setPressed('qMenu', !m.hidden); };
 $('mSound').onclick = () => { sndSet(!SND.on); setPressed('mSound', SND.on); };
+$('mWeatherOut').textContent = 'Weather: ' + W_LABEL[WEATHER.mode];
+$('mWeather').onclick = () => { const L = ['clear', 'few', 'many', 'storm']; setWeather(L[(L.indexOf(WEATHER.mode) + 1) % L.length]); };
 $('mAuto').onclick = () => { DYN.on = !DYN.on; try { localStorage.setItem('pan.autores', DYN.on ? '1' : '0'); } catch (e) {} setPressed('mAuto', DYN.on); kick(); };
 $('mQuality').onclick = () => { const cur = QPREF, nxt = cur === 'auto' ? 'high' : cur === 'high' ? 'low' : 'auto'; try { localStorage.setItem('pan.quality', nxt); } catch (e) {} writeHash(); location.reload(); };
 $('mQualityOut').textContent = 'Detail: ' + QPREF;
@@ -4375,7 +4470,7 @@ addEventListener('pointerup', (e) => { if (PHOTO_TAP && document.body.classList.
 let PHOTO_TAP = null;
 const HELP_HTML = `<h3>Pantelleria in 3D</h3>
   <h4>The map</h4>Drag to move · right-drag (or two fingers) to turn and tilt · wheel or pinch to zoom · double-click to go closer.<br><kbd>/</kbd> find a place · <kbd>L</kbd> place names · <kbd>S</kbd> street names · <kbd>H</kbd> time of day · <kbd>P</kbd> photo mode
-  <h4>Car <kbd>2</kbd></kbd></h4>The first press shows where the car will start: click a road to move the marker, press again to drive.<br><kbd>W</kbd> gas <kbd>S</kbd> brake <kbd>A</kbd><kbd>D</kbd> steer <kbd>Space</kbd> handbrake <kbd>V</kbd> Panda → rally car → Vespa <kbd>Y</kbd> timed rally stage
+  <h4>Car <kbd>2</kbd></kbd></h4>The first press shows where the car will start: click a road to move the marker, press again to drive.<br><kbd>W</kbd> gas <kbd>S</kbd> brake <kbd>A</kbd><kbd>D</kbd> steer <kbd>Space</kbd> handbrake <kbd>V</kbd> Panda → rally car → Vespa → go-kart (hold <kbd>Space</kbd> while steering to drift and charge a mini-turbo) <kbd>Y</kbd> timed rally stage
   <h4>Plane <kbd>3</kbd></h4><kbd>S</kbd> pull up <kbd>W</kbd> push down <kbd>A</kbd><kbd>D</kbd> bank <kbd>Shift</kbd> / <kbd>Ctrl</kbd> throttle <kbd>T</kbd> start on a runway (again for the next one). Lined up with a runway, the panel tells you if you are too high or too low.
   <h4>Helicopter <kbd>4</kbd></h4>It hovers by itself. <kbd>Shift</kbd> up <kbd>Ctrl</kbd> down <kbd>W</kbd><kbd>S</kbd> forward and back <kbd>A</kbd><kbd>D</kbd> turn <kbd>L</kbd> auto-land <kbd>N</kbd> next landing spot
   <h4>Everywhere</h4><kbd>C</kbd> camera · <kbd>M</kbd> sound · <kbd>Esc</kbd> back to the map · <kbd>1</kbd>–<kbd>4</kbd> switch mode. A gamepad works too.`;
@@ -4512,7 +4607,7 @@ controls.addEventListener('end', () => writeHash());
 // Drag looks around without steering, wheel zooms the camera. Esc goes back to the map.
 // Car: arcade, free drive: fastest on asphalt, slower on cement and dirt, crawling off road; houses and the sea stop it.
 // Plane: arcade Cessna 172: throttle, pitch, roll, rudder; coordinated turns, soft stall, lands on the airport runway.
-const VEH = { carType: (() => { try { return (['rally', 'vespa'].includes(localStorage.getItem('pan.car')) ? localStorage.getItem('pan.car') : 'panda'); } catch (e) { return 'panda'; } })(), mode: 'map', cam: 'follow', yaw: 0, pitch: 0.3, fyaw: 0, fpitch: -0.06, freeAz: 0, dist: { car: 9, plane: 24, heli: 20 },
+const VEH = { carType: (() => { try { return (['rally', 'vespa', 'kart'].includes(localStorage.getItem('pan.car')) ? localStorage.getItem('pan.car') : 'panda'); } catch (e) { return 'panda'; } })(), mode: 'map', cam: 'follow', yaw: 0, pitch: 0.3, fyaw: 0, fpitch: -0.06, freeAz: 0, dist: { car: 9, plane: 24, heli: 20 },
   keys: new Set(), car: null, plane: null, group: new THREE.Group(), msgT: 0, hudT: 0, pad: {}, touch: {}, pspd: 1 };
 scene.add(VEH.group);
 const VKEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e', 'r', 'f', 'shift', 'control', ' ', 'z']);
@@ -4714,9 +4809,44 @@ function rallyModel() {   // blue four-door rally car (90s group-A style): low, 
   }
   return { group: g, body: bodyG, wheels, pivots, blur: addWheelBlur(wheels.map((w) => w.parent), 0.31) };
 }
+function kartModel(BODY = '#d8402b') {   // go-kart (2026-12-05): low steel frame, a nose cone and side pods, fat rear tyres, a driver in a round helmet
+  const FR = '#3a3a3c', SEAT = '#202022', CHROME = '#c9cdd0', SK = '#d9a77f', SUIT = '#2f5f9a', HEL = '#f2c230';
+  const wf = 0.56, wr = -0.5, RF = 0.13, RR = 0.155;
+  const bits = [
+    colorize(boxG(1.5, 0.05, 0.62, 0.0, 0.12, 0), FR),                                                   // floor pan
+    strut(0.82, 0.16, -0.3, 0.82, 0.16, 0.3, 0.03, FR), strut(-0.86, 0.2, -0.46, -0.86, 0.2, 0.46, 0.04, FR),   // bumpers
+    ...[-1, 1].map((s) => strut(0.6, 0.15, s * 0.28, -0.72, 0.15, s * 0.3, 0.03, FR)),                  // side rails
+    loftGeo([{ x: 0.95, w: 0.18, h: 0.1, y: 0.2, p: 2.4 }, { x: 0.78, w: 0.5, h: 0.2, y: 0.24, p: 2.6 }, { x: 0.45, w: 0.62, h: 0.26, y: 0.27, p: 2.8 }, { x: 0.22, w: 0.5, h: 0.2, y: 0.25, p: 2.6 }], 18,
+      (x, y) => (x > 0.6 && y > 0.3 ? '#f4f1ea' : BODY), 0),                                             // nose cone, a white number band on top
+    ...[-1, 1].map((s) => loftGeo([{ x: 0.2, w: 0.14, h: 0.1, y: 0.2, p: 2.4 }, { x: 0.05, w: 0.2, h: 0.16, y: 0.22, p: 2.6 }, { x: -0.35, w: 0.2, h: 0.16, y: 0.22, p: 2.6 }, { x: -0.48, w: 0.14, h: 0.1, y: 0.2, p: 2.4 }], 14, () => BODY, 0).translate(0, 0, s * 0.42)),   // side pods
+    loftGeo([{ x: -0.42, w: 0.4, h: 0.06, y: 0.2, p: 3 }, { x: -0.3, w: 0.42, h: 0.34, y: 0.36, p: 3 }, { x: -0.46, w: 0.4, h: 0.5, y: 0.5, p: 3 }], 14, () => SEAT, 0),   // seat shell
+    colorize(boxG(0.3, 0.26, 0.24, -0.62, 0.32, 0.26), '#7d7f82'), colorize(boxG(0.18, 0.08, 0.2, -0.62, 0.48, 0.26), FR),   // engine on the right
+    strut(-0.7, 0.3, 0.38, -0.86, 0.34, 0.42, 0.04, CHROME),                                             // exhaust
+    strut(0.5, 0.22, 0, 0.26, 0.52, 0, 0.025, CHROME),                                                    // steering column
+    colorize(new THREE.TorusGeometry(0.13, 0.022, 6, 16).rotateY(Math.PI / 2).rotateZ(0.5).translate(0.24, 0.54, 0), '#1b1b1c'),   // wheel
+  ];
+  const driver = [];
+  for (const s of [-1, 1]) {
+    driver.push(strut(-0.2, 0.36, s * 0.1, 0.28, 0.34, s * 0.13, 0.13, SUIT), strut(0.28, 0.34, s * 0.13, 0.56, 0.24, s * 0.13, 0.11, SUIT));   // thigh, shin
+    driver.push(colorize(boxG(0.16, 0.08, 0.1, 0.62, 0.24, s * 0.13), '#1b1b1c'));
+    driver.push(strut(-0.32, 0.8, s * 0.18, -0.06, 0.6, s * 0.2, 0.085, SUIT), strut(-0.06, 0.6, s * 0.2, 0.22, 0.56, s * 0.12, 0.07, SUIT));   // arms to the wheel
+    driver.push(colorize(new THREE.SphereGeometry(0.045, 8, 6).translate(0.23, 0.56, s * 0.12), '#f4f1ea'));                                  // gloves
+  }
+  driver.push(strut(-0.36, 0.38, 0, -0.32, 0.82, 0, 0.32, SUIT));                                                 // torso
+  driver.push(colorize(new THREE.SphereGeometry(0.17, 10, 8).scale(1, 0.7, 1.2).translate(-0.32, 0.84, 0), SUIT));   // shoulders
+  driver.push(colorize(new THREE.SphereGeometry(0.16, 16, 12).translate(-0.28, 1.04, 0), HEL));                    // round helmet
+  driver.push(colorize(new THREE.SphereGeometry(0.162, 16, 8, -0.9, 1.8, 1.05, 0.55).translate(-0.28, 1.04, 0), '#1d2530'));   // visor
+  driver.push(colorize(boxG(0.02, 0.05, 0.3, -0.4, 1.06, 0), '#ffffff'));                                         // stripe
+  const g = new THREE.Group(), bodyG = new THREE.Group(); bodyG.position.y = 0.3;
+  const bm = vMesh(mergeGeos([...bits, ...driver])); bm.position.y = -0.3; bodyG.add(bm); g.add(bodyG);
+  const wheels = [], pivots = [];
+  for (const [x, R, wd] of [[wf, RF, 0.12], [wr, RR, 0.19]]) for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(x, R, s * (x > 0 ? 0.47 : 0.5)); const w = vMesh(tireGeo(R, wd, '#d9d6cf')); piv.add(w); g.add(piv); wheels.push(w); if (x > 0) pivots.push(piv); }
+  return { group: g, body: bodyG, bodyY: 0.3, wheels, pivots, wr: RR, blur: addWheelBlur(wheels.map((w) => w.parent), RR) };
+}
 // car types (V cycles): the Panda is the island's car; the rally car drives arcade-style, drifts easily (Sega Rally feel)
-const CAR_TYPES = { panda: { name: 'Panda 4x4', model: () => carModel('#e9e5dc') }, rally: { name: 'Rally', model: rallyModel }, vespa: { name: 'Vespa 150', model: () => vespaModel() } };
-const CAR_ORDER = ['panda', 'rally', 'vespa'];
+const CAR_TYPES = { panda: { name: 'Panda 4x4', model: () => carModel('#e9e5dc') }, rally: { name: 'Rally', model: rallyModel }, vespa: { name: 'Vespa 150', model: () => vespaModel() }, kart: { name: 'Go-kart', model: () => kartModel() } };
+const CAR_ORDER = ['panda', 'rally', 'vespa', 'kart'];
 function cessnaModel() {   // Cessna 172: high strut-braced wing, tapered outer panels, swept fin, wheel pants
   const W = '#f5f4ef', R = '#b9342a', B = '#25406f', G = '#25333e', D = '#3a3a3a';
   const fus = loftGeo([
@@ -5028,6 +5158,7 @@ function makeCar(type, keep) {
   try { localStorage.setItem('pan.car', type); } catch (e) {}
   if (old) VEH.car.group.visible = old.group.visible;
   if ($('hudCar')) $('hudCar').textContent = CAR_TYPES[type].name + ' (V)';
+  if (type === 'kart' && VEH.mode === 'car') vMsg('Go-kart · hold Space while steering to drift; hold it for blue, then orange sparks, let go to boost');
 }
 function setRallyStyle(st) {
   VEH.rallyStyle = st; try { localStorage.setItem('pan.rallyStyle', st); } catch (e) {}
@@ -5155,7 +5286,7 @@ function carZ(x, y) {   // ground under the car: main roads use their smooth pro
 function stepCar(c, dt) {
   const P = VEH.pad, kGas = vHas('w', 'arrowup'), kBrk = vHas('s', 'arrowdown');
   // pedals: keys ease in (like pressing a pedal down), a gamepad's triggers are analog
-  c.gas += ((kGas ? 1 : 0) - c.gas) * Math.min(1, dt * (kGas ? (c.type === 'rally' ? 4 : 1.6) : 6)); c.brk += ((kBrk ? 1 : 0) - c.brk) * Math.min(1, dt * (kBrk ? 2.2 : 8));
+  c.gas += ((kGas ? 1 : 0) - c.gas) * Math.min(1, dt * (kGas ? (c.type === 'rally' ? 4 : c.type === 'kart' ? 12 : 1.6) : 6)); c.brk += ((kBrk ? 1 : 0) - c.brk) * Math.min(1, dt * (kBrk ? 2.2 : 8));
   const gas = Math.max(c.gas, P.gas || 0), brk = Math.max(c.brk, P.brake || 0), hand = vHas(' ') || P.hand;
   const kSteer = (vHas('a', 'arrowleft') ? 1 : 0) - (vHas('d', 'arrowright') ? 1 : 0);
   const steerIn = Math.abs(P.steer || 0) > 0.01 ? -P.steer : kSteer;
@@ -5167,9 +5298,9 @@ function stepCar(c, dt) {
   let drive = 0, brake = 0;
   if (c.v > 0.4) { drive = gas; brake = brk; } else if (c.v < -0.4) { drive = -brk; brake = gas; } else { drive = gas - brk; }
   const rally = c.type === 'rally';
-  const vespa = c.type === 'vespa';
-  let a = drive > 0 ? (rally ? drive * Math.min(11.5, 175 / Math.max(c.v, 1)) : vespa ? drive * Math.min(3.2, 26 / Math.max(c.v, 1)) : drive * Math.min(3.4, 30 / Math.max(c.v, 1))) : drive * (c.v > -6 ? 2.4 : 0);   // Panda ~50 kW, ~145 km/h; rally ~200 km/h
-  a -= Math.sign(c.v) * (brake * (vespa ? 6.2 : 8.5) + (hand ? (c.type === 'rally' ? 1.6 : 6) : 0) + (CAR_ROLL[c.surface][0] + CAR_ROLL[c.surface][1] * Math.abs(c.v)) * Math.min(1, Math.abs(c.v)) * (rally ? (c.surface === 'off road' ? 0.35 : c.surface === 'dirt' ? 0.6 : 1) : 1) + (rally ? 0.0011 : vespa ? 0.0009 : 0.00033) * c.v * c.v);
+  const vespa = c.type === 'vespa', kart = c.type === 'kart';
+  let a = drive > 0 ? (rally ? drive * Math.min(11.5, 175 / Math.max(c.v, 1)) : kart ? drive * Math.min(10, 78 / Math.max(c.v, 1)) : vespa ? drive * Math.min(3.2, 26 / Math.max(c.v, 1)) : drive * Math.min(3.4, 30 / Math.max(c.v, 1))) : drive * (c.v > -6 ? 2.4 : 0);   // Panda ~50 kW, ~145 km/h; rally ~200 km/h
+  a -= Math.sign(c.v) * (brake * (vespa ? 6.2 : kart ? 10 : 8.5) + (hand ? (c.type === 'rally' ? 1.6 : kart ? 0.25 : 6) : 0) + (CAR_ROLL[c.surface][0] + CAR_ROLL[c.surface][1] * Math.abs(c.v)) * Math.min(1, Math.abs(c.v)) * (rally ? (c.surface === 'off road' ? 0.35 : c.surface === 'dirt' ? 0.6 : 1) : 1) + (rally ? 0.0011 : kart ? 0.0058 : vespa ? 0.0009 : 0.00033) * c.v * c.v);
   const ch = Math.cos(c.h), sh = Math.sin(c.h);
   const grade = (carZ(c.x + ch * 1.6, c.y + sh * 1.6) - carZ(c.x - ch * 1.6, c.y - sh * 1.6)) / 3.2;
   a -= 9.81 * Math.sin(Math.atan(grade)) * 0.85;
@@ -5203,7 +5334,37 @@ function stepCar(c, dt) {
     const side = (c.x - rd.px) * -Math.sin(t) + (c.y - rd.py) * Math.cos(t), edge = rd.r.w / 2 - 0.9;   // + = left of the line
     if (Math.abs(side) > edge && ast < 0.25) nudge = -Math.sign(side) * Math.min(0.2, (Math.abs(side) - edge) * 0.3);   // rad/s back towards the middle
   }
-  if (!rally) {
+  if (kart) {
+    // go-kart (2026-12-05, 'a bit more Mario Karty: very reactive, very easy to accelerate and to control'): a 1 m wheelbase
+    // that turns at once, grip up to ~1.8 g. Hold Space while steering at speed to hop into a drift: the kart swings its nose
+    // into the corner, steering widens or tightens the arc, and holding it charges a mini-turbo (blue sparks, then orange);
+    // let go of Space for the boost.
+    const WB = 1.05;
+    c.boostT = Math.max(0, (c.boostT || 0) - dt); c.kSlip = c.kSlip || 0;
+    if (hand && !c.kd && av > 7 && Math.abs(sIn) > 0.3 && c.v > 0 && !c.air) { c.kd = Math.sign(sIn); c.kCharge = 0; c.hopT = 0.24; }
+    if (c.kd && (!hand || av < 4 || c.air)) {
+      if (av >= 4 && !c.air && c.kCharge > 0.75) { const big = c.kCharge > 1.7; c.boostT = big ? 1.3 : 0.7; vMsg(big ? 'Super mini-turbo!' : 'Mini-turbo!'); }
+      c.kd = 0; c.kCharge = 0;
+    }
+    if (c.kd) {
+      const sRel = c.kd * sIn;                                     // +1 = steering into the drift (tighter), -1 = against it (wider)
+      c.h += c.kd * (0.85 + 0.6 * sRel) * Math.min(1, av / 9) * dt;
+      c.steer += (c.kd * (0.2 + 0.25 * Math.max(0, sRel)) - c.steer) * Math.min(1, dt * 12);
+      c.kSlip += (c.kd * (0.3 + 0.12 * sRel) - c.kSlip) * Math.min(1, dt * 7);
+      c.kCharge += dt * (sRel > -0.3 ? 1 : 0.6);
+      c.v -= 0.6 * dt;
+      if (c.kCharge > 0.75) { const k = c.kCharge > 1.7 ? 3 : 2, ch2 = Math.cos(c.h), sh2 = Math.sin(c.h);
+        for (const s2 of [-1, 1]) for (let q = 0; q < 2; q++) sparkAt(c.x - ch2 * 0.5 - sh2 * 0.5 * s2, c.y - sh2 * 0.5 + ch2 * 0.5 * s2, c.z + 0.06, k, -ch2 * 2 + (Math.random() - 0.5) * 3, -sh2 * 2 + (Math.random() - 0.5) * 3); }
+    } else {
+      const lock = sIn * Math.min(0.55, Math.atan(18 * WB / Math.max(av * av, 1)));
+      c.steer += (lock - c.steer) * Math.min(1, dt * 14);
+      c.h += (c.v / WB * Math.tan(c.steer) + assist * 0.8 + nudge) * dt;
+      c.kSlip += -c.kSlip * Math.min(1, dt * 5);
+    }
+    if (c.boostT > 0 && c.v > 0) { c.v = Math.min(c.v + 12 * dt, 27); if (Math.random() < 0.7) sparkAt(c.x - Math.cos(c.h) * 0.9, c.y - Math.sin(c.h) * 0.9, c.z + 0.35, 3, -Math.cos(c.h) * 4, -Math.sin(c.h) * 4); }
+    c.hopT = Math.max(0, (c.hopT || 0) - dt); c.hopY = c.hopT > 0 ? Math.sin(Math.PI * (1 - c.hopT / 0.24)) * 0.2 : 0;
+    c.slip = c.kSlip; md = c.h - c.kSlip; c.phi = md;
+  } else if (!rally) {
     // the Vespa has its own handling (2026-11-11): short wheelbase, quick to tip in, and the lock is whatever gives at most
     // ~0.75 g of cornering at this speed (the lean you can hold), so it flicks through hairpins and stays calm when fast
     const WB = vespa ? 1.25 : 2.2;
@@ -5318,6 +5479,7 @@ function stepCar(c, dt) {
   const GR = rally ? CAR_GEARS_R : CAR_GEARS;
   av = Math.abs(c.v); c.gear = c.v < -0.3 ? 'R' : av < 0.3 && drive <= 0 ? 'N' : String(GR.findIndex((g) => av < g));
   { const gi = Math.max(1, +c.gear || 1), lo = GR[gi - 1], hi = Math.min(GR[gi], rally ? 58 : 42); c.rpm = c.gear === 'N' ? 900 + gas * 4000 : 1100 + 5200 * Math.min(1, (av - lo * 0.6) / Math.max(hi - lo * 0.6, 1)); }
+  if (kart) { c.gear = c.v < -0.3 ? 'R' : av < 0.3 && drive <= 0 ? 'N' : '1'; c.rpm = 1700 + gas * 1500 + 8200 * Math.min(1, av / 26); }
   // ground under the car, and the vertical: follow it, or fly off a crest
   const ch2 = Math.cos(c.h), sh2 = Math.sin(c.h), sx = -sh2, sy = ch2;
   const hf = carZ(c.x + ch2 * 1.1, c.y + sh2 * 1.1), hb = carZ(c.x - ch2 * 1.1, c.y - sh2 * 1.1);
@@ -5371,7 +5533,7 @@ function stepCar(c, dt) {
   c.bpv += (95 * (pT - c.bp) - 11 * c.bpv) * dt; c.bp += c.bpv * dt;
   c.brv += (85 * (rT2 - c.br) - 10 * c.brv) * dt; c.br += c.brv * dt;
   c.bzv += (140 * ((c.air ? 0.06 : 0) - c.bz) - 13 * c.bzv) * dt; c.bz += c.bzv * dt;
-  if (c.body) { c.body.rotation.set(c.br, 0, c.bp, 'YZX'); c.body.position.y = 0.55 + c.bz; }
+  if (c.body) { c.body.rotation.set(c.br, 0, c.bp, 'YZX'); c.body.position.y = (c.bodyY ?? 0.55) + c.bz + (c.hopY || 0); }
   // wheels: steer, spin (spokes; a blur disc at speed), wheelspin when you floor it from low speed, droop in the air
   const spin = rally && !c.air && !c.tumble && gas > 0.85 && av < 9 && drive > 0;
   const WR = c.wr || 0.31, om = (c.air ? (c.omAir ?? c.v / WR) : c.v / WR) + (spin ? 45 : 0); if (!c.air) c.omAir = om;
@@ -5406,12 +5568,12 @@ function dustInit() {
     uniforms: { scale: { value: 600 } },
     vertexShader: `attribute vec3 a; varying float vA; varying float vK; uniform float scale;
       void main() { float t = a.x / max(a.y, 0.01); vA = (a.y > 0.0 && t < 1.0) ? (1.0 - t) * (1.0 - t) * smoothstep(0.0, 0.08, t) : 0.0; vK = a.z;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = (0.5 + 1.9 * t) * scale / -mv.z; }`,
+        vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = (a.z > 1.5 ? 0.34 * (1.0 - 0.6 * t) : 0.5 + 1.9 * t) * scale / -mv.z; }`,
     fragmentShader: `layout(location = 1) out highp vec4 gNrm;
       varying float vA; varying float vK;
       void main() { gNrm = vec4(0.0); vec2 q = gl_PointCoord - 0.5; float r = dot(q, q) * 4.0; if (r > 1.0 || vA <= 0.0) discard;
-        vec3 c = vK > 0.5 ? vec3(0.62, 0.53, 0.40) : vec3(0.86, 0.84, 0.80);
-        gl_FragColor = vec4(c, vA * (1.0 - r) * (vK > 0.5 ? 0.5 : 0.22)); }` });
+        vec3 c = vK > 2.5 ? vec3(1.0, 0.52, 0.1) : vK > 1.5 ? vec3(0.25, 0.6, 1.0) : vK > 0.5 ? vec3(0.62, 0.53, 0.40) : vec3(0.86, 0.84, 0.80);
+        gl_FragColor = vec4(c, vK > 1.5 ? vA * (1.0 - r * 0.6) : vA * (1.0 - r) * (vK > 0.5 ? 0.5 : 0.22)); }` });
   DUST.pts = new THREE.Points(g, m); DUST.pts.frustumCulled = false; DUST.pts.renderOrder = 3; scene.add(DUST.pts); FX.push(DUST.pts);
   DUST.vel = new Float32Array(N * 3);
 }
@@ -5421,6 +5583,12 @@ function dustAt(x, y, z, dirt, vx, vy) {
   P.setXYZ(i, x + (Math.random() - 0.5) * 0.4, z, -(y + (Math.random() - 0.5) * 0.4));
   A.setXYZ(i, 0, (dirt ? 1.6 : 0.9) * (0.7 + Math.random() * 0.6), dirt ? 1 : 0);
   DUST.vel.set([vx + (Math.random() - 0.5) * 1.2, 0.5 + Math.random() * 0.9, -(vy + (Math.random() - 0.5) * 1.2)], i * 3);
+}
+function sparkAt(x, y, z, kind, vx, vy) {   // kart drift sparks (2 blue, 3 orange): small, bright, short-lived
+  if (!DUST.pts) dustInit();
+  const i = DUST.i++ % DUST.n, P = DUST.pts.geometry.attributes.position, A = DUST.pts.geometry.attributes.a;
+  P.setXYZ(i, x, z, -y); A.setXYZ(i, 0, 0.25 + Math.random() * 0.25, kind);
+  DUST.vel.set([vx, 1.2 + Math.random() * 2, -vy], i * 3);
 }
 function updateFx(dt) {
   if (DUST.pts) {
@@ -5450,7 +5618,7 @@ function updateFx(dt) {
     }
     const gz = carZ(c.x, c.y), hgt = Math.max(0, c.z - gz - 0.06), k = 1 / (1 + hgt * 0.25);
     VEH.blob.visible = true; VEH.blob.position.set(c.x, gz + 0.05, -c.y); VEH.blob.rotation.y = c.h;
-    VEH.blob.scale.set((c.type === 'rally' ? 5.2 : c.type === 'vespa' ? 2.2 : 4.0) * (1 + hgt * 0.08), 1, (c.type === 'rally' ? 2.4 : c.type === 'vespa' ? 0.9 : 2.1) * (1 + hgt * 0.08)); VEH.blob.material.opacity = k;
+    VEH.blob.scale.set((c.type === 'rally' ? 5.2 : c.type === 'vespa' ? 2.2 : c.type === 'kart' ? 2.1 : 4.0) * (1 + hgt * 0.08), 1, (c.type === 'rally' ? 2.4 : c.type === 'vespa' ? 0.9 : c.type === 'kart' ? 1.4 : 2.1) * (1 + hgt * 0.08)); VEH.blob.material.opacity = k;
   } else if (VEH.blob) VEH.blob.visible = false;
 }
 const FX = [];   // transparent effects kept out of the normal/outline pass
@@ -5578,8 +5746,8 @@ function vehCamera(dt, focus, psi, quat, eye, kind) {
     camera.quaternion.copy(quat).multiply(_vq).multiply(_vq2).multiply(CAM_FIX);
     return;
   }
-  const az = VEH.cam === 'free' ? VEH.freeAz : psi + Math.PI + VEH.yaw, el = VEH.pitch, d = VEH.dist[kind];
-  _vv.set(focus.x + Math.cos(az) * Math.cos(el) * d, focus.y + Math.sin(el) * d + (kind === 'car' ? 1.4 : 2.5), focus.z - Math.sin(az) * Math.cos(el) * d);
+  const az = VEH.cam === 'free' ? VEH.freeAz : psi + Math.PI + VEH.yaw, el = VEH.pitch, kk = kind === 'car' && VEH.car && VEH.car.type === 'kart', d = VEH.dist[kind] * (kk ? 0.6 : 1);
+  _vv.set(focus.x + Math.cos(az) * Math.cos(el) * d, focus.y + Math.sin(el) * d + (kk ? 0.7 : kind === 'car' ? 1.4 : 2.5), focus.z - Math.sin(az) * Math.cos(el) * d);
   const gy = groundAt(_vv.x, -_vv.z) + 1.2; if (_vv.y < gy) _vv.y = gy;
   if (VEH.cam === 'follow' && VEH.snap !== true) camera.position.lerp(_vv, 1 - Math.exp(-dt * (kind === 'car' ? 7 : 4)));
   else camera.position.copy(_vv);
@@ -5662,7 +5830,7 @@ function sndUpdate() {
   let eng = 0, f = 60, cut = 400, ty = 0, tyf = 900, wind = 0, rot = 0, lfo = 13, wh = 0, sq = 0, sqf = 1100, gr = 0, grr = 31;
   if (VEH.mode === 'car' && VEH.car) {
     const v = VEH.car, gas = Math.max(v.gas || 0, VEH.pad.gas || 0), av = Math.abs(v.v), rpm = v.rpm || 900;
-    const vespa = v.type === 'vespa', rally = v.type === 'rally';
+    const kart = v.type === 'kart', vespa = v.type === 'vespa' || kart, rally = v.type === 'rally';
     f = rpm / 60 * (vespa ? 1.0 : rally ? 0.72 : 0.5) * (vespa ? 1 : 2);          // firing frequency (single / four cylinders)
     eng = (vespa ? 0.16 : rally ? 0.26 : 0.2) * (0.45 + 0.55 * gas); cut = (vespa ? 900 : rally ? 500 : 380) + gas * (rally ? 2200 : 1300) + rpm * 0.12;
     const slide = Math.min(1, Math.abs(v.slip || 0) * 2.2) * Math.min(1, av / 6) + (v.brk > 0.7 && av > 6 ? 0.3 : 0);
@@ -6057,6 +6225,119 @@ function endBench() {
   BENCH.text = lines.join('\n');
   const el = $('benchOut'); el.querySelector('pre').textContent = BENCH.text; el.hidden = false;
 }
+// ---------------- weather + clouds (2026-12-04) ----------------
+// Gianluca: 'random (for starters) puffy white clouds in small or high concentration, and dark grey menacing clouds'.
+// Settings → Weather cycles clear · few clouds · many clouds · storm (localStorage pan.weather). Each cloud is one mesh of
+// merged spheres with a flattened base, vertex-coloured from the base up (white puffs: blue-grey base → white tops; storm:
+// slate base → grey tops), cel-shaded with ink outlines like everything else. Positions are random on every load.
+// Clouds drift with the wind (wrapping round a 30 km square on the island) and cast shadows on the ground.
+// Map mode: clouds between the camera and what it looks at fade out (screen-door dither) so the target stays visible.
+// Storm: lower, bigger, darker clouds; the sun dims, the sky and haze turn grey (applyWeatherLight, called by updateSun).
+const CLOUD_SPAN = 15000;                                   // clouds live in x, y within ±15 km of the island centre
+const CLOUD_BAYER = 'float bayer4(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4; float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + 0.5) / 16.0; }';
+function cloudMat() {                                      // a cel/std pair with its own fade uniform
+  const fade = { value: 1 }, pair = {};
+  for (const cel of [true, false]) {
+    const o = { color: new THREE.Color('#ffffff'), vertexColors: true };
+    const m = cel ? new THREE.MeshToonMaterial({ ...o, gradientMap: RAMP }) : new THREE.MeshStandardMaterial({ ...o, roughness: 1, metalness: 0 });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uFade = fade;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uFade;\n' + CLOUD_BAYER + '\nvoid main() {\n  if (uFade < 0.999 && bayer4(gl_FragCoord.xy) > uFade) discard;');
+    };
+    m.customProgramCacheKey = () => 'cloud';
+    pair[cel ? 'cel' : 'std'] = m;
+  }
+  ALLMATS.push(pair);
+  return { pair, fade };
+}
+function cloudGeo(rnd, storm) {
+  const R = storm ? 700 + rnd() * 800 : 220 + rnd() * 520;        // footprint radius (m)
+  const ax = 0.7 + rnd() * 0.6, n = storm ? 18 + Math.floor(rnd() * 12) : 6 + Math.floor(rnd() * 9);
+  const lo = storm ? new THREE.Color('#1c2027') : new THREE.Color('#aebdcd'), hi = storm ? new THREE.Color('#6a737f') : new THREE.Color('#ffffff');
+  const parts = []; let top = 0;
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * (i === 0 ? 0 : 0.75);
+    const x = Math.cos(a) * d * R * ax, z = Math.sin(a) * d * R / ax;
+    const r = R * (storm ? 0.26 + rnd() * 0.26 : 0.3 + rnd() * 0.32) * (1 - 0.45 * d);
+    const y = r * (storm ? 0.3 + rnd() * 0.9 : 0.25 + rnd() * 0.5) * (1 - 0.4 * d);   /* storm: towering, puffs stacked high */
+    const g = new THREE.IcosahedronGeometry(r, r > 140 ? 2 : 1);   /* 320 / 80 triangles a puff */
+    g.translate(x, y, z); parts.push(g); top = Math.max(top, y + r);
+  }
+  for (const g of parts) {                                       // flat base, then colour by height
+    const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+    for (let k = 0; k < p.count; k++) {
+      let y = p.getY(k); if (y < 0) { y *= 0.12; p.setY(k, y); }
+      const t = Math.pow(THREE.MathUtils.clamp(y / (top * 0.75), 0, 1), storm ? 1.4 : 0.6);   /* storm: the dark base reaches high up */
+      c.copy(lo).lerp(hi, t); col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv'); g.computeVertexNormals();
+  }
+  return { geo: mergeGeos(parts.map((g) => g.index ? g.toNonIndexed() : g)), R, top };
+}
+function buildClouds() {
+  if (WEATHER.group) { scene.remove(WEATHER.group); WEATHER.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  WEATHER.group = new THREE.Group(); WEATHER.clouds = []; scene.add(WEATHER.group);
+  const m = WEATHER.mode, storm = m === 'storm';
+  WEATHER.dark = storm ? 1 : m === 'many' ? 0.25 : 0;
+  WEATHER.wind.set(storm ? 9 : 4.5, storm ? -6 : -3);           // from the north-west, as the mistral
+  const N = { clear: 0, few: 20, many: 90, storm: 64 }[m];
+  const rnd = Math.random, placed = [];
+  for (let i = 0; i < N && placed.length < 400; i++) {
+    const { geo, R, top } = cloudGeo(rnd, storm);
+    let x = 0, y = 0, ok = false;
+    for (let tries = 0; tries < 40 && !ok; tries++) {
+      x = (rnd() * 2 - 1) * CLOUD_SPAN; y = (rnd() * 2 - 1) * CLOUD_SPAN;
+      ok = placed.every(([px, py, pr]) => Math.hypot(px - x, py - y) > (pr + R) * (storm ? 0.75 : 0.9));
+    }
+    if (!ok) continue;
+    const base = storm ? 600 + rnd() * 250 : 1050 + rnd() * 450;
+    const { pair, fade } = cloudMat();
+    const mesh = new THREE.Mesh(geo, pair.cel); mesh.userData.mats = pair; mesh.castShadow = true; mesh.receiveShadow = false;
+    mesh.position.copy(b2t(x, y, base)); mesh.rotation.y = rnd() * Math.PI * 2; mesh.frustumCulled = true;
+    WEATHER.group.add(mesh); placed.push([x, y, R]);
+    WEATHER.clouds.push({ mesh, fade, R, top, base, f: 1 });
+  }
+  styleMeshes(WEATHER.group); shadowDirty = true;
+  if (typeof updateSun === 'function') updateSun(STYLE.hour);
+}
+function applyWeatherLight() {                              // called at the end of updateSun
+  const k = WEATHER.dark; if (!k) { scene.fog.density = 0.0000115; return; }
+  const grey = new THREE.Color('#7d8792'), greyTop = new THREE.Color('#58616d');
+  sun.intensity *= 1 - 0.72 * k; hemi.intensity *= 1 - 0.42 * k;
+  hemi.color.lerp(new THREE.Color('#c3cbd4'), 0.6 * k);
+  const U = skyMat.uniforms; U.top.value.lerp(greyTop.multiplyScalar(U.top.value.getHSL({}).l * 1.6 + 0.2), 0.8 * k); U.hor.value.lerp(grey.multiplyScalar(U.hor.value.getHSL({}).l * 1.2 + 0.15), 0.75 * k);
+  U.sunCol.value.multiplyScalar(1 - 0.8 * k);
+  scene.fog.color.copy(U.hor.value); FOG.copy(U.hor.value); scene.fog.density = 0.0000115 * (1 + 1.8 * k);
+  if (sea) sea.material.uniforms.sunCol.value.multiplyScalar(1 - 0.6 * k);
+}
+const _cs = new THREE.Vector3(), _cd = new THREE.Vector3(), _cc = new THREE.Vector3();
+function updateClouds(dt) {
+  if (!WEATHER.group) buildClouds();
+  if (!WEATHER.clouds.length) return;
+  const wx = WEATHER.wind.x * dt, wy = WEATHER.wind.y * dt, S = CLOUD_SPAN;
+  // map mode: fade the clouds that sit between the camera and the point it looks at (and are below the camera)
+  const mapMode = VEH.mode === 'map', cam = camera.position;
+  _cs.copy(cam); _cd.copy(controls.target).sub(cam); const L2 = Math.max(_cd.lengthSq(), 1);
+  for (const c of WEATHER.clouds) {
+    const p = c.mesh.position; p.x += wx; p.z -= wy;
+    if (p.x > S) p.x -= 2 * S; if (p.x < -S) p.x += 2 * S; if (-p.z > S) p.z += 2 * S; if (-p.z < -S) p.z -= 2 * S;
+    let want = 1;
+    if (mapMode && cam.y > c.base) {
+      _cc.set(p.x, p.y + c.top * 0.4, p.z);
+      const t = THREE.MathUtils.clamp(_cc.clone().sub(_cs).dot(_cd) / L2, 0, 1);
+      const d = _cc.distanceTo(_cs.clone().addScaledVector(_cd, t));
+      want = d < c.R * 1.35 ? 0 : 1;   /* in or out; the dither only shows while it fades (~0.3 s) */
+    }
+    c.f += (want - c.f) * Math.min(1, dt * 8);
+    c.fade.value = c.f; c.mesh.visible = c.f > 0.04;
+  }
+  WEATHER.shT += dt; if (WEATHER.shT > 3) { WEATHER.shT = 0; shadowDirty = true; }   // cloud shadows follow the drift (a full shadow redraw: every 3 s, not every frame)
+}
+function setWeather(m) {
+  WEATHER.mode = m; try { localStorage.setItem('pan.weather', m); } catch (e) {}
+  buildClouds(); const o = $('mWeatherOut'); if (o) o.textContent = 'Weather: ' + W_LABEL[m]; kick();
+}
+
 // frame profiler: time per part of a frame; frames that take long are logged with the part that caused it (debug line)
 const PROF = { sum: {}, max: {}, n: 0, hitches: [], worst: null, dyn: 0 };
 function tm(name, f) { const t = performance.now(); f(); const d = performance.now() - t; PROF.sum[name] = (PROF.sum[name] || 0) + d; if (d > (PROF.max[name] || 0)) PROF.max[name] = d; if (d > (PROF.cur || 0)) { PROF.cur = d; PROF.curName = name; } }
@@ -6075,6 +6356,7 @@ function render(now) {
   if (VEH.mode === 'map') { keyMove(dtk); stepAnim(now); controls.update(); clampCamera(); if (PLACE.on) { updatePlace(); kick(); } }
   else { tm('vehicle', () => updateVehicle(dtk)); kick(); }
   tm('fx', () => updateFx(dtk));
+  tm('clouds', () => updateClouds(dtk));
   tm('terrainLOD', () => updateTerrainLOD()); tm('siteLOD', () => updateSiteLOD()); tm('vegLOD', () => updateVegLOD());
   tm('culling', () => updateCulling());
   tm('detail tiles', () => updateDetail(idle ? 40 : Math.max(6, Math.min(75, dtk * 300))));   // a slice of the frame time: small when smooth, more when still or slow anyway
@@ -6200,6 +6482,6 @@ function junctionCheck(bx0, by0, bx1, by1, tol = 0.12) {
   }
   return { n, bad };
 }
-window.__pan = { TOWN, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
+window.__pan = { TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
   perf: () => ({ ms: ftimes.reduce((a, b) => a + b, 0) / Math.max(1, ftimes.length), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() }) };
 </script>

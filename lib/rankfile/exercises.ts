@@ -38,6 +38,8 @@ export interface Exercise {
   label?: string
   /** who moves, for move prompts */
   mover?: Side
+  /** the piece a name-piece / find-piece prompt is about; `named` is how the prompt calls it (N, or Nf3 when there are two) */
+  piece?: { letter: string; color: Side; named: string }
 }
 
 const FILES = 'abcdefgh'
@@ -299,6 +301,50 @@ function lineSteps(lines: Line[], count: number): LineStep[] {
   return out
 }
 
+/* ------------------------------------------------------------------ pieces */
+
+const LETTER: Record<PieceCode, string> = { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: 'P' }
+
+/** A busy middlegame-looking position: both kings and 10-18 other pieces */
+function crowd(): Placed[] {
+  for (let tries = 0; tries < 50; tries++) {
+    const extra: { t: PieceCode; c: Side }[] = []
+    for (const c of ['w', 'b'] as Side[]) {
+      extra.push({ t: 'q', c }, { t: 'r', c }, { t: 'b', c }, { t: 'n', c })
+      if (Math.random() < 0.5) extra.push({ t: 'r', c })
+      if (Math.random() < 0.5) extra.push({ t: 'n', c })
+      if (Math.random() < 0.35) extra.push({ t: 'b', c })
+      for (let k = 2 + rnd(4); k > 0; k--) extra.push({ t: 'p', c })
+    }
+    const pieces = scatter(shuffle(extra).slice(0, 10 + rnd(9)))
+    if (pieces) return pieces
+  }
+  return scatter([])!
+}
+
+/** Pick by kind first, so pawns (the most numerous) don't take over the lesson */
+function pickPiece(pieces: Placed[], avoid?: PieceCode): Placed {
+  const kinds = [...new Set(pieces.map(p => p.t))].filter(t => t !== avoid)
+  const t = pick(kinds.length ? kinds : [...new Set(pieces.map(p => p.t))])
+  return pick(pieces.filter(p => p.t === t))
+}
+
+function pieceExercise(kind: 'name-piece' | 'find-piece', pov: Side, last?: PieceCode): Exercise {
+  const pieces = crowd()
+  const fen = fenOf(pieces, 'w')
+  const target = pickPiece(pieces, last)
+  const letter = LETTER[target.t]
+  const twins = pieces.filter(p => p.t === target.t && p.c === target.c).length > 1
+  // notation's own way to single one out: the letter plus its square (a pawn is just its square)
+  const named = twins ? (target.t === 'p' ? target.sq : letter + target.sq) : letter
+  return {
+    kind, pov, fen, square: target.sq,
+    answer: kind === 'name-piece' ? letter : target.sq,
+    strictCheck: false,
+    piece: { letter, color: target.c, named },
+  }
+}
+
 /* ------------------------------------------------------------------ lessons */
 
 function squareExercise(kind: 'name-square' | 'find-square', pov: Side, recent: string[], weights?: number[]): Exercise {
@@ -343,7 +389,10 @@ export function makeLesson(levelId: string, profile?: Profile, unlockedIds?: str
     const spec = mix[i < mix.length ? i : rnd(mix.length)]
     let ex: Exercise
     if (spec.kind === 'name-move') ex = moveExercise(spec.set as Exclude<MoveSet, 'openings' | 'traps'>, spec.pov)
-    else ex = squareExercise(spec.kind, povOf(spec.pov), recent, weights)
+    else if (spec.kind === 'name-piece' || spec.kind === 'find-piece') {
+      const prev = out[out.length - 1]?.piece?.letter.toLowerCase() as PieceCode | undefined
+      ex = pieceExercise(spec.kind, povOf(spec.pov), prev)
+    } else ex = squareExercise(spec.kind, povOf(spec.pov), recent, weights)
     recent.push(ex.square)
     if (recent.length > 6) recent.shift()
     out.push(ex)
@@ -384,6 +433,7 @@ function sameMove(a: string, b: string): boolean {
 }
 
 export function mark(ex: Exercise, input: string): Verdict {
+  if (ex.kind === 'name-piece') return { ok: input.trim().toUpperCase() === ex.answer }
   if (ex.kind !== 'name-move') return { ok: canon(input).toLowerCase() === ex.answer }
   let typed = canon(input)
   const answer = ex.answer

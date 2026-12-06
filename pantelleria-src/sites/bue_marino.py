@@ -67,17 +67,17 @@ bay = Xg > -3170                                                           # the
 west = Xg <= -3170
 # cliff top round the bay ~5-7 m; the low black shore of Bue Marino Alto 1.2-3 m
 top_bay = np.maximum(h0, 4.6 + 2.2 * n3 + 0.6 * n1)
-top_west = np.maximum(np.minimum(h0, 1.2 + 1.8 * n1 + 1.0 * np.clip((d_land - 6) / 20, 0, 1) * 2), 0.9 + 0.5 * n2)
+top_west = np.maximum(np.minimum(h0, 1.2 + 1.8 * n1 + 1.0 * np.clip((d_land - 6) / 20, 0, 1) * 2), 0.9 + 0.15 * n2)
 wb = np.clip((Xg + 3185) / 30, 0, 1)                                       # the low west shore eases into the cliffs
 top = top_bay * wb + top_west * (1 - wb)
 # flat shelves with vertical steps: quantise near the water, fade to the natural ground inland
 q = 1.3
-shelf = np.floor(top / q) * q + 0.15 * n2
+shelf = np.floor(top / q) * q + 0.04 * n2      # 2026-12-06: flat, clean shelves (was +-0.15 m of 6 m lumps)
 w_q = np.clip(1 - (d_land - 8) / 10, 0, 1)
 z = top * (1 - w_q) + shelf * w_q
 # the swimming ledge below Cicci's: a ~1 m shelf 2-6 m wide along the west side of the bay
 ledge = bay & (Xg < -3080) & (d_land < 2.5 + 4.0 * n1) & (n1 > 0.35)
-z = np.where(ledge, 0.9 + 0.25 * n2, z)
+z = np.where(ledge, 0.9 + 0.06 * n2, z)
 # east and south faces: sheer, no ledge; the very edge drops a touch (rounded lip)
 z -= np.where(bay & ~ledge, 0.6 * np.clip(1 - d_land / 1.2, 0, 1), 0)
 # the rock face: steep (about 70 deg) rather than a 0.5 m pixel wall, so thin fingers of rock stay low instead of
@@ -120,6 +120,19 @@ def poly_mask(pts): return _P(pts).contains_points(np.column_stack([Xg.ravel(), 
 gravel = poly_mask([(-3292, 5926), (-3214, 5927), (-3197, 5944), (-3190, 5957), (-3224, 5957), (-3229, 5968), (-3240, 5976), (-3288, 5973)])
 terrace = poly_mask([(-3227, 5978), (-3214, 5985), (-3200, 5984), (-3191, 5975), (-3188, 5962), (-3197, 5955), (-3214, 5956), (-3226, 5964)]) | \
           poly_mask([(-3284, 5969), (-3262, 5976), (-3240, 5979), (-3240, 5983), (-3262, 5981), (-3286, 5975)])
+# 2026-12-06 (Gianluca: 'a lot of rough terrain that doesn't feel intentional' at Cicci's): the gravel car park is one
+# clean, gently tilted plane (least squares over its polygon) and the terrace a level platform on a 0.35 m lava kerb;
+# both eased into the surrounding ground over ~4 m
+_gp = gravel & ~terrace
+if _gp.any():
+    A_ = np.column_stack([Xg[_gp], Yg[_gp], np.ones(_gp.sum())]); cf = np.linalg.lstsq(A_, z[_gp], rcond=None)[0]
+    plane = cf[0] * Xg + cf[1] * Yg + cf[2]
+    wg = np.clip(1 - ndimage.distance_transform_edt(~_gp) * RES / 4.0, 0, 1)
+    z = np.where(land, z * (1 - wg) + plane * wg, z)
+if terrace.any():
+    lvl = float(np.median(z[terrace])) + 0.1
+    wt = np.clip(1 - ndimage.distance_transform_edt(~terrace) * RES / 3.0, 0, 1)
+    z = np.where(terrace, lvl, np.where(land, z * (1 - wt) + (lvl - 0.35) * wt, z))
 # ---------------- which nodes belong to the patch ----------------
 keep = (land & (d_land < 28)) | (~land & (d_sea < 14)) | ndimage.binary_dilation(gravel | terrace, iterations=6)
 keep = ndimage.binary_dilation(keep, iterations=1)
@@ -139,11 +152,11 @@ col = lava * (1 - veg[..., None]) + dry * veg[..., None]
 col = np.where((land & (d_land > 10))[..., None], col * 0.6 + img * 0.4 * 1.15, col)
 wet = land & (d_land < 1.5) & (z < 2.5)
 col[wet] *= 0.6
-gn = (0.9 + 0.2 * n2)[..., None]
+gn = 1.0
 col = np.where((gravel & ~terrace)[..., None], np.array([0.29, 0.28, 0.27]) * gn, col)
 col = np.where(terrace[..., None], np.array([0.80, 0.76, 0.68]) * gn, col)
 col[~land] = np.array([0.20, 0.32, 0.33])                                  # seabed (under the sea plane)
-col = np.clip(col * (0.94 + 0.12 * n2[..., None]), 0, 1)
+col = np.clip(col, 0, 1)
 Image.fromarray((col[::-1] * 255).astype(np.uint8)).save('web/assets/site_bue.webp', quality=88, method=6)
 
 # ---------------- boulders ----------------

@@ -101,7 +101,10 @@ for k, (ti, tj) in enumerate(tiles):
     out *= (0.94 + 0.12 * noise)[..., None]
     wet = ~landm & ndimage.binary_dilation(landm, iterations=int(10 / PX)) & ok
     out[wet] = np.array([0.12, 0.12, 0.125])
-    alpha = np.where(landm, np.clip(1 - (dsea - 45) / 85, 0, 1), 0.0)
+    # 2026-12-05: under high coasts the band stops at the cliff top (the shader draws steep faces as rock): 45-130 m inland
+    # it painted the dark macchia of the photo as grey lava, a grey smudge over the slopes above Nika, Le Calette, Capre
+    a0 = 45 * (1 - high) + 12 * high; a1 = 85 * (1 - high) + 25 * high
+    alpha = np.where(landm, np.clip(1 - (dsea - a0) / a1, 0, 1), 0.0)
     alpha = np.maximum(alpha, wet * 1.0)
     alpha *= ok
     # not in the town (its quays and promenade are drawn): fade out over ~60 m at its edge

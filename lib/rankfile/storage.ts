@@ -5,6 +5,7 @@ const KEY_PLAYER = 'rankfile:player'
 const KEY_PROFILE = 'rankfile:profile'
 const KEY_MUTE = 'rankfile:muted'
 const KEY_SEEN = 'rankfile:tips'
+const KEY_MUSIC = 'rankfile:music'
 
 function store(): Storage | null {
   if (typeof window === 'undefined') return null
@@ -41,6 +42,9 @@ export const saveProfile = (p: Profile) => write(KEY_PROFILE, p)
 
 export const loadMuted = () => read<boolean>(KEY_MUTE) ?? false
 export const saveMuted = (m: boolean) => write(KEY_MUTE, m)
+/** Background music: on unless turned off */
+export const loadMusic = () => read<boolean>(KEY_MUSIC) ?? true
+export const saveMusic = (on: boolean) => write(KEY_MUSIC, on)
 
 /** Levels whose lesson card has been read */
 export const seenTips = (): string[] => read<string[]>(KEY_SEEN) ?? []

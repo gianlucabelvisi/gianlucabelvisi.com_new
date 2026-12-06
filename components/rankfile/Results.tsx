@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LEVELS, type LevelDef } from '../../lib/rankfile/levels'
 import type { LessonOutcome } from './Lesson'
+import Icon from './Icons'
 import styles from './RankFile.module.css'
 
 const secs = (ms: number) => (ms / 1000).toFixed(1)
@@ -37,7 +38,7 @@ export default function Results({ outcome, level, streak, streakGrew, goal, toda
         <h1 className={styles.resultsTitle}>{passed ? (stars === 3 ? 'Flawless!' : 'Lesson complete!') : 'Out of hearts'}</h1>
         {level && (
           <div className={styles.bigStars} aria-label={`${stars} of 3 stars`}>
-            {[1, 2, 3].map(k => <span key={k} className={k <= stars && shown >= k ? styles.starOn : styles.starOff}>★</span>)}
+            {[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= stars && shown >= k ? styles.starOn : styles.starOff} />)}
           </div>
         )}
         {!passed && <p className={styles.dim}>Three mistakes end a lesson. The XP you earned still counts.</p>}
@@ -49,12 +50,12 @@ export default function Results({ outcome, level, streak, streakGrew, goal, toda
         </div>
 
         <div className={styles.streakLine}>
-          <span className={styles.flame} data-on={streak > 0 ? '1' : undefined}>🔥</span>
+          <span className={styles.flame} data-on={streak > 0 ? '1' : undefined}><Icon name="flame" /></span>
           {streakGrew ? <span><b>{streak} day streak!</b> Come back tomorrow to keep it going.</span>
             : streak > 0 ? <span><b>{streak} day streak.</b> Today already counts.</span>
               : <span>Finish a lesson to start a streak.</span>}
         </div>
-        {goalHit && <p className={styles.goalHit}>🎯 Daily goal of {goal} XP reached</p>}
+        {goalHit && <p className={styles.goalHit}><Icon name="target" /> Daily goal of {goal} XP reached</p>}
 
         {misses.length > 0 && (
           <div className={styles.misses}>
@@ -71,7 +72,7 @@ export default function Results({ outcome, level, streak, streakGrew, goal, toda
         )}
 
         <div className={styles.resultsBtns}>
-          {passed && onNext && next ? <button className={styles.btn} onClick={onNext}>Next: {next.title} →</button> : null}
+          {passed && onNext && next ? <button className={styles.btn} onClick={onNext}>Next: {next.title}</button> : null}
           <button className={passed && onNext && next ? styles.btnGhost : styles.btn} onClick={onRetry}>{passed ? 'Play again' : 'Try again'}</button>
           <button className={styles.btnGhost} onClick={onHome}>Back to the path</button>
         </div>

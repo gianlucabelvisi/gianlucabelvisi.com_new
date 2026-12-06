@@ -3,6 +3,7 @@ import { LEVELS, UNITS } from '../../lib/rankfile/levels'
 import { currentStreak, dayKey, dayStat, GOALS, levelStat, longestStreak, shiftDay, squareName, type Profile } from '../../lib/rankfile/profile'
 import { prettyCode } from '../../lib/rankfile/storage'
 import type { SyncStatus } from '../../lib/rankfile/sync'
+import Icon, { type IconName } from './Icons'
 import styles from './RankFile.module.css'
 
 /** The next round number at or above v (1, 2, 2.5, 5 × a power of ten), so axis ticks read cleanly */
@@ -134,12 +135,12 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
   return (
     <div className={styles.stats}>
       <div className={styles.statsHead}>
-        <button className={styles.iconBtn} onClick={onBack} aria-label="Back to the path">←</button>
+        <button className={styles.iconBtn} onClick={onBack} aria-label="Back to the path"><Icon name="back" /></button>
         <h1>Your progress</h1>
       </div>
 
       <div className={styles.tiles}>
-        <div className={styles.tile} style={{ ['--tile' as string]: '#ff7a1a' }}><span>Streak</span><b>🔥 {streak}</b><small>best {best} day{best === 1 ? '' : 's'}</small></div>
+        <div className={styles.tile} style={{ ['--tile' as string]: '#ff7a1a' }}><span>Streak</span><b><Icon name="flame" style={{ color: '#ff7a1a' }} /> {streak}</b><small>best {best} day{best === 1 ? '' : 's'}</small></div>
         <div className={styles.tile} style={{ ['--tile' as string]: '#ffb020' }}><span>Today</span><b>{todayStat.xp} XP</b><small>goal {profile.goal}</small></div>
         <div className={styles.tile} style={{ ['--tile' as string]: '#8fd14f' }}><span>Total</span><b>{profile.xp.toLocaleString('en-GB')} XP</b><small>{lessons} lesson{lessons === 1 ? '' : 's'}</small></div>
         <div className={styles.tile} style={{ ['--tile' as string]: '#3fe08a' }}><span>Accuracy · 7 days</span><b>{wTot ? pct(wOk / wTot) : '–'}</b><small>{wTot} answers</small></div>
@@ -224,9 +225,9 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
             const u = UNITS[l.unit - 1]
             return (
               <li key={l.id} style={{ ['--unit' as string]: u.color }}>
-                <span className={styles.levelDot}>{l.icon}</span>
+                <span className={styles.levelDot}><Icon name={l.icon as IconName} /></span>
                 <span>{l.n}. {l.title}</span>
-                <span className={styles.levelStars}>{[1, 2, 3].map(k => <span key={k} className={k <= s.stars ? styles.starOn : styles.starOff}>★</span>)}</span>
+                <span className={styles.levelStars}>{[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= s.stars ? styles.starOn : styles.starOff} />)}</span>
                 <span className={styles.dim}>{s.plays ? `${s.plays} play${s.plays === 1 ? '' : 's'} · best ${s.best} XP` : ''}</span>
               </li>
             )
