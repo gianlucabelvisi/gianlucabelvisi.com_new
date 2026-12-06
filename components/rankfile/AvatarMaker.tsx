@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { cleanName, MAX_NAME, type AvatarSpec } from '../../lib/rankfile/profile'
 import { sfx } from '../../lib/rankfile/audio'
-import Avatar, { AV_BGS, AV_BODIES, AV_EXTRAS, AV_EYES, AV_MOUTHS, AV_PIECES, DEFAULT_AVATAR, randomAvatar } from './Avatar'
+import Avatar, {
+  AV_BG_PATTERNS, AV_BGS, AV_BODIES, AV_BROWS, AV_EYES, AV_EYEWEAR, AV_FACE, AV_MOUTHS, AV_NECK, AV_PATTERNS, AV_PIECES, AV_TRIMS,
+  DEFAULT_AVATAR, randomAvatar,
+} from './Avatar'
 import Icon from './Icons'
 import styles from './RankFile.module.css'
 
@@ -10,6 +13,8 @@ const NAME_B = ['Pawnsworth', 'Knightly', 'Rookie', 'Bishopp', 'Gambit', 'Fianch
 const randomName = () => `${NAME_A[Math.floor(Math.random() * NAME_A.length)]} ${NAME_B[Math.floor(Math.random() * NAME_B.length)]}`.slice(0, MAX_NAME)
 
 type Key = keyof AvatarSpec
+type Tab = 'body' | 'face' | 'style' | 'scene'
+const TABS: [Tab, string][] = [['body', 'Body'], ['face', 'Face'], ['style', 'Style'], ['scene', 'Backdrop']]
 
 /**
  * Build your player: pick a piece, colours, eyes, mouth and an extra. Every option is shown as the avatar
@@ -24,9 +29,10 @@ export default function AvatarMaker({ initial, initialName, prestige, first, onS
   onSave: (a: AvatarSpec, name: string) => void
   onCancel: () => void
 }) {
-  const [a, setA] = useState<AvatarSpec>(initial ?? DEFAULT_AVATAR)
+  const [a, setA] = useState<AvatarSpec>({ ...DEFAULT_AVATAR, ...(initial ?? {}) })
   const [name, setName] = useState(initialName)
   const [bump, setBump] = useState(0)
+  const [tab, setTab] = useState<Tab>('body')
   const set = (k: Key, v: number) => { sfx('tap'); setA(x => ({ ...x, [k]: v })); setBump(b => b + 1) }
 
   const row = (k: Key, label: string, names: string[]) => (
@@ -75,12 +81,31 @@ export default function AvatarMaker({ initial, initialName, prestige, first, onS
           {!clean && <p className={styles.dim}>Give your player a name to continue.</p>}
         </div>
         <div className={styles.makerPanel}>
-          {row('p', 'Piece', AV_PIECES)}
-          {swatches('c', 'Colour', AV_BODIES)}
-          {row('e', 'Eyes', AV_EYES)}
-          {row('m', 'Mouth', AV_MOUTHS)}
-          {row('x', 'Extra', AV_EXTRAS)}
-          {swatches('b', 'Background', AV_BGS.map((fill, i) => ({ name: `Background ${i + 1}`, fill })))}
+          <div className={styles.makerTabs} role="tablist" aria-label="Avatar parts">
+            {TABS.map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={tab === id} data-on={tab === id ? '1' : undefined} onClick={() => { sfx('tap'); setTab(id) }}>{label}</button>
+            ))}
+          </div>
+          {tab === 'body' && <>
+            {row('p', 'Piece', AV_PIECES)}
+            {swatches('c', 'Colour', AV_BODIES)}
+            {row('t', 'Pattern', AV_PATTERNS)}
+            {swatches('r', 'Trim (crowns, medals, chains)', AV_TRIMS)}
+          </>}
+          {tab === 'face' && <>
+            {row('e', 'Eyes', AV_EYES)}
+            {row('w', 'Eyebrows', AV_BROWS)}
+            {row('m', 'Mouth', AV_MOUTHS)}
+            {row('f', 'Face', AV_FACE)}
+          </>}
+          {tab === 'style' && <>
+            {row('g', 'Eyewear', AV_EYEWEAR)}
+            {row('n', 'Neck', AV_NECK)}
+          </>}
+          {tab === 'scene' && <>
+            {swatches('b', 'Colour', AV_BGS.map((fill, i) => ({ name: `Background ${i + 1}`, fill })))}
+            {row('k', 'Pattern', AV_BG_PATTERNS)}
+          </>}
         </div>
       </div>
     </div>

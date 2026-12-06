@@ -453,7 +453,10 @@
 .makerBounce { animation: rf-pop 0.3s cubic-bezier(.2,1.6,.4,1); }
 .makerName { display: grid; gap: 6px; width: 100%; }
 .makerName .input { min-width: 0; }
-.makerPanel { display: grid; gap: 16px; }
+.makerPanel { display: grid; gap: 16px; align-content: start; }
+.makerTabs { display: flex; gap: 6px; background: var(--rf-panel); border: 2px solid var(--rf-panel2); border-radius: 16px; padding: 5px; position: sticky; top: 8px; z-index: 2; }
+.makerTabs button { flex: 1; background: none; border: 0; border-radius: 11px; padding: 10px 8px; font: 900 0.95rem var(--ui) !important; color: var(--rf-dim) !important; }
+.makerTabs button[data-on] { background: var(--rf-sun); color: #17123a !important; box-shadow: 0 3px 0 #c47f00; }
 .makerRow { background: var(--rf-panel); border: 2px solid var(--rf-panel2); border-radius: 20px; padding: 14px 16px; display: grid; gap: 10px; }
 .makerRow h3 { font: 800 0.75rem var(--ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--rf-dim); }
 .makerOptions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -464,8 +467,22 @@
 .swatch:hover { transform: translateY(-2px); }
 .swatch[data-on] { outline: 3px solid var(--rf-sun); outline-offset: 3px; }
 @media (max-width: 760px) {
-  .makerBody { grid-template-columns: minmax(0, 1fr); }
-  .makerPreview { position: static; }
+  .makerBody { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .maker { padding-top: 12px; }
+  .makerHead h1 { font-size: 1.4rem; }
+  /* phones: a compact strip that stays in view while you scroll the options */
+  .makerPreview {
+    position: sticky; top: 0; z-index: 4; grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px;
+    align-items: center; padding: 10px; border-radius: 0 0 20px 20px; box-shadow: 0 8px 20px #0b082080;
+  }
+  .makerBounce { grid-row: span 2; }
+  .makerBounce > span, .makerBounce > span > svg { width: 104px !important; height: 104px !important; }
+  .makerBounce > span > span { transform: scale(0.55); transform-origin: 100% 100%; right: -6px !important; bottom: -4px !important; }
+  .makerName { grid-column: 2 / -1; }
+  .makerName .kicker { display: none; }
+  .makerPreview .btn, .makerPreview .btnGhost { padding: 10px 8px !important; font-size: 0.85rem !important; }
+  .makerPreview > p { grid-column: 1 / -1; }
+  .makerTabs { top: 130px; }
   .makerOption svg { width: 50px; height: 50px; }
   .makerOption > span { width: 50px !important; height: 50px !important; }
 }

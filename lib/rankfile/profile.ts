@@ -48,10 +48,24 @@ export interface AvatarSpec {
   c: number
   e: number
   m: number
-  /** extra: glasses, moustache, bow tie… */
+  /** legacy single "extra" from the first version; moved into g / f / n on load and then always 0 */
   x: number
   /** background colour */
   b: number
+  /** eyebrows */
+  w: number
+  /** face extra: moustache, beard, freckles… */
+  f: number
+  /** eyewear */
+  g: number
+  /** neckwear */
+  n: number
+  /** body pattern */
+  t: number
+  /** trim metal: crowns, monocle, medal, chain */
+  r: number
+  /** background pattern */
+  k: number
 }
 
 export interface Profile {
@@ -227,14 +241,22 @@ export function sanitizeProfile(raw: unknown): Profile {
 }
 
 export const MAX_NAME = 16
+export { cleanAvatar }
 export function cleanName(raw: unknown): string {
   return typeof raw === 'string' ? raw.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, MAX_NAME) : ''
 }
 function cleanAvatar(raw: unknown): AvatarSpec | null {
   if (!raw || typeof raw !== 'object') return null
   const a = raw as Record<string, unknown>
-  const n = (k: string) => (typeof a[k] === 'number' && Number.isFinite(a[k]) ? Math.max(0, Math.min(31, Math.floor(a[k] as number))) : 0)
-  return { p: n('p'), c: n('c'), e: n('e'), m: n('m'), x: n('x'), b: n('b') }
+  const n = (k: string) => (typeof a[k] === 'number' && Number.isFinite(a[k]) ? Math.max(0, Math.min(63, Math.floor(a[k] as number))) : 0)
+  const spec: AvatarSpec = { p: n('p'), c: n('c'), e: n('e'), m: n('m'), x: 0, b: n('b'), w: n('w'), f: n('f'), g: n('g'), n: n('n'), t: n('t'), r: n('r'), k: n('k') }
+  // the first avatars had one "extra" slot: glasses, shades, monocle, moustache, bow tie, freckles, scarf
+  const legacy = n('x')
+  if (legacy && !spec.g && !spec.f && !spec.n) {
+    const map: Record<number, Partial<AvatarSpec>> = { 1: { g: 1 }, 2: { g: 2 }, 3: { g: 3 }, 4: { f: 1 }, 5: { n: 1 }, 6: { f: 5 }, 7: { n: 2 } }
+    Object.assign(spec, map[legacy] ?? {})
+  }
+  return spec
 }
 
 /** true when b holds nothing that a lacks (so there's no need to upload a) */
