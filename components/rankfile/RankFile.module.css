@@ -293,11 +293,13 @@
 
 /* ---------- results ---------- */
 .results { min-height: 100%; display: grid; place-items: center; padding: 24px 16px; }
-.resultsCard { width: min(620px, 100%); display: grid; gap: 16px; justify-items: center; text-align: center; }
+.resultsCard { width: min(720px, 100%); display: grid; gap: 16px; justify-items: center; text-align: center; }
 .resultsTitle { font-size: clamp(2rem, 6vw, 3rem); color: var(--rf-sun); }
 .bigStars { display: flex; gap: 10px; font-size: 3.6rem; line-height: 1; }
 .bigStars .starOn { animation: rf-pop 0.35s cubic-bezier(.2,1.8,.4,1); text-shadow: 0 0 24px #ffb02088; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; width: 100%; }
+.resultTiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 600px) { .resultTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tile { border: 3px solid var(--tile); border-radius: 18px; overflow: hidden; display: grid; text-align: center; background: var(--rf-panel); }
 .tile > span { background: var(--tile); color: #17123a; font: 900 0.75rem var(--ui); text-transform: uppercase; letter-spacing: 0.08em; padding: 4px 6px; }
 .tile b { font: 900 1.6rem var(--ui); padding: 8px 6px 0; }

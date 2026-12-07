@@ -5,6 +5,11 @@ import Icon from './Icons'
 import styles from './RankFile.module.css'
 
 const secs = (ms: number) => (ms / 1000).toFixed(1)
+/** 37.2s, or 1:05 from a minute up */
+const clock = (ms: number) => {
+  const s = ms / 1000
+  return s < 60 ? `${s.toFixed(1)}s` : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+}
 
 /** End of a lesson: stars, XP, accuracy, speed, streak, and every mistake with its answer */
 export default function Results({ outcome, level, streak, streakGrew, goal, todayXp, onHome, onRetry, onNext }: {
@@ -20,7 +25,8 @@ export default function Results({ outcome, level, streak, streakGrew, goal, toda
 }) {
   const { answers, passed, xp, stars, bonus } = outcome
   const right = answers.filter(a => a.ok).length
-  const avg = answers.reduce((s, a) => s + a.ms, 0) / Math.max(1, answers.length)
+  const total = answers.reduce((s, a) => s + a.ms, 0)
+  const avg = total / Math.max(1, answers.length)
   const fastest = Math.min(...answers.filter(a => a.ok).map(a => a.ms), Infinity)
   const misses = answers.filter(a => !a.ok)
   const [shown, setShown] = useState(0)
@@ -52,10 +58,11 @@ export default function Results({ outcome, level, streak, streakGrew, goal, toda
           </p>
         )}
 
-        <div className={styles.tiles}>
+        <div className={`${styles.tiles} ${styles.resultTiles}`}>
           <div className={styles.tile} style={{ ['--tile' as string]: '#ffb020' }}><span>Total XP</span><b>+{xp}</b>{bonus > 0 && <small>incl. {bonus} bonus</small>}</div>
           <div className={styles.tile} style={{ ['--tile' as string]: '#3fe08a' }}><span>Accuracy</span><b>{Math.round((right / Math.max(1, answers.length)) * 100)}%</b><small>{right} of {answers.length}</small></div>
           <div className={styles.tile} style={{ ['--tile' as string]: '#33b7f5' }}><span>Avg. time</span><b>{secs(avg)}s</b>{fastest < Infinity && <small>fastest {secs(fastest)}s</small>}</div>
+          <div className={styles.tile} style={{ ['--tile' as string]: '#ff4d8d' }}><span>Total time</span><b>{clock(total)}</b><small>thinking, {answers.length} answers</small></div>
         </div>
 
         <div className={styles.streakLine}>
