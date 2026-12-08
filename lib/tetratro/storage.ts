@@ -40,3 +40,11 @@ export const loadMuted = () => read<boolean>(KEY_MUTE) ?? false
 export const saveMuted = (m: boolean) => write(KEY_MUTE, m)
 export const loadName = () => read<string>(KEY_NAME) ?? ''
 export const saveName = (n: string) => write(KEY_NAME, n)
+
+/** Which board to draw: the three.js one (default) or the classic 2D canvas */
+export function boardPref(): '3d' | '2d' {
+  try { return window.localStorage.getItem('tetratro:board') === '2d' ? '2d' : '3d' } catch { return '3d' }
+}
+export function setBoardPref(v: '3d' | '2d') {
+  try { window.localStorage.setItem('tetratro:board', v) } catch { /* private mode */ }
+}

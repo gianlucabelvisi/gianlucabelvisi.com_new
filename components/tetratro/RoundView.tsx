@@ -4,6 +4,8 @@ import { buildRules, currentInspector, quotaName, roundExtras, type RunState } f
 import { COMRADE_BY, FX_INFO, TOOL_BY, activeRules, comradeFx, overPay, paceOf } from '../../lib/tetratro/content'
 import { drawBoard, drawMini } from '../../lib/tetratro/render'
 import { Motion } from '../../lib/tetratro/motion'
+import { Board3D, webglAvailable } from '../../lib/tetratro/board3d'
+import { boardPref } from '../../lib/tetratro/storage'
 import { playMusic, sfx } from '../../lib/tetratro/audio'
 import type { Shape } from '../../lib/tetratro/pieces'
 import type { ScoreStep } from '../../lib/tetratro/types'
@@ -54,6 +56,19 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
   useEffect(() => { if (!tour.active) g.startClock() }, [tour.active, g])
   const [railNote, setRailNote] = useState<{ uid: string; text: string; k: number } | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const canvas3d = useRef<HTMLCanvasElement>(null)
+  const board3d = useRef<Board3D | null>(null)
+  const sized = useRef('')
+  // the three.js board unless the player chose the classic one or WebGL is missing
+  const [use3d] = useState(() => boardPref() === '3d' && webglAvailable())
+  useEffect(() => {
+    if (!use3d || !canvas3d.current) return
+    let b: Board3D | null = null
+    try { b = new Board3D(canvas3d.current) } catch (e) { console.warn('[tetratro] 3D board unavailable', e) }
+    board3d.current = b
+    sized.current = ''
+    return () => { b?.dispose(); board3d.current = null }
+  }, [use3d])
   const holdCv = useRef<HTMLCanvasElement>(null)
   const nextCv = useRef<HTMLCanvasElement>(null)
   const [tick, setTick] = useState(0)
@@ -169,7 +184,13 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
         setPopups(p => [...p.slice(-3), { id: now + 2, text: `GRAVITY ${gv}`, big: false, low: true }])
       }
       motion.tick(dt)
-      const c = canvas.current
+      const b3 = board3d.current
+      if (b3) {
+        const key = `${g.cols}x${g.rows}@${cs}`
+        if (sized.current !== key) { sized.current = key; b3.resize(g.cols, g.rows, cs) }
+        b3.render(g, motion, dt)
+      }
+      const c = b3 ? null : canvas.current
       if (c) {
         const ctx = c.getContext('2d')
         const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -390,7 +411,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
       <div className={styles.stageArea} ref={area} data-tour="board">
         {tallying && view && <ScoreStage view={view} brigade={run.brigade} fast={fastShown} />}
         <div key={`sh${shake}`} className={`${styles.stage} ${shake ? styles.shake : ''}`}>
-          <canvas ref={canvas} />
+          {use3d ? <canvas ref={canvas3d} /> : <canvas ref={canvas} />}
           {g.state === 'countdown' && <div className={styles.countdown}>{Math.max(1, Math.ceil(g.countdown / 800))}</div>}
           {banner && <div className={styles.banner}>{banner}</div>}
           {popups.map(p => (

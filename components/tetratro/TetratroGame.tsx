@@ -6,7 +6,7 @@ import {
 import { MINISTRIES, TOOL_BY, activeRules, baseGravity, quotaTarget, type TicketDef } from '../../lib/tetratro/content'
 import type { RoundResult } from '../../lib/tetratro/engine'
 import { playMusic, setMuted, sfx, stopMusic } from '../../lib/tetratro/audio'
-import { clearRun, loadMuted, loadRun, recordRun, saveMuted, saveRun, type SavedRun } from '../../lib/tetratro/storage'
+import { boardPref, clearRun, loadMuted, loadRun, recordRun, saveMuted, saveRun, setBoardPref, type SavedRun } from '../../lib/tetratro/storage'
 import RoundView from './RoundView'
 import Shop from './Shop'
 import Worker from './Worker'
@@ -45,6 +45,7 @@ export default function TetratroGame() {
   const [roundKey, setRoundKey] = useState(0)
   const [handbook, setHandbook] = useState(false)
   const [tutorial, setTutorialState] = useState(tutorialOn)
+  const [board, setBoard] = useState(boardPref)
   const toggleTutorial = () => { const on = !tutorial; setTutorial(on); setTutorialState(on) }
   const booted = useRef(false)
 
@@ -147,6 +148,9 @@ export default function TetratroGame() {
           <div className={styles.titleRow}>
             <button className={`${styles.toggle} ${tutorial ? styles.toggleOn : ''}`} onClick={toggleTutorial} aria-pressed={tutorial}>
               <i />Guided tour {tutorial ? 'on' : 'off'}
+            </button>
+            <button className={`${styles.toggle} ${board === '3d' ? styles.toggleOn : ''}`} onClick={() => { const v = board === '3d' ? '2d' : '3d'; setBoardPref(v); setBoard(v) }} aria-pressed={board === '3d'}>
+              <i />Board: {board === '3d' ? '3D' : 'Classic'}
             </button>
             <button className={styles.btnGhost} onClick={() => setHandbook(true)}>Handbook</button>
             <PlayerRecord />
