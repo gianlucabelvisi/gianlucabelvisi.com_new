@@ -13,7 +13,8 @@ export type Action = 'left' | 'right' | 'rotcw' | 'rotccw' | 'hard' | 'hold' | '
 
 export type GameEvent =
   | { type: 'score'; name: string; clear: ClearId; chips: number; mult: number; score: number; steps: ScoreStep[]; lines: number; perfect: boolean; taxed: boolean; fired: string[] }
-  | { type: 'lock' }
+  /** a piece locked: its cells, whether it was hard-dropped and from which row (for the landing animation) */
+  | { type: 'lock'; cells: [number, number][]; hard: boolean; from: number; color: string }
   | { type: 'clear'; rows: number[]; colors: string[][]; chain: number }
   | { type: 'amnesty' }
   | { type: 'burn' }
@@ -22,6 +23,7 @@ export type GameEvent =
   | { type: 'shatter'; shape: Shape }
   | { type: 'end'; passed: boolean; reason: EndReason }
   | { type: 'quota' }
+  | { type: 'turn'; dir: 1 | -1 }
   | { type: 'action'; a: 'move' | 'rotate' | 'drop' | 'hold' }
 
 export type EndReason = 'whistle' | 'topout'
@@ -129,7 +131,9 @@ export class Round {
   private lastRot = false
   private swapped = false
   private lead = false
-  private pieceNo = 0
+  pieceNo = 0
+  private hardFrom: number | null = null
+  private interval = 1000
   private genNo = 0
   private hardRows = 0
   private redFlag = false
@@ -258,6 +262,19 @@ export class Round {
 
   // ------------------------------------------------------------ input
   get frozen() { return this.clock < this.freezeUntil }
+  /** How far the falling piece is between its row and the next (0..1), so it can be drawn gliding */
+  fallFrac(): number {
+    if (!this.cur || this.state !== 'play' || this.grounded()) return 0
+    return Math.min(0.999, this.gravAcc / this.interval)
+  }
+  /** Gravity right now: the shift's base, ramping up as the clock runs down */
+  gravityNow(): number {
+    const r = this.rules
+    if (!r.ramp || this.clockFrozen) return r.gravity
+    const progress = 1 - this.timeLeft / this.shiftMs
+    // evenly spaced steps: with a ramp of 2, +1 at a third of the shift and +2 at two thirds
+    return Math.min(20, r.gravity + Math.min(r.ramp, Math.floor(Math.max(0, progress) * (r.ramp + 1))))
+  }
   /** Stop the world for a moment so a clear's score can be read */
   freeze(ms: number) { this.freezeUntil = Math.max(this.freezeUntil, this.clock + ms) }
   /** Skip the rest of the freeze */
@@ -302,6 +319,7 @@ export class Round {
     for (const [kx, ky] of KICKS) {
       if (!this.collide(m, c.x + kx, c.y + ky)) {
         c.m = m; c.x += kx; c.y += ky; this.lastRot = true
+        this.events.push({ type: 'turn', dir })
         this.touchLock(this.rules.infiniteSpin)
         return
       }
@@ -310,6 +328,7 @@ export class Round {
   private hardDrop() {
     const c = this.cur!
     let d = 0
+    this.hardFrom = c.y
     while (!this.collide(c.m, c.x, c.y + 1)) { c.y++; d++ }
     if (d) { this.lastRot = false; this.hardRows += d }
     this.lock()
@@ -387,8 +406,9 @@ export class Round {
       if (this.timeLeft <= 0) { this.timeLeft = 0; return this.end(this.score >= r.target, 'whistle') }
     }
     const mul = r.gravityMul * (this.timeLeft <= LATE_SEC * 1000 ? r.gravityMulLate : 1) * (this.lead ? 2 : 1)
-    let interval = gravityMs(r.gravity) / mul
+    let interval = gravityMs(this.gravityNow()) / mul
     if (this.soft) interval = Math.min(interval, 30)
+    this.interval = interval
     if (this.grounded()) {
       this.gravAcc = 0
       this.lockTimer += dt
@@ -432,7 +452,8 @@ export class Round {
       }
     }
     this.used++
-    this.events.push({ type: 'lock' })
+    this.events.push({ type: 'lock', cells: this.cells(p).filter(([, y]) => y >= 0), hard: this.hardFrom !== null, from: this.hardFrom ?? p.y, color: Round.cellColor({ s: p.s, paint: r.paints[p.s], grey: r.monolith || undefined }) })
+    this.hardFrom = null
     const full: number[] = []
     for (let y = 0; y < this.rows; y++) if (this.board[y].every(Boolean)) full.push(y)
     if (full.length) this.clearRows(full, tspin)
@@ -523,7 +544,7 @@ export class Round {
     const stackRows = (() => { for (let y = 0; y < this.rows; y++) if (this.board[y].some(Boolean)) return this.rows - y; return 0 })()
     const s: ScoreCtx = {
       clear: best, lines: n, chips: base.chips, mult: base.mult, steps: [], cleared, board: this.board,
-      chain: this.chain, pentaHit: cleared.some(c => isPenta(c.s)), gravity: r.gravity,
+      chain: this.chain, pentaHit: cleared.some(c => isPenta(c.s)), gravity: this.gravityNow(),
       secLeft: this.timeLeft / 1000, money: this.money,
       banes: this.brigade.filter(hasBane).length, hardDropRows: this.hardRows,
       elapsed: this.elapsed, sinceLast, shape, fromHold: this.fromHold, burnsUsed: this.burnsUsed,

@@ -81,6 +81,7 @@ export function buildRules(run: RunState): Rules {
   const r: Rules = {
     cols: 10, rows: 20 + run.extraRows,
     gravity: baseGravity(run.plan) + totalPace(run) - (v('calm') ? 1 : 0),
+    ramp: run.plan <= 2 ? 2 : 3,
     gravityMulLate: 1, gravityMul: 1, lockDelay: 500, infiniteSpin: false,
     preview: 3 + (v('telescope') ? 1 : 0), previewHidden: false, previewLie: 0, ghost: true, hold: run.vouchers.includes('hold'), softDrop: true,
     inputDelay: 0, swapLR: 0, committeeEvery: 0, hangoverEvery: 0, tspin: true, weights,

@@ -54,7 +54,7 @@ export function ScoreStage({ view, brigade, fast }: { view: TallyView; brigade: 
             {d && inst ? <Worker role={d.role} outfit={d.outfit} pose={st.bane ? 'sad' : 'up'} t={view.k} size={40} /> : <span className={styles.ssIcon}>{st.group === 'combo' ? '⛓' : st.group === 'upgrades' ? '▣' : st.group === 'bonus' ? '★' : '▤'}</span>}
             <span className={styles.ssWho}>
               <b>{d ? d.name.replace(/^The /, '') : st.label}</b>
-              <small>{d ? (st.bane ? `▼ ${BANES[d.bane]?.name ?? 'Bane'}` : `▲ ${st.label === d.name.replace(/^The /, '') ? FX_INFO[comradeFx(d.id)].name : st.label}`) : st.kind === 'base' ? 'base score' : st.kind === 'note' ? '' : 'bonus'}</small>
+              <small>{d ? (st.bane ? `▼ ${BANES[d.bane]?.name ?? 'Bane'}` : `▲ ${st.label === d.name.replace(/^The /, '') ? FX_INFO[comradeFx(d.id)].name : st.label}`) : st.kind === 'base' ? 'base score' : st.kind === 'note' ? '' : ({ clear: 'line clear', combo: 'combo', upgrades: 'Poster upgrade', bonus: 'bonus' } as Record<string, string>)[st.group ?? ''] ?? 'bonus'}</small>
             </span>
             {st.kind !== 'note' && <em>{stepValue(st)}</em>}
           </div>

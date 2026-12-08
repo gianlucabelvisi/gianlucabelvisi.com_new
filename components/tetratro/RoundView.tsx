@@ -3,6 +3,7 @@ import { Round, type GameEvent, type RoundResult } from '../../lib/tetratro/engi
 import { buildRules, currentInspector, quotaName, roundExtras, type RunState } from '../../lib/tetratro/run'
 import { COMRADE_BY, FX_INFO, TOOL_BY, activeRules, comradeFx, overPay, paceOf } from '../../lib/tetratro/content'
 import { drawBoard, drawMini } from '../../lib/tetratro/render'
+import { Motion } from '../../lib/tetratro/motion'
 import { playMusic, sfx } from '../../lib/tetratro/audio'
 import type { Shape } from '../../lib/tetratro/pieces'
 import type { ScoreStep } from '../../lib/tetratro/types'
@@ -72,10 +73,11 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
   const tally = useRef<{ ev: Extract<GameEvent, { type: 'score' }>; i: number; nextAt: number; fast: boolean; holdUntil: number | null; trail: ScoreStep[] } | null>(null)
   const held = useRef(0)
   const pendingQuota = useRef(false)
+  const lastGrav = useRef(g.rules.gravity)
   const shownScore = useRef(0)
   const scoreEl = useRef<HTMLDivElement>(null)
   const scoreElTop = useRef<HTMLElement>(null)
-  const particles = useRef<{ x: number; y: number; vx: number; vy: number; life: number; color: string; size: number }[]>([])
+  const [motion] = useState(() => new Motion())
   const fx = useRef({ cheer: 0, work: 0, stamp: 0, burn: 0 })
   const ended = useRef(false)
   const keys = useRef<{ dir: -1 | 0 | 1; since: number; lastRep: number }>({ dir: 0, since: 0, lastRep: 0 })
@@ -118,8 +120,10 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
         setHeldShown(ev.score)
         setFastShown(false)
         setTallying(true)
-        tally.current = { ev, i: 0, nextAt: now + 140, fast: false, holdUntil: null, trail: [] }
-        g.freeze(400)
+        // let the line burst play for a moment before the score stage covers the board
+        setView(null)
+        tally.current = { ev, i: 0, nextAt: now + 340, fast: false, holdUntil: null, trail: [] }
+        g.freeze(600)
         break
       }
       case 'action': tourFire.current(ev.a); break
@@ -127,11 +131,6 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
       case 'quota': pendingQuota.current = true; break
       case 'clear': {
         tourFire.current('clear')
-        const pal = ev.colors
-        ev.rows.forEach((y, ri) => pal[ri].forEach((col, x) => {
-          for (let k = 0; k < 3; k++) particles.current.push({ x: (x + 0.5) * cs, y: (y + 0.5) * cs, vx: (Math.random() - 0.5) * 0.5, vy: -Math.random() * 0.45 - 0.05, life: 700 + Math.random() * 500, color: col, size: 3 + Math.random() * 4 })
-        }))
-        if (particles.current.length > 900) particles.current.splice(0, particles.current.length - 900)
         if (ev.chain > 1) setPopups(p => [...p.slice(-3), { id: performance.now() + 1, text: `COMBO ×${ev.chain}`, big: false, low: true }])
         break
       }
@@ -150,7 +149,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
         }
         break
     }
-  }, [g, cs])
+  }, [g])
 
   // main loop
   useEffect(() => {
@@ -161,7 +160,15 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
       const k = keys.current
       if (k.dir && g.state === 'play' && now - k.since > DAS && now - k.lastRep > ARR) { g.act(k.dir < 0 ? 'left' : 'right'); k.lastRep = now }
       g.update(dt)
-      g.events.splice(0).forEach(handleEvent)
+      g.events.splice(0).forEach(ev => { motion.event(ev, g.rows); handleEvent(ev) })
+      if (g.cur) motion.follow(g.pieceNo, g.cur.x, g.cur.y, g.fallFrac(), dt)
+      const gv = g.gravityNow()
+      if (gv > lastGrav.current && g.state === 'play' && !g.frozen) {
+        lastGrav.current = gv
+        sfx('tick')
+        setPopups(p => [...p.slice(-3), { id: now + 2, text: `GRAVITY ${gv}`, big: false, low: true }])
+      }
+      motion.tick(dt)
       const c = canvas.current
       if (c) {
         const ctx = c.getContext('2d')
@@ -170,17 +177,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
         if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.style.width = W + 'px'; c.style.height = H + 'px' }
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-          drawBoard(ctx, g, cs)
-          const ps = particles.current
-          for (let i = ps.length - 1; i >= 0; i--) {
-            const p = ps[i]
-            p.life -= dt; p.vy += 0.0012 * dt; p.x += p.vx * dt; p.y += p.vy * dt
-            if (p.life <= 0) { ps.splice(i, 1); continue }
-            ctx.globalAlpha = Math.min(1, p.life / 400)
-            ctx.fillStyle = p.color
-            ctx.fillRect(p.x, p.y, p.size, p.size)
-          }
-          ctx.globalAlpha = 1
+          drawBoard(ctx, g, cs, motion)
         }
       }
       // the tally: the world is frozen while a clear's score is built step by step, then the slam
@@ -258,7 +255,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
     const cellOf = (s: Shape) => ({ s, up: g.rules.collector ? undefined : g.rules.upgrades[s], paint: g.rules.paints[s], grey: g.rules.monolith || undefined })
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [g, cs, handleEvent])
+  }, [g, cs, handleEvent, motion])
 
   // keyboard
   useEffect(() => {
@@ -340,7 +337,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
           <div className={`${styles.progress} ${overPct ? styles.progressOver : ''}`}><i style={{ width: `${progress * 100}%` }} /></div>
         </div>
         <div className={`${styles.htStat} ${late ? styles.statWarn : ''}`} data-tour="clock"><span className={styles.kicker}>Clock</span><b>{clockTxt}</b></div>
-        <div className={styles.htStat}><span className={styles.kicker}>Grav</span><b>{rules.gravity}</b></div>
+        <div className={styles.htStat}><span className={styles.kicker}>Grav</span><b>{g.gravityNow()}</b></div>
       </div>
       <aside className={styles.hudL}>
         <div className={styles.quotaCard} data-tour="quota">
@@ -376,7 +373,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
           <div className={`${styles.stat} ${late ? styles.statWarn : ''}`} data-tour="clock"><span className={styles.kicker}>Clock</span><b>{clockTxt}</b><Worker role="hammer" pose={poseFor('hammer')} t={tick} hat="c" shirt="#5bbf6a" size={26} className={styles.wkBR} /></div>
           <div className={styles.stat}><span className={styles.kicker}>Burns</span><b>{g.burns}</b><Worker role="torch" pose={poseFor('torch')} t={tick} hat="ush" shirt="#f08a3c" size={26} className={styles.wkBR} /></div>
           <div className={styles.stat}><span className={styles.kicker}>Kopeki</span><b className={styles.money}>{run.money}к</b><Worker role="coin" pose={poseFor('coin')} t={tick} hat="peak" shirt="#2c2f4a" size={26} className={styles.wkBR} /></div>
-          <div className={styles.stat}><span className={styles.kicker}>Gravity</span><b>{rules.gravity}</b><Worker role="shovel" pose={poseFor('shovel')} t={stokerT} hat="ush" shirt="#6a5f8a" size={26} className={styles.wkBR} /></div>
+          <div className={styles.stat}><span className={styles.kicker}>Gravity</span><b>{g.gravityNow()}</b><Worker role="shovel" pose={poseFor('shovel')} t={stokerT} hat="ush" shirt="#6a5f8a" size={26} className={styles.wkBR} /></div>
           <div className={styles.stat}><span className={styles.kicker}>Amnesty</span><b>{g.amnesty}</b></div>
           <div className={styles.stat}><span className={styles.kicker}>Board</span><b>{g.cols}×{g.rows}</b></div>
         </div>

@@ -25,6 +25,8 @@ export interface Rules {
   cols: number
   rows: number
   gravity: number
+  /** extra gravity levels gained over a shift, in evenly spaced steps */
+  ramp: number
   /** gravity multiplier for the last LATE_SEC seconds of a shift (Overtime Rush) */
   gravityMulLate: number
   gravityMul: number

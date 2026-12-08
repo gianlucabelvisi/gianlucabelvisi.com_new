@@ -2,6 +2,7 @@
 import { SHAPES, shade, toMatrix, type Shape } from './pieces'
 import { Round } from './engine'
 import type { Cell, Upgrade } from './types'
+import type { Motion } from './motion'
 
 export function drawCell(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, col: string, alpha = 1) {
   const b = Math.max(2, Math.round(s * 0.14))
@@ -65,10 +66,12 @@ export function drawBoardCell(ctx: CanvasRenderingContext2D, c: Cell, x: number,
   if (c.up && !c.grey) drawUpgrade(ctx, c.up, x, y, s - 1)
 }
 
-export function drawBoard(ctx: CanvasRenderingContext2D, g: Round, cs: number) {
+export function drawBoard(ctx: CanvasRenderingContext2D, g: Round, cs: number, mo?: Motion) {
   const W = g.cols * cs, H = g.rows * cs
   ctx.fillStyle = '#0b0c15'
   ctx.fillRect(0, 0, W, H)
+  ctx.save()
+  if (mo?.thud) ctx.translate(0, mo.thud)
   ctx.strokeStyle = '#1b1d2d'
   ctx.lineWidth = 1
   for (let x = 1; x < g.cols; x++) { ctx.beginPath(); ctx.moveTo(x * cs + 0.5, 0); ctx.lineTo(x * cs + 0.5, H); ctx.stroke() }
@@ -78,7 +81,36 @@ export function drawBoard(ctx: CanvasRenderingContext2D, g: Round, cs: number) {
   ctx.fillStyle = '#e2382f33'
   ctx.fillRect(0, 2 * cs - 1, W, 1)
 
-  g.board.forEach((row, y) => row.forEach((c, x) => { if (c) drawBoardCell(ctx, c, x * cs, y * cs, cs) }))
+  // hard-drop streaks: a fading trail down the columns the piece fell through
+  mo?.streaks.forEach(st => {
+    const a = 0.32 * (1 - st.t / 220)
+    st.cols.forEach(x => {
+      const grad = ctx.createLinearGradient(0, st.top * cs, 0, (st.bottom + 1) * cs)
+      grad.addColorStop(0, 'rgba(255,255,255,0)')
+      grad.addColorStop(1, hexA(st.color, a))
+      ctx.fillStyle = grad
+      ctx.fillRect(x * cs + cs * 0.15, st.top * cs, cs * 0.7, (st.bottom + 1 - st.top) * cs)
+    })
+  })
+
+  // the stack: rows still falling after a clear are drawn higher; just-landed cells squash and glow
+  g.board.forEach((row, y) => {
+    const lift = mo?.rowLift[y] ?? 0
+    row.forEach((c, x) => {
+      if (!c) return
+      const sq = mo ? mo.squashAt(x, y) : 1
+      const py = (y - lift) * cs
+      if (sq !== 1) {
+        ctx.save()
+        ctx.translate(x * cs, py + cs)
+        ctx.scale(1 + (1 - sq) * 0.5, sq)
+        drawBoardCell(ctx, c, -(1 - sq) * 0.25 * cs, -cs, cs)
+        ctx.restore()
+      } else drawBoardCell(ctx, c, x * cs, py, cs)
+      const glow = mo ? mo.glowAt(x, y) : 0
+      if (glow > 0) { ctx.fillStyle = `rgba(255,250,235,${glow})`; ctx.fillRect(x * cs, py, cs - 1, cs - 1) }
+    })
+  })
 
   if (g.cur && g.state !== 'over') {
     const p = g.cur
@@ -90,25 +122,56 @@ export function drawBoard(ctx: CanvasRenderingContext2D, g: Round, cs: number) {
       g.cells({ ...p, y: gy }).forEach(([x, y]) => { if (y >= 0) ctx.strokeRect(x * cs + 2, y * cs + 2, cs - 5, cs - 5) })
       ctx.globalAlpha = 1
     }
-    g.cells(p).forEach(([x, y]) => {
-      if (y < 0) return
+    // the falling piece glides: drawn at the motion layer's position, turning around its centre
+    const ox = mo ? mo.px : p.x, oy = mo ? mo.py : p.y
+    const n = p.m.length, half = n / 2
+    ctx.save()
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip()
+    ctx.translate((ox + half) * cs, (oy + half) * cs)
+    if (mo?.turn) ctx.rotate(-mo.turn)
+    p.m.forEach((row, r) => row.forEach((v, c) => {
+      if (!v) return
+      const x = (c - half) * cs, y = (r - half) * cs
       if (p.s === 'BOMB') {
         const m = cs / 2
-        ctx.fillStyle = '#2a2a33'; ctx.beginPath(); ctx.arc(x * cs + m, y * cs + m + 2, m - 3, 0, 7); ctx.fill()
-        ctx.fillStyle = '#565a74'; ctx.fillRect(x * cs + m - 2, y * cs + 3, 4, 4)
-        ctx.fillStyle = (g.clock / 120 | 0) % 2 ? '#f0b429' : '#e2382f'; ctx.fillRect(x * cs + m + 1, y * cs, 3, 3)
+        ctx.fillStyle = '#2a2a33'; ctx.beginPath(); ctx.arc(x + m, y + m + 2, m - 3, 0, 7); ctx.fill()
+        ctx.fillStyle = '#565a74'; ctx.fillRect(x + m - 2, y + 3, 4, 4)
+        ctx.fillStyle = (g.clock / 120 | 0) % 2 ? '#f0b429' : '#e2382f'; ctx.fillRect(x + m + 1, y, 3, 3)
       } else {
-        const c: Cell = { s: p.s, up: g.rules.collector ? undefined : g.rules.upgrades[p.s], paint: g.rules.paints[p.s], grey: g.rules.monolith || undefined }
-        drawBoardCell(ctx, c, x * cs, y * cs, cs)
+        const cell: Cell = { s: p.s, up: g.rules.collector ? undefined : g.rules.upgrades[p.s], paint: g.rules.paints[p.s], grey: g.rules.monolith || undefined }
+        drawBoardCell(ctx, cell, x, y, cs)
       }
+    }))
+    ctx.restore()
+  }
+  // line clear flash, brighter for bigger clears
+  if (mo) {
+    mo.flashes.forEach(f => {
+      const k = f.t / 320
+      ctx.fillStyle = `rgba(255,244,214,${(0.55 + 0.4 * f.power) * (1 - k)})`
+      f.rows.forEach(y => { const grow = cs * 0.5 * k * (1 + f.power); ctx.fillRect(-grow, y * cs - grow / 2, W + grow * 2, cs + grow) })
     })
+    // shards from the cleared lines
+    mo.shards.forEach(sh => {
+      ctx.save()
+      ctx.globalAlpha = Math.min(1, sh.life / 300)
+      ctx.translate(sh.x * cs, sh.y * cs)
+      ctx.rotate(sh.r)
+      const sz = sh.size * cs
+      ctx.fillStyle = sh.color
+      ctx.fillRect(-sz / 2, -sz / 2, sz, sz)
+      ctx.fillStyle = 'rgba(255,255,255,0.35)'
+      ctx.fillRect(-sz / 2, -sz / 2, sz, sz * 0.25)
+      ctx.restore()
+    })
+  } else {
+    const since = g.clock - g.lastClearAt
+    if (since < 220) {
+      ctx.fillStyle = `rgba(255,240,210,${0.7 * (1 - since / 220)})`
+      g.flashRows.forEach(y => ctx.fillRect(0, y * cs, W, cs))
+    }
   }
-  // line clear flash
-  const since = g.clock - g.lastClearAt
-  if (since < 220) {
-    ctx.fillStyle = `rgba(255,240,210,${0.7 * (1 - since / 220)})`
-    g.flashRows.forEach(y => ctx.fillRect(0, y * cs, W, cs))
-  }
+  ctx.restore()
   if (g.clock < g.blackoutUntil) {
     ctx.fillStyle = 'rgba(5,5,10,0.93)'
     ctx.fillRect(0, 0, W, H)
@@ -117,6 +180,12 @@ export function drawBoard(ctx: CanvasRenderingContext2D, g: Round, cs: number) {
     ctx.textAlign = 'center'
     ctx.fillText('POWER CUT', W / 2, H / 2)
   }
+}
+
+/** '#rrggbb' + alpha → rgba() */
+function hexA(hex: string, a: number) {
+  const n = parseInt(hex.slice(1, 7), 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
 }
 
 export function drawMini(ctx: CanvasRenderingContext2D, s: Shape, cx: number, cy: number, size: number, cellOf?: (s: Shape) => Cell) {
