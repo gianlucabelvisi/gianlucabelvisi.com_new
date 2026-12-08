@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
-  buildRules, continueEndless, currentInspector, finishQuota, makeShop, newRun, quotaName, skipQuota, startQuota, target, totalPace,
+  buildRules, continueEndless, currentInspector, finishQuota, makeShop, newRun, quotaName, skipQuota, startQuota, totalPace,
   type QuotaReport, type RunState, type Shop as ShopState,
 } from '../../lib/tetratro/run'
-import { MINISTRIES, TOOL_BY, baseGravity, quotaTarget, type TicketDef } from '../../lib/tetratro/content'
+import { MINISTRIES, TOOL_BY, activeRules, baseGravity, quotaTarget, type TicketDef } from '../../lib/tetratro/content'
 import type { RoundResult } from '../../lib/tetratro/engine'
 import { playMusic, setMuted, sfx, stopMusic } from '../../lib/tetratro/audio'
 import { clearRun, loadMuted, loadRun, recordRun, saveMuted, saveRun, type SavedRun } from '../../lib/tetratro/storage'
@@ -173,7 +173,7 @@ export default function TetratroGame() {
             </div>
             <div className={styles.orderCard} data-tour="orderinfo">
               <div className={styles.kickerDark}>Work order · Plan {run.plan}{run.endless ? ' · Permanent Revolution' : ''} · НАРЯД</div>
-              <h2 data-tour="ordertitle">{quotaName(run)}: produce {fmt(target(run))} in {rules.shift} seconds</h2>
+              <h2 data-tour="ordertitle">{quotaName(run)}: produce {fmt(rules.target)} in {rules.shift} seconds</h2>
               <dl className={styles.dl}>
                 <dt>Shift</dt><dd>{rules.shift} seconds</dd>
                 <dt>Burns</dt><dd>{rules.burns}</dd>
@@ -186,6 +186,14 @@ export default function TetratroGame() {
                 <span className={styles.kicker}>{run.quota === 2 ? 'Inspector on duty' : 'This Plan’s Inspector'}</span>
                 <b>{insp.name}</b> {insp.text} <small>Target {fmt(quotaTarget(run.plan, 2))}.</small>
               </div>
+              {activeRules(run).length > 0 && (
+                <div className={styles.orderRules}>
+                  <span className={styles.kicker}>Rules your brigade brings</span>
+                  <ul className={styles.rulesList}>
+                    {activeRules(run).map((r, i) => <li key={i} className={r.bad ? styles.ruleBad : styles.ruleGood}><b>{r.who}</b> {r.text}</li>)}
+                  </ul>
+                </div>
+              )}
               {ticket && <p className={styles.note}>Queue jumped. Ticket: <b>{ticket.name}</b>. {ticket.text}</p>}
               <div className={styles.orderButtons}>
                 {run.quota < 2 && <button className={styles.btnGhost} onClick={skip}>Skip the queue (get a Ticket)</button>}

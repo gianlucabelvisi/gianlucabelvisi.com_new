@@ -492,3 +492,100 @@
   .railTile { width: 58px; padding: 2px; }
   .railTile small { display: none; }
 }
+
+/* ---------------------------------------------------------------- score freeze: the clear is built in the middle of the board */
+.scoreStage { position: absolute; inset: 0; z-index: 6; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 12px; background: rgba(8, 9, 16, 0.62); backdrop-filter: blur(1.5px); pointer-events: none; }
+.ssName { font: 900 clamp(1rem, 4.6vw, 1.7rem) var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 0 #000; text-align: center; }
+.ssEq { display: flex; align-items: center; gap: 8px; }
+.ssEq b { min-width: 3.4em; text-align: center; font: 900 clamp(1.3rem, 6vw, 2.2rem) var(--display); font-variant-numeric: tabular-nums; padding: 6px 10px; border-radius: 8px; color: #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
+.ssEq i { font: 900 1.4rem var(--display); color: var(--paper); font-style: normal; }
+.ssC { background: var(--chip); }
+.ssM { background: var(--red); }
+.ssPop { animation: ssPop 0.22s ease-out; }
+@keyframes ssPop { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.ssCard { display: flex; align-items: center; gap: 10px; min-width: min(250px, 92%); max-width: 100%; padding: 8px 12px; background: var(--paper); color: var(--cardInk); border-radius: 8px; border-left: 6px solid #9a9381; animation: ssIn 0.2s ease-out; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); }
+.ssCard em { margin-left: auto; font: 900 1.15rem var(--display); font-style: normal; white-space: nowrap; }
+.ssWho { display: grid; min-width: 0; }
+.ssWho b { font: 800 0.95rem var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssWho small { font: 600 0.66rem var(--mono); color: #6b6658; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssIcon { width: 40px; text-align: center; font-size: 1.4rem; }
+.ssChips { border-left-color: var(--chip); } .ssChips em { color: #1f6fa0; }
+.ssAdd { border-left-color: #e2382f; } .ssAdd em { color: #b52a22; }
+.ssMul { border-left-color: var(--red); background: #fff1ee; } .ssMul em { color: #fff; background: var(--red); padding: 2px 8px; border-radius: 5px; }
+.ssBane { border-left-color: #2a2a33; background: #3a2a2e; color: #ffd9d5; } .ssBane small { color: #ff9c94; } .ssBane em { color: #ff6a5f; }
+@keyframes ssIn { 0% { transform: translateY(10px) scale(0.96); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.ssTotal { font: 900 clamp(1.8rem, 9vw, 3rem) var(--display); color: #fff; text-shadow: 0 3px 0 var(--red), 0 0 24px rgba(240, 180, 41, 0.45); animation: ssSlam 0.35s cubic-bezier(.2, 1.6, .4, 1); display: grid; justify-items: center; }
+.ssTotal small { font: 800 0.8rem var(--mono); color: var(--gold); text-shadow: none; }
+@keyframes ssSlam { 0% { transform: scale(2.2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.ssTrail { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; width: min(250px, 92%); }
+.ssTrail li { display: flex; justify-content: space-between; gap: 8px; font: 600 0.66rem var(--mono); color: var(--dimc); }
+.ssSkip { margin: 0; font: 600 0.62rem var(--mono); color: #7d7a8c; }
+@media (prefers-reduced-motion: reduce) { .ssPop, .ssCard, .ssTotal { animation: none; } }
+
+/* ---------------------------------------------------------------- the shift ledger at the whistle */
+.ledgerBack { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 12px; background: rgba(8, 9, 16, 0.72); }
+.ledger { width: min(460px, 100%); max-height: 100%; overflow-y: auto; background: var(--paper); color: var(--cardInk); border-radius: 10px; padding: 16px; border-top: 6px solid var(--red); display: grid; gap: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+.ledger h3 { font: 900 1.4rem var(--display); }
+.ledgerRows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ledgerRows li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; background: #e6dcc3; opacity: 0.25; transform: translateX(-6px); transition: opacity 0.25s, transform 0.25s; }
+.ledgerRows li.lrIn { opacity: 1; transform: none; }
+.lrFace { display: grid; place-items: center; }
+.lrFace i { font-style: normal; font-size: 1.1rem; }
+.lrName { display: grid; min-width: 0; }
+.lrName b { font: 800 0.9rem var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrName small { font: 600 0.64rem var(--mono); color: #6b6658; }
+.lrVal { font: 900 1rem var(--display); font-variant-numeric: tabular-nums; }
+.lrNeg .lrVal { color: #b52a22; }
+.lrZero .lrVal, .lrZero .lrName b { color: #8a8474; }
+.ledgerBar { position: relative; height: 18px; border-radius: 9px; background: #d9cfb6; margin-top: 18px; }
+.ledgerBar > i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--chip); transition: width 0.35s ease-out; }
+.ledgerBar > i.lbMet { background: var(--gold); }
+.ledgerQuota { position: absolute; top: -18px; bottom: -4px; width: 2px; background: var(--red); }
+.ledgerQuota b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 800 0.62rem var(--mono); color: var(--red); }
+.ledgerTotal { display: flex; justify-content: space-between; align-items: baseline; }
+.ledgerTotal span { font: 700 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: #6b6658; }
+.ledgerTotal b { font: 900 1.8rem var(--display); font-variant-numeric: tabular-nums; }
+.ledger .gold { color: #b07a0c; }
+.ledgerVerdict { margin: 0; font: 900 1rem var(--display); }
+@media (prefers-reduced-motion: reduce) { .ledgerRows li, .ledgerBar > i { transition: none; } }
+
+/* ---------------------------------------------------------------- Posters sheet and rules */
+.sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 6px; }
+.sheetCompact { display: grid; gap: 3px; }
+.sheetRow { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 3px 6px 3px 2px; background: var(--panel2); border-radius: var(--r); }
+.sheetCompact .sheetRow { grid-template-columns: auto minmax(0, 1fr); padding: 1px 4px 1px 0; }
+.sheetCompact .sheetPct { display: none; }
+.sheetCompact canvas { width: 40px !important; height: 30px !important; }
+.sheetGone { opacity: 0.4; }
+.sheetIcon { display: grid; border-radius: 4px; }
+.sheetPct { font: 700 0.8rem var(--mono); min-width: 2.6em; }
+.sheetText { display: grid; gap: 1px; min-width: 0; }
+.sheetText b { font: 600 0.72rem/1.25 var(--text); color: var(--paper); }
+.sheetText i { font: 600 0.7rem var(--mono); color: var(--dimc); font-style: normal; }
+.sheetText small { font: 600 0.62rem var(--mono); color: var(--gold); }
+.sheetCompact .sheetText b { font-size: 0.62rem; }
+.rulesList { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; font-size: 0.72rem; line-height: 1.3; }
+.rulesList li { padding: 3px 6px; border-radius: 4px; border-left: 3px solid; }
+.rulesList b { font-weight: 800; margin-right: 2px; }
+.ruleBad { border-color: var(--red) !important; background: #e2382f18; }
+.ruleGood { border-color: var(--green) !important; background: #5bbf6a18; }
+.orderRules { margin-top: 4px; }
+.orderRules .rulesList { font-size: 0.82rem; }
+.orderRules .ruleBad { background: #e2382f1c; }
+.ssCard { flex-wrap: wrap; row-gap: 2px; }
+.ssWho { flex: 1 1 96px; }
+/* the score stage sits over the whole middle column and scales with it */
+.stageArea { position: relative; }
+.scoreStage { container-type: inline-size; border-radius: 10px; }
+.ssName { font-size: clamp(0.95rem, 9cqi, 1.7rem); }
+.ssEq { max-width: 100%; }
+.ssEq b { min-width: 2.4em; font-size: clamp(1.1rem, 12cqi, 2.2rem); padding: 4px 8px; }
+.ssCard { width: min(300px, 100%); min-width: 0; padding: 7px 9px; gap: 8px; }
+.ssCard em { font-size: clamp(0.9rem, 7cqi, 1.15rem); }
+.ssTotal { font-size: clamp(1.5rem, 15cqi, 3rem); }
+.ssTrail { width: min(300px, 100%); }
+@media (max-height: 520px) {
+  .ssTrail, .ssSkip { display: none; }
+  .scoreStage { gap: 5px; padding: 6px; }
+  .ssName { font-size: 1rem; }
+}

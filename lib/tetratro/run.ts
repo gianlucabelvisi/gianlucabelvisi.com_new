@@ -31,6 +31,8 @@ export interface RunState {
   doublePay: boolean
   calmShift: boolean
   lastUsed: { kind: 'poster' | 'launch'; id: string } | null
+  /** every Poster hung this run, with the shapes it was aimed at (older saves don't have it) */
+  posters?: { id: string; shapes: Shape[] }[]
   discovered: ClearId[]
   totalProduction: number
   bestClear: number
@@ -58,7 +60,7 @@ export function newRun(ministry: string): RunState {
     ministry, plan: 1, quota: 0, money: 4, brigade: starter ? [{ uid: 'c0', id: starter, state: {} }] : [], slots: 5, levels,
     weightDelta: {}, upgrades: {}, paints: {}, tools: [], amnesty: 1, extraRows: 0, board: null,
     vouchers: [], inspectors: Array.from({ length: 8 }, (_, i) => inspectorFor(i + 1)),
-    doublePay: false, calmShift: false, lastUsed: null, discovered: [],
+    doublePay: false, calmShift: false, lastUsed: null, discovered: [], posters: [],
     totalProduction: 0, bestClear: 0, quotasMet: 0, tetrises: 0, uidSeq: 1, over: false, won: false, endless: false,
   }
 }
@@ -86,6 +88,7 @@ export function buildRules(run: RunState): Rules {
     burns: 3 + (v('spare') ? 1 : 0) + (run.ministry === 'fuel' ? 1 : 0),
     startGarbage: 0, risingEvery: 0, blackout: false, mirror: false, censorShape: null, bureaucratEvery: 0,
     monolith: false, garbageZero: false, collector: false, taxSmall: false, egal: false,
+    rotFail: 0, noHard: false, demolish: false, b2b: 1.5,
     target: target(run), upgrades: { ...run.upgrades }, paints: { ...run.paints },
   }
   run.brigade.forEach((inst, i) => {
@@ -145,8 +148,12 @@ export function finishQuota(run: RunState, res: RoundResult): { run: RunState; r
   const add = (label: string, amount: number) => { if (amount) lines.push({ label, amount }) }
   const subtotal = () => lines.reduce((a, l) => a + l.amount, 0)
   add(QUOTA_NAMES[next.quota], [3, 4, 5][next.quota])
-  add(`Overproduction +${Math.max(0, Math.round((res.over - 1) * 100))}%`, overPay(res.over, 1))
-  add('Interest', Math.min(next.vouchers.includes('savings') ? 10 : 5, Math.floor(Math.max(0, next.money) / 5)))
+  const over = overPay(res.over, 1)
+  add(`Overproduction +${Math.max(0, Math.round((res.over - 1) * 100))}%`, over)
+  if (over && next.brigade.some(c => c.id === 'accountant')) add('Accountant (doubles overproduction)', over)
+  const interest = Math.min(next.vouchers.includes('savings') ? 10 : 5, Math.floor(Math.max(0, next.money) / 5))
+  add('Interest', interest)
+  if (next.brigade.some(c => c.id === 'banker')) add('Reformed Banker (interest again)', Math.min(5, Math.floor(Math.max(0, next.money) / 5)))
   add('Gold cells', res.stats.gold)
   add('Lucky cells', res.stats.luckyMoney)
   const ctx: PaydayCtx = { add, subtotal, tetrises: res.stats.tetrises, comboBreaks: res.stats.comboBreaks }
@@ -336,6 +343,7 @@ export function buy(run: RunState, shop: Shop, slot: number, target?: { shapes?:
       if (eff.kind === 'recruit') { const cid = randomComrade(next); if (cid) { next.brigade.push({ uid: `c${next.uidSeq++}`, id: cid, state: {} }); note = `${COMRADE_BY[cid].name} volunteers.` } }
       if (!note) note = `${POSTER_BY[id].name}: ${shapes.join(', ') || 'done'}.`
       next.lastUsed = { kind: 'poster', id }
+      ;(next.posters ??= []).push({ id, shapes })
       break
     }
   }
@@ -360,3 +368,6 @@ export function moveComrade(run: RunState, uid: string, dir: -1 | 1): RunState {
 }
 export function continueEndless(run: RunState): RunState { const n = clone(run); n.endless = true; n.won = false; return n }
 export function sortRun(run: RunState): RunState { const n = clone(run); n.brigade = sortBrigade(n.brigade); return n }
+
+/** What a round needs to know about the run beyond the rules */
+export const roundExtras = (run: RunState) => ({ posters: run.posters?.length ?? 0, quotasMet: run.quotasMet, pace: totalPace(run) })

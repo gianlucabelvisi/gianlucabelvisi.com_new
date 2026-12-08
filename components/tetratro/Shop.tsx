@@ -1,15 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   buy, cantBuy, fire, moveComrade, needsTarget, priceOf, restock, restockCost, severance, sortRun, TOOLBELT,
   type Offer, type RunState, type Shop as ShopState,
 } from '../../lib/tetratro/run'
-import { CLEARS, COMRADE_BY, TAG_INFO, TOOL_BY, UPGRADE_TEXT, badOrder, buildTags, hasBane, totalPaceLabel, worksWith } from '../../lib/tetratro/content'
+import { CLEARS, COMRADE_BY, TAG_INFO, TOOL_BY, badOrder, buildTags, hasBane, totalPaceLabel, worksWith } from '../../lib/tetratro/content'
 import { BASE, PENTAS, type Shape } from '../../lib/tetratro/pieces'
 import { buildRules } from '../../lib/tetratro/run'
-import { drawMini } from '../../lib/tetratro/render'
 import { playMusic, sfx } from '../../lib/tetratro/audio'
 import type { ClearId } from '../../lib/tetratro/types'
 import { ComradeCard, OfferCard } from './Cards'
+import { ShapeIcon, ShapeSheet } from './Posters'
 import { Tour, unseen, useTour, type TourStep } from './Tour'
 import { POSTER_BY } from '../../lib/tetratro/content'
 import styles from './Tetratro.module.css'
@@ -35,17 +35,6 @@ function shopSteps(shop: ShopState): TourStep[] {
 }
 const PAINT_STEP: TourStep[] = [{ at: 'supply', wait: 'tap', mark: 'k-paint', text: 'Painted shapes share a colour. Clear a row of one colour for a Mono Line: 35 × 4 instead of a Single’s 10 × 1.' }]
 
-function ShapeIcon({ s, run, size = 13 }: { s: Shape; run: RunState; size?: number }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const ctx = ref.current?.getContext('2d')
-    if (!ctx) return
-    ctx.clearRect(0, 0, 80, 60)
-    drawMini(ctx, s, 40, 30, size, sh => ({ s: sh, up: run.upgrades[sh], paint: run.paints[sh] }))
-  }, [s, run.upgrades, run.paints, size])
-  return <canvas ref={ref} width={80} height={60} style={{ width: 64, height: 48 }} />
-}
-
 /** The Commissary: hire and fire comrades, buy paperwork and Tools, stamp a Voucher, then clock in. */
 export default function Shop({ run, shop, onChange, onLeave }: Props) {
   const [note, setNote] = useState<string | null>(null)
@@ -61,7 +50,6 @@ export default function Shop({ run, shop, onChange, onLeave }: Props) {
   const rules = buildRules({ ...run, quota: Math.min(run.quota, 1) })
   const weights = rules.weights
   const shapes = [...BASE, ...PENTAS.filter(p => (weights[p] ?? 0) > 0)]
-  const totalW = Object.values(weights).reduce<number>((a, v) => a + (v ?? 0), 0)
 
   const tryBuy = (slot: number) => {
     const o = slot === 3 ? shop.voucher : shop.offers[slot]
@@ -143,16 +131,8 @@ export default function Shop({ run, shop, onChange, onLeave }: Props) {
 
       <section className={styles.shopInfo}>
         <div className={styles.box} data-tour="supply">
-          <h3>Supply Plan</h3>
-          <div className={styles.supply}>
-            {shapes.map(s => (
-              <div key={s} className={styles.supplyItem}>
-                <ShapeIcon s={s} run={run} size={11} />
-                <span className={styles.mono}>{Math.round(((weights[s] ?? 0) / (totalW || 1)) * 100)}%</span>
-                <small>{[run.upgrades[s] && UPGRADE_TEXT[run.upgrades[s]!], run.paints[s]].filter(Boolean).join(' · ') || ' '}</small>
-              </div>
-            ))}
-          </div>
+          <h3>Supply Plan &amp; Posters <small>how often each shape comes, and what your Posters did to it</small></h3>
+          <ShapeSheet run={run} rules={rules} />
         </div>
         <div className={styles.box}>
           <h3>Toolbelt <small>{run.tools.length}/{TOOLBELT}</small></h3>

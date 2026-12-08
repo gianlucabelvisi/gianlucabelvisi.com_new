@@ -12,7 +12,7 @@ export interface Piece { s: Shape; m: Matrix; x: number; y: number }
 export type Action = 'left' | 'right' | 'rotcw' | 'rotccw' | 'hard' | 'hold' | 'burn' | `tool:${number}`
 
 export type GameEvent =
-  | { type: 'score'; name: string; chips: number; mult: number; score: number; steps: ScoreStep[]; lines: number; perfect: boolean; taxed: boolean; fired: string[] }
+  | { type: 'score'; name: string; clear: ClearId; chips: number; mult: number; score: number; steps: ScoreStep[]; lines: number; perfect: boolean; taxed: boolean; fired: string[] }
   | { type: 'lock' }
   | { type: 'clear'; rows: number[]; colors: string[][]; chain: number }
   | { type: 'amnesty' }
@@ -39,6 +39,10 @@ export interface RoundSetup {
   brigade: ComradeInst[]
   levels: Record<ClearId, number>
   money: number
+  /** Posters hung so far, quotas met so far (for comrades that grow with them) */
+  posters?: number
+  quotasMet?: number
+  pace?: number
 }
 
 export interface RoundResult {
@@ -53,6 +57,9 @@ export interface RoundResult {
   amnestyUsed: number
   tools: ToolId[]
   stats: RoundStats
+  /** Production per source over the shift: comrade uid, or 'clear' / 'combo' / 'upgrades' / 'bonus' */
+  ledger: Record<string, number>
+  clears: number
 }
 
 const KICKS: [number, number][] = [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0], [0, 1], [-1, -1], [1, -1]]
@@ -86,6 +93,19 @@ export class Round {
   /** the training shift keeps the clock still until the guided tour starts it */
   clockFrozen = false
   quotaMet = false
+  /** score freeze (hitstop): while clock < freezeUntil nothing moves and the shift clock stops */
+  freezeUntil = 0
+  burnsUsed = 0
+  clearsThisShift = 0
+  readonly types = new Set<ClearId>()
+  ledger: Record<string, number> = {}
+  readonly posters: number
+  readonly quotasMet: number
+  readonly pace: number
+  private fromHold = false
+  private lastClearClock = -1e9
+  private elapsed = 0
+  private memo: Record<string, Record<string, number>> = {}
   burns: number
   chain = 0
   lastHard = false
@@ -121,6 +141,9 @@ export class Round {
     this.brigade = setup.brigade
     this.levels = setup.levels
     this.money = setup.money
+    this.posters = setup.posters ?? 0
+    this.quotasMet = setup.quotasMet ?? 0
+    this.pace = setup.pace ?? 0
     this.cols = r.cols
     this.rows = r.rows
     this.board = resizeBoard(setup.board, r.cols, r.rows)
@@ -188,6 +211,7 @@ export class Round {
 
   private spawn(given?: Shape) {
     let s = given
+    this.fromHold = !!given
     if (!s) { s = this.queue.shift()!; this.shown.shift(); this.fillQueue() }
     this.pieceNo++
     let m = toMatrix(s)
@@ -233,8 +257,15 @@ export class Round {
   }
 
   // ------------------------------------------------------------ input
+  get frozen() { return this.clock < this.freezeUntil }
+  /** Stop the world for a moment so a clear's score can be read */
+  freeze(ms: number) { this.freezeUntil = Math.max(this.freezeUntil, this.clock + ms) }
+  /** Skip the rest of the freeze */
+  thaw() { this.freezeUntil = this.clock }
+  private mem(uid: string) { return (this.memo[uid] ??= {}) }
+
   act(a: Action) {
-    if (this.state !== 'play') return
+    if (this.state !== 'play' || this.frozen) return
     if (this.rules.inputDelay > 0) this.pending.push({ t: this.clock + this.rules.inputDelay, a })
     else this.exec(a)
   }
@@ -249,7 +280,7 @@ export class Round {
       case 'right': this.move(this.swapped ? -1 : 1); this.events.push({ type: 'action', a: 'move' }); break
       case 'rotcw': this.rot(1); this.events.push({ type: 'action', a: 'rotate' }); break
       case 'rotccw': this.rot(-1); this.events.push({ type: 'action', a: 'rotate' }); break
-      case 'hard': this.events.push({ type: 'action', a: 'drop' }); this.hardDrop(); break
+      case 'hard': if (this.rules.noHard) break; this.events.push({ type: 'action', a: 'drop' }); this.hardDrop(); break
       case 'hold': this.doHold(); this.events.push({ type: 'action', a: 'hold' }); break
       case 'burn': this.burn(); break
       default: if (a.startsWith('tool:')) this.useTool(Number(a.slice(5)))
@@ -266,6 +297,7 @@ export class Round {
   private rot(dir: 1 | -1) {
     const c = this.cur!
     if (c.s === 'O' || c.s === 'BOMB') return
+    if (this.rules.rotFail > 0 && Math.random() < this.rules.rotFail) return
     const m = rotate(c.m, dir)
     for (const [kx, ky] of KICKS) {
       if (!this.collide(m, c.x + kx, c.y + ky)) {
@@ -291,6 +323,7 @@ export class Round {
   private burn() {
     if (this.burns <= 0 || !this.cur) return
     this.burns--
+    this.burnsUsed++
     this.events.push({ type: 'burn' })
     this.spawn()
   }
@@ -340,6 +373,8 @@ export class Round {
     this.clock += dt
     if (this.state === 'countdown') { this.countdown -= dt; if (this.countdown <= 0) this.state = 'play'; return }
     if (this.state !== 'play' || !this.cur) return
+    if (this.frozen) return
+    this.elapsed += dt
     if (this.pending.length) {
       const due = this.pending.filter(p => p.t <= this.clock)
       this.pending = this.pending.filter(p => p.t > this.clock)
@@ -402,6 +437,7 @@ export class Round {
     for (let y = 0; y < this.rows; y++) if (this.board[y].every(Boolean)) full.push(y)
     if (full.length) this.clearRows(full, tspin)
     else { if (this.chain > 0) this.stats.comboBreaks++; this.chain = 0 }
+    for (const inst of this.brigade) COMRADE_BY[inst.id]?.onLock?.({ cleared: full.length > 0, shape: p.s, fromHold: this.fromHold }, inst, this.mem(inst.uid))
     if (r.risingEvery && this.used % r.risingEvery === 0) this.pushGarbage()
     this.afterLock(lockOut)
   }
@@ -421,6 +457,7 @@ export class Round {
     const lines = full.map(y => this.board[y] as Cell[])
     const n = lines.length
     const cleared = lines.flat()
+    const shape = this.cur?.s ?? 'G'
     this.board = this.board.filter((_, y) => !full.includes(y))
     while (this.board.length < this.rows) this.board.unshift(emptyRow(this.cols))
     const perfect = this.board.every(row => row.every(c => !c))
@@ -449,6 +486,10 @@ export class Round {
     let best = cands[0]
     cands.forEach(c => { if (value(c) > value(best)) best = c })
     const def = CLEARS[best]
+    this.clearsThisShift++
+    this.types.add(best)
+    const sinceLast = this.elapsed - this.lastClearClock
+    this.lastClearClock = this.elapsed
 
     const finish = (score: number, s: ScoreCtx | null, taxed: boolean) => {
       this.score += score
@@ -458,13 +499,17 @@ export class Round {
       if (best === 'tspin3') this.stats.tspin3++
       if (perfect) this.stats.perfects++
       this.stats.bestClear = Math.max(this.stats.bestClear, score)
-      for (const inst of this.brigade) COMRADE_BY[inst.id].onClear?.(best, inst)
+      for (const inst of this.brigade) COMRADE_BY[inst.id]?.onClear?.(best, inst)
+      if (r.demolish && (best === 'tetris' || best === 'pentris' || best === 'monotetris')) {
+        const top = this.board.findIndex(row => row.some(Boolean))
+        if (top >= 0) for (let y = top; y < Math.min(this.rows, top + 2); y++) this.board[y] = emptyRow(this.cols)
+      }
       this.flashRows = full
       this.lastClearAt = this.clock
       if (r.blackout) this.blackoutUntil = this.clock + 1000
       const fired = s ? [...new Set(s.steps.map(st => st.uid).filter((u): u is string => !!u))] : []
       this.events.push({ type: 'clear', rows: full, colors: lines.map(row => row.map(c => Round.cellColor(c))), chain: this.chain })
-      this.events.push({ type: 'score', name: def.name, chips: s ? s.chips : 0, mult: s ? +s.mult.toFixed(2) : 0, score, steps: s ? s.steps : [], lines: n, perfect, taxed, fired })
+      this.events.push({ type: 'score', name: def.name, clear: best, chips: s ? s.chips : 0, mult: s ? s.mult : 0, score, steps: s ? s.steps : [], lines: n, perfect, taxed, fired })
     }
 
     if (r.taxSmall && (best === 'single' || best === 'double')) {
@@ -475,20 +520,29 @@ export class Round {
 
     const base = r.egal ? clearBase('double', this.levels.double ?? 1) : clearBase(best, this.levels[best] ?? 1)
     const lvl = this.levels[best] ?? 1
+    const stackRows = (() => { for (let y = 0; y < this.rows; y++) if (this.board[y].some(Boolean)) return this.rows - y; return 0 })()
     const s: ScoreCtx = {
       clear: best, lines: n, chips: base.chips, mult: base.mult, steps: [], cleared, board: this.board,
       chain: this.chain, pentaHit: cleared.some(c => isPenta(c.s)), gravity: r.gravity,
       secLeft: this.timeLeft / 1000, money: this.money,
       banes: this.brigade.filter(hasBane).length, hardDropRows: this.hardRows,
+      elapsed: this.elapsed, sinceLast, shape, fromHold: this.fromHold, burnsUsed: this.burnsUsed,
+      stackRows, emptyAbove: this.rows - stackRows, posters: this.posters, quotasMet: this.quotasMet,
+      colours: new Set(cleared.filter(c => c.s !== 'G').map(c => this.colorKey(c))).size,
+      garbageCleared: cleared.filter(c => c.s === 'G').length, brigadeSize: this.brigade.length,
+      clearsThisShift: this.clearsThisShift, typesThisShift: this.types.size, pace: this.pace,
+      addBoost: this.brigade.some(b => b.id === 'strongman') ? 2 : 1,
+      mem: uid => this.mem(uid),
     }
-    s.steps.push({ label: `${def.name}${lvl > 1 ? ` lvl ${lvl}` : ''}${r.egal ? ' (Egalitarian Pay)' : ''}`, value: `${base.chips} × ${base.mult}` })
+    const push = (st: Omit<ScoreStep, 'kind'> & { kind: ScoreStep['kind'] }) => s.steps.push(st)
+    push({ label: `${def.name}${lvl > 1 ? ` lvl ${lvl}` : ''}${r.egal ? ' (Egalitarian Pay)' : ''}`, kind: 'base', amount: 0, base: [base.chips, base.mult], group: 'clear' })
     // cells
-    let cellChips = 0, glass = 0, zealous = 0, lucky = 0
+    let cellChips = 0, glass = 0, zealous = 0, lucky = 0, upChips = 0
     for (const c of cleared) {
       cellChips += c.s === 'G' ? (r.garbageZero ? 0 : 1) : isPenta(c.s) ? 2 : 1
       if (r.collector || !c.up) continue
-      if (c.up === 'reinforced') cellChips += 6
-      if (c.up === 'lead') cellChips += 10
+      if (c.up === 'reinforced') upChips += 6
+      if (c.up === 'lead') upChips += 10
       if (c.up === 'zealous') zealous++
       if (c.up === 'gold') this.stats.gold++
       if (c.up === 'glass') glass++
@@ -498,38 +552,71 @@ export class Round {
       }
     }
     s.chips += cellChips
-    s.steps.push({ label: `${cleared.length} cells`, value: `+${cellChips} bricks` })
-    if (zealous) { s.mult += zealous; s.steps.push({ label: 'Zealous cells', value: `+${zealous} zeal` }) }
-    if (lucky) { s.mult += lucky; s.steps.push({ label: 'Lucky!', value: `+${lucky} zeal` }) }
-    if (this.chain > 1) { s.mult += this.chain - 1; s.steps.push({ label: `Combo ×${this.chain}`, value: `+${this.chain - 1} zeal` }) }
-    if (glass) { const f = Math.pow(1.25, glass); s.mult *= f; s.steps.push({ label: 'Glass', value: `×${f.toFixed(2)} zeal` }) }
+    push({ label: `${cleared.length} cells`, kind: 'chips', amount: cellChips, group: 'clear' })
+    if (upChips) { s.chips += upChips; push({ label: 'Upgraded cells', kind: 'chips', amount: upChips, group: 'upgrades' }) }
+    if (zealous) { s.mult += zealous; push({ label: 'Zealous cells', kind: 'add', amount: zealous, group: 'upgrades' }) }
+    if (lucky) { s.mult += lucky; push({ label: 'Lucky!', kind: 'add', amount: lucky, group: 'upgrades' }) }
+    if (this.chain > 1) { s.mult += this.chain - 1; push({ label: `Combo ×${this.chain}`, kind: 'add', amount: this.chain - 1, group: 'combo' }) }
+    if (glass) { const f = Math.round(Math.pow(1.25, glass) * 100) / 100; s.mult *= f; push({ label: 'Glass cells', kind: 'mul', amount: f, group: 'upgrades' }) }
     if (!r.collector) {
       const steel = this.board.flat().filter(c => c && c.up === 'steel').length
-      if (steel) { const f = Math.pow(1.1, steel); s.mult *= f; s.steps.push({ label: `${steel} steel cells`, value: `×${f.toFixed(2)} zeal` }) }
+      if (steel) { const f = Math.round(Math.pow(1.1, steel) * 100) / 100; s.mult *= f; push({ label: `${steel} steel cells`, kind: 'mul', amount: f, group: 'upgrades' }) }
     }
-    // the brigade, left to right
+    // the brigade, left to right. The Loudspeaker makes the comrade to its right work twice;
+    // the Babushka copies the boon to her right; Work to Rule sits out every 4th clear.
+    const works = (inst: ComradeInst) => {
+      const d = COMRADE_BY[inst.id]
+      if (!d) return
+      d.score?.(s, inst)
+    }
     this.brigade.forEach((inst, i) => {
       const d = COMRADE_BY[inst.id]
-      if (d.id === 'babushka') {
-        const right = this.brigade[i + 1]
-        if (right && right.id !== 'babushka') COMRADE_BY[right.id].score?.(s, inst)
-      } else d.score?.(s, inst)
-      if (hasBane(inst) && d.bane) BANES[d.bane].score?.(s, inst)
+      if (!d) return
+      const striking = hasBane(inst) && d.bane === 'strike' && this.clearsThisShift % 4 === 0
+      if (striking) { push({ label: `${d.name.replace(/^The /, '')} sits out`, kind: 'note', amount: 0, uid: inst.uid, bane: true }); return }
+      const times = i > 0 && this.brigade[i - 1].id === 'loudspeaker' ? 2 : 1
+      for (let k = 0; k < times; k++) {
+        if (d.id === 'babushka') {
+          const right = this.brigade[i + 1]
+          if (right && right.id !== 'babushka') {
+            const before = s.steps.length
+            works(right)
+            for (let j = before; j < s.steps.length; j++) { s.steps[j].uid = inst.uid; s.steps[j].label = `Babushka (as ${s.steps[j].label})` }
+          }
+        } else works(inst)
+      }
+      if (hasBane(inst)) BANES[d.bane]?.score?.(s, inst)
     })
     const hard = !!def.hard
-    if (hard && this.lastHard) { s.mult *= 1.5; s.steps.push({ label: 'Back-to-back', value: '×1.5 zeal' }) }
+    if (hard && this.lastHard) { s.mult *= r.b2b; push({ label: 'Back-to-back', kind: 'mul', amount: r.b2b, group: 'bonus' }) }
     this.lastHard = hard
-    if (perfect) { s.mult *= 3; s.steps.push({ label: 'Perfect clear', value: '×3 zeal' }) }
-    if (this.redFlag) { s.mult *= 2; this.redFlag = false; s.steps.push({ label: 'Red Flag', value: '×2 zeal' }) }
+    if (perfect) { s.mult *= 3; push({ label: 'Perfect clear', kind: 'mul', amount: 3, group: 'bonus' }) }
+    if (this.redFlag) { s.mult *= 2; this.redFlag = false; push({ label: 'Red Flag', kind: 'mul', amount: 2, group: 'bonus' }) }
     s.mult = Math.max(0, Math.round(s.mult * 100) / 100)
     s.chips = Math.max(0, Math.round(s.chips))
     if (glass && Math.random() < 0.25) {
-      const shape = cleared.find(c => c.up === 'glass')!.s
-      this.stats.shattered.push(shape)
-      this.events.push({ type: 'shatter', shape })
+      const sh = cleared.find(c => c.up === 'glass')!.s
+      this.stats.shattered.push(sh)
+      this.events.push({ type: 'shatter', shape: sh })
     }
     this.hardRows = 0
-    finish(Math.round(s.chips * s.mult), s, false)
+    const total = Math.round(s.chips * s.mult)
+    // replay the steps to know what each one added, for the freeze and the shift ledger
+    let c = 0, m = 0, prev = 0
+    s.steps.forEach(st => {
+      if (st.kind === 'base' && st.base) { c = st.base[0]; m = st.base[1] }
+      else if (st.kind === 'chips') c += st.amount
+      else if (st.kind === 'add') m += st.amount
+      else if (st.kind === 'mul') m *= st.amount
+      const now = Math.max(0, c) * Math.max(0, m)
+      st.chips = Math.round(c); st.mult = Math.round(m * 100) / 100
+      st.gain = now - prev
+      prev = now
+    })
+    // rounding: put the difference on the last step so the ledger adds up exactly
+    if (s.steps.length) s.steps[s.steps.length - 1].gain! += total - prev
+    s.steps.forEach(st => { const key = st.uid ?? st.group ?? 'clear'; this.ledger[key] = (this.ledger[key] ?? 0) + (st.gain ?? 0) })
+    finish(total, s, false)
   }
 
   private end(passed: boolean, reason: EndReason) {
@@ -540,6 +627,8 @@ export class Round {
       reason,
       score: this.score,
       over: this.rules.target > 0 ? this.score / this.rules.target : 1,
+      ledger: { ...this.ledger },
+      clears: this.clearsThisShift,
       board: this.board,
       rows: this.rows,
       amnesty: this.amnesty,

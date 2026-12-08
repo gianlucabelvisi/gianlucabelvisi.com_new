@@ -49,6 +49,11 @@ export const OUTFITS: Record<string, Outfit> = {
   smith: { hat: 'c', extras: ['apron'] },
   snow: { hat: 'ush', extras: ['vest'] },
   trucker: { hat: 'c', bib: false, shirt: '#3d6fd9', extras: ['vest'] },
+  welder: { hat: 'helmet', shirt: '#565a74', extras: ['apron'] },
+  mason: { hat: 'c', shirt: '#8a8f9e', extras: ['apron'] },
+  painter: { shirt: '#d3d8e2', bib: false, hat: 'beanie', extras: ['apron'] },
+  veteran: { shirt: '#3f6b3a', pants: '#3f6b3a', bib: false, hat: 'soldier', extras: ['beard', 'sash'] },
+  strongman: { shirt: '#e2382f', pants: '#2c2f4a', bib: false, hat: 'none', hair: 'm', extras: ['stripes', 'beard'] },
 }
 
 export function paintWorker(ctx: CanvasRenderingContext2D, o: WorkerLook) {

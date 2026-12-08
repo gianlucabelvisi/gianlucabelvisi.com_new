@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Round, type GameEvent, type RoundResult } from '../../lib/tetratro/engine'
-import { buildRules, currentInspector, quotaName, target, type RunState } from '../../lib/tetratro/run'
-import { COMRADE_BY, FX_INFO, TOOL_BY, comradeFx, overPay, paceOf } from '../../lib/tetratro/content'
+import { buildRules, currentInspector, quotaName, roundExtras, type RunState } from '../../lib/tetratro/run'
+import { COMRADE_BY, FX_INFO, TOOL_BY, activeRules, comradeFx, overPay, paceOf } from '../../lib/tetratro/content'
 import { drawBoard, drawMini } from '../../lib/tetratro/render'
 import { playMusic, sfx } from '../../lib/tetratro/audio'
 import type { Shape } from '../../lib/tetratro/pieces'
+import type { ScoreStep } from '../../lib/tetratro/types'
 import type { Pose } from '../../lib/tetratro/workers'
 import Worker from './Worker'
 import { Tour, unseen, useTour, type TourStep } from './Tour'
+import { Ledger, ScoreStage, stepValue, type TallyView } from './Tally'
+import { ShapeSheet } from './Posters'
 import styles from './Tetratro.module.css'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -26,7 +29,7 @@ function roundSteps(run: RunState): TourStep[] {
     { at: 'board', wait: 'clear', mark: 'r-clear', text: 'Fill a whole row to clear it. The clock waits for you.' },
     { at: 'score', wait: 'tap', mark: 'r-score', text: <>Every clear makes <b className={styles.chipsTxt}>Bricks</b> × <b className={styles.multTxt}>Zeal</b>. That&rsquo;s your Production.</> },
     ...(first ? [{ at: 'rail', wait: 'tap', mark: 'r-rail', text: <>{first.name} works here, on every clear. Hire more and they fire left to right.</> }] : []),
-    { at: 'quota', wait: 'tap', mark: 'r-quota', text: <>Reach {fmt(target(run))} before the whistle. Anything above it pays extra kopeki. The clock starts now.</> },
+    { at: 'quota', wait: 'tap', mark: 'r-quota', text: <>Reach {fmt(buildRules(run).target)} before the whistle. Anything above it pays extra kopeki. The clock starts now.</> },
   ]
 }
 
@@ -37,7 +40,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
   const [g] = useState(() => {
     const r = new Round({
       rules: buildRules(run), board: run.board, amnesty: run.amnesty, tools: run.tools,
-      brigade: run.brigade, levels: run.levels, money: run.money,
+      brigade: run.brigade, levels: run.levels, money: run.money, ...roundExtras(run),
     })
     r.clockFrozen = training
     return r
@@ -57,14 +60,18 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
   const [firedIds, setFiredIds] = useState<string[]>([])
   const [cs, setCs] = useState(26)
   const [last, setLast] = useState<Extract<GameEvent, { type: 'score' }> | null>(null)
-  const [bump, setBump] = useState(0)
   const [popups, setPopups] = useState<{ id: number; text: string; big: boolean; low?: boolean; sub?: string }[]>([])
   const [banner, setBanner] = useState<string | null>(null)
   const [shake, setShake] = useState(0)
-  const [view, setView] = useState<{ name: string; chips: number; mult: number; label: string; value: string; kind: 'base' | 'chips' | 'add' | 'mul' | 'total'; score: number; n: number } | null>(null)
+  const [view, setView] = useState<TallyView | null>(null)
   const [tallying, setTallying] = useState(false)
-  const tally = useRef<{ ev: Extract<GameEvent, { type: 'score' }>; i: number; nextAt: number; chips: number; mult: number; every: number } | null>(null)
+  const [ledger, setLedger] = useState(false)
+  /** for rendering: is the freeze fast-forwarding, and how much of the score is still being counted */
+  const [fastShown, setFastShown] = useState(false)
+  const [heldShown, setHeldShown] = useState(0)
+  const tally = useRef<{ ev: Extract<GameEvent, { type: 'score' }>; i: number; nextAt: number; fast: boolean; holdUntil: number | null; trail: ScoreStep[] } | null>(null)
   const held = useRef(0)
+  const pendingQuota = useRef(false)
   const shownScore = useRef(0)
   const scoreEl = useRef<HTMLDivElement>(null)
   const scoreElTop = useRef<HTMLElement>(null)
@@ -77,6 +84,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
 
   const rules = g.rules
   const inspector = run.quota === 2 ? currentInspector(run) : null
+  const [rulesNow] = useState(() => activeRules(run, run.quota === 2 ? currentInspector(run) : null))
 
   // music follows gravity: about 4 BPM per level
   useEffect(() => { playMusic(run.quota === 2 ? 'boss' : 'quota', (rules.gravity - 1) * 4) }, [run.quota, rules.gravity])
@@ -105,16 +113,18 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
         fx.current.cheer = 7; fx.current.stamp = 4
         if (ev.taxed) { sfx('deny'); setPopups(p => [...p.slice(-3), { id: now, text: 'TAXED', big: false }]); break }
         sfx(ev.lines >= 4 ? 'tetris' : 'clear', ev.lines)
-        // finish any tally still running, then count this one up step by step (Balatro-style)
-        if (tally.current) held.current = 0
+        // freeze the world and count this clear up step by step (Balatro-style)
         held.current = ev.score
+        setHeldShown(ev.score)
+        setFastShown(false)
         setTallying(true)
-        // slow enough to follow each comrade firing on the rail
-        tally.current = { ev, i: 0, nextAt: now + 120, chips: 0, mult: 0, every: Math.max(110, Math.min(260, 1800 / Math.max(1, ev.steps.length))) }
+        tally.current = { ev, i: 0, nextAt: now + 140, fast: false, holdUntil: null, trail: [] }
+        g.freeze(400)
         break
       }
       case 'action': tourFire.current(ev.a); break
-      case 'quota': sfx('pass'); setBanner('QUOTA MET · KEEP GOING, OVERPRODUCTION PAYS'); setTimeout(() => setBanner(null), 2600); break
+      // the quota is crossed inside a clear: wait for its score freeze to finish before celebrating
+      case 'quota': pendingQuota.current = true; break
       case 'clear': {
         tourFire.current('clear')
         const pal = ev.colors
@@ -134,9 +144,9 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
         sfx(ev.passed ? 'coin' : 'top')
         if (!ended.current) {
           ended.current = true
-          // let the last tally finish counting before leaving the board
-          const leave = () => { if (tally.current) setTimeout(leave, 150); else setTimeout(() => { if (g.result) onEndRef.current(g.result) }, ev.passed ? 1700 : 2200) }
-          leave()
+          // let the last tally finish, then open the shift ledger
+          const open = () => { if (tally.current) setTimeout(open, 150); else setTimeout(() => setLedger(true), 900) }
+          open()
         }
         break
     }
@@ -173,40 +183,38 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
           ctx.globalAlpha = 1
         }
       }
-      // the tally: one step of the score breakdown at a time, then the slam
+      // the tally: the world is frozen while a clear's score is built step by step, then the slam
       const t = tally.current
-      if (t && now >= t.nextAt) {
-        if (t.i < t.ev.steps.length) {
-          const st = t.ev.steps[t.i]
-          let kind: 'base' | 'chips' | 'add' | 'mul' = 'chips'
-          const base = st.value.match(/^(\d+) × ([\d.]+)$/)
-          const num = parseFloat(st.value.replace(/[^\d.-]/g, '')) || 0
-          if (base) { t.chips = +base[1]; t.mult = +base[2]; kind = 'base' }
-          else if (st.value.includes('bricks')) { t.chips += num; kind = 'chips' }
-          else if (st.value.startsWith('×')) { t.mult *= parseFloat(st.value.slice(1)); kind = 'mul' }
-          else { t.mult += num; kind = 'add' }
-          t.mult = Math.round(t.mult * 100) / 100
-          setView({ name: t.ev.name, chips: t.chips, mult: t.mult, label: st.label, value: st.value, kind, score: t.ev.score, n: t.i + 1 })
-          setBump(b => b + 1)
-          if (st.uid) {
-            const ids = [st.uid]; setFiredIds(ids); setTimeout(() => setFiredIds(cur => (cur === ids ? [] : cur)), 650)
-            const note = { uid: st.uid, text: st.value.replace(' zeal', ' Zeal').replace(' bricks', ' Bricks'), k: now }
-            setRailNote(note); setTimeout(() => setRailNote(cur => (cur === note ? null : cur)), 1100)
+      if (t) {
+        g.freeze(150)
+        if (t.holdUntil !== null) {
+          if (now >= t.holdUntil) {
+            tally.current = null; held.current = 0; setHeldShown(0); setTallying(false); g.thaw()
+            if (pendingQuota.current) { pendingQuota.current = false; sfx('pass'); setBanner('QUOTA MET · KEEP GOING, OVERPRODUCTION PAYS'); setTimeout(() => setBanner(null), 2600) }
           }
-          if (kind === 'mul') sfx('mult'); else sfx('step', t.i)
-          t.i++
-          t.nextAt = now + t.every
-        } else {
-          const ev = t.ev
-          setView({ name: ev.name, chips: ev.chips, mult: ev.mult, label: ev.perfect ? 'Perfect clear!' : 'Production', value: `+${fmt(ev.score)}`, kind: 'total', score: ev.score, n: ev.steps.length })
-          setBump(b => b + 1)
-          held.current = 0
-          tally.current = null
-          setTallying(false)
-          sfx('coin')
-          const big = ev.lines >= 4 || ev.perfect || ev.score >= g.rules.target * 0.3
-          setPopups(p => [...p.slice(-3), { id: now, text: `+${fmt(ev.score)}`, sub: `${ev.name} · ${fmt(ev.chips)} × ${ev.mult}`, big }])
-          if (big) setShake(s => s + 1)
+        } else if (now >= t.nextAt) {
+          if (t.i < t.ev.steps.length) {
+            const st = t.ev.steps[t.i]
+            t.trail.push(st)
+            setView({ name: t.ev.name, chips: st.chips ?? 0, mult: st.mult ?? 0, step: st, trail: [...t.trail.slice(0, -1)], total: null, perfect: t.ev.perfect, k: now })
+            if (st.uid) {
+              const ids = [st.uid]; setFiredIds(ids); setTimeout(() => setFiredIds(cur => (cur === ids ? [] : cur)), 650)
+              const note = { uid: st.uid, text: stepValue(st), k: now }
+              setRailNote(note); setTimeout(() => setRailNote(cur => (cur === note ? null : cur)), 1100)
+            }
+            if (st.bane) sfx('deny'); else if (st.kind === 'mul') sfx('mult'); else sfx('step', t.i)
+            t.i++
+            // comrades get a beat each so you can read them; the clear's own lines go quicker
+            t.nextAt = now + (t.fast ? 45 : st.uid ? 360 : st.kind === 'base' ? 300 : 200)
+          } else {
+            const ev = t.ev
+            setView({ name: ev.name, chips: ev.chips, mult: ev.mult, step: null, trail: t.trail, total: ev.score, perfect: ev.perfect, k: now })
+            held.current = 0
+            sfx('coin')
+            const big = ev.lines >= 4 || ev.perfect || ev.score >= g.rules.target * 0.3
+            if (big) setShake(s => s + 1)
+            t.holdUntil = now + (t.fast ? 220 : 750)
+          }
         }
       }
       const target = g.score - held.current
@@ -258,6 +266,8 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
       const k = e.key
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault()
       if (e.repeat) return
+      // during the score freeze any key speeds it up
+      if (tally.current) { tally.current.fast = true; setFastShown(true); return }
       const now = performance.now()
       switch (k) {
         case 'ArrowLeft': case 'a': case 'A': g.act('left'); keys.current = { dir: -1, since: now, lastRep: now }; sfx('move'); break
@@ -284,7 +294,9 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
   // swipes: drag to move, tap to rotate, flick down to drop, flick up to hold
   const swipe = useRef<{ id: number; sx: number; sy: number; lx: number; ly: number; t0: number; moved: boolean } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse' || (e.target as HTMLElement).closest('button')) return
+    if ((e.target as HTMLElement).closest('button')) return
+    if (tally.current) { tally.current.fast = true; setFastShown(true); return }
+    if (e.pointerType === 'mouse') return
     swipe.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t0: performance.now(), moved: false }
   }
   const onPointerMove = (e: React.PointerEvent) => {
@@ -311,7 +323,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
   const stokerT = Math.floor(tick * Math.min(rules.gravity, 10) / 4)
   const late = g.state === 'play' && !g.clockFrozen && g.timeLeft <= 10000
   const clockTxt = g.clockFrozen && g.state !== 'over' ? 'waits' : clock(g.timeLeft)
-  const shown = g.score - (tallying && view ? view.score : 0)
+  const shown = g.score - (tallying ? heldShown : 0)
   const progress = Math.min(1, shown / rules.target)
   const overPct = shown > rules.target ? Math.round((shown / rules.target - 1) * 100) : 0
 
@@ -320,10 +332,10 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
       <div className={styles.hudTop}>
         <div className={styles.htQuota} data-tour="quota">
           <span className={styles.kickerDark}>Plan {run.plan} · {['Small', 'Big', 'Inspector'][run.quota]}</span>
-          <b>{fmt(target(run))}</b>
+          <b>{fmt(rules.target)}</b>
         </div>
         <div className={styles.htProd} data-tour="score">
-          <span className={styles.kicker}>{view && tallying ? `${view.name} ${fmt(view.chips)}×${view.mult}` : 'Production'}</span>
+          <span className={styles.kicker}>{view && tallying ? `${view.name} ${fmt(view.chips)}×${+view.mult.toFixed(2)}` : 'Production'}</span>
           <b ref={scoreElTop}>0</b>
           <div className={`${styles.progress} ${overPct ? styles.progressOver : ''}`}><i style={{ width: `${progress * 100}%` }} /></div>
         </div>
@@ -334,7 +346,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
         <div className={styles.quotaCard} data-tour="quota">
           <div className={styles.kickerDark}>Plan {run.plan} · {quotaName(run)} · НОРМА</div>
           <div className={styles.qcLabel}>Produce at least</div>
-          <div className={styles.qcTarget}>{fmt(target(run))}</div>
+          <div className={styles.qcTarget}>{fmt(rules.target)}</div>
           <div className={styles.qcSmall}>{inspector ? <><b>{inspector.name}</b>: {inspector.text}</> : <>Reward <b>{[3, 4, 5][run.quota]}к</b> + up to 6к for overproduction</>}</div>
           <Worker role="stamp" pose={poseFor('stamp')} t={tick} hat="peak" shirt="#4b4f7a" size={44} className={styles.wkQuota} />
         </div>
@@ -349,15 +361,15 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
           <Worker role="brick" pose={poseFor('brick')} t={tick} hat="c" shirt="#3d6fd9" size={28} className={styles.wkTL} />
           <div className={styles.clearName}>{last?.taxed ? `${last.name.toUpperCase()} · TAXED` : view ? view.name.toUpperCase() : '\u00a0'}</div>
           <div className={styles.cm}>
-            <div key={`c${bump}`} className={`${styles.cmC} ${view && (view.kind === 'chips' || view.kind === 'base') ? styles.bump : ''}`}>{view ? fmt(view.chips) : 0}</div>
+            <div key={`c${view?.k}`} className={`${styles.cmC} ${view?.step && (view.step.kind === 'chips' || view.step.kind === 'base') ? styles.bump : ''}`}>{view ? fmt(view.chips) : 0}</div>
             <div className={styles.cmX}>×</div>
-            <div key={`m${bump}`} className={`${styles.cmM} ${view && (view.kind === 'add' || view.kind === 'base') ? styles.bump : ''} ${view?.kind === 'mul' ? styles.hot : ''}`}>{view ? view.mult : 0}</div>
+            <div key={`m${view?.k}`} className={`${styles.cmM} ${view?.step && (view.step.kind === 'add' || view.step.kind === 'base') ? styles.bump : ''} ${view?.step?.kind === 'mul' ? styles.hot : ''}`}>{view ? +view.mult.toFixed(2) : 0}</div>
           </div>
-          <div key={`l${bump}`} className={`${styles.stepLine} ${view ? styles['k_' + view.kind] : ''}`}>
-            {view ? <><span>{view.label}</span><b>{view.value}</b></> : <span>Clear lines to produce</span>}
+          <div className={styles.stepLine}>
+            {view ? (view.total !== null ? <><span>Production</span><b>+{fmt(view.total)}</b></> : view.step ? <><span>{view.step.label}</span><b>{stepValue(view.step)}</b></> : null) : <span>Clear lines to produce</span>}
           </div>
           <div className={styles.trace}>
-            {last && view ? last.steps.slice(0, view.n).slice(-6).map((s, i) => <div key={i}><span>{s.label}</span><span>{s.value}</span></div>) : null}
+            {view ? view.trail.slice(-6).map((s, i) => <div key={i} className={s.bane ? styles.red : ''}><span>{s.label}</span><span>{stepValue(s)}</span></div>) : null}
           </div>
         </div>
         <div className={styles.stats}>
@@ -368,9 +380,18 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
           <div className={styles.stat}><span className={styles.kicker}>Amnesty</span><b>{g.amnesty}</b></div>
           <div className={styles.stat}><span className={styles.kicker}>Board</span><b>{g.cols}×{g.rows}</b></div>
         </div>
+        {rulesNow.length > 0 && (
+          <div className={styles.box}>
+            <div className={styles.kicker}>Rules this shift</div>
+            <ul className={styles.rulesList}>
+              {rulesNow.map((r, i) => <li key={i} className={r.bad ? styles.ruleBad : styles.ruleGood}><b>{r.who}</b> {r.text}</li>)}
+            </ul>
+          </div>
+        )}
       </aside>
 
       <div className={styles.stageArea} ref={area} data-tour="board">
+        {tallying && view && <ScoreStage view={view} brigade={run.brigade} fast={fastShown} />}
         <div key={`sh${shake}`} className={`${styles.stage} ${shake ? styles.shake : ''}`}>
           <canvas ref={canvas} />
           {g.state === 'countdown' && <div className={styles.countdown}>{Math.max(1, Math.ceil(g.countdown / 800))}</div>}
@@ -380,7 +401,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
               {p.text}{p.sub && <small>{p.sub}</small>}
             </div>
           ))}
-          {g.state === 'over' && g.result && !tallying && (
+          {g.state === 'over' && g.result && !tallying && !ledger && (
             <div className={styles.overlay}>
               <h3 className={g.result.passed ? styles.gold : styles.red}>{g.result.reason === 'topout' ? 'Topped out' : g.result.passed ? 'Whistle! Quota met' : 'Whistle. Quota missed'}</h3>
               <p>{fmt(g.score)} / {fmt(rules.target)}{g.result.passed && g.score > rules.target ? ` · +${Math.round((g.score / rules.target - 1) * 100)}%` : ''}</p>
@@ -438,8 +459,16 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
             </button>
           )) : <span className={styles.dim}>Empty</span>}
         </div>
+        <div className={styles.mini}>
+          <span className={styles.kicker}>Posters</span>
+          <ShapeSheet run={run} rules={rules} compact />
+        </div>
       </aside>
       <Tour step={tour.step} n={tour.i} total={steps.length} onNext={tour.next} onSkip={tour.skip} />
+      {ledger && g.result && (
+        <Ledger ledger={g.result.ledger} brigade={run.brigade} clears={g.result.clears} score={g.result.score} target={rules.target}
+          passed={g.result.passed} reason={g.result.reason} onDone={() => { if (g.result) onEndRef.current(g.result) }} />
+      )}
     </div>
   )
 }
