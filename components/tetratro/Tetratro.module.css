@@ -589,3 +589,23 @@
   .scoreStage { gap: 5px; padding: 6px; }
   .ssName { font-size: 1rem; }
 }
+
+/* ---------------------------------------------------------------- your comrade */
+.meCard { display: flex; align-items: center; gap: 14px; margin: 18px 0 6px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); max-width: 420px; }
+.meCard > div { display: grid; gap: 4px; justify-items: start; }
+.meCard b { font: 800 1.1rem var(--display); }
+.payMe { float: right; }
+.ledgerHead { display: flex; align-items: center; gap: 10px; }
+.boardFace { display: inline-grid; width: 24px; }
+.am { max-width: 720px; max-height: 92vh; overflow-y: auto; }
+.amHead { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.amPreview { display: flex; align-items: flex-end; gap: 6px; padding: 8px 12px; background: var(--panel2); border-radius: var(--r); }
+.amName { display: grid; gap: 8px; flex: 1 1 200px; justify-items: start; }
+.amName input { width: 100%; font: 700 1.1rem var(--text); padding: 10px 12px; border-radius: var(--r); border: 1px solid #c9bfa8; background: #fff; color: var(--cardInk); }
+.amBody { display: grid; gap: 12px; }
+.amBody h4 { font: 700 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--dimc); margin: 6px 0 4px; }
+.amBody h4 small { text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.amRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+.amOpt { padding: 2px; border-radius: 6px; border: 2px solid transparent; background: var(--panel2); line-height: 0; }
+.amSw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--rule); }
+.amOn { border-color: var(--gold) !important; box-shadow: 0 0 0 2px #f0b42955; }

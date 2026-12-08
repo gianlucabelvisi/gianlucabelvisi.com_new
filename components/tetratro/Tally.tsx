@@ -3,6 +3,7 @@ import { BANES, COMRADE_BY, comradeFx, FX_INFO, type ComradeInst } from '../../l
 import type { ScoreStep } from '../../lib/tetratro/types'
 import { sfx } from '../../lib/tetratro/audio'
 import Worker from './Worker'
+import type { AvatarSpec } from '../../lib/tetratro/avatar'
 import styles from './Tetratro.module.css'
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
@@ -76,9 +77,9 @@ interface Row { key: string; name: string; sub?: string; inst?: ComradeInst; val
  * The shift ledger at the whistle: where every kopek of Production came from, row by row, filling a bar
  * up to (and past) the quota line. Comrades who did nothing this shift are listed too, at 0.
  */
-export function Ledger({ ledger, brigade, clears, score, target, passed, reason, onDone }: {
+export function Ledger({ ledger, brigade, clears, score, target, passed, reason, onDone, me }: {
   ledger: Record<string, number>; brigade: ComradeInst[]; clears: number; score: number; target: number
-  passed: boolean; reason: string; onDone: () => void
+  passed: boolean; reason: string; onDone: () => void; me?: { name: string; avatar: AvatarSpec | null }
 }) {
   const rows: Row[] = useMemo(() => ([
     { key: 'clear', name: 'Line clears', sub: `${clears} clear${clears === 1 ? '' : 's'}: base + cells`, value: ledger.clear ?? 0 },
@@ -100,8 +101,13 @@ export function Ledger({ ledger, brigade, clears, score, target, passed, reason,
   return (
     <div className={styles.ledgerBack} onClick={() => { if (!done) setShown(rows.length) }}>
       <div className={styles.ledger} role="dialog" aria-label="Shift ledger">
-        <div className={styles.kickerDark}>Shift ledger · ВЕДОМОСТЬ</div>
-        <h3>{reason === 'topout' ? 'Topped out' : 'The whistle'}</h3>
+        <div className={styles.ledgerHead}>
+          {me?.avatar && <Worker role={me.avatar.item} avatar={me.avatar} pose={done ? (passed ? 'up' : 'sad') : 'idle'} t={shown} size={44} />}
+          <div>
+            <div className={styles.kickerDark}>Shift ledger{me?.name ? ` · ${me.name}` : ''} · ВЕДОМОСТЬ</div>
+            <h3>{reason === 'topout' ? 'Topped out' : 'The whistle'}</h3>
+          </div>
+        </div>
         <ol className={styles.ledgerRows}>
           {rows.map((r, i) => (
             <li key={r.key} className={`${i < shown ? styles.lrIn : ''} ${r.value < 0 ? styles.lrNeg : ''} ${r.inst && r.value === 0 ? styles.lrZero : ''}`}>

@@ -14,6 +14,7 @@ import Worker from './Worker'
 import { Tour, unseen, useTour, type TourStep } from './Tour'
 import { Ledger, ScoreStage, stepValue, type TallyView } from './Tally'
 import { ShapeSheet } from './Posters'
+import type { AvatarSpec } from '../../lib/tetratro/avatar'
 import styles from './Tetratro.module.css'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -36,10 +37,10 @@ function roundSteps(run: RunState): TourStep[] {
   ]
 }
 
-interface Props { run: RunState; onEnd: (res: RoundResult) => void; training?: boolean }
+interface Props { run: RunState; onEnd: (res: RoundResult) => void; training?: boolean; me?: { name: string; avatar: AvatarSpec | null } }
 
 /** One quota on screen: the board, the HUD with its workers, keyboard (DAS) and swipe controls. No pause button. */
-export default function RoundView({ run, onEnd, training = false }: Props) {
+export default function RoundView({ run, onEnd, training = false, me }: Props) {
   const [g] = useState(() => {
     const r = new Round({
       rules: buildRules(run), board: run.board, amnesty: run.amnesty, tools: run.tools,
@@ -373,7 +374,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
           <div ref={scoreEl} className={styles.scoreBig}>0</div>
           <div className={`${styles.progress} ${overPct ? styles.progressOver : ''}`}><i style={{ width: `${progress * 100}%` }} /></div>
           {overPct > 0 && !tallying && <div className={styles.overLine}>+{overPct}% overproduction · +{overPay(shown, rules.target)}к</div>}
-          <Worker role="flag" pose={poseFor('flag')} t={tick} hat="kerchief" shirt="r" size={40} className={styles.wkTR} />
+          {me?.avatar ? <Worker role={me.avatar.item} avatar={me.avatar} pose={poseFor('flag')} t={tick} size={40} className={styles.wkTR} /> : <Worker role="flag" pose={poseFor('flag')} t={tick} hat="kerchief" shirt="r" size={40} className={styles.wkTR} />}
         </div>
         <div className={styles.box} data-tour="score">
           <Worker role="brick" pose={poseFor('brick')} t={tick} hat="c" shirt="#3d6fd9" size={28} className={styles.wkTL} />
@@ -485,7 +486,7 @@ export default function RoundView({ run, onEnd, training = false }: Props) {
       <Tour step={tour.step} n={tour.i} total={steps.length} onNext={tour.next} onSkip={tour.skip} />
       {ledger && g.result && (
         <Ledger ledger={g.result.ledger} brigade={run.brigade} clears={g.result.clears} score={g.result.score} target={rules.target}
-          passed={g.result.passed} reason={g.result.reason} onDone={() => { if (g.result) onEndRef.current(g.result) }} />
+          passed={g.result.passed} reason={g.result.reason} me={me} onDone={() => { if (g.result) onEndRef.current(g.result) }} />
       )}
     </div>
   )

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   buildRules, continueEndless, currentInspector, finishQuota, makeShop, newRun, quotaName, skipQuota, startQuota, totalPace,
   type QuotaReport, type RunState, type Shop as ShopState,
@@ -6,11 +6,13 @@ import {
 import { MINISTRIES, TOOL_BY, activeRules, baseGravity, quotaTarget, type TicketDef } from '../../lib/tetratro/content'
 import type { RoundResult } from '../../lib/tetratro/engine'
 import { playMusic, setMuted, sfx, stopMusic } from '../../lib/tetratro/audio'
-import { boardPref, clearRun, loadMuted, loadRun, recordRun, saveMuted, saveRun, setBoardPref, type SavedRun } from '../../lib/tetratro/storage'
+import { boardPref, clearRun, loadMuted, loadName, loadRun, recordRun, saveMuted, saveName, saveRun, setBoardPref, type SavedRun } from '../../lib/tetratro/storage'
+import { DEFAULT_AVATAR, loadAvatar, saveAvatar, type AvatarSpec } from '../../lib/tetratro/avatar'
+import AvatarMaker from './AvatarMaker'
 import RoundView from './RoundView'
 import Shop from './Shop'
 import Worker from './Worker'
-import { Leaderboard, PlayerRecord, SubmitRun } from './Leaderboard'
+import { Leaderboard, PlayerRecord, ProfilePull, ProfileUpload, SubmitRun } from './Leaderboard'
 import { Handbook, resetTips, setTutorial, tutorialOn } from './Onboarding'
 import { Tour, unseen, useTour, type TourStep } from './Tour'
 import styles from './Tetratro.module.css'
@@ -46,6 +48,19 @@ export default function TetratroGame() {
   const [handbook, setHandbook] = useState(false)
   const [tutorial, setTutorialState] = useState(tutorialOn)
   const [board, setBoard] = useState(boardPref)
+  // you: a name and an avatar in the brigade's pixel style
+  const [me, setMe] = useState<{ name: string; avatar: AvatarSpec | null }>(() => ({ name: loadName(), avatar: loadAvatar() }))
+  const [maker, setMaker] = useState(false)
+  const [upload, setUpload] = useState<{ name: string; avatar: AvatarSpec } | null>(null)
+  const saveMe = (name: string, avatar: AvatarSpec) => {
+    saveName(name); saveAvatar(avatar)
+    setMe({ name, avatar }); setUpload({ name, avatar }); setMaker(false); sfx('buy')
+  }
+  const pulled = useCallback((name: string, avatar: AvatarSpec) => {
+    saveAvatar(avatar); if (name) saveName(name)
+    setMe(cur => (cur.avatar ? cur : { name: name || cur.name, avatar }))
+  }, [])
+  const uploaded = useCallback(() => setUpload(null), [])
   const toggleTutorial = () => { const on = !tutorial; setTutorial(on); setTutorialState(on) }
   const booted = useRef(false)
 
@@ -137,6 +152,14 @@ export default function TetratroGame() {
               <button className={styles.btnBig} onClick={resume}>Continue</button>
             </div>
           )}
+          <div className={styles.meCard}>
+            <Worker role={(me.avatar ?? DEFAULT_AVATAR).item} avatar={me.avatar ?? DEFAULT_AVATAR} pose="idle" animate speed={320} size={64} />
+            <div>
+              <div className={styles.kicker}>Your comrade</div>
+              <b>{me.name || 'Nameless comrade'}</b>
+              <button className={styles.btnGhost} onClick={() => setMaker(true)}>{me.avatar ? 'Edit your comrade' : 'Make your comrade'}</button>
+            </div>
+          </div>
           <h3 className={styles.sectionTitle}>Pick a Ministry to start</h3>
           <div className={styles.ministries}>
             {MINISTRIES.map(m => (
@@ -216,13 +239,14 @@ export default function TetratroGame() {
       {screen === 'round' && run && (
         <>
           {note && <p className={styles.noteFloat}>{note}</p>}
-          <RoundView key={roundKey} run={run} onEnd={roundOver} training={tutorial} />
+          <RoundView key={roundKey} run={run} onEnd={roundOver} training={tutorial} me={me} />
         </>
       )}
 
       {screen === 'payday' && run && report && (
         <div className={styles.center}>
           <div className={styles.orderCard}>
+            <div className={styles.payMe}><Worker role={(me.avatar ?? DEFAULT_AVATAR).item} avatar={me.avatar ?? DEFAULT_AVATAR} pose="up" animate speed={240} size={56} /></div>
             <div className={styles.kickerDark}>Payday · ЗАРПЛАТА</div>
             <h2>Quota met{report.planCleared ? `. Plan ${run.plan - 1} fulfilled!` : ''}</h2>
             <div className={styles.payLines} data-tour="paylines">
@@ -279,6 +303,9 @@ export default function TetratroGame() {
         </div>
       )}
       {handbook && <Handbook onClose={() => setHandbook(false)} />}
+      {maker && <AvatarMaker name={me.name} avatar={me.avatar ?? DEFAULT_AVATAR} onSave={saveMe} onClose={() => setMaker(false)} />}
+      {upload && <ProfileUpload name={upload.name} avatar={upload.avatar} onDone={uploaded} />}
+      {!me.avatar && <ProfilePull onLoad={pulled} />}
     </div>
   )
 }

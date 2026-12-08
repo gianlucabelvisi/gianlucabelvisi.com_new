@@ -1,10 +1,12 @@
-import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useMutation } from 'convex/react'
 import type { FunctionReference } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import { convex } from '../../lib/convex'
 import { loadBest, loadName, playerId, saveName } from '../../lib/tetratro/storage'
 import type { RunState } from '../../lib/tetratro/run'
+import { encodeAvatar, loadAvatar, parseAvatar, type AvatarSpec } from '../../lib/tetratro/avatar'
+import Worker from './Worker'
 import styles from './Tetratro.module.css'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -58,7 +60,7 @@ function LiveBoard({ limit = 10 }: { limit?: number }) {
   return (
     <ol className={styles.board}>
       {rows.map((r, i) => (
-        <li key={i}><span className={styles.boardPos}>{i + 1}</span><span className={styles.boardName}>{r.name}</span><span>{r.won ? '★ ' : ''}Plan {r.plan}</span><span className={styles.mono}>{fmt(r.production)}</span></li>
+        <li key={i}><span className={styles.boardPos}>{i + 1}</span><span className={styles.boardFace}>{(() => { const a = parseAvatar(r.avatar); return a ? <Worker role={a.item} avatar={a} pose="idle" t={0} size={24} /> : null })()}</span><span className={styles.boardName}>{r.name}</span><span>{r.won ? '★ ' : ''}Plan {r.plan}</span><span className={styles.mono}>{fmt(r.production)}</span></li>
       ))}
     </ol>
   )
@@ -94,7 +96,7 @@ function LiveSubmit({ run }: { run: RunState }) {
     try {
       const res = await submit({
         player: playerId(), name, plan: run.plan, production: run.totalProduction, bestClear: run.bestClear,
-        won: run.plan > 8, ministry: run.ministry, tetrises: run.tetrises,
+        won: run.plan > 8, ministry: run.ministry, tetrises: run.tetrises, avatar: (() => { const a = loadAvatar(); return a ? encodeAvatar(a) : undefined })(),
       })
       setPosition(res.position)
       setState('done')
@@ -117,4 +119,37 @@ function LiveSubmit({ run }: { run: RunState }) {
 export function SubmitRun({ run }: { run: RunState }) {
   if (!convex) return <p className={styles.dim}>Scores are saved on this device only until the backend is connected.</p>
   return <ConvexBoundary fallback={<p className={styles.dim}>The Honour Board is unreachable, so this run is saved on this device only.</p>}><LiveSubmit run={run} /></ConvexBoundary>
+}
+
+/** Push your name and avatar to the backend once (after you save them in the maker) */
+function LiveProfileUpload({ name, avatar, onDone }: { name: string; avatar: AvatarSpec; onDone: () => void }) {
+  const save = useMutation(api.tetratro.saveProfile)
+  const sent = useRef(false)
+  useEffect(() => {
+    if (sent.current) return
+    sent.current = true
+    save({ player: playerId(), name, avatar: encodeAvatar(avatar) }).catch(() => { /* stays on this device */ }).finally(onDone)
+  }, [save, name, avatar, onDone])
+  return null
+}
+export function ProfileUpload(props: { name: string; avatar: AvatarSpec; onDone: () => void }) {
+  if (!convex) return null
+  return <ConvexBoundary fallback={null}><LiveProfileUpload {...props} /></ConvexBoundary>
+}
+
+/** On a new device: fetch the name and avatar you saved before (only when this device has none) */
+function LiveProfilePull({ onLoad }: { onLoad: (name: string, avatar: AvatarSpec) => void }) {
+  const [pid] = useState(playerId)
+  const p = useSafeQuery(api.tetratro.profile, { player: pid })
+  const done = useRef(false)
+  useEffect(() => {
+    if (done.current || !p) return
+    const a = parseAvatar(p.avatar)
+    if (a) { done.current = true; onLoad(p.name ?? '', a) }
+  }, [p, onLoad])
+  return null
+}
+export function ProfilePull(props: { onLoad: (name: string, avatar: AvatarSpec) => void }) {
+  if (!convex) return null
+  return <ConvexBoundary fallback={null}><LiveProfilePull {...props} /></ConvexBoundary>
 }

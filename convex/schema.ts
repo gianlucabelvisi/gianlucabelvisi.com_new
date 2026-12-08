@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
-import { rankfileProfile } from './rankfileValidators'
+import { rankfileAvatar, rankfileProfile } from './rankfileValidators'
 
 /**
  * Everything the blog remembers about its readers' activity, as plain counters.
@@ -39,6 +39,8 @@ export default defineSchema({
     won: v.boolean(),
     ministry: v.string(),
     tetrises: v.number(),
+    /** the player's avatar at the time of the run (JSON, lib/tetratro/avatar.ts) */
+    avatar: v.optional(v.string()),
     /** plan × 1e12 + production: one number to sort the Honour Board by */
     rank: v.number(),
   })
@@ -52,10 +54,57 @@ export default defineSchema({
     bestProduction: v.number(),
     bestClear: v.number(),
     tetrises: v.number(),
+    /** chosen display name and avatar (JSON, lib/tetratro/avatar.ts) */
+    name: v.optional(v.string()),
+    avatar: v.optional(v.string()),
   }).index('by_player', ['player']),
   // Rank & File (convex/rankfile.ts): one progress record per anonymous player, the shape of lib/rankfile/profile.ts
   rankfilePlayers: defineTable({
     player: v.string(),
     profile: rankfileProfile,
   }).index('by_player', ['player']),
+  // Rank & File social (convex/rankfileSocial.ts). The secret player code never leaves rankfilePlayers / rankfileIds:
+  // everything shown to other people goes by a separate public id.
+  rankfileIds: defineTable({
+    player: v.string(),
+    publicId: v.string(),
+  }).index('by_player', ['player']).index('by_public', ['publicId']),
+  rankfileCards: defineTable({
+    publicId: v.string(),
+    name: v.string(),
+    avatar: v.union(v.null(), rankfileAvatar),
+    prestige: v.number(),
+    xp: v.number(),
+    streak: v.number(),
+    /** ISO week (2026-W50) the weekXp belongs to */
+    week: v.string(),
+    weekXp: v.number(),
+    /** false: the player asked not to appear on public leaderboards (friends still see them) */
+    listed: v.boolean(),
+    updated: v.number(),
+  }).index('by_public', ['publicId']).index('by_week', ['week', 'weekXp']),
+  rankfileFriends: defineTable({
+    a: v.string(),
+    b: v.string(),
+  }).index('by_a', ['a', 'b']),
+  rankfileScores: defineTable({
+    /** daily (key = YYYY-MM-DD), blitz (key = ISO week), challenge (key = challenge code) */
+    mode: v.string(),
+    key: v.string(),
+    publicId: v.string(),
+    score: v.number(),
+    ok: v.number(),
+    tot: v.number(),
+    ms: v.number(),
+    /** one character per answer: 1 right, 0 wrong */
+    grid: v.string(),
+    at: v.number(),
+  }).index('by_key', ['mode', 'key', 'score']).index('by_player', ['mode', 'key', 'publicId']),
+  rankfileChallenges: defineTable({
+    code: v.string(),
+    levelId: v.string(),
+    seed: v.string(),
+    from: v.string(),
+    at: v.number(),
+  }).index('by_code', ['code']),
 })

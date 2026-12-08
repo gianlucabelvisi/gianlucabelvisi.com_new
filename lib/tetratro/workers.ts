@@ -3,9 +3,10 @@
  * and every comrade card gets a portrait in the same style.
  */
 import type { WorkerRole } from './content'
+import { HAIR_COLORS, SKINS, type AvatarSpec } from './avatar'
 
 export type Pose = 'idle' | 'up' | 'work' | 'panic' | 'sleep' | 'sad'
-export interface WorkerLook { role: WorkerRole; pose: Pose; t: number; shirt?: string; hat?: string; blind?: boolean; emote?: '?' | null; outfit?: string }
+export interface WorkerLook { role: WorkerRole; pose: Pose; t: number; shirt?: string; hat?: string; blind?: boolean; emote?: '?' | null; outfit?: string; avatar?: AvatarSpec | null }
 
 const PAL: Record<string, string> = {
   k: '#1a1a22', s: '#e8b48a', S: '#c98f68', r: '#e2382f', b: '#3d6fd9', B: '#2b4f9e', c: '#2c2f4a', w: '#efe5cf',
@@ -57,11 +58,19 @@ export const OUTFITS: Record<string, Outfit> = {
 }
 
 export function paintWorker(ctx: CanvasRenderingContext2D, o: WorkerLook) {
-  const R = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = PAL[c] ?? c; ctx.fillRect(x, y, w, h) }
+  const av = o.avatar
+  // an avatar brings its own skin tone: the two skin shades are swapped for it
+  const skin = av ? SKINS[av.skin] ?? SKINS[1] : null
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    const col = skin && c === 's' ? skin : skin && c === 'S' ? shadeHex(skin, -28) : PAL[c] ?? c
+    ctx.fillStyle = col; ctx.fillRect(x, y, w, h)
+  }
   ctx.clearRect(0, 0, 16, 16)
-  const fit: Outfit = o.outfit ? OUTFITS[o.outfit] ?? {} : {}
+  const fit: Outfit = av
+    ? { shirt: av.shirt, pants: av.pants, bib: av.bib, hat: av.hat, extras: av.extras as Outfit['extras'] }
+    : o.outfit ? OUTFITS[o.outfit] ?? {} : {}
   const ex = new Set(fit.extras ?? [])
-  const p = o.pose, t = o.t | 0, role = o.role
+  const p = o.pose, t = o.t | 0, role = av ? av.item : o.role
   const sh = fit.shirt ?? o.shirt ?? 'r', hat = fit.hat ?? o.hat ?? 'c', pants = fit.pants ?? 'B', bib = fit.bib ?? true
   let by = 0
   if (p === 'up') by = t % 2 ? -1 : 0
@@ -92,6 +101,15 @@ export function paintWorker(ctx: CanvasRenderingContext2D, o: WorkerLook) {
   // neck and head
   R(6, Y(6), 4, 1, 'S'); R(5, Y(2), 6, 4, 's')
   if (fit.hair) R(5, Y(2), 6, 1, fit.hair)
+  // an avatar's hair, drawn before the hat so the hat sits on top
+  if (av) {
+    const hc = HAIR_COLORS[av.hairColor] ?? HAIR_COLORS[0]
+    if (av.hair === 'short') R(5, Y(1), 6, 2, hc)
+    else if (av.hair === 'long') { R(5, Y(1), 6, 2, hc); R(4, Y(2), 1, 5, hc); R(11, Y(2), 1, 5, hc) }
+    else if (av.hair === 'bun') { R(5, Y(1), 6, 2, hc); R(7, Y(0), 2, 1, hc) }
+    else if (av.hair === 'curly') { R(4, Y(1), 8, 2, hc); R(4, Y(3), 1, 1, hc); R(11, Y(3), 1, 1, hc); R(5, Y(0), 1, 1, hc); R(8, Y(0), 1, 1, hc) }
+    else if (av.hair === 'mohawk') { R(7, Y(0), 2, 3, hc) }
+  }
   // hats
   if (hat === 'ush') { R(4, Y(0), 8, 2, 'n'); R(4, Y(2), 1, 3, 'n'); R(11, Y(2), 1, 3, 'n') }
   else if (hat === 'peak') { R(5, Y(0), 6, 2, 'c'); R(4, Y(2), 8, 1, 'k'); R(7, Y(0), 2, 1, 'r') }
@@ -113,7 +131,7 @@ export function paintWorker(ctx: CanvasRenderingContext2D, o: WorkerLook) {
   else { R(6, Y(3), 1, 1, 'k'); R(9, Y(3), 1, 1, 'k') }
   if (ex.has('glasses') && !binoc && !o.blind) { R(5, Y(3), 2, 1, 'k'); R(9, Y(3), 2, 1, 'k'); R(7, Y(3), 2, 1, 'k') }
   if (ex.has('monocle')) { R(9, Y(3), 1, 1, 'k'); R(10, Y(3), 1, 2, 'g') }
-  if (ex.has('beard')) R(5, Y(5), 6, 2, 'm')
+  if (ex.has('beard')) R(5, Y(5), 6, 2, av ? HAIR_COLORS[av.hairColor] ?? 'm' : 'm')
   if (ex.has('headband')) R(5, Y(2), 6, 1, 'r')
   if (ex.has('headphones')) { R(5, Y(1), 6, 1, 'k'); R(4, Y(2), 1, 3, 'k'); R(11, Y(2), 1, 3, 'k') }
   if (p === 'up') R(7, Y(5), 2, 1, 'k')
@@ -175,4 +193,11 @@ export function portrait(name: string, role: WorkerRole, pose: Pose = 'idle'): s
   const url = c.toDataURL()
   cache.set(key, url)
   return url
+}
+
+/** Darken or lighten a #rrggbb colour by d (−255…255) */
+function shadeHex(hex: string, d: number): string {
+  const n = parseInt(hex.slice(1), 16)
+  const c = (v: number) => Math.max(0, Math.min(255, v + d)).toString(16).padStart(2, '0')
+  return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`
 }
