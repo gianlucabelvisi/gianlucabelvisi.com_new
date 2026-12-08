@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { FiX, FiSettings, FiMenu, FiLock, FiCheck, FiBookOpen, FiEdit3, FiInfo, FiStar, FiZap, FiMusic, FiVolumeX } from 'react-icons/fi'
+import { FiX, FiSettings, FiMenu, FiLock, FiCheck, FiBookOpen, FiEdit3, FiInfo, FiStar, FiZap, FiMusic, FiVolumeX, FiCloud, FiCloudOff, FiRefreshCw, FiCopy } from 'react-icons/fi'
 import { CHAPTERS } from '../../lib/avanti/chapters'
 import {
   LANGS, UI, UNITS, chapterSteps, isItem, lessonCards, shuffled, starsFor, tx, unitOf,
   type Block, type Card, type Cell, type Chapter, type Lang, type Question, type Step, type Txt,
 } from '../../lib/avanti/course'
 import {
-  addXp, chapterDone, chapterStars, finishLesson, finishSet, isUnlocked, loadProgress, resetProgress, saveProgress, stepsDone, streak,
+  addXp, chapterDone, chapterStars, finishLesson, finishSet, isUnlocked, loadProgress, mergeProgress, resetProgress, sameProgress, saveProgress, stepsDone, streak, touch,
   type Progress,
 } from '../../lib/avanti/progress'
+import { hasBackend, parseCode, playerCode, pullProgress, pushProgress, setPlayerCode, showCode, type SyncStatus } from '../../lib/avanti/sync'
 import type { AvatarSpec } from '../../lib/avanti/avatar'
 import type { Pose } from '../../lib/avanti/avatar3d'
 import { buzz, setMusic, setScene, setSfx, sfx, unlockAudio } from '../../lib/avanti/audio'
-import { Avatar3D, AvatarMaker, Portrait, Welcome } from './Avatar'
+import { Avatar3D, AvatarMaker, Portrait, Welcome, type AdoptResult } from './Avatar'
 import { Scenery } from './Scenery'
 import styles from './Avanti.module.css'
 
@@ -325,8 +326,68 @@ export default function AvantiGame() {
   const [sure, setSure] = useState(false)
   const [draft, setDraft] = useState<AvatarSpec | null>(null)
   const scrolled = useRef(false)
+  const [code, setCode] = useState(playerCode)
+  const [status, setStatus] = useState<SyncStatus>(hasBackend() ? 'syncing' : 'local')
+  const [codeInput, setCodeInput] = useState('')
+  const [codeMsg, setCodeMsg] = useState('')
+  const [copied, setCopied] = useState(false)
 
   const update = useCallback((f: (p: Progress) => Progress) => setP(old => { const n = f(old); saveProgress(n); return n }), [])
+  /** A profile or settings change: stamped, so it wins over older copies on other devices */
+  const updateProfile = useCallback((f: (p: Progress) => Progress) => update(o => touch(f(o))), [update])
+
+  // ---- sync with Convex (lib/avanti/sync.ts): read when the game opens and when the tab comes back, write a moment after each change
+  const absorb = useCallback((remote: Progress) => setP(cur => {
+    const m = mergeProgress(cur, remote)
+    if (sameProgress(m, cur)) return cur
+    saveProgress(m)
+    return m
+  }), [])
+  useEffect(() => {
+    if (!hasBackend()) return
+    let alive = true
+    const pull = () => pullProgress(code).then(r => {
+      if (!alive) return
+      if (r === 'error') { setStatus('offline'); return }
+      if (r) absorb(r)
+      setStatus('synced')
+    })
+    void pull()
+    const onVis = () => { if (document.visibilityState === 'visible') void pull() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVis) }
+  }, [code, absorb])
+  useEffect(() => {
+    if (!hasBackend() || !p.ready) return
+    const timer = setTimeout(() => {
+      setStatus('syncing')
+      void pushProgress(code, p).then(r => {
+        if (r === 'error') { setStatus('offline'); return }
+        absorb(r)
+        setStatus('synced')
+      })
+    }, 1200)
+    return () => clearTimeout(timer)
+  }, [p, code, absorb])
+
+  /** Continue with another device's code: its progress and profile, plus anything done here */
+  const adopt = useCallback(async (typed: string): Promise<AdoptResult> => {
+    const c = parseCode(typed)
+    if (!c) return 'bad'
+    const r = await pullProgress(c)
+    if (r === 'error') return 'error'
+    if (!r || !r.ready) return 'missing'
+    setPlayerCode(c)
+    setCode(c)
+    update(cur => {
+      const m = mergeProgress(cur, r)
+      return { ...m, name: r.name, avatar: r.avatar, lang: r.lang, showTr: r.showTr, music: r.music, sfx: r.sfx, ready: true, updatedAt: Math.max(m.updatedAt, r.updatedAt) }
+    })
+    return 'ok'
+  }, [update])
+  const copyCode = () => {
+    try { void navigator.clipboard.writeText(showCode(code)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) }) } catch { /* clipboard blocked: the code is on screen */ }
+  }
   const lang = p.lang
   const t = UI[lang]
   const onboarded = p.ready
@@ -364,8 +425,9 @@ export default function AvantiGame() {
     content = (
       <Welcome
         initial={{ lang: p.lang, name: p.name, avatar: p.avatar }}
-        onLang={l => update(o => ({ ...o, lang: l }))}
-        onDone={({ lang: l, name, avatar }) => update(o => ({ ...o, lang: l, name, avatar, ready: true }))}
+        onLang={l => updateProfile(o => ({ ...o, lang: l }))}
+        onDone={({ lang: l, name, avatar }) => updateProfile(o => ({ ...o, lang: l, name, avatar, ready: true }))}
+        onAdopt={hasBackend() ? adopt : undefined}
       />
     )
   } else if (screen.name === 'play') {
@@ -389,7 +451,7 @@ export default function AvantiGame() {
             <AvatarMaker spec={draft} onChange={setDraft} lang={lang} />
             <div className={styles.rowBtns}>
               <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setScreen({ name: 'map' })}>{t.cancel}</button>
-              <button type="button" className={styles.btn} onClick={() => { sfx('complete'); update(o => ({ ...o, avatar: draft })); setScreen({ name: 'map' }) }}>{t.save}</button>
+              <button type="button" className={styles.btn} onClick={() => { sfx('complete'); updateProfile(o => ({ ...o, avatar: draft })); setScreen({ name: 'map' }) }}>{t.save}</button>
             </div>
           </div>
         </div>
@@ -405,9 +467,14 @@ export default function AvantiGame() {
             <Portrait spec={p.avatar} size={36} /><span>{p.name}</span>
           </button>
           <span className={styles.spacer} />
+          {status !== 'local' && (
+            <span className={styles.syncIcon} data-status={status} title={status === 'synced' ? t.synced : status === 'offline' ? t.offline : t.syncing}>
+              {status === 'synced' ? <FiCloud /> : status === 'offline' ? <FiCloudOff /> : <FiRefreshCw />}
+            </span>
+          )}
           <span className={styles.stat} data-kind="streak" title={t.streak}><FiZap />{st}</span>
           <span className={styles.stat} data-kind="xp" title={t.xp}><FiStar />{p.xp}</span>
-          <button type="button" className={styles.iconBtn} onClick={() => update(o => ({ ...o, music: !o.music }))} aria-label={t.music} aria-pressed={p.music}>
+          <button type="button" className={styles.iconBtn} onClick={() => updateProfile(o => ({ ...o, music: !o.music }))} aria-label={t.music} aria-pressed={p.music}>
             {p.music ? <FiMusic /> : <FiVolumeX />}
           </button>
           <button type="button" className={styles.iconBtn} onClick={() => { sfx('open'); setSheet({ kind: 'settings' }) }} aria-label={t.settings}><FiSettings /></button>
@@ -533,18 +600,43 @@ export default function AvantiGame() {
                   <Portrait spec={p.avatar} size={64} />
                   <label className={styles.field}>
                     <span className={styles.kicker}>{t.nameLabel}</span>
-                    <input value={p.name} maxLength={18} onChange={e => { const v = e.target.value; update(o => ({ ...o, name: v })) }} />
+                    <input value={p.name} maxLength={18} onChange={e => { const v = e.target.value; updateProfile(o => ({ ...o, name: v })) }} />
                   </label>
                 </div>
                 <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => { sfx('open'); setDraft(p.avatar); setSheet(null); setScreen({ name: 'avatar' }) }}>{t.editAvatar}</button>
                 <p className={styles.kicker}>{t.language}</p>
                 <div className={styles.langGrid}>
-                  {LANGS.map(l => <button key={l.id} type="button" aria-pressed={lang === l.id} onClick={() => { sfx('select'); update(o => ({ ...o, lang: l.id })) }}>{l.name}</button>)}
+                  {LANGS.map(l => <button key={l.id} type="button" aria-pressed={lang === l.id} onClick={() => { sfx('select'); updateProfile(o => ({ ...o, lang: l.id })) }}>{l.name}</button>)}
                 </div>
                 <p className={styles.dim}>{t.langNote}</p>
-                <label className={styles.toggle}><input type="checkbox" checked={p.music} onChange={e => { const v = e.target.checked; update(o => ({ ...o, music: v })) }} /><span>{t.music}</span></label>
-                <label className={styles.toggle}><input type="checkbox" checked={p.sfx} onChange={e => { const v = e.target.checked; update(o => ({ ...o, sfx: v })) }} /><span>{t.sounds}</span></label>
-                <label className={styles.toggle}><input type="checkbox" checked={p.showTr} onChange={e => { const v = e.target.checked; update(o => ({ ...o, showTr: v })) }} /><span>{t.showTr}</span></label>
+                <label className={styles.toggle}><input type="checkbox" checked={p.music} onChange={e => { const v = e.target.checked; updateProfile(o => ({ ...o, music: v })) }} /><span>{t.music}</span></label>
+                <label className={styles.toggle}><input type="checkbox" checked={p.sfx} onChange={e => { const v = e.target.checked; updateProfile(o => ({ ...o, sfx: v })) }} /><span>{t.sounds}</span></label>
+                <label className={styles.toggle}><input type="checkbox" checked={p.showTr} onChange={e => { const v = e.target.checked; updateProfile(o => ({ ...o, showTr: v })) }} /><span>{t.showTr}</span></label>
+                {hasBackend() && (
+                  <div className={styles.syncBox}>
+                    <p className={styles.kicker}>{t.sync}</p>
+                    <div className={styles.codeRow}>
+                      <span className={styles.code}>{showCode(code)}</span>
+                      <button type="button" className={`${styles.btn} ${styles.btnGhost} ${styles.btnSmall}`} onClick={() => { sfx('tap'); copyCode() }}><FiCopy /> {copied ? t.copied : t.copy}</button>
+                    </div>
+                    <p className={styles.dim}>{t.codeHelp}</p>
+                    <form className={styles.codeForm} onSubmit={e => {
+                      e.preventDefault()
+                      setCodeMsg('')
+                      void adopt(codeInput).then(r => {
+                        if (r === 'ok') { sfx('complete'); setCodeInput(''); setCodeMsg(t.codeOk) }
+                        else { sfx('bad'); setCodeMsg(r === 'bad' ? t.codeBad : r === 'missing' ? t.codeNotFound : t.offline) }
+                      })
+                    }}>
+                      <label className={styles.field}>
+                        <span className={styles.kicker}>{t.useCode}</span>
+                        <input value={codeInput} onChange={e => setCodeInput(e.target.value)} placeholder={t.codePh} autoCapitalize="characters" autoComplete="off" spellCheck={false} />
+                      </label>
+                      {codeMsg && <p className={styles.codeMsg}>{codeMsg}</p>}
+                      <button type="submit" className={`${styles.btn} ${styles.btnGhost}`} disabled={codeInput.trim().length < 10}>{t.useIt}</button>
+                    </form>
+                  </div>
+                )}
                 {!sure
                   ? <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setSure(true)}>{t.reset}</button>
                   : (

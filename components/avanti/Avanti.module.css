@@ -191,6 +191,23 @@
 .toggle { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 700; cursor: pointer; }
 .toggle input { width: 22px; height: 22px; accent-color: var(--basil); }
 
+/* sync */
+.syncIcon { display: inline-grid; place-items: center; width: 30px; color: var(--dim); font-size: 1.05rem; }
+.syncIcon[data-status='synced'] { color: var(--basil); }
+.syncIcon[data-status='offline'] { color: var(--tomato); }
+.syncIcon[data-status='syncing'] svg { animation: av-spin 1s linear infinite; }
+@keyframes av-spin { to { transform: rotate(360deg); } }
+@media (max-width: 420px) { .syncIcon { display: none; } }
+.syncBox { display: grid; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+.codeRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.code { font: 800 clamp(1.05rem, 5vw, 1.35rem) ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.06em; color: var(--sun); flex: 1; white-space: nowrap; }
+.btnSmall { width: auto; min-height: 42px; padding: 8px 14px; display: inline-flex; align-items: center; gap: 6px; }
+.codeForm { display: grid; gap: 10px; text-align: left; }
+.codeForm input { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+.codeMsg { font-weight: 700; color: var(--sun); }
+.linkBtn { border: 0; background: transparent; color: var(--dim) !important; text-decoration: underline; text-underline-offset: 4px; font-weight: 700; min-height: 44px; }
+.linkBtn:hover { color: var(--text) !important; }
+
 /* ---------- welcome & character maker ---------- */
 .welcome {
   min-height: 100%; display: grid; place-items: center; padding: 24px 16px 40px;

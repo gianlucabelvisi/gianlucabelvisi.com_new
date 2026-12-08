@@ -104,9 +104,11 @@ type UiKey =
   | 'firstTry' | 'xp' | 'streak' | 'locked' | 'jump' | 'unlock' | 'cancel' | 'settings' | 'language' | 'showTr' | 'music' | 'sounds'
   | 'reset' | 'resetSure' | 'yes' | 'close' | 'quit' | 'quitSure' | 'quitYes' | 'stay' | 'review' | 'nextStep' | 'toMap' | 'retry'
   | 'of' | 'steps' | 'menu' | 'begin' | 'resume' | 'machine' | 'cards' | 'inARow' | 'profile' | 'editAvatar' | 'save' | 'langNote' | 'end'
+  | 'sync' | 'yourCode' | 'codeHelp' | 'copy' | 'copied' | 'useCode' | 'codePh' | 'codeBad' | 'codeNotFound' | 'haveCode' | 'synced' | 'offline' | 'syncing' | 'codeOk' | 'useIt'
 
 export const UI: Record<Lang, Record<UiKey, string>> = {
   en: {
+    sync: 'Your progress on other devices', yourCode: 'Your code', codeHelp: 'Type this code on another phone or computer to continue there. Keep it to yourself: it opens your progress.', copy: 'Copy', copied: 'Copied!', useCode: 'Use a code from another device', codePh: 'ABCDE-FGHJK', codeBad: 'That doesn\u2019t look like a code (10 letters and digits).', codeNotFound: 'No progress found for this code.', haveCode: 'I already play on another device', synced: 'Saved online', offline: 'Offline: saved on this device', syncing: 'Saving…', codeOk: 'Welcome back!', useIt: 'Continue with this code',
     tagline: 'Italian grammar, one level at a time', chooseLang: 'Which language do you speak?', chooseLangSub: 'All explanations will be in this language. You can change it later in Settings.',
     next: 'Next', back: 'Back', whoAreYou: 'Who are you?', nameLabel: 'Your name', namePh: 'e.g. Giulia', makeAvatar: 'Make your character', random: 'Surprise me', letsGo: 'Iniziamo!',
     look: 'Look', outfit: 'Clothes', italia: 'Italia', native: 'From home', skin: 'Skin', hair: 'Hair', hairColor: 'Hair colour', eyes: 'Eyes', mouth: 'Mouth',
@@ -121,6 +123,7 @@ export const UI: Record<Lang, Record<UiKey, string>> = {
     profile: 'Profile', editAvatar: 'Edit character', save: 'Save', langNote: 'Saved with your profile.', end: 'Fine del viaggio. Complimenti!',
   },
   ru: {
+    sync: 'Прогресс на других устройствах', yourCode: 'Ваш код', codeHelp: 'Введите этот код на другом телефоне или компьютере, чтобы продолжить там. Никому его не давайте: он открывает ваш прогресс.', copy: 'Копировать', copied: 'Скопировано!', useCode: 'Ввести код с другого устройства', codePh: 'ABCDE-FGHJK', codeBad: 'Это не похоже на код (10 букв и цифр).', codeNotFound: 'Для этого кода ничего не найдено.', haveCode: 'Я уже играю на другом устройстве', synced: 'Сохранено онлайн', offline: 'Нет связи: сохранено на этом устройстве', syncing: 'Сохраняем…', codeOk: 'С возвращением!', useIt: 'Продолжить с этим кодом',
     tagline: 'Итальянская грамматика, уровень за уровнем', chooseLang: 'На каком языке вы говорите?', chooseLangSub: 'Все объяснения будут на этом языке. Его можно поменять потом в настройках.',
     next: 'Дальше', back: 'Назад', whoAreYou: 'Кто вы?', nameLabel: 'Ваше имя', namePh: 'например, Светлана', makeAvatar: 'Создайте персонажа', random: 'Удиви меня', letsGo: 'Iniziamo!',
     look: 'Внешность', outfit: 'Одежда', italia: 'Italia', native: 'Из дома', skin: 'Кожа', hair: 'Причёска', hairColor: 'Цвет волос', eyes: 'Глаза', mouth: 'Рот',
@@ -135,6 +138,7 @@ export const UI: Record<Lang, Record<UiKey, string>> = {
     profile: 'Профиль', editAvatar: 'Изменить персонажа', save: 'Сохранить', langNote: 'Сохраняется в профиле.', end: 'Fine del viaggio. Complimenti!',
   },
   es: {
+    sync: 'Tu progreso en otros dispositivos', yourCode: 'Tu código', codeHelp: 'Escribe este código en otro móvil u ordenador para seguir allí. No lo compartas: abre tu progreso.', copy: 'Copiar', copied: '¡Copiado!', useCode: 'Usar un código de otro dispositivo', codePh: 'ABCDE-FGHJK', codeBad: 'Eso no parece un código (10 letras y números).', codeNotFound: 'No hay progreso con este código.', haveCode: 'Ya juego en otro dispositivo', synced: 'Guardado en línea', offline: 'Sin conexión: guardado en este dispositivo', syncing: 'Guardando…', codeOk: '¡Hola de nuevo!', useIt: 'Seguir con este código',
     tagline: 'Gramática italiana, nivel a nivel', chooseLang: '¿Qué idioma hablas?', chooseLangSub: 'Todas las explicaciones estarán en este idioma. Puedes cambiarlo después en Ajustes.',
     next: 'Siguiente', back: 'Atrás', whoAreYou: '¿Quién eres?', nameLabel: 'Tu nombre', namePh: 'p. ej. Lucía', makeAvatar: 'Crea tu personaje', random: 'Sorpréndeme', letsGo: 'Iniziamo!',
     look: 'Aspecto', outfit: 'Ropa', italia: 'Italia', native: 'De casa', skin: 'Piel', hair: 'Pelo', hairColor: 'Color de pelo', eyes: 'Ojos', mouth: 'Boca',
@@ -149,6 +153,7 @@ export const UI: Record<Lang, Record<UiKey, string>> = {
     profile: 'Perfil', editAvatar: 'Editar personaje', save: 'Guardar', langNote: 'Se guarda en tu perfil.', end: 'Fine del viaggio. Complimenti!',
   },
   fr: {
+    sync: 'Votre progression sur vos autres appareils', yourCode: 'Votre code', codeHelp: 'Tapez ce code sur un autre téléphone ou ordinateur pour continuer là-bas. Gardez-le pour vous : il ouvre votre progression.', copy: 'Copier', copied: 'Copié !', useCode: "Utiliser le code d'un autre appareil", codePh: 'ABCDE-FGHJK', codeBad: "Ce n'est pas un code (10 lettres et chiffres).", codeNotFound: 'Aucune progression pour ce code.', haveCode: 'Je joue déjà sur un autre appareil', synced: 'Enregistré en ligne', offline: 'Hors ligne : enregistré sur cet appareil', syncing: 'Enregistrement…', codeOk: 'Bon retour !', useIt: 'Continuer avec ce code',
     tagline: "La grammaire italienne, niveau par niveau", chooseLang: 'Quelle langue parlez-vous ?', chooseLangSub: 'Toutes les explications seront dans cette langue. Vous pourrez la changer dans les Réglages.',
     next: 'Suivant', back: 'Retour', whoAreYou: 'Qui êtes-vous ?', nameLabel: 'Votre prénom', namePh: 'ex. Camille', makeAvatar: 'Créez votre personnage', random: 'Surprenez-moi', letsGo: 'Iniziamo!',
     look: 'Apparence', outfit: 'Vêtements', italia: 'Italia', native: 'De chez vous', skin: 'Peau', hair: 'Cheveux', hairColor: 'Couleur', eyes: 'Yeux', mouth: 'Bouche',

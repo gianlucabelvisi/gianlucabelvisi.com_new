@@ -105,17 +105,33 @@ export function AvatarMaker({ spec, onChange, lang }: { spec: AvatarSpec; onChan
 }
 
 /** First visit: choose the language, then a name and a character. Called once; everything is saved with the profile. */
-export function Welcome({ initial, onDone, onLang }: {
+export type AdoptResult = 'ok' | 'bad' | 'missing' | 'error'
+
+export function Welcome({ initial, onDone, onLang, onAdopt }: {
   initial: { lang: Lang; name: string; avatar: AvatarSpec }
   onDone: (p: { lang: Lang; name: string; avatar: AvatarSpec }) => void
   onLang: (l: Lang) => void
+  /** Continue with another device's code; absent when there is no backend */
+  onAdopt?: (code: string) => Promise<AdoptResult>
 }) {
   const [step, setStep] = useState<'lang' | 'you'>('lang')
   const [lang, setLang] = useState<Lang>(initial.lang)
   const [name, setName] = useState(initial.name)
   const [avatar, setAvatar] = useState<AvatarSpec>(initial.avatar)
   const [cheer, setCheer] = useState(0)
+  const [codeOpen, setCodeOpen] = useState(false)
+  const [code, setCode] = useState('')
+  const [codeMsg, setCodeMsg] = useState('')
+  const [busy, setBusy] = useState(false)
   const t = UI[lang]
+  const adopt = async () => {
+    if (!onAdopt) return
+    setBusy(true); setCodeMsg('')
+    const r = await onAdopt(code)
+    setBusy(false)
+    if (r === 'ok') sfx('complete')
+    else { sfx('bad'); setCodeMsg(r === 'bad' ? t.codeBad : r === 'missing' ? t.codeNotFound : t.offline) }
+  }
   const ok = name.trim().length >= 2
 
   if (step === 'lang') {
@@ -133,6 +149,17 @@ export function Welcome({ initial, onDone, onLang }: {
             ))}
           </div>
           <button type="button" className={styles.btn} onClick={() => { sfx('open'); setStep('you') }}>{t.next}</button>
+          {onAdopt && !codeOpen && <button type="button" className={styles.linkBtn} onClick={() => { sfx('tap'); setCodeOpen(true) }}>{t.haveCode}</button>}
+          {onAdopt && codeOpen && (
+            <form className={styles.codeForm} onSubmit={e => { e.preventDefault(); void adopt() }}>
+              <label className={styles.field}>
+                <span className={styles.kicker}>{t.yourCode}</span>
+                <input value={code} onChange={e => setCode(e.target.value)} placeholder={t.codePh} autoCapitalize="characters" autoComplete="off" spellCheck={false} />
+              </label>
+              {codeMsg && <p className={styles.codeMsg}>{codeMsg}</p>}
+              <button type="submit" className={`${styles.btn} ${styles.btnGhost}`} disabled={busy || code.trim().length < 10}>{t.useIt}</button>
+            </form>
+          )}
         </div>
       </div>
     )

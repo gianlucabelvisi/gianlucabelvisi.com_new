@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 import { rankfileAvatar, rankfileProfile } from './rankfileValidators'
+import { avantiProgress } from './avantiValidators'
 
 /**
  * Everything the blog remembers about its readers' activity, as plain counters.
@@ -59,6 +60,11 @@ export default defineSchema({
     avatar: v.optional(v.string()),
   }).index('by_player', ['player']),
   // Rank & File (convex/rankfile.ts): one progress record per anonymous player, the shape of lib/rankfile/profile.ts
+  // Avanti (convex/avanti.ts): one record per anonymous player code, merged on every save
+  avantiPlayers: defineTable({
+    player: v.string(),
+    progress: avantiProgress,
+  }).index('by_player', ['player']),
   rankfilePlayers: defineTable({
     player: v.string(),
     profile: rankfileProfile,

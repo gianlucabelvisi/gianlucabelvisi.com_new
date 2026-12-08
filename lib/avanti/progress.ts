@@ -3,11 +3,18 @@ import { isLang, starsFor } from './course'
 import { cleanAvatar, type AvatarSpec } from './avatar'
 
 /**
- * Avanti's save: one object in localStorage ('avanti-progress'). Nothing goes to a server yet.
- * The profile (name, character, language) is set once on the welcome screens; `name` empty means "not set up".
- * ch[n].sets[i] is the best first-try score (0..1) of exercise set i of chapter n.
+ * Avanti's save: one object in localStorage ('avanti-progress'), mirrored to Convex (convex/avanti.ts) under an
+ * anonymous player code when a backend is configured (lib/avanti/sync.ts).
+ * The profile (name, character, language, switches) is set once on the welcome screens; `ready` says that's done.
+ * ch[n].sets[i] is the best first-try score (0..1) of exercise set i of chapter n. Keys are strings because the
+ * object round-trips through JSON and Convex records.
+ *
+ * Two copies (two devices, or this browser and the server) are combined with mergeProgress: progress only ever
+ * grows (best scores, union of what's done), and the profile fields come from whichever copy changed them last
+ * (`updatedAt`, bumped by touch() whenever the learner edits the profile or a setting).
+ * This module is also imported by the Convex function, so it must stay free of browser-only code at the top level.
  */
-export interface ChapterProgress { lesson?: boolean; sets: Record<number, number> }
+export interface ChapterProgress { lesson?: boolean; sets: Record<string, number> }
 export interface Progress {
   v: 2
   /** The welcome screens are done (language, name, character) */
@@ -21,33 +28,115 @@ export interface Progress {
   xp: number
   /** XP earned per local day, 'YYYY-MM-DD' */
   days: Record<string, number>
-  ch: Record<number, ChapterProgress>
+  ch: Record<string, ChapterProgress>
   /** Chapters opened ahead of order with "Open chapter" */
   opened: number[]
+  /** When the profile or a setting last changed (ms); decides which copy's profile wins a merge */
+  updatedAt: number
 }
 
 const KEY = 'avanti-progress'
+const MAX_CH = 67
 
 export const emptyProgress = (): Progress => ({
-  v: 2, ready: false, name: '', avatar: cleanAvatar(undefined), lang: 'en', showTr: false, music: true, sfx: true, xp: 0, days: {}, ch: {}, opened: [],
+  v: 2, ready: false, name: '', avatar: cleanAvatar(undefined), lang: 'en', showTr: false, music: true, sfx: true,
+  xp: 0, days: {}, ch: {}, opened: [], updatedAt: 0,
 })
+
+const num = (x: unknown, lo: number, hi: number, dflt = 0) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : dflt)
+const bool = (x: unknown, dflt: boolean) => (typeof x === 'boolean' ? x : dflt)
+const sumDays = (d: Record<string, number>) => Object.values(d).reduce((a, b) => a + b, 0)
+
+/** Anything (old saves, the server, a hand-edited localStorage) → a valid Progress with exactly the known fields */
+export function sanitizeProgress(raw: unknown): Progress {
+  const e = emptyProgress()
+  if (!raw || typeof raw !== 'object') return e
+  const p = raw as Record<string, unknown>
+  if (p.v !== 1 && p.v !== 2) return e
+  const days: Record<string, number> = {}
+  if (p.days && typeof p.days === 'object') {
+    for (const [k, val] of Object.entries(p.days as Record<string, unknown>)) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) days[k] = Math.round(num(val, 0, 100000))
+  }
+  const ch: Record<string, ChapterProgress> = {}
+  if (p.ch && typeof p.ch === 'object') {
+    for (const [k, val] of Object.entries(p.ch as Record<string, unknown>)) {
+      const n = Number(k)
+      if (!Number.isInteger(n) || n < 1 || n > MAX_CH || !val || typeof val !== 'object') continue
+      const c = val as { lesson?: unknown; sets?: unknown }
+      const sets: Record<string, number> = {}
+      if (c.sets && typeof c.sets === 'object') {
+        for (const [i, s] of Object.entries(c.sets as Record<string, unknown>)) if (/^\d$/.test(i) && typeof s === 'number') sets[i] = num(s, 0, 1)
+      }
+      const cp: ChapterProgress = { sets }
+      if (c.lesson === true) cp.lesson = true
+      ch[String(n)] = cp
+    }
+  }
+  const opened = Array.isArray(p.opened) ? [...new Set(p.opened.filter((x): x is number => Number.isInteger(x) && x >= 1 && x <= MAX_CH))].sort((a, b) => a - b) : []
+  const name = typeof p.name === 'string' ? p.name.slice(0, 18) : ''
+  return {
+    v: 2,
+    ready: bool(p.ready, !!name),
+    name,
+    avatar: cleanAvatar(p.avatar as Partial<AvatarSpec> | undefined),
+    lang: isLang(p.lang) ? p.lang : 'en',
+    showTr: bool(p.showTr, false),
+    music: bool(p.music, true),
+    sfx: bool(p.sfx, true),
+    xp: Object.keys(days).length ? sumDays(days) : Math.round(num(p.xp, 0, 1e7)),
+    days,
+    ch,
+    opened,
+    updatedAt: Math.round(num(p.updatedAt, 0, 1e15)),
+  }
+}
+
+/** Two copies → one: progress is the union / best of both, the profile comes from the copy changed last */
+export function mergeProgress(a: Progress, b: Progress): Progress {
+  const newer = b.updatedAt > a.updatedAt || (b.updatedAt === a.updatedAt && b.ready && !a.ready) ? b : a
+  const days: Record<string, number> = { ...a.days }
+  for (const [k, x] of Object.entries(b.days)) days[k] = Math.max(days[k] ?? 0, x)
+  const ch: Record<string, ChapterProgress> = {}
+  for (const k of new Set([...Object.keys(a.ch), ...Object.keys(b.ch)])) {
+    const ca = a.ch[k] ?? { sets: {} }, cb = b.ch[k] ?? { sets: {} }
+    const sets: Record<string, number> = { ...ca.sets }
+    for (const [i, s] of Object.entries(cb.sets)) sets[i] = Math.max(sets[i] ?? 0, s)
+    const cp: ChapterProgress = { sets }
+    if (ca.lesson || cb.lesson) cp.lesson = true
+    ch[k] = cp
+  }
+  return {
+    v: 2,
+    ready: a.ready || b.ready,
+    name: newer.name || a.name || b.name,
+    avatar: newer.avatar,
+    lang: newer.lang,
+    showTr: newer.showTr,
+    music: newer.music,
+    sfx: newer.sfx,
+    xp: Math.max(sumDays(days), Object.keys(days).length ? 0 : Math.max(a.xp, b.xp)),
+    days,
+    ch,
+    opened: [...new Set([...a.opened, ...b.opened])].sort((x, y) => x - y),
+    updatedAt: Math.max(a.updatedAt, b.updatedAt),
+  }
+}
+
+/** Order-independent JSON, to tell whether a merge changed anything */
+function stable(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(stable).join(',')}]`
+  if (x && typeof x === 'object') return `{${Object.keys(x).sort().map(k => `${JSON.stringify(k)}:${stable((x as Record<string, unknown>)[k])}`).join(',')}}`
+  return JSON.stringify(x)
+}
+export const sameProgress = (a: Progress, b: Progress) => stable(a) === stable(b)
+
+/** Mark a profile or settings change, so it wins over older copies on other devices */
+export const touch = (p: Progress): Progress => ({ ...p, updatedAt: Math.max(Date.now(), p.updatedAt + 1) })
 
 export function loadProgress(): Progress {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const p = JSON.parse(raw) as Omit<Partial<Progress>, 'v'> & { v?: number }
-      if (p && (p.v === 1 || p.v === 2)) {
-        return {
-          ...emptyProgress(), ...p, v: 2,
-          name: typeof p.name === 'string' ? p.name : '',
-          ready: p.ready ?? !!p.name,
-          avatar: cleanAvatar(p.avatar),
-          lang: isLang(p.lang) ? p.lang : 'en',
-          ch: p.ch ?? {}, days: p.days ?? {}, opened: p.opened ?? [],
-        }
-      }
-    }
+    if (raw) return sanitizeProgress(JSON.parse(raw))
   } catch { /* private mode or broken data: start fresh */ }
   return emptyProgress()
 }
@@ -57,7 +146,8 @@ export function saveProgress(p: Progress) {
 }
 
 /** Keeps who you are, forgets what you did */
-export const resetProgress = (p: Progress): Progress => ({ ...emptyProgress(), ready: p.ready, name: p.name, avatar: p.avatar, lang: p.lang, music: p.music, sfx: p.sfx, showTr: p.showTr })
+export const resetProgress = (p: Progress): Progress =>
+  touch({ ...emptyProgress(), ready: p.ready, name: p.name, avatar: p.avatar, lang: p.lang, music: p.music, sfx: p.sfx, showTr: p.showTr, updatedAt: p.updatedAt })
 
 export function dayKey(d = new Date()) {
   const m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0')
