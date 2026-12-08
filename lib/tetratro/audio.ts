@@ -115,7 +115,7 @@ const MEL: [number, number][] = [
 const CH: Record<string, { r: number; t: number[] }> = { E: { r: 40, t: [56, 59, 64] }, Am: { r: 45, t: [57, 60, 64] }, Dm: { r: 38, t: [57, 62, 65] } }
 const PROG = ['E', 'Am', 'E', 'Am', 'Dm', 'Am', 'E', 'Am']
 
-let music: { bus: GainNode; to: ReturnType<typeof setTimeout> | null; track: Track; bpm: number } | null = null
+let music: { bus: GainNode; to: ReturnType<typeof setTimeout> | null; track: Track; bpm: number; piece: string } | null = null
 
 export function stopMusic() {
   if (!music || !AC) { music = null; return }
@@ -129,11 +129,33 @@ export function stopMusic() {
   music = null
 }
 
+/**
+ * The jukebox: each mood has several pieces and every new shift (or new visit to the Commissary) moves on to the
+ * next one, so the music keeps changing. Korobeiniki in three arrangements, plus four original pieces in
+ * Russian folk styles (songs.ts-style data below).
+ */
+const ROTATION: Record<Track, string[]> = { shop: ['korobeiniki', 'waltz'], quota: ['korobeiniki', 'khorovod', 'troika'], boss: ['korobeiniki', 'barge'] }
+const turn: Record<Track, number> = (() => {
+  // remembered between visits, so the next session starts on the next piece
+  try { return { shop: 0, quota: 0, boss: 0, ...JSON.parse(window.localStorage.getItem('tetratro:jukebox') ?? '{}') } } catch { return { shop: 0, quota: 0, boss: 0 } }
+})()
+const nextPiece = (track: Track) => {
+  const list = ROTATION[track]
+  const piece = list[turn[track] % list.length]
+  turn[track] = (turn[track] + 1) % list.length
+  try { window.localStorage.setItem('tetratro:jukebox', JSON.stringify(turn)) } catch { /* private mode */ }
+  return piece
+}
+
 export function playMusic(track: Track, bpmBoost = 0) {
   if (!ac() || !AC || !master) return
   const bpm = { shop: 78, quota: 132, boss: 112 }[track] + bpmBoost
   if (music && music.track === track && Math.abs(music.bpm - bpm) < 2) return
+  // a new start of this mood: next piece in the rotation (a tempo change alone keeps the current piece)
+  const keep = music && music.track === track
+  const piece = keep && music ? music.piece : nextPiece(track)
   stopMusic()
+  if (piece !== 'korobeiniki') { playSong(SONGS[piece], track, bpm, bpmBoost); return }
   const bus = AC.createGain()
   bus.gain.value = 0.75
   bus.connect(master)
@@ -180,6 +202,120 @@ export function playMusic(track: Track, bpmBoost = 0) {
     })
     if (music && music.bus === bus) music.to = setTimeout(() => { if (music && music.bus === bus) sched(t0 + loop) }, (t0 + loop - AC!.currentTime - 0.4) * 1000)
   }
-  music = { bus, to: null, track, bpm }
+  music = { bus, to: null, track, bpm, piece: 'korobeiniki' }
   sched(AC.currentTime + 0.08)
+}
+
+// ---------------------------------------------------------------- original pieces in Russian folk styles
+// Melodies as [midi note, beats]; one chord name per bar. Written for Tetratro (not transcriptions of songs).
+type Note = [number, number]
+interface Song { meter: number; bpm: number; accel?: number; mel: Note[]; prog: string[]; style: 'balalaika' | 'choir' | 'bayan' | 'troika' }
+const CHORDS: Record<string, { r: number; t: number[] }> = {
+  Am: { r: 45, t: [57, 60, 64] }, E: { r: 40, t: [56, 59, 64] }, Dm: { r: 38, t: [57, 62, 65] }, F: { r: 41, t: [57, 60, 65] },
+  C: { r: 48, t: [55, 60, 64] }, Gm: { r: 43, t: [55, 58, 62] }, A: { r: 45, t: [57, 61, 64] }, Em: { r: 40, t: [55, 59, 64] },
+  B7: { r: 47, t: [54, 57, 59] }, Bb: { r: 46, t: [58, 62, 65] },
+}
+const T3 = 1 / 3
+export const SONGS: Record<string, Song> = {
+  // a khorovod (round dance) on balalaika tremolo: a calm verse, a stamping chorus, and it speeds up every time round
+  khorovod: {
+    meter: 2, bpm: 112, accel: 7, style: 'balalaika',
+    mel: [
+      [76, .5], [76, .5], [74, .5], [72, .5], [71, .5], [69, .5], [71, 1], [72, .5], [72, .5], [71, .5], [69, .5], [68, .5], [69, .5], [71, 1],
+      [72, .5], [74, .5], [76, .5], [77, .5], [76, .5], [74, .5], [72, 1], [71, .5], [72, .5], [71, .5], [68, .5], [69, 2],
+      [72, .5], [71, .5], [69, 1], [72, .5], [71, .5], [69, 1], [72, .5], [71, .5], [69, .5], [71, .5], [72, .5], [74, .5], [76, 1],
+      [77, .5], [76, .5], [74, 1], [76, .5], [74, .5], [72, 1], [71, .5], [72, .5], [74, .5], [71, .5], [69, 2],
+    ],
+    prog: ['Am', 'E', 'Am', 'E', 'F', 'Am', 'E', 'Am', 'Am', 'Am', 'Am', 'E', 'Dm', 'Am', 'E', 'Am'],
+  },
+  // a slow bargemen's chant: low voices, a heave on every bar
+  barge: {
+    meter: 4, bpm: 66, style: 'choir',
+    mel: [
+      [62, 1], [65, 1], [64, 1], [62, 1], [69, 2], [67, 2], [65, 1], [64, 1], [62, 1], [60, 1], [62, 4],
+      [69, 1], [69, 1], [70, 1], [69, 1], [67, 1.5], [65, .5], [64, 2], [65, 1], [64, 1], [62, 1], [61, 1], [62, 4],
+    ],
+    prog: ['Dm', 'F', 'C', 'Dm', 'F', 'C', 'A', 'Dm'],
+  },
+  // a bayan waltz for the Commissary
+  waltz: {
+    meter: 3, bpm: 120, style: 'bayan',
+    mel: [
+      [71, 2], [72, 1], [71, 2], [69, 1], [67, 1], [69, 1], [71, 1], [64, 3], [66, 1], [67, 1], [69, 1], [71, 2], [69, 1], [67, 1], [66, 1], [63, 1], [64, 3],
+      [76, 2], [75, 1], [76, 1], [74, 1], [72, 1], [71, 2], [69, 1], [67, 3], [69, 1], [71, 1], [72, 1], [71, 2], [69, 1], [67, 1], [66, 1], [63, 1], [64, 3],
+    ],
+    prog: ['Em', 'B7', 'Em', 'Em', 'B7', 'Em', 'B7', 'Em', 'Em', 'Am', 'Em', 'Em', 'Am', 'Em', 'B7', 'Em'],
+  },
+  // a troika galloping through the snow: triplets, sleigh bells
+  troika: {
+    meter: 2, bpm: 132, style: 'troika',
+    mel: [
+      [74, T3], [74, T3], [74, T3], [72, T3], [70, T3], [69, T3], [67, 2 * T3], [69, T3], [70, 1], [72, T3], [72, T3], [72, T3], [70, T3], [69, T3], [67, T3], [65, 2 * T3], [67, T3], [69, 1],
+      [70, T3], [69, T3], [67, T3], [65, T3], [64, T3], [62, T3], [61, 2 * T3], [62, T3], [64, 1], [65, T3], [64, T3], [62, T3], [64, T3], [61, T3], [57, T3], [62, 2],
+      [69, T3], [70, T3], [72, T3], [74, 1], [77, T3], [76, T3], [74, T3], [72, 1], [70, T3], [72, T3], [74, T3], [70, 1], [69, 2],
+      [67, T3], [69, T3], [70, T3], [72, 2 * T3], [70, T3], [69, T3], [67, T3], [65, T3], [64, 1], [65, T3], [64, T3], [62, T3], [61, 2 * T3], [64, T3], [62, 2],
+    ],
+    prog: ['Dm', 'Gm', 'C', 'F', 'Gm', 'A', 'A', 'Dm', 'F', 'Bb', 'Gm', 'A', 'Gm', 'Dm', 'A', 'Dm'],
+  },
+}
+
+function playSong(song: Song, track: Track, moodBpm: number, boost: number) {
+  if (!AC || !master) return
+  const bus = AC.createGain()
+  bus.gain.value = 0.75
+  bus.connect(master)
+  const beats = song.prog.length * song.meter
+  const sched = (t0: number, loop: number) => {
+    // the khorovod speeds up every time round, like a real round dance (capped so it stays playable)
+    const bpm = song.bpm + boost + Math.min(40, (song.accel ?? 0) * loop)
+    const spb = 60 / bpm
+    let pos = 0
+    for (const [m, d] of song.mel) {
+      const t = t0 + pos * spb, dur = d * spb
+      if (song.style === 'balalaika') {
+        // tremolo: the note is plucked again and again
+        const n = Math.max(1, Math.round(d * 6))
+        for (let i = 0; i < n; i++) tone(mtof(m), t + (i * dur) / n, (dur / n) * 0.85, { type: 'triangle', vol: 0.085, att: 0.002, rel: (dur / n) * 0.7, dest: bus })
+        tone(mtof(m + 12), t, Math.min(dur, 0.12), { type: 'square', vol: 0.015, dest: bus })
+      } else if (song.style === 'choir') {
+        tone(mtof(m - 12), t, dur * 0.98, { type: 'sawtooth', vol: 0.035, att: 0.12, rel: 0.25, det: -9, dest: bus })
+        tone(mtof(m - 12), t, dur * 0.98, { type: 'sawtooth', vol: 0.035, att: 0.14, rel: 0.25, det: 9, dest: bus })
+        tone(mtof(m - 24), t, dur * 0.98, { type: 'triangle', vol: 0.05, att: 0.2, rel: 0.3, dest: bus })
+      } else if (song.style === 'bayan') {
+        // accordion reeds: two squares a hair apart, and a soft octave
+        tone(mtof(m), t, dur * 0.92, { type: 'square', vol: 0.03, att: 0.03, rel: 0.08, det: -6, dest: bus })
+        tone(mtof(m), t, dur * 0.92, { type: 'square', vol: 0.03, att: 0.03, rel: 0.08, det: 7, dest: bus })
+        tone(mtof(m - 12), t, dur * 0.92, { type: 'sine', vol: 0.03, att: 0.03, dest: bus })
+      } else {
+        tone(mtof(m), t, dur * 0.7, { type: 'square', vol: 0.045, att: 0.004, rel: 0.05, dest: bus })
+        tone(mtof(m + 12), t, Math.min(dur * 0.4, 0.08), { type: 'triangle', vol: 0.03, dest: bus })
+      }
+      pos += d
+    }
+    song.prog.forEach((c, bi) => {
+      const ch = CHORDS[c], tb = t0 + bi * song.meter * spb
+      if (song.style === 'balalaika' || song.style === 'troika') {
+        // oom-pah (2 beats a bar), the troika gallops on triplets
+        for (let b = 0; b < song.meter; b++) {
+          tone(mtof(ch.r - (b % 2 ? 5 : 0)), tb + b * spb, spb * 0.4, { type: 'triangle', vol: 0.16, dest: bus })
+          ch.t.forEach(n => tone(mtof(n), tb + (b + 0.5) * spb, spb * 0.25, { type: 'square', vol: 0.016, dest: bus }))
+          if (song.style === 'troika') for (let k = 0; k < 3; k++) noise(tb + (b + k / 3) * spb, 0.05, { vol: k ? 0.03 : 0.05, hp: 8500, dest: bus })
+          else { kick(tb + b * spb, bus, 0.3); noise(tb + (b + 0.5) * spb, 0.04, { vol: 0.03, hp: 7000, dest: bus }) }
+        }
+      } else if (song.style === 'choir') {
+        tone(mtof(ch.r - 12), tb, song.meter * spb, { type: 'sawtooth', vol: 0.03, att: 0.3, rel: 0.4, dest: bus })
+        ch.t.forEach(n => tone(mtof(n - 12), tb, song.meter * spb * 0.95, { type: 'triangle', vol: 0.02, att: 0.4, rel: 0.4, dest: bus }))
+        kick(tb, bus, 0.6); kick(tb + 2 * spb, bus, 0.35)
+        noise(tb, 0.35, { vol: 0.08, lp: 900, dest: bus })
+      } else {
+        // waltz: bass on one, chord on two and three
+        tone(mtof(ch.r), tb, spb * 0.8, { type: 'triangle', vol: 0.14, dest: bus })
+        for (const b of [1, 2]) ch.t.forEach(n => tone(mtof(n), tb + b * spb, spb * 0.45, { type: 'square', vol: 0.014, att: 0.01, dest: bus }))
+      }
+    })
+    const loopLen = beats * spb
+    if (music && music.bus === bus) music.to = setTimeout(() => { if (music && music.bus === bus) sched(t0 + loopLen, loop + 1) }, (t0 + loopLen - AC!.currentTime - 0.4) * 1000)
+  }
+  music = { bus, to: null, track, bpm: moodBpm, piece: Object.keys(SONGS).find(k => SONGS[k] === song) ?? 'song' }
+  sched(AC.currentTime + 0.08, 0)
 }
