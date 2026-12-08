@@ -334,13 +334,11 @@ html[data-theme="dark"] {
   }
 }
 
-/* Phones on the project viewers (Pantelleria, the apartments): full screen, nothing scrolls behind (components/BlogMenu.tsx sets the class) */
-@media (max-width: 900px), (orientation: landscape) and (max-height: 520px) {
-  html.viewer-immersive,
-  html.viewer-immersive body {
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
+/* Project pages (Pantelleria, the apartments, Tetratro, Rank & File): full screen, nothing scrolls behind (components/BlogMenu.tsx sets the class) */
+html.viewer-immersive,
+html.viewer-immersive body {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 /* ── Page transitions (lib/viewTransitions.ts) ──────────────────────────────

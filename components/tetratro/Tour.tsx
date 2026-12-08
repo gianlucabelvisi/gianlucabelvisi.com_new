@@ -3,32 +3,40 @@ import { markTip, skipAllTips, tipSeen } from './Onboarding'
 import styles from './Tetratro.module.css'
 
 /**
- * The guided tour: a spotlight on a real piece of the interface and one line of text next to it.
- * A step either waits for a tap ("tap") or for something the player does in the game (any other string,
- * fed in through `fire`). Action steps let touches through, so you learn by actually playing.
+ * The guided tour. Each step spotlights a real piece of the interface and explains it in a large card with an
+ * "OK, got it" button; while the card is up the game is paused (the round freezes it).
+ * A step that asks you to do something (wait = 'move', 'rotate', 'drop', 'clear'…) then lets the game run, with a
+ * small reminder, until you have done it: `fire(what)` from the game moves the tour on.
  * Elements opt in with `data-tour="name"`; when several match (phone and desktop HUDs), the visible one wins.
+ * `mark`: the tip id this step completes (stored once passed, so it never shows again).
  */
-/** `mark`: the tip id this step completes (stored once passed, so it never shows again) */
-export interface TourStep { at: string | null; text: React.ReactNode; wait: string; mark: string }
+export interface TourStep { at: string | null; text: React.ReactNode; wait: string; mark: string; doText?: string }
 
 /** Keep only the steps whose tip hasn't been seen yet (and none when the tutorial is off) */
 export const unseen = (steps: TourStep[]) => steps.filter(s => !tipSeen(s.mark))
 
 export function useTour(steps: TourStep[], enabled = true) {
   const [i, setI] = useState(() => (enabled && steps.length ? 0 : -1))
+  const [doing, setDoing] = useState(false)
   const active = i >= 0 && i < steps.length
   const step = active ? steps[i] : null
-  const next = useCallback(() => setI(n => {
-    if (n < 0 || n >= steps.length) return -1
-    markTip(steps[n].mark)
-    return n + 1 >= steps.length ? -1 : n + 1
-  }), [steps])
-  /** Tell the tour something happened in the game; advances if the current step was waiting for it */
-  const fire = useCallback((what: string) => { if (step && step.wait === what) next() }, [step, next])
-  const skip = useCallback(() => { skipAllTips(); setI(-1) }, [])
-  /** Start (or restart) the tour if it isn't running */
+  const advance = useCallback(() => {
+    setDoing(false)
+    setI(n => {
+      if (n < 0 || n >= steps.length) return -1
+      markTip(steps[n].mark)
+      return n + 1 >= steps.length ? -1 : n + 1
+    })
+  }, [steps])
+  /** "OK, got it": a reading step is done; an action step now waits for you to do it */
+  const ok = useCallback(() => { if (!step) return; if (step.wait === 'tap') advance(); else setDoing(true) }, [step, advance])
+  /** Tell the tour something happened in the game; moves on if the current step was waiting for it */
+  const fire = useCallback((what: string) => { if (step && doing && step.wait === what) advance() }, [step, doing, advance])
+  const skip = useCallback(() => { skipAllTips(); setDoing(false); setI(-1) }, [])
   const start = useCallback(() => setI(n => (n < 0 && steps.length ? 0 : n)), [steps.length])
-  return { i, step, active, next, fire, skip, start }
+  /** true while the explanation card is up: the game should be paused */
+  const reading = active && !doing
+  return { i, step, active, doing, reading, next: ok, ok, fire, skip, start }
 }
 
 function findTarget(at: string): DOMRect | null {
@@ -40,9 +48,10 @@ function findTarget(at: string): DOMRect | null {
   return null
 }
 
-export function Tour({ step, n, total, onNext, onSkip }: { step: TourStep | null; n: number; total: number; onNext: () => void; onSkip: () => void }) {
+export function Tour({ step, n, total, doing = false, onNext, onSkip }: { step: TourStep | null; n: number; total: number; doing?: boolean; onNext: () => void; onSkip: () => void }) {
   const [rect, setRect] = useState<DOMRect | null>(null)
   const last = useRef('')
+  const btn = useRef<HTMLButtonElement>(null)
   // follow the target every frame: layouts shift, cards scroll, the board resizes
   useEffect(() => {
     if (!step) return
@@ -56,41 +65,54 @@ export function Tour({ step, n, total, onNext, onSkip }: { step: TourStep | null
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
   }, [step])
-  // scroll the target into view once per step (Commissary rows on a phone)
   useEffect(() => {
     if (!step?.at) return
     const el = document.querySelector<HTMLElement>(`[data-tour="${step.at}"]`)
     el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
   }, [step])
+  // the button takes the focus, so Enter confirms without reaching the game
+  useEffect(() => { if (step && !doing) btn.current?.focus({ preventScroll: true }) }, [step, doing])
   if (!step) return null
 
-  const tap = step.wait === 'tap'
-  const pad = 6
   const vw = typeof window !== 'undefined' ? window.innerWidth : 400
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800
-  const bw = Math.min(320, vw - 24)
-  // caption under the target if there's room, otherwise above, otherwise centred
-  let top = vh / 2 - 40, left = (vw - bw) / 2
+
+  // your turn: no dimming, no blocking, just a reminder pinned to the top of the target
+  if (doing) {
+    const w = Math.min(380, vw - 24)
+    const top = rect ? Math.max(8, rect.top + 8) : 12
+    const left = rect ? Math.min(vw - w - 12, Math.max(12, rect.left + rect.width / 2 - w / 2)) : (vw - w) / 2
+    return (
+      <div className={styles.tourPill} style={{ top, left, width: w }} role="status" aria-live="polite">
+        <b>Your turn</b> {step.doText ?? step.text}
+      </div>
+    )
+  }
+
+  const pad = 6
+  const bw = Math.min(460, vw - 24)
+  const estH = 200
+  let top = vh / 2 - estH / 2, left = (vw - bw) / 2
   if (rect) {
-    const below = rect.bottom + pad + 10
-    const above = rect.top - pad - 10
-    if (vh - below > 110) top = below
-    else if (above > 110) top = above - 96
-    else top = Math.min(vh - 120, Math.max(12, rect.top + 12))
+    const below = rect.bottom + pad + 12
+    const above = rect.top - pad - 12
+    if (vh - below > estH) top = below
+    else if (above > estH) top = above - estH
+    else top = Math.min(vh - estH - 12, Math.max(12, rect.top + 16))
     left = Math.min(vw - bw - 12, Math.max(12, rect.left + rect.width / 2 - bw / 2))
   }
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation()
   return (
-    <div className={styles.tourLayer} style={{ pointerEvents: tap ? 'auto' : 'none' }} onClick={tap ? onNext : undefined}
-      onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}>
+    <div className={styles.tourLayer} onPointerDown={stop} onPointerUp={stop} onClick={stop}>
       {rect
         ? <div className={styles.tourHole} style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }} />
         : <div className={styles.tourDim} />}
-      <div className={styles.tourBubble} style={{ top, left, width: bw }} role="status" aria-live="polite">
+      <div className={styles.tourBubble} style={{ top, left, width: bw }} role="dialog" aria-live="polite" aria-label="Guided tour">
+        <div className={styles.tourKicker}>Party Instructor · {n + 1} of {total}{step.wait !== 'tap' ? ' · the game waits' : ''}</div>
         <div className={styles.tourText}>{step.text}</div>
         <div className={styles.tourFoot}>
-          <span>{n + 1}/{total}</span>
-          {tap ? <b>Tap to continue</b> : <b className={styles.tourDo}>Your turn</b>}
-          <button onClick={e => { e.stopPropagation(); onSkip() }} style={{ pointerEvents: 'auto' }}>Skip tour</button>
+          <button className={styles.tourSkip} onClick={onSkip}>Skip the tour</button>
+          <button ref={btn} className={styles.tourOk} onClick={onNext}>{step.wait === 'tap' ? 'OK, got it' : 'OK, let me try'}</button>
         </div>
       </div>
     </div>

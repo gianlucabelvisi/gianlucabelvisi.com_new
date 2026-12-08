@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { Board, Ranked } from '../../lib/rankfile/sync'
+import { fetchFriends, fetchLeague, fetchScores, hasBackend, removeFriend, type BoardRow, type League } from '../../lib/rankfile/sync'
+import { inviteLink, share, dailyNumber } from '../../lib/rankfile/share'
+import { roman } from './Crest'
+import Avatar from './Avatar'
+import { cleanAvatar } from '../../lib/rankfile/profile'
+import Icon, { type IconName } from './Icons'
+import styles from './RankFile.module.css'
+
+export type SocialTab = 'league' | 'friends' | 'daily' | 'blitz'
+const TABS: { id: SocialTab; label: string; icon: IconName }[] = [
+  { id: 'league', label: 'League', icon: 'trophy' },
+  { id: 'friends', label: 'Friends', icon: 'users' },
+  { id: 'daily', label: 'Daily', icon: 'calendar' },
+  { id: 'blitz', label: 'Blitz', icon: 'timer' },
+]
+
+const fmtMs = (ms: number) => `${(ms / 1000).toFixed(1)}s`
+
+/** One line of a board: place, avatar, name, and whatever the board counts */
+function Row({ rank, card, me, children }: { rank: number; card: Ranked['card']; me: boolean; children: React.ReactNode }) {
+  return (
+    <li className={styles.rankRow} data-me={me ? '1' : undefined} data-top={rank <= 3 ? String(rank) : undefined}>
+      <b>{rank}</b>
+      <Avatar spec={cleanAvatar(card.avatar)} size={44} prestige={card.prestige} />
+      <span className={styles.rankName}>
+        <span>{card.name}{me ? ' (you)' : ''}</span>
+        <small>{card.prestige ? `Prestige ${roman(card.prestige)} · ` : ''}{card.streak} day streak</small>
+      </span>
+      {children}
+    </li>
+  )
+}
+
+function Grid({ grid }: { grid: string }) {
+  return <span className={styles.grid10} aria-hidden="true">{[...grid.slice(0, 10)].map((c, k) => <i key={k} data-ok={c === '1' ? '1' : undefined} />)}</span>
+}
+
+/**
+ * Friends and leaderboards: this week's XP league, your friends (and the invite link), today's Daily
+ * and this week's Blitz boards. Everything is read once per visit; the boards are not live.
+ */
+export default function Social({ player, publicId, week, today, initial = 'league', onBack, onPlayDaily, onPlayBlitz, dailyPlayed }: {
+  player: string
+  publicId: string | null
+  week: string
+  today: string
+  initial?: SocialTab
+  onBack: () => void
+  onPlayDaily: () => void
+  onPlayBlitz: () => void
+  dailyPlayed: boolean
+}) {
+  const [tab, setTab] = useState<SocialTab>(initial)
+  const [friendsOnly, setFriendsOnly] = useState(false)
+  const [league, setLeague] = useState<League | null | 'loading'>('loading')
+  const [friends, setFriends] = useState<Ranked[] | null | 'loading'>('loading')
+  const [board, setBoard] = useState<Board | null | 'loading'>('loading')
+  const [shared, setShared] = useState<string | null>(null)
+  const online = hasBackend()
+
+  const loadFriends = useCallback(() => fetchFriends(player, week).then(setFriends), [player, week])
+  // each fetch resolves into its own state; 'loading' is set by whatever changed the tab or filter
+  useEffect(() => {
+    if (tab === 'league') void fetchLeague(week, player).then(setLeague)
+    if (tab === 'friends') void loadFriends()
+    if (tab === 'daily' || tab === 'blitz') void fetchScores(tab, tab === 'daily' ? today : week, player, friendsOnly).then(setBoard)
+  }, [tab, week, today, player, friendsOnly, loadFriends])
+  const pickTab = (t: SocialTab) => { if (t === tab) return; setBoard('loading'); setTab(t) }
+  const pickFilter = (f: boolean) => { if (f === friendsOnly) return; setBoard('loading'); setFriendsOnly(f) }
+
+  const invite = async () => {
+    if (!publicId) return
+    const r = await share('Learn to read chess notation with me on Rank & File. Add me as a friend:', inviteLink(publicId))
+    setShared(r === 'copied' ? 'Link copied. Send it to a friend!' : r === 'shared' ? 'Sent!' : 'Couldn’t share: copy the link instead.')
+    setTimeout(() => setShared(null), 2500)
+  }
+  const unfriend = async (id: string) => {
+    await removeFriend(player, id)
+    await loadFriends()
+  }
+
+  const loading = <p className={styles.empty}>Loading…</p>
+  const offline = (
+    <div className={styles.empty}><Icon name="cloudOff" /><span>Leaderboards need the online backend, and it can’t be reached right now.</span></div>
+  )
+
+  const scoreBoard = (b: Board | null | 'loading', unit: string) => {
+    if (b === 'loading') return loading
+    if (!b) return offline
+    if (!b.top.length) return <div className={styles.empty}><Icon name="trophy" /><span>No scores yet{friendsOnly ? ' among your friends' : ''}. Be the first!</span></div>
+    const rows: BoardRow[] = b.me && !b.top.some(r => r.me) ? [...b.top, b.me] : b.top
+    return (
+      <ol className={styles.board2}>
+        {rows.map(r => (
+          <Row key={r.card.publicId} rank={r.rank} card={r.card} me={r.me}>
+            <span className={styles.rankScore}>{r.score.toLocaleString('en-GB')}<small>{tab === 'daily' ? <Grid grid={r.grid} /> : `${r.ok} right`} · {fmtMs(r.ms)}</small></span>
+          </Row>
+        ))}
+        <p className={styles.dim} style={{ textAlign: 'center' }}>{b.total} {unit}</p>
+      </ol>
+    )
+  }
+
+  return (
+    <div className={`${styles.social} ${styles.enter}`}>
+      <div className={styles.statsHead}>
+        <button className={styles.iconBtn} onClick={onBack} aria-label="Back"><Icon name="back" /></button>
+        <h1>Friends &amp; leaderboards</h1>
+      </div>
+      <div className={styles.tabs} role="tablist">
+        {TABS.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} data-on={tab === t.id ? '1' : undefined} onClick={() => pickTab(t.id)}><Icon name={t.icon} /> {t.label}</button>)}
+      </div>
+
+      {!online ? offline : tab === 'league' ? (
+        <section className={styles.card}>
+          <div className={styles.boardHead}>
+            <h3>This week’s league</h3>
+            <span className={styles.dim}>XP earned since Monday · {week.replace('-W', ', week ')}</span>
+          </div>
+          {league === 'loading' ? loading : !league ? offline : !league.top.length
+            ? <div className={styles.empty}><Icon name="trophy" /><span>Nobody has earned XP this week yet.</span></div>
+            : (
+              <ol className={styles.board2}>
+                {(league.me && !league.top.some(r => r.me) ? [...league.top, league.me] : league.top).map(r => (
+                  <Row key={r.card.publicId} rank={r.rank} card={r.card} me={r.me}>
+                    <span className={styles.rankScore}>{r.card.weekXp.toLocaleString('en-GB')}<small>XP</small></span>
+                  </Row>
+                ))}
+                <p className={styles.dim} style={{ textAlign: 'center' }}>{league.players} player{league.players === 1 ? '' : 's'} this week</p>
+              </ol>
+            )}
+        </section>
+      ) : tab === 'friends' ? (
+        <>
+          <section className={styles.invite}>
+            <h3><Icon name="userPlus" /> Invite a friend</h3>
+            <p className={styles.dim}>Send them your link. When they open it you become friends, and you can race each other on the Daily, in Blitz and with challenges.</p>
+            {publicId ? (
+              <div className={styles.codeRow}>
+                <span className={styles.linkBox}>{inviteLink(publicId)}</span>
+                <button className={`${styles.btn} ${styles.btnSmall}`} style={{ ['--unit' as string]: 'var(--rf-sky)', ['--unitShade' as string]: '#1683b8' }} onClick={invite}><Icon name="share" /> Share</button>
+              </div>
+            ) : <p className={styles.dim}>Your invite link appears once your progress has synced.</p>}
+            {shared && <p className={styles.goalHit}>{shared}</p>}
+          </section>
+          <section className={styles.card}>
+            <div className={styles.boardHead}><h3>Your friends this week</h3><span className={styles.dim}>by XP since Monday</span></div>
+            {friends === 'loading' ? loading : !friends ? offline : friends.length <= 1
+              ? <div className={styles.empty}><Icon name="users" /><span>No friends yet. Share your link: it’s more fun with a rival.</span></div>
+              : (
+                <ol className={styles.board2}>
+                  {friends.map(r => (
+                    <Row key={r.card.publicId} rank={r.rank} card={r.card} me={r.me}>
+                      <span className={styles.rankScore}>
+                        {r.card.weekXp.toLocaleString('en-GB')}<small>XP{!r.me && <> · <button className={styles.removeBtn} onClick={() => unfriend(r.card.publicId)} aria-label={`Remove ${r.card.name}`}>remove</button></>}</small>
+                      </span>
+                    </Row>
+                  ))}
+                </ol>
+              )}
+          </section>
+        </>
+      ) : (
+        <section className={styles.card}>
+          <div className={styles.boardHead}>
+            <h3>{tab === 'daily' ? `Daily #${dailyNumber(today)}` : `Blitz · week ${week.slice(6)}`}</h3>
+            <div className={styles.seg}>
+              <button data-on={!friendsOnly ? '1' : undefined} onClick={() => pickFilter(false)}><Icon name="globe" /> Everyone</button>
+              <button data-on={friendsOnly ? '1' : undefined} onClick={() => pickFilter(true)}><Icon name="users" /> Friends</button>
+            </div>
+          </div>
+          <p className={styles.dim}>
+            {tab === 'daily'
+              ? 'The same ten prompts for everyone today. Only your first go counts.'
+              : 'One minute, as many as you can. Your best score this week counts.'}
+          </p>
+          {tab === 'daily' && !dailyPlayed && <button className={`${styles.btn}`} style={{ ['--unit' as string]: 'var(--rf-sun)', ['--unitShade' as string]: '#c47f00' }} onClick={onPlayDaily}>Play today’s Daily</button>}
+          {tab === 'blitz' && <button className={styles.btn} style={{ ['--unit' as string]: 'var(--rf-pink)', ['--unitShade' as string]: '#a8215a' }} onClick={onPlayBlitz}>Play Blitz</button>}
+          {scoreBoard(board, tab === 'daily' ? 'players today' : 'players this week')}
+        </section>
+      )}
+    </div>
+  )
+}

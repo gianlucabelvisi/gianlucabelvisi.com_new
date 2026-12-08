@@ -73,11 +73,17 @@ function streakTexture(): THREE.Texture {
   return t
 }
 
+let webglOk: boolean | null = null
+/** Can this browser draw WebGL? Checked once; the test context is released straight away (browsers cap live contexts) */
 export function webglAvailable(): boolean {
+  if (webglOk !== null) return webglOk
   try {
     const c = document.createElement('canvas')
-    return !!(c.getContext('webgl2') || c.getContext('webgl'))
-  } catch { return false }
+    const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null
+    webglOk = !!gl
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  } catch { webglOk = false }
+  return webglOk
 }
 
 export class Board3D {
@@ -322,10 +328,12 @@ export class Board3D {
     this.renderer.render(this.scene, this.camera)
   }
 
+  /** Free everything, including the WebGL context itself (otherwise each shift leaks one and the browser starts killing them) */
   dispose() {
     this.disposables.forEach(d => d.dispose())
     this.stack.dispose(); this.piece.dispose(); this.ghost.dispose(); this.shards.dispose()
     this.marks.forEach(m => m.dispose()); this.pieceMarks.forEach(m => m.dispose())
     this.renderer.dispose()
+    this.renderer.forceContextLoss()
   }
 }

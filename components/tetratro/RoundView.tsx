@@ -27,13 +27,13 @@ function roundSteps(run: RunState): TourStep[] {
   const t = touch()
   const first = run.brigade[0] ? COMRADE_BY[run.brigade[0].id] : null
   return [
-    { at: 'board', wait: 'move', mark: 'r-move', text: t ? 'Swipe left or right to move the piece.' : 'Move the piece with ← and →.' },
-    { at: 'board', wait: 'rotate', mark: 'r-rotate', text: t ? 'Tap anywhere to rotate it.' : 'Rotate it with ↑.' },
-    { at: 'board', wait: 'drop', mark: 'r-drop', text: t ? 'Swipe down to drop it.' : 'Drop it with Space.' },
-    { at: 'board', wait: 'clear', mark: 'r-clear', text: 'Fill a whole row to clear it. The clock waits for you.' },
-    { at: 'score', wait: 'tap', mark: 'r-score', text: <>Every clear makes <b className={styles.chipsTxt}>Bricks</b> × <b className={styles.multTxt}>Zeal</b>. That&rsquo;s your Production.</> },
-    ...(first ? [{ at: 'rail', wait: 'tap', mark: 'r-rail', text: <>{first.name} works here, on every clear. Hire more and they fire left to right.</> }] : []),
-    { at: 'quota', wait: 'tap', mark: 'r-quota', text: <>Reach {fmt(buildRules(run).target)} before the whistle. Anything above it pays extra kopeki. The clock starts now.</> },
+    { at: 'board', wait: 'move', mark: 'r-move', text: <>This is a practice shift: the clock won&rsquo;t start until you&rsquo;re ready, and you can&rsquo;t lose. First, move the falling piece {t ? <><b>by swiping left or right</b> anywhere on the screen</> : <>with the <b>← and →</b> arrow keys</>}.</>, doText: t ? 'Swipe left or right.' : 'Press ← or →.' },
+    { at: 'board', wait: 'rotate', mark: 'r-rotate', text: <>Now turn it. {t ? <><b>Tap</b> anywhere to rotate the piece.</> : <>Press <b>↑</b> to rotate the piece.</>}</>, doText: t ? 'Tap to rotate.' : 'Press ↑.' },
+    { at: 'board', wait: 'drop', mark: 'r-drop', text: <>When it&rsquo;s where you want it, drop it straight down: {t ? <><b>swipe down</b>.</> : <>press <b>Space</b>.</>}</>, doText: t ? 'Swipe down.' : 'Press Space.' },
+    { at: 'board', wait: 'clear', mark: 'r-clear', text: <>The goal: fill a whole row from wall to wall. A full row is <b>cleared</b> and turns into Production. Take your time.</>, doText: 'Fill a row from wall to wall.' },
+    { at: 'score', wait: 'tap', mark: 'r-score', text: <>Every clear is worth <b className={styles.chipsTxt}>Bricks</b> × <b className={styles.multTxt}>Zeal</b>. Bricks come from the cells you cleared; Zeal comes from the kind of clear and from your comrades. Bigger clears (4 rows at once is a Tetris) are worth far more.</> },
+    ...(first ? [{ at: 'rail', wait: 'tap', mark: 'r-rail', text: <>This is your brigade. <b>{first.name}</b> works on every clear and adds to its score. Later you&rsquo;ll hire more comrades; they work in order, left to right, and you&rsquo;ll watch each one add its part.</> }] : []),
+    { at: 'quota', wait: 'tap', mark: 'r-quota', text: <>Your target for this shift is <b>{fmt(buildRules(run).target)}</b>. Reach it before the whistle and the shift is a success; anything above it pays extra kopeki. When you press OK, the clock starts.</> },
   ]
 }
 
@@ -53,22 +53,31 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
   const tour = useTour(steps)
   const tourFire = useRef(tour.fire)
   useEffect(() => { tourFire.current = tour.fire }, [tour.fire])
+  // while a tutorial card is up the whole game waits
+  const tourReading = useRef(false)
+  useEffect(() => { tourReading.current = tour.reading }, [tour.reading])
   // the clock starts once the tour is done (or skipped, or was never needed)
   useEffect(() => { if (!tour.active) g.startClock() }, [tour.active, g])
   const [railNote, setRailNote] = useState<{ uid: string; text: string; k: number } | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const canvas3d = useRef<HTMLCanvasElement>(null)
+  const holder3d = useRef<HTMLDivElement>(null)
   const board3d = useRef<Board3D | null>(null)
   const sized = useRef('')
-  // the three.js board unless the player chose the classic one or WebGL is missing
-  const [use3d] = useState(() => boardPref() === '3d' && webglAvailable())
+  // the three.js board unless the player chose the classic one or WebGL is missing; drops to 2D if the context dies
+  const [use3d, setUse3d] = useState(() => boardPref() === '3d' && webglAvailable())
   useEffect(() => {
-    if (!use3d || !canvas3d.current) return
+    const host = holder3d.current
+    if (!use3d || !host) return
+    // a fresh canvas per mount: a canvas whose context was released can't be used again (React dev mounts twice)
+    const cv = document.createElement('canvas')
+    host.appendChild(cv)
+    const lost = (e: Event) => { e.preventDefault(); console.warn('[tetratro] WebGL context lost, switching to the 2D board'); setUse3d(false) }
+    cv.addEventListener('webglcontextlost', lost)
     let b: Board3D | null = null
-    try { b = new Board3D(canvas3d.current) } catch (e) { console.warn('[tetratro] 3D board unavailable', e) }
+    try { b = new Board3D(cv) } catch (e) { console.warn('[tetratro] 3D board unavailable', e); queueMicrotask(() => setUse3d(false)) }
     board3d.current = b
     sized.current = ''
-    return () => { b?.dispose(); board3d.current = null }
+    return () => { cv.removeEventListener('webglcontextlost', lost); b?.dispose(); board3d.current = null; cv.remove() }
   }, [use3d])
   const holdCv = useRef<HTMLCanvasElement>(null)
   const nextCv = useRef<HTMLCanvasElement>(null)
@@ -150,7 +159,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
         if (ev.chain > 1) setPopups(p => [...p.slice(-3), { id: performance.now() + 1, text: `COMBO ×${ev.chain}`, big: false, low: true }])
         break
       }
-      case 'amnesty': sfx('amnesty'); setBanner('AMNESTY · THE CEILING RISES 5 ROWS'); setTimeout(() => setBanner(null), 2200); break
+      case 'amnesty': sfx('amnesty'); setBanner(g.clockFrozen ? 'PRACTICE: THE BOARD IS WIPED, TRY AGAIN' : 'AMNESTY · THE TOP 5 ROWS ARE PARDONED'); setTimeout(() => setBanner(null), 2200); break
       case 'burn': sfx('burn'); fx.current.burn = 5; break
       case 'tool': sfx('tool'); fx.current.work = 5; break
       case 'boom': sfx('boom'); setShake(s => s + 1); break
@@ -175,6 +184,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
       prev = now
       const k = keys.current
       if (k.dir && g.state === 'play' && now - k.since > DAS && now - k.lastRep > ARR) { g.act(k.dir < 0 ? 'left' : 'right'); k.lastRep = now }
+      if (tourReading.current && g.state !== 'over') g.freeze(60)
       g.update(dt)
       g.events.splice(0).forEach(ev => { motion.event(ev, g.rows); handleEvent(ev) })
       if (g.cur) motion.follow(g.pieceNo, g.cur.x, g.cur.y, g.fallFrac(), dt)
@@ -224,7 +234,8 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
             if (st.bane) sfx('deny'); else if (st.kind === 'mul') sfx('mult'); else sfx('step', t.i)
             t.i++
             // comrades get a beat each so you can read them; the clear's own lines go quicker
-            t.nextAt = now + (t.fast ? 45 : st.uid ? 360 : st.kind === 'base' ? 300 : 200)
+            // slow enough to read: every comrade gets almost a second, multipliers a bit more
+            t.nextAt = now + (t.fast ? 60 : st.kind === 'mul' ? 1250 : st.uid ? 950 : st.kind === 'base' ? 750 : 550)
           } else {
             const ev = t.ev
             setView({ name: ev.name, chips: ev.chips, mult: ev.mult, step: null, trail: t.trail, total: ev.score, perfect: ev.perfect, k: now })
@@ -232,7 +243,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
             sfx('coin')
             const big = ev.lines >= 4 || ev.perfect || ev.score >= g.rules.target * 0.3
             if (big) setShake(s => s + 1)
-            t.holdUntil = now + (t.fast ? 220 : 750)
+            t.holdUntil = now + (t.fast ? 250 : 1500)
           }
         }
       }
@@ -412,7 +423,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
       <div className={styles.stageArea} ref={area} data-tour="board">
         {tallying && view && <ScoreStage view={view} brigade={run.brigade} fast={fastShown} />}
         <div key={`sh${shake}`} className={`${styles.stage} ${shake ? styles.shake : ''}`}>
-          {use3d ? <canvas ref={canvas3d} /> : <canvas ref={canvas} />}
+          {use3d ? <div ref={holder3d} className={styles.holder3d} /> : <canvas ref={canvas} />}
           {g.state === 'countdown' && <div className={styles.countdown}>{Math.max(1, Math.ceil(g.countdown / 800))}</div>}
           {banner && <div className={styles.banner}>{banner}</div>}
           {popups.map(p => (
@@ -483,7 +494,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
           <ShapeSheet run={run} rules={rules} compact />
         </div>
       </aside>
-      <Tour step={tour.step} n={tour.i} total={steps.length} onNext={tour.next} onSkip={tour.skip} />
+      {g.state !== 'over' && !ledger && <Tour step={tour.step} n={tour.i} total={steps.length} doing={tour.doing} onNext={() => { tourReading.current = false; g.thaw(); tour.ok() }} onSkip={() => { tourReading.current = false; g.thaw(); tour.skip() }} />}
       {ledger && g.result && (
         <Ledger ledger={g.result.ledger} brigade={run.brigade} clears={g.result.clears} score={g.result.score} target={rules.target}
           passed={g.result.passed} reason={g.result.reason} me={me} onDone={() => { if (g.result) onEndRef.current(g.result) }} />

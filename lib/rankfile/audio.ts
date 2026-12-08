@@ -1,8 +1,29 @@
-/** Rank & File sounds: a few synthesized blips, no files to load */
-let ctx: AudioContext | null = null
-let muted = false
+/**
+ * Rank & File sound, synthesised in the browser (nothing to download).
+ *
+ * Effects are short, clear blips straight to the speakers: a right answer is two notes that climb higher
+ * with every answer in a row, a wrong one a low falling buzz. They stay in front.
+ * Music is one slow, relaxing loop in the background (Fmaj7 · Em7 · Dm7 · Cmaj7 at 68 bpm): soft pads, a
+ * round bass and a wandering arpeggio through a low-pass filter and a generated reverb. Each screen only
+ * changes how loud it is (quieter in lessons), so it never competes with the effects.
+ */
 
-export const setMuted = (m: boolean) => { muted = m }
+export type Track = 'title' | 'path' | 'lesson' | 'blitz'
+export type Sfx =
+  | 'ok' | 'bad' | 'tick' | 'tap' | 'win' | 'lose' | 'move' | 'capture' | 'combo' | 'select' | 'vanish'
+  | 'star' | 'achieve' | 'prestige' | 'whoosh' | 'go'
+
+let ctx: AudioContext | null = null
+let sfxOut: GainNode | null = null
+let sfxMuted = false
+let sfxVol = 0.85
+let musicOn = true
+let musicVol = 0.55
+let duck = 1
+let wanted: Track | null = null
+
+/** How loud the music sits under each screen */
+const TRACK_LEVEL: Record<Track, number> = { title: 1, path: 0.85, lesson: 0.5, blitz: 0.55 }
 
 function ac(): AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -10,14 +31,56 @@ function ac(): AudioContext | null {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AC) return null
     ctx = new AC()
+    sfxOut = ctx.createGain()
+    sfxOut.gain.value = sfxMuted ? 0 : sfxVol / 0.85
+    sfxOut.connect(ctx.destination)
   }
   if (ctx.state === 'suspended') void ctx.resume()
   return ctx
 }
 
+/** Call from a tap or key press: browsers only let audio start after one */
+export function unlockAudio() {
+  ac()
+  if (musicOn && wanted) startMusic()
+}
+
+export function setMuted(m: boolean) {
+  sfxMuted = m
+  if (ctx && sfxOut) sfxOut.gain.setTargetAtTime(m ? 0 : sfxVol / 0.85, ctx.currentTime, 0.02)
+}
+export function setSfxVolume(v: number) {
+  sfxVol = Math.max(0, Math.min(1, v))
+  if (ctx && sfxOut && !sfxMuted) sfxOut.gain.setTargetAtTime(sfxVol / 0.85, ctx.currentTime, 0.02)
+}
+export function setMusicVolume(v: number) {
+  musicVol = Math.max(0, Math.min(1, v))
+  applyMusicLevel()
+}
+export function setMusicEnabled(on: boolean) {
+  musicOn = on
+  if (!on) stopMusic()
+  else if (ctx && wanted) startMusic()
+}
+
+/** Which screen is showing: the music follows its level (and starts, if audio is already unlocked) */
+export function setTrack(track: Track) {
+  wanted = track
+  if (ctx && musicOn) startMusic()
+  applyMusicLevel()
+}
+
+/** Quieter music for a moment (e.g. under the results fanfare) */
+export function duckMusic(level: number) {
+  duck = level
+  applyMusicLevel()
+}
+
+/* ------------------------------------------------------------------ effects */
+
 function tone(freq: number, at: number, dur: number, type: OscillatorType = 'sine', gain = 0.18, slideTo?: number) {
   const a = ac()
-  if (!a) return
+  if (!a || !sfxOut) return
   const t = a.currentTime + at
   const o = a.createOscillator(), g = a.createGain()
   o.type = type
@@ -26,34 +89,36 @@ function tone(freq: number, at: number, dur: number, type: OscillatorType = 'sin
   g.gain.setValueAtTime(0.0001, t)
   g.gain.exponentialRampToValueAtTime(gain, t + 0.012)
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  o.connect(g).connect(a.destination)
+  o.connect(g).connect(sfxOut)
   o.start(t)
   o.stop(t + dur + 0.02)
 }
 
-export type Sfx = 'ok' | 'bad' | 'tick' | 'tap' | 'win' | 'lose' | 'move' | 'combo'
-
 export function sfx(name: Sfx, combo = 0) {
-  if (muted) return
+  if (sfxMuted) return
   switch (name) {
+    // two notes, a little higher with every right answer in a row
     case 'ok': { const up = Math.min(combo, 8) * 0.06; tone(660 * (1 + up), 0, 0.12, 'triangle'); tone(990 * (1 + up), 0.07, 0.18, 'triangle'); break }
     case 'combo': tone(1320, 0, 0.1, 'square', 0.06); tone(1760, 0.06, 0.16, 'square', 0.06); break
     case 'bad': tone(220, 0, 0.28, 'sawtooth', 0.1, 120); break
     case 'tick': tone(1400, 0, 0.04, 'square', 0.05); break
     case 'tap': tone(520, 0, 0.05, 'triangle', 0.08); break
+    case 'select': tone(780, 0, 0.06, 'triangle', 0.09); break
     case 'move': tone(180, 0, 0.09, 'triangle', 0.22, 90); break
+    case 'capture': tone(200, 0, 0.08, 'triangle', 0.24, 90); tone(140, 0.06, 0.1, 'triangle', 0.2, 70); break
+    case 'vanish': tone(1200, 0, 0.3, 'sine', 0.08, 300); break
+    case 'whoosh': tone(300, 0, 0.25, 'sine', 0.06, 900); break
+    case 'go': tone(660, 0, 0.1, 'triangle', 0.12); tone(880, 0.09, 0.16, 'triangle', 0.12); break
+    case 'star': { const up = combo * 0.12; tone(1047 * (1 + up), 0, 0.25, 'triangle', 0.14); tone(1568 * (1 + up), 0.05, 0.3, 'sine', 0.06); break }
     case 'win': [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.3, 'triangle', 0.16)); break
     case 'lose': [392, 330, 262].forEach((f, i) => tone(f, i * 0.16, 0.35, 'triangle', 0.14)); break
+    case 'achieve': [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.08, 0.28, 'triangle', 0.13)); break
+    case 'prestige': [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * 0.1, 0.4, 'triangle', 0.15)); break
   }
 }
 
 /* ------------------------------------------------------------------ music */
 
-/**
- * Background music, made on the fly: a slow jazzy loop (Fmaj7 · Em7 · Dm7 · Cmaj7 at 68 bpm) of soft pads,
- * a round bass and a wandering arpeggio, through a low-pass filter and a generated reverb.
- * Nothing to download, and never the same eight bars twice.
- */
 const BPM = 68
 const BEAT = 60 / BPM
 // chord tones as MIDI notes, low to high
@@ -66,7 +131,13 @@ const CHORDS = [
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12)
 
 let music: { out: GainNode; timer: ReturnType<typeof setInterval>; next: number; step: number } | null = null
-let musicLevel = 1
+
+const musicGain = () => 0.9 * musicVol * (wanted ? TRACK_LEVEL[wanted] : 1) * duck
+function applyMusicLevel() {
+  if (!ctx || !music) return
+  music.out.gain.cancelScheduledValues(ctx.currentTime)
+  music.out.gain.setTargetAtTime(Math.max(0.0001, musicGain()), ctx.currentTime, 0.6)
+}
 
 function reverb(a: AudioContext): ConvolverNode {
   const len = Math.floor(a.sampleRate * 3)
@@ -93,6 +164,8 @@ function voice(a: AudioContext, dest: AudioNode, freq: number, at: number, dur: 
   o.stop(at + dur + 1.5)
 }
 
+const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)]
+
 /** Schedule one eighth-note step of the loop */
 function playStep(a: AudioContext, dest: AudioNode, step: number, at: number) {
   const bar = Math.floor(step / 8) % CHORDS.length
@@ -112,11 +185,10 @@ function playStep(a: AudioContext, dest: AudioNode, step: number, at: number) {
     voice(a, dest, hz(pick(pool)), at + (inBar % 2 ? 0.04 : 0), BEAT * 0.9, 'sine', 0.05, 0.01)
   }
 }
-const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)]
 
-export function startMusic() {
+function startMusic() {
   const a = ac()
-  if (!a || music) return
+  if (!a || music || !musicOn) return
   const out = a.createGain()
   out.gain.value = 0.0001
   const lp = a.createBiquadFilter()
@@ -128,7 +200,7 @@ export function startMusic() {
   lp.connect(out)
   lp.connect(rv).connect(wet).connect(out)
   out.connect(a.destination)
-  out.gain.linearRampToValueAtTime(0.5 * musicLevel, a.currentTime + 3)
+  out.gain.linearRampToValueAtTime(Math.max(0.0001, musicGain()), a.currentTime + 3)
   const m = { out, timer: 0 as unknown as ReturnType<typeof setInterval>, next: a.currentTime + 0.2, step: 0 }
   // look ahead a second and schedule whatever falls inside it
   m.timer = setInterval(() => {
@@ -142,21 +214,10 @@ export function startMusic() {
 }
 
 export function stopMusic() {
-  const a = ac()
-  if (!a || !music) return
+  if (!ctx || !music) return
   const m = music
   music = null
-  m.out.gain.cancelScheduledValues(a.currentTime)
-  m.out.gain.setTargetAtTime(0.0001, a.currentTime, 0.4)
+  m.out.gain.cancelScheduledValues(ctx.currentTime)
+  m.out.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4)
   setTimeout(() => { clearInterval(m.timer); m.out.disconnect() }, 2500)
 }
-
-/** Quieter during lessons, so the ticks and blips stay in front */
-export function setMusicLevel(level: number) {
-  musicLevel = level
-  const a = ac()
-  if (!a || !music) return
-  music.out.gain.setTargetAtTime(0.5 * level, a.currentTime, 0.6)
-}
-
-export const musicPlaying = () => !!music

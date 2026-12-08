@@ -18,11 +18,31 @@ const DRIFT: { icon: IconName; x: string; y: string; s: number; d: number }[] = 
   { icon: 'king', x: '70%', y: '30%', s: 60, d: 8 },
 ]
 
+/** The three ways to play besides the path: today's Daily, a minute of Blitz, friends and boards */
+export function Modes({ dailyNo, dailyDone, blitzBest, onDaily, onBlitz, onSocial }: {
+  dailyNo: number; dailyDone: boolean; blitzBest: number; onDaily: () => void; onBlitz: () => void; onSocial: () => void
+}) {
+  return (
+    <div className={styles.modes}>
+      <button className={`${styles.mode} ${styles.modeDaily}`} onClick={onDaily} data-done={dailyDone ? '1' : undefined}>
+        {!dailyDone && <span className={styles.modeDot} aria-label="new" />}
+        <Icon name="calendar" /><b>Daily #{dailyNo}</b><small>{dailyDone ? 'played: see the board' : '10 prompts, 1 go'}</small>
+      </button>
+      <button className={`${styles.mode} ${styles.modeBlitz}`} onClick={onBlitz}>
+        <Icon name="timer" /><b>Blitz</b><small>{blitzBest ? `best ${blitzBest.toLocaleString('en-GB')}` : '60 seconds'}</small>
+      </button>
+      <button className={`${styles.mode} ${styles.modeFriends}`} onClick={onSocial}>
+        <Icon name="users" /><b>Friends</b><small>league &amp; invites</small>
+      </button>
+    </div>
+  )
+}
+
 /**
  * The title screen: the logo over a turning 3D board, the player card, and the way in.
  * First visit: the only way in is making a player. Enter starts playing.
  */
-export default function Title({ avatar, name, prestige, streak, xp, controls, onPlay, onPractice, onProgress, onEdit }: {
+export default function Title({ avatar, name, prestige, streak, xp, controls, dailyNo, dailyDone, blitzBest, onPlay, onPractice, onProgress, onEdit, onDaily, onBlitz, onSocial }: {
   avatar: AvatarSpec | null
   name: string
   prestige: number
@@ -34,6 +54,12 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, on
   onPractice: () => void
   onProgress: () => void
   onEdit: () => void
+  dailyNo: number
+  dailyDone: boolean
+  blitzBest: number
+  onDaily: () => void
+  onBlitz: () => void
+  onSocial: () => void
 }) {
   const isNew = !avatar || !name
   useEffect(() => {
@@ -53,7 +79,7 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, on
       </div>
       <div className={styles.titleControls}>{controls}</div>
 
-      <div className={styles.titleMain}>
+      <div className={`${styles.titleMain} ${styles.enter}`}>
         <Logo />
         <div className={styles.titleTagWrap}>
           <p className={styles.titleTag}>Speak fluent chess</p>
@@ -84,10 +110,13 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, on
             ? <button className={`${styles.btn} ${styles.titlePlay}`} onClick={onEdit}>Create your player</button>
             : <button className={`${styles.btn} ${styles.titlePlay}`} onClick={onPlay}>Play</button>}
           {!isNew && (
-            <div className={styles.row}>
-              <button className={`${styles.btn} ${styles.btnSmall}`} style={{ ['--unit' as string]: '#ffb020', ['--unitShade' as string]: '#c47f00' }} onClick={onPractice}><Icon name="bolt" /> Daily practice</button>
-              <button className={`${styles.btn} ${styles.btnSmall}`} style={{ ['--unit' as string]: '#33b7f5', ['--unitShade' as string]: '#1683b8' }} onClick={onProgress}><Icon name="chart" /> Progress</button>
-            </div>
+            <>
+              <Modes dailyNo={dailyNo} dailyDone={dailyDone} blitzBest={blitzBest} onDaily={onDaily} onBlitz={onBlitz} onSocial={onSocial} />
+              <div className={styles.titleMinor}>
+                <button className={styles.btnGhost} onClick={onPractice}><Icon name="bolt" /> Practice</button>
+                <button className={styles.btnGhost} onClick={onProgress}><Icon name="chart" /> Progress</button>
+              </div>
+            </>
           )}
         </div>
         <p className={styles.titleHint}>press <kbd>Enter</kbd></p>

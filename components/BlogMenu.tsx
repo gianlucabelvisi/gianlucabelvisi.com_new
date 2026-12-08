@@ -12,7 +12,7 @@ const LINKS = [
 ]
 
 /**
- * Phones: the project viewers (Pantelleria, the two apartments) take the whole screen over the site header and footer
+ * Every project page (Pantelleria, the two apartments, Tetratro, Rank & File) takes the whole screen over the site header and footer, on every screen size
  * (Apartment.module.css .immersive). The viewer's own button posts {type: 'project:menu'} (Pantelleria's map:
  * 'pantelleria:menu') to the page, and this opens the blog menu as a bottom sheet.
  * Projects that render in the page itself (Tetratro) leave out `frame` and post the same message to their own window.

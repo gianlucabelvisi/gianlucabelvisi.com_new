@@ -5,7 +5,8 @@
  */
 import { api } from '../../convex/_generated/api'
 import { convex } from '../convex'
-import { sanitizeProfile, type Profile } from './profile'
+import type { FunctionReturnType } from 'convex/server'
+import { sanitizeProfile, type AvatarSpec, type Profile } from './profile'
 
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'offline'
 
@@ -31,3 +32,37 @@ export async function pushProfile(player: string, profile: Profile): Promise<Pro
     return 'error'
   }
 }
+
+/* ------------------------------------------------------------------ social (convex/rankfileSocial.ts) */
+
+
+export type Card = NonNullable<FunctionReturnType<typeof api.rankfileSocial.card>>
+export type League = FunctionReturnType<typeof api.rankfileSocial.league>
+export type Ranked = League['top'][number]
+export type Board = FunctionReturnType<typeof api.rankfileSocial.scores>
+export type BoardRow = Board['top'][number]
+export type Challenge = NonNullable<FunctionReturnType<typeof api.rankfileSocial.challenge>>
+export type ScoreMode = 'daily' | 'blitz' | 'challenge'
+
+/** Runs a Convex call; any failure (no backend, offline, functions not deployed yet) becomes null */
+async function safe<T>(what: string, fn: () => Promise<T>): Promise<T | null> {
+  if (!convex) return null
+  try { return await fn() } catch (e) { console.warn(`[rank-and-file] ${what} failed`, e); return null }
+}
+
+export interface CardData { name: string; avatar: AvatarSpec | null; prestige: number; xp: number; streak: number; week: string; weekXp: number; listed: boolean }
+
+export const hello = (player: string, c: CardData) => safe('hello', async () => (await convex!.mutation(api.rankfileSocial.hello, { player, ...c })).publicId)
+export const fetchCard = (publicId: string) => safe('card', () => convex!.query(api.rankfileSocial.card, { publicId }))
+export const fetchLeague = (week: string, player: string) => safe('league', () => convex!.query(api.rankfileSocial.league, { week, player }))
+export const fetchFriends = (player: string, week: string) => safe('friends', () => convex!.query(api.rankfileSocial.friends, { player, week }))
+export const addFriend = (player: string, friend: string) => safe('addFriend', () => convex!.mutation(api.rankfileSocial.addFriend, { player, friend }))
+export const removeFriend = (player: string, friend: string) => safe('removeFriend', () => convex!.mutation(api.rankfileSocial.removeFriend, { player, friend }))
+export interface ScoreData { score: number; ok: number; tot: number; ms: number; grid: string }
+export const submitScore = (player: string, mode: ScoreMode, key: string, s: ScoreData) =>
+  safe('submitScore', () => convex!.mutation(api.rankfileSocial.submitScore, { player, mode, key, ...s }))
+export const fetchScores = (mode: ScoreMode, key: string, player: string, friendsOnly = false) =>
+  safe('scores', () => convex!.query(api.rankfileSocial.scores, { mode, key, player, friendsOnly }))
+export const createChallenge = (player: string, levelId: string, seed: string, s: ScoreData) =>
+  safe('createChallenge', async () => (await convex!.mutation(api.rankfileSocial.createChallenge, { player, levelId, seed, ...s })).code)
+export const fetchChallenge = (code: string) => safe('challenge', () => convex!.query(api.rankfileSocial.challenge, { code }))

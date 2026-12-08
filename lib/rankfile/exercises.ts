@@ -38,15 +38,55 @@ export interface Exercise {
   label?: string
   /** who moves, for move prompts */
   mover?: Side
-  /** the piece a name-piece / find-piece prompt is about; `named` is how the prompt calls it (N, or Nf3 when there are two) */
+  /** the piece a name-piece / find-piece / flash prompt is about; `named` is how the prompt calls it (N, or Nf3 when there are two) */
   piece?: { letter: string; color: Side; named: string }
+  /** follow: the piece's moves; mind-eye: the moves of the game, numbered */
+  steps?: string[]
+  /** follow: where the piece starts; flash: how long the pieces stay visible (ms) */
+  start?: string
+  flashMs?: number
+  /** follow: every square the piece visits, for the review */
+  path?: string[]
 }
 
 const FILES = 'abcdefgh'
-const rnd = (n: number) => Math.floor(Math.random() * n)
+
+/* ------------------------------------------------------------------ randomness */
+
+/**
+ * Every random choice below goes through `rand`. Normally it is Math.random; inside `seeded` it is a
+ * seeded generator, so the same seed always makes the same lesson: that is what lets a friend play exactly
+ * your prompts, and everyone play the same Daily challenge.
+ */
+let rand: () => number = Math.random
+
+/** mulberry32: small, fast, good enough for shuffling chess prompts */
+function mulberry32(a: number) {
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+/** A 32-bit hash of a string seed (FNV-1a) */
+export function hashSeed(seed: string): number {
+  let h = 2166136261
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) }
+  return h >>> 0
+}
+export function seeded<T>(seed: string, fn: () => T): T {
+  const prev = rand
+  rand = mulberry32(hashSeed(seed))
+  try { return fn() } finally { rand = prev }
+}
+/** A fresh seed for a lesson, so it can be replayed by someone else */
+export const newSeed = () => Math.floor(Math.random() * 2 ** 32).toString(36)
+
+const rnd = (n: number) => Math.floor(rand() * n)
 const pick = <T,>(a: readonly T[]): T => a[rnd(a.length)] // undefined for an empty list: callers treat that as "try again"
 const shuffle = <T,>(a: T[]): T[] => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]] } return a }
-const povOf = (p: Pov): Side => (p === 'mix' ? (Math.random() < 0.5 ? 'w' : 'b') : p)
+const povOf = (p: Pov): Side => (p === 'mix' ? (rand() < 0.5 ? 'w' : 'b') : p)
 const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
 
 /* ------------------------------------------------------------------ squares */
@@ -57,7 +97,7 @@ function nextSquare(recent: string[], weights?: number[]): string {
     let i: number
     if (weights) {
       const total = weights.reduce((a, b) => a + b, 0)
-      let r = Math.random() * total
+      let r = rand() * total
       i = 0
       while (i < 63 && r >= weights[i]) { r -= weights[i]; i++ }
     } else i = rnd(64)
@@ -174,7 +214,7 @@ function moveFor(set: Exclude<MoveSet, 'openings' | 'traps'>, mover: Side) {
           const p = moves.filter(m => m.piece === 'p' && !m.captured && !m.promotion)
           // double steps are worth seeing more often than they turn up by chance
           const doubles = p.filter(m => Math.abs(Number(m.from[1]) - Number(m.to[1])) === 2)
-          return doubles.length && Math.random() < 0.35 ? pick(doubles) : p.length ? pick(p) : undefined
+          return doubles.length && rand() < 0.35 ? pick(doubles) : p.length ? pick(p) : undefined
         },
         mover,
       )
@@ -184,7 +224,7 @@ function moveFor(set: Exclude<MoveSet, 'openings' | 'traps'>, mover: Side) {
         moves => {
           const caps = moves.filter(m => m.captured && !m.promotion && !m.isEnPassant() && !sanHasDisambiguation(m.san))
           const pawnCaps = caps.filter(m => m.piece === 'p')
-          return pawnCaps.length && Math.random() < 0.35 ? pick(pawnCaps) : caps.length ? pick(caps) : undefined
+          return pawnCaps.length && rand() < 0.35 ? pick(pawnCaps) : caps.length ? pick(caps) : undefined
         },
         mover,
       )
@@ -194,7 +234,7 @@ function moveFor(set: Exclude<MoveSet, 'openings' | 'traps'>, mover: Side) {
         moves => {
           const checks = moves.filter(m => /[+#]$/.test(m.san) && !m.promotion)
           const mates = checks.filter(m => m.san.endsWith('#'))
-          return mates.length && Math.random() < 0.5 ? pick(mates) : checks.length ? pick(checks) : undefined
+          return mates.length && rand() < 0.5 ? pick(mates) : checks.length ? pick(checks) : undefined
         },
         mover,
       )
@@ -243,16 +283,16 @@ function special(mover: Side) {
         const fixed: Placed[] = [{ sq: f + from7, t: 'p', c: mover }]
         const extra = [...filler(them, 2 + rnd(2)), ...filler(mover, rnd(2))]
         // sometimes there is something to capture on the way in
-        const side = FILES[FILES.indexOf(f) + (Math.random() < 0.5 ? 1 : -1)]
-        if (side && Math.random() < 0.4) fixed.push({ sq: side + (mover === 'w' ? '8' : '1'), t: pick<PieceCode>(['r', 'n', 'b']), c: them })
+        const side = FILES[FILES.indexOf(f) + (rand() < 0.5 ? 1 : -1)]
+        if (side && rand() < 0.4) fixed.push({ sq: side + (mover === 'w' ? '8' : '1'), t: pick<PieceCode>(['r', 'n', 'b']), c: them })
         return { pieces: scatter(extra, fixed) }
       },
       moves => {
         const promos = moves.filter(m => m.promotion)
         if (!promos.length) return undefined
-        const want = Math.random() < 0.65 ? 'q' : pick(['n', 'r', 'b'])
+        const want = rand() < 0.65 ? 'q' : pick(['n', 'r', 'b'])
         const caps = promos.filter(m => m.captured && m.promotion === want)
-        return caps.length && Math.random() < 0.6 ? pick(caps) : promos.find(m => m.promotion === want)
+        return caps.length && rand() < 0.6 ? pick(caps) : promos.find(m => m.promotion === want)
       },
       mover,
     )
@@ -261,7 +301,7 @@ function special(mover: Side) {
   return search(
     () => {
       const f = pick([...FILES])
-      const adj = FILES[FILES.indexOf(f) + (Math.random() < 0.5 ? 1 : -1)]
+      const adj = FILES[FILES.indexOf(f) + (rand() < 0.5 ? 1 : -1)]
       if (!adj) return null
       const rank = mover === 'w' ? '5' : '4'
       const epRank = mover === 'w' ? '6' : '3'
@@ -287,11 +327,11 @@ function lineSteps(lines: Line[], count: number): LineStep[] {
   let li = 0
   while (out.length < count) {
     const line = order[li++ % order.length]
-    const pov: Side = Math.random() < 0.5 ? 'w' : 'b'
+    const pov: Side = rand() < 0.5 ? 'w' : 'b'
     const g = new Chess()
     const sans = line.moves.split(' ')
     // long openings may start a few moves in, so later moves get practice too
-    const skip = sans.length > count && Math.random() < 0.5 ? rnd(Math.min(6, sans.length - count)) : 0
+    const skip = sans.length > count && rand() < 0.5 ? rnd(Math.min(6, sans.length - count)) : 0
     sans.forEach((san, i) => {
       const fen = g.fen()
       const move = g.move(san)
@@ -311,9 +351,9 @@ function crowd(): Placed[] {
     const extra: { t: PieceCode; c: Side }[] = []
     for (const c of ['w', 'b'] as Side[]) {
       extra.push({ t: 'q', c }, { t: 'r', c }, { t: 'b', c }, { t: 'n', c })
-      if (Math.random() < 0.5) extra.push({ t: 'r', c })
-      if (Math.random() < 0.5) extra.push({ t: 'n', c })
-      if (Math.random() < 0.35) extra.push({ t: 'b', c })
+      if (rand() < 0.5) extra.push({ t: 'r', c })
+      if (rand() < 0.5) extra.push({ t: 'n', c })
+      if (rand() < 0.35) extra.push({ t: 'b', c })
       for (let k = 2 + rnd(4); k > 0; k--) extra.push({ t: 'p', c })
     }
     const pieces = scatter(shuffle(extra).slice(0, 10 + rnd(9)))
@@ -345,6 +385,118 @@ function pieceExercise(kind: 'name-piece' | 'find-piece', pov: Side, last?: Piec
   }
 }
 
+/* ------------------------------------------------------------------ play, flash, follow, mind's eye */
+
+/** A move to make on the board (no underpromotions: a tap can't choose the piece, so it's always a queen) */
+function playExercise(set: 'quiet' | 'pawns' | 'captures' | 'special', pov: Pov): Exercise {
+  const mover: Side = povOf(pov)
+  let found = null as ReturnType<typeof moveFor>
+  for (let k = 0; k < 20 && !found; k++) {
+    const f = moveFor(set, mover)
+    if (f && (!f.move.promotion || f.move.promotion === 'q')) found = f
+  }
+  found ??= moveFor('quiet', mover) ?? moveFor('quiet', mover)
+  if (!found) return squareExercise('find-square', mover, [])
+  const m = shown(found.move)
+  return { kind: 'play-move', pov: mover, fen: found.fen, square: m.to, move: m, answer: found.move.san, strictCheck: false, mover }
+}
+
+/** A smaller crowd, and a piece that is the only one of its kind and colour, so "the white knight" is unambiguous */
+function flashExercise(pov: Side, ms: number): Exercise {
+  for (let tries = 0; tries < 100; tries++) {
+    const extra: { t: PieceCode; c: Side }[] = []
+    for (const c of ['w', 'b'] as Side[]) {
+      for (const t of shuffle<PieceCode>(['q', 'r', 'b', 'n', 'p', 'p']).slice(0, 2 + rnd(3))) extra.push({ t, c })
+    }
+    const pieces = scatter(extra)
+    if (!pieces) continue
+    const unique = pieces.filter(p => pieces.filter(o => o.t === p.t && o.c === p.c).length === 1)
+    if (!unique.length) continue
+    const target = pick(unique)
+    return {
+      kind: 'flash', pov, fen: fenOf(pieces, 'w'), square: target.sq, answer: target.sq, strictCheck: false, flashMs: ms,
+      piece: { letter: LETTER[target.t], color: target.c, named: LETTER[target.t] },
+    }
+  }
+  return squareExercise('find-square', pov, [])
+}
+
+const KNIGHT_JUMPS = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]]
+const KING_STEPS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]
+const ROOK_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+const BISHOP_DIRS = [[1, 1], [1, -1], [-1, 1], [-1, -1]]
+
+/** Where a lone piece can go from a square on an otherwise empty board */
+function reach(t: PieceCode, sq: string): string[] {
+  const f = FILES.indexOf(sq[0]), r = Number(sq[1]) - 1
+  const on = (x: number, y: number) => x >= 0 && x < 8 && y >= 0 && y < 8
+  const name = (x: number, y: number) => FILES[x] + (y + 1)
+  if (t === 'n' || t === 'k') return (t === 'n' ? KNIGHT_JUMPS : KING_STEPS).filter(([dx, dy]) => on(f + dx, r + dy)).map(([dx, dy]) => name(f + dx, r + dy))
+  const dirs = t === 'r' ? ROOK_DIRS : t === 'b' ? BISHOP_DIRS : [...ROOK_DIRS, ...BISHOP_DIRS]
+  const out: string[] = []
+  for (const [dx, dy] of dirs) for (let k = 1; on(f + dx * k, r + dy * k); k++) out.push(name(f + dx * k, r + dy * k))
+  return out
+}
+
+const PIECE_WORD: Record<PieceCode, string> = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' }
+
+function followExercise(pov: Side, steps: number): Exercise {
+  const t = pick<PieceCode>(['n', 'n', 'n', 'b', 'r', 'q', 'k'])
+  const color = pov
+  let start = squareName(rnd(64))
+  const path = [start]
+  for (let k = 0; k < steps; k++) {
+    const options = reach(t, path[path.length - 1]).filter(s => !path.includes(s))
+    if (!options.length) { start = squareName(rnd(64)); path.length = 0; path.push(start); k = -1; continue }
+    path.push(pick(options))
+  }
+  const letter = LETTER[t]
+  const end = path[path.length - 1]
+  return {
+    kind: 'follow', pov, fen: fenOf([{ sq: path[0], t, c: color }], 'w'), square: end, answer: end, strictCheck: false,
+    steps: path.slice(1).map(s => letter + s), start: path[0], path,
+    piece: { letter, color, named: `${PIECE_WORD[t]} on ${path[0]}` },
+  }
+}
+
+/** Number a list of plies the way a game score does: 1.e4 e5 2.Nf3 Nc6 */
+function numbered(sans: string[]): string[] {
+  return sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}.${san}` : san))
+}
+
+function mindEyeExercise(pov: Side): Exercise {
+  for (let tries = 0; tries < 40; tries++) {
+    const line = pick(OPENINGS)
+    const sans = line.moves.split(' ')
+    const g = new Chess()
+    const played: Move[] = []
+    for (const san of sans.slice(0, 9)) played.push(g.move(san))
+    // stop after a move that is worth asking about: a piece move or a pawn capture, not a plain push
+    const good = played.map((m, i) => ({ m, i })).filter(({ m, i }) => i >= 3 && (m.piece !== 'p' || m.captured) && !m.isKingsideCastle() && !m.isQueensideCastle())
+    if (!good.length) continue
+    // favour pieces that had already moved (you have to track them) and captures; plain developing moves less
+    const weighted = good.flatMap(g => {
+      const movedBefore = played.slice(0, g.i).some(p => p.to === g.m.from)
+      return Array(movedBefore ? 4 : g.m.captured ? 2 : 1).fill(g)
+    })
+    const { m, i } = pick(weighted)
+    const steps = numbered(played.slice(0, i + 1).map(x => x.san))
+    return {
+      kind: 'mind-eye', pov, fen: new Chess().fen(), square: m.from, answer: m.from, strictCheck: false, steps, label: line.name, mover: m.color,
+      piece: { letter: LETTER[m.piece as PieceCode], color: m.color, named: m.san },
+    }
+  }
+  return followExercise(pov, 3)
+}
+
+/** Openings to play, one move at a time, both sides */
+function playLineSteps(count: number): Exercise[] {
+  return lineSteps(OPENINGS, count).map(st => {
+    const m = shown(st.move)
+    return { kind: 'play-move', pov: st.pov, fen: st.fen, square: m.to, move: m, answer: st.move.san, strictCheck: false, label: st.label, mover: st.move.color }
+  })
+}
+
 /* ------------------------------------------------------------------ lessons */
 
 function squareExercise(kind: 'name-square' | 'find-square', pov: Side, recent: string[], weights?: number[]): Exercise {
@@ -355,25 +507,31 @@ function squareExercise(kind: 'name-square' | 'find-square', pov: Side, recent: 
 function moveExercise(set: Exclude<MoveSet, 'openings' | 'traps'>, pov: Pov): Exercise {
   const side = povOf(pov)
   // in single-side levels you watch your own pieces move; mixed levels also show the opponent's moves
-  const mover: Side = pov === 'mix' ? (Math.random() < 0.5 ? 'w' : 'b') : side
-  const found = moveFor(set, mover) ?? moveFor('quiet', mover)!
+  const mover: Side = pov === 'mix' ? (rand() < 0.5 ? 'w' : 'b') : side
+  // a set can, very rarely, find nothing in its tries: try again, then fall back to a quiet move
+  let found = moveFor(set, mover)
+  for (let k = 0; k < 6 && !found; k++) found = moveFor(k < 3 ? set : 'quiet', mover)
+  if (!found) return squareExercise('name-square', side, [])
   const m = shown(found.move)
   return { kind: 'name-move', pov: side, fen: found.fen, square: m.to, move: m, answer: found.move.san, strictCheck: set === 'check', mover }
 }
 
-/** The prompts of one lesson. `profile` steers practice towards weak squares. */
-export function makeLesson(levelId: string, profile?: Profile, unlockedIds?: string[]): Exercise[] {
+/** The prompts of one lesson. `profile` steers practice towards weak squares; a `seed` makes it repeatable. */
+export function makeLesson(levelId: string, profile?: Profile, unlockedIds?: string[], seed?: string): Exercise[] {
+  if (seed !== undefined) return seeded(`${levelId}:${seed}`, () => makeLesson(levelId, profile, unlockedIds))
   const level = levelById(levelId)
   let mix: Spec[]
   let weights: number[] | undefined
   if (levelId === PRACTICE_ID || !level) {
     const open = LEVELS.filter(l => !unlockedIds || unlockedIds.includes(l.id))
     mix = open.flatMap(l => l.mix).filter(s => !('set' in s) || (s.set !== 'openings' && s.set !== 'traps'))
+    if (!mix.length) mix = [{ kind: 'name-square', pov: 'w' }]
     // squares come up more often in practice: they are what the heatmap measures
     mix = [...mix, { kind: 'name-square', pov: 'mix' }, { kind: 'name-square', pov: 'mix' }]
     if (profile) weights = squareWeakness(profile)
   } else mix = level.mix
 
+  if (mix.some(s => s.kind === 'play-move' && s.set === 'openings')) return playLineSteps(LESSON_LENGTH)
   const lineSet = mix.find(s => s.kind === 'name-move' && (s.set === 'openings' || s.set === 'traps'))
   if (lineSet && lineSet.kind === 'name-move') {
     return lineSteps(lineSet.set === 'openings' ? OPENINGS : TRAPS, LESSON_LENGTH).map(s => {
@@ -382,30 +540,75 @@ export function makeLesson(levelId: string, profile?: Profile, unlockedIds?: str
     })
   }
 
+  return shuffle(fromMix(mix, LESSON_LENGTH, weights))
+}
+
+/** `count` prompts drawn from a mix: every kind at least once (if there's room), the rest by chance */
+function fromMix(mix: Spec[], count: number, weights?: number[]): Exercise[] {
   const out: Exercise[] = []
   const recent: string[] = []
-  for (let i = 0; i < LESSON_LENGTH; i++) {
-    // every kind in the mix shows up at least once, the rest is chance
+  for (let i = 0; i < count; i++) {
     const spec = mix[i < mix.length ? i : rnd(mix.length)]
-    let ex: Exercise
-    if (spec.kind === 'name-move') ex = moveExercise(spec.set as Exclude<MoveSet, 'openings' | 'traps'>, spec.pov)
-    else if (spec.kind === 'name-piece' || spec.kind === 'find-piece') {
-      const prev = out[out.length - 1]?.piece?.letter.toLowerCase() as PieceCode | undefined
-      ex = pieceExercise(spec.kind, povOf(spec.pov), prev)
-    } else ex = squareExercise(spec.kind, povOf(spec.pov), recent, weights)
+    const ex = fromSpec(spec, recent, out[out.length - 1], weights)
     recent.push(ex.square)
     if (recent.length > 6) recent.shift()
     out.push(ex)
   }
-  return shuffle(out)
+  return out
+}
+
+function fromSpec(spec: Spec, recent: string[], prev: Exercise | undefined, weights?: number[]): Exercise {
+  switch (spec.kind) {
+    case 'name-move': return moveExercise(spec.set as Exclude<MoveSet, 'openings' | 'traps'>, spec.pov)
+    case 'name-piece':
+    case 'find-piece': return pieceExercise(spec.kind, povOf(spec.pov), prev?.piece?.letter.toLowerCase() as PieceCode | undefined)
+    case 'play-move': return spec.set === 'openings' ? playLineSteps(1)[0] : playExercise(spec.set, spec.pov)
+    case 'flash': return flashExercise(povOf(spec.pov), spec.ms)
+    case 'follow': return followExercise(povOf(spec.pov), spec.steps)
+    case 'mind-eye': return mindEyeExercise(povOf(spec.pov))
+    default: return squareExercise(spec.kind, povOf(spec.pov), recent, weights)
+  }
+}
+
+/* ------------------------------------------------------------------ modes */
+
+/** The Daily challenge: the same ten prompts for everyone on a given day, a little of everything */
+const DAILY_MIX: Spec[] = [
+  { kind: 'name-square', pov: 'w' }, { kind: 'name-square', pov: 'b' }, { kind: 'find-square', pov: 'mix' },
+  { kind: 'name-piece', pov: 'mix' }, { kind: 'find-piece', pov: 'mix' },
+  { kind: 'name-move', set: 'quiet', pov: 'mix' }, { kind: 'name-move', set: 'captures', pov: 'mix' },
+  { kind: 'play-move', set: 'quiet', pov: 'mix' }, { kind: 'name-move', set: 'special', pov: 'mix' }, { kind: 'flash', pov: 'mix', ms: 3000 },
+]
+export function dailyLesson(day: string): Exercise[] {
+  return seeded(`daily:${day}`, () => shuffle(fromMix(DAILY_MIX, DAILY_MIX.length)))
+}
+
+/** Blitz: quick-fire squares and pieces, as many as fit in a minute */
+const BLITZ_MIX: Spec[] = [
+  { kind: 'name-square', pov: 'mix' }, { kind: 'name-square', pov: 'mix' }, { kind: 'find-square', pov: 'mix' },
+  { kind: 'name-piece', pov: 'mix' }, { kind: 'find-piece', pov: 'mix' },
+]
+export function blitzRound(seed: string, count = 80): Exercise[] {
+  return seeded(`blitz:${seed}`, () => {
+    const out: Exercise[] = []
+    const recent: string[] = []
+    for (let i = 0; i < count; i++) {
+      const ex = fromSpec(pick(BLITZ_MIX), recent, out[out.length - 1])
+      recent.push(ex.square)
+      if (recent.length > 6) recent.shift()
+      out.push(ex)
+    }
+    return out
+  })
 }
 
 /** A practice lesson made only of the given squares' weakest ones */
 export function weakSquaresLesson(profile: Profile): Exercise[] {
   const w = squareWeakness(profile)
+  // practice weighting only: nothing here needs to be repeatable
   const recent: string[] = []
   return Array.from({ length: LESSON_LENGTH }, (_, i) => {
-    const ex = squareExercise(i % 3 === 2 ? 'find-square' : 'name-square', Math.random() < 0.5 ? 'w' : 'b', recent, w.map(x => x * x))
+    const ex = squareExercise(i % 3 === 2 ? 'find-square' : 'name-square', rand() < 0.5 ? 'w' : 'b', recent, w.map(x => x * x))
     recent.push(ex.square)
     if (recent.length > 6) recent.shift()
     return ex
@@ -432,8 +635,14 @@ function sameMove(a: string, b: string): boolean {
   return true
 }
 
+/** The kinds answered by tapping the board */
+export const TAP_KINDS: Exercise['kind'][] = ['find-square', 'find-piece', 'flash', 'follow', 'mind-eye']
+
 export function mark(ex: Exercise, input: string): Verdict {
   if (ex.kind === 'name-piece') return { ok: input.trim().toUpperCase() === ex.answer }
+  if (TAP_KINDS.includes(ex.kind)) return { ok: input === ex.square }
+  // play-move: the typed answer is the from and to squares, e4e5
+  if (ex.kind === 'play-move') return { ok: !!ex.move && input === ex.move.from + ex.move.to }
   if (ex.kind !== 'name-move') return { ok: canon(input).toLowerCase() === ex.answer }
   let typed = canon(input)
   const answer = ex.answer

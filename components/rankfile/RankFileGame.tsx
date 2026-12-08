@@ -1,37 +1,71 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { makeLesson, weakSquaresLesson, type Exercise } from '../../lib/rankfile/exercises'
+import { blitzRound, dailyLesson, makeLesson, newSeed, weakSquaresLesson, type Exercise } from '../../lib/rankfile/exercises'
 import { LEVELS, PRACTICE_ID, UNITS, levelById, unlocked, type LevelDef } from '../../lib/rankfile/levels'
 import {
-  applyLesson, currentStreak, dayKey, dayStat, levelStat, mergeProfiles, runKey, sameProfile, secondsFor, shiftDay, squareIndex, xpMultiplier,
+  applyLesson, cleanAvatar, currentStreak, dayKey, dayStat, emptyProfile, isoWeek, levelStat, mergeProfiles, runKey, sameProfile, secondsFor, shiftDay,
+  squareIndex, weekXp, withBests, xpMultiplier,
   type LessonResult, type Profile,
 } from '../../lib/rankfile/profile'
-import { loadMuted, loadMusic, saveMusic, loadProfile, markTipSeen, parseCode, playerCode, saveMuted, saveProfile, seenTips, setPlayerCode } from '../../lib/rankfile/storage'
-import { hasBackend, pullProfile, pushProfile, type SyncStatus } from '../../lib/rankfile/sync'
-import { setMuted, setMusicLevel, sfx, startMusic, stopMusic } from '../../lib/rankfile/audio'
+import {
+  loadProfile, loadPublicId, loadSettings, markTipSeen, newCode, parseCode, playerCode, saveProfile, savePublicId, saveSettings, seenTips, setPlayerCode,
+  type Settings as SettingsData,
+} from '../../lib/rankfile/storage'
+import {
+  addFriend, createChallenge, fetchChallenge, hasBackend, hello, pullProfile, pushProfile, submitScore,
+  type Challenge, type SyncStatus,
+} from '../../lib/rankfile/sync'
+import { duckMusic, setMusicEnabled, setMusicVolume, setMuted, setSfxVolume, setTrack, sfx, stopMusic, unlockAudio, type Track } from '../../lib/rankfile/audio'
+import { setHaptics } from '../../lib/rankfile/haptics'
+import { earned, type GameFacts } from '../../lib/rankfile/achievements'
+import { challengeLink, dailyNumber, gameLink, gridText, share } from '../../lib/rankfile/share'
 import type { Board3D } from '../../lib/rankfile/board3d'
 import BoardView from './BoardView'
-import Lesson, { type LessonOutcome } from './Lesson'
-import Results from './Results'
+import Lesson, { type LessonMode, type LessonOutcome } from './Lesson'
+import Results, { type GameKind, type RankInfo } from './Results'
 import Stats from './Stats'
+import Social, { type SocialTab } from './Social'
+import Settings from './Settings'
 import Icon, { type IconName } from './Icons'
 import Crest, { roman, tierFor } from './Crest'
 import Avatar from './Avatar'
 import AvatarMaker from './AvatarMaker'
-import Title from './Title'
+import Title, { Modes } from './Title'
 import styles from './RankFile.module.css'
+
+/** One game being played: where it came from, and the prompts (a seed makes them repeatable for challenges) */
+interface Game {
+  kind: GameKind
+  levelId: string
+  seed?: string
+  exercises: Exercise[]
+  challenge?: Challenge
+}
 
 type Screen =
   | { name: 'title' }
   | { name: 'avatar' }
   | { name: 'home' }
-  | { name: 'lesson'; levelId: string; exercises: Exercise[]; key: number }
-  | { name: 'results'; levelId: string; outcome: LessonOutcome; streakGrew: boolean }
+  | { name: 'lesson'; game: Game; key: number }
+  | { name: 'results'; game: Game; outcome: LessonOutcome; streakGrew: boolean; key: number; rank?: RankInfo | null | 'pending'; newBest?: boolean }
   | { name: 'stats' }
+  | { name: 'social'; tab: SocialTab }
+  | { name: 'landing'; code: string; challenge: Challenge | null | 'loading' }
+
+/** Keys that remount a lesson or results screen */
+let keySeq = 0
+const nextKey = () => ++keySeq
+
+interface Toast { id: number; title: string; desc: string; icon: IconName; kind: 'ach' | 'info'; out?: boolean }
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const PRACTICE_COLOR = '#ff7a1a'
+const DAILY_COLOR = '#ffb020'
+const BLITZ_COLOR = '#ff4d8d'
 /** The silhouettes in the background of each unit on the path */
-const UNIT_GHOSTS: IconName[][] = [['rook', 'pawn', 'bishop'], ['knight', 'queen', 'pawn'], ['bishop', 'knight', 'rook'], ['queen', 'rook', 'king'], ['king', 'knight', 'crown']]
+const UNIT_GHOSTS: IconName[][] = [
+  ['rook', 'pawn', 'bishop'], ['knight', 'queen', 'pawn'], ['bishop', 'knight', 'rook'], ['hand', 'pawn', 'knight'],
+  ['queen', 'rook', 'king'], ['book', 'bishop', 'crown'], ['eyeOff', 'knight', 'king'],
+]
 
 /** Progress ring for the daily goal */
 function GoalRing({ value, goal }: { value: number; goal: number }) {
@@ -88,39 +122,108 @@ function LevelCard({ level, stars, locked, seconds, onStart, onClose }: { level:
   )
 }
 
+/** What a game kind looks like in the lesson screen */
+function lessonLook(game: Game, profile: Profile) {
+  const level = levelById(game.levelId)
+  const run = profile.prestige
+  switch (game.kind) {
+    case 'daily': return { title: `Daily #${dailyNumber(dayKey())}`, color: DAILY_COLOR, mode: 'scored' as LessonMode, seconds: 10, badge: `Daily #${dailyNumber(dayKey())}`, fast: 4500 }
+    case 'blitz': return { title: 'Blitz', color: BLITZ_COLOR, mode: 'blitz' as LessonMode, seconds: 10, badge: 'Blitz', fast: 4500 }
+    case 'challenge': return {
+      title: 'Challenge', color: BLITZ_COLOR, mode: (game.levelId === 'blitz' ? 'blitz' : 'scored') as LessonMode, seconds: 10,
+      badge: game.challenge?.from ? `vs ${game.challenge.from.name}` : 'Challenge', fast: 4500,
+    }
+    default: return {
+      title: level ? level.title : 'Practice', color: level ? UNITS[level.unit - 1].color : PRACTICE_COLOR, mode: 'lesson' as LessonMode,
+      seconds: secondsFor(run), badge: undefined, fast: (level?.fast ?? 4500) * (secondsFor(run) / 10),
+    }
+  }
+}
+
 /**
  * Rank & File: learn chess notation like a language. A path of levels, ten-second prompts on a 3D board,
- * XP, stars, a daily streak, and stats. Progress lives in localStorage and, when the backend is there, in
- * Convex under an anonymous code (convex/rankfile.ts), so it follows you between days and devices.
+ * XP, stars, a daily streak, stats, a Daily challenge, Blitz, friends, leagues and challenge links.
+ * Progress lives in localStorage and, when the backend is there, in Convex under an anonymous code
+ * (convex/rankfile.ts); the social side is convex/rankfileSocial.ts.
  */
 export default function RankFileGame() {
   const [profile, setProfile] = useState<Profile>(() => loadProfile())
   const [code, setCode] = useState(() => playerCode())
+  const [publicId, setPublicId] = useState<string | null>(() => loadPublicId(playerCode()))
   const [sync, setSync] = useState<SyncStatus>(hasBackend() ? 'syncing' : 'local')
   const [screen, setScreen] = useState<Screen>({ name: 'title' })
   const [card, setCard] = useState<string | null>(null)
-  const [muted, setMutedState] = useState(() => loadMuted())
+  const [settings, setSettingsState] = useState<SettingsData>(() => loadSettings())
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [toasts, setToasts] = useState<Toast[]>([])
   const profileRef = useRef(profile)
   useEffect(() => { profileRef.current = profile }, [profile])
-  useEffect(() => { setMuted(muted) }, [muted])
+  const settingsRef = useRef(settings)
+  useEffect(() => { settingsRef.current = settings }, [settings])
 
-  // music can only start after a tap or key press (browser autoplay rules), so the first one starts it
-  const [musicOn, setMusicOn] = useState(() => loadMusic())
+  /* ---------------- sound, music, vibration */
   useEffect(() => {
-    if (!musicOn) { stopMusic(); return }
-    const go = () => startMusic()
-    window.addEventListener('pointerdown', go, { once: true })
-    window.addEventListener('keydown', go, { once: true })
+    setMusicEnabled(settings.music)
+    setMusicVolume(settings.musicVol)
+    setMuted(!settings.sound)
+    setSfxVolume(settings.sfxVol)
+    setHaptics(settings.haptics)
+  }, [settings])
+  // browsers only allow audio after a tap or key press
+  useEffect(() => {
+    const go = () => unlockAudio()
+    window.addEventListener('pointerdown', go)
+    window.addEventListener('keydown', go)
     return () => { window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go) }
-  }, [musicOn])
+  }, [])
   useEffect(() => () => stopMusic(), [])
-  useEffect(() => { setMusicLevel(screen.name === 'lesson' ? 0.55 : 1) }, [screen.name])
-  const toggleMusic = () => {
-    const on = !musicOn
-    setMusicOn(on)
-    saveMusic(on)
-    if (on) startMusic()
+  const track: Track = screen.name === 'lesson'
+    ? (screen.game.kind === 'blitz' || screen.game.levelId === 'blitz' ? 'blitz' : 'lesson')
+    : screen.name === 'title' || screen.name === 'avatar' || screen.name === 'landing' ? 'title' : 'path'
+  useEffect(() => { setTrack(track) }, [track])
+  // the fanfare plays over a quieter tune
+  useEffect(() => {
+    if (screen.name !== 'results') { duckMusic(1); return }
+    duckMusic(0.35)
+    const t = setTimeout(() => duckMusic(1), 2600)
+    return () => clearTimeout(t)
+  }, [screen.name])
+
+  const changeSettings = (s: SettingsData) => {
+    const listedChanged = s.listed !== settings.listed
+    setSettingsState(s)
+    saveSettings(s)
+    if (listedChanged) void publish(profileRef.current, code, s)
   }
+
+  /* ---------------- toasts */
+  const toastId = useRef(0)
+  const toastFree = useRef(0)
+  /** Toasts queue up: one shows at a time, briefly overlapping the next */
+  const toast = useCallback((t: Omit<Toast, 'id'>, delay = 0) => {
+    const id = ++toastId.current
+    const now = performance.now()
+    const at = Math.max(now + delay, toastFree.current)
+    toastFree.current = at + 2700
+    setTimeout(() => {
+      if (t.kind === 'ach') sfx('achieve')
+      setToasts(ts => [...ts, { ...t, id }])
+    }, at - now)
+    setTimeout(() => setToasts(ts => ts.map(x => (x.id === id ? { ...x, out: true } : x))), at - now + 2900)
+    setTimeout(() => setToasts(ts => ts.filter(x => x.id !== id)), at - now + 3250)
+  }, [])
+
+  /* ---------------- the public card: name, avatar and this week's XP for boards and friends */
+  const publish = useCallback(async (p: Profile, player: string, s: SettingsData = settingsRef.current) => {
+    if (!hasBackend()) return null
+    const today = dayKey()
+    const id = await hello(player, {
+      name: p.name, avatar: p.avatar, prestige: p.prestige, xp: p.xp, streak: currentStreak(p, today),
+      week: isoWeek(today), weekXp: weekXp(p, today), listed: s.listed,
+    })
+    if (id) { setPublicId(id); savePublicId(player, id) }
+    return id
+  }, [])
 
   /* ---------------- sync: local first, the server merged in when it answers */
   const push = useCallback(async (p: Profile, player: string) => {
@@ -131,7 +234,8 @@ export default function RankFileGame() {
     setSync('synced')
     const merged = mergeProfiles(profileRef.current, res)
     if (!sameProfile(merged, profileRef.current)) { setProfile(merged); saveProfile(merged) }
-  }, [])
+    void publish(merged, player)
+  }, [publish])
 
   const pull = useCallback(async (player: string, local: Profile) => {
     if (!hasBackend()) return
@@ -141,23 +245,54 @@ export default function RankFileGame() {
     const merged = remote ? mergeProfiles(local, remote) : local
     if (remote && !sameProfile(merged, profileRef.current)) { setProfile(merged); saveProfile(merged) }
     if (!remote || !sameProfile(merged, remote)) {
-      if (merged.updated > 0) await push(merged, player)
-      else setSync('synced')
+      if (merged.updated > 0) { await push(merged, player); return }
+      setSync('synced')
     } else setSync('synced')
-  }, [push])
-
-  const booted = useRef(false)
-  useEffect(() => {
-    if (booted.current) return
-    booted.current = true
-    void pull(code, profileRef.current)
-  }, [code, pull])
+    await publish(merged, player)
+  }, [push, publish])
 
   const commit = useCallback((p: Profile) => {
     setProfile(p)
     saveProfile(p)
     void push(p, code)
   }, [code, push])
+
+  /** New achievements for this profile (and game): stored, and celebrated one toast at a time */
+  const award = useCallback((p: Profile, g?: GameFacts): Profile => {
+    const fresh = earned(p, g)
+    if (!fresh.length) return p
+    fresh.forEach(a => toast({ kind: 'ach', title: a.title, desc: a.desc, icon: a.icon as IconName }, 900))
+    return { ...p, ach: [...p.ach, ...fresh.map(a => a.id)], updated: Date.now() }
+  }, [toast])
+
+  /* ---------------- links: ?friend=<public id> adds a friend, ?c=<code> opens a challenge */
+  const befriend = useCallback(async (friend: string, quiet = false) => {
+    if (!hasBackend()) { toast({ kind: 'info', title: 'Offline', desc: 'Friends need the online backend.', icon: 'cloudOff' }); return }
+    // the server needs our card first
+    if (!loadPublicId(code)) await publish(profileRef.current, code)
+    const r = await addFriend(code, friend)
+    if (!r) { toast({ kind: 'info', title: 'Couldn’t add that friend', desc: 'The server didn’t answer. Try the link again later.', icon: 'cloudOff' }); return }
+    if (!r.ok) { if (!quiet) toast({ kind: 'info', title: 'No friend added', desc: r.reason ?? 'That link didn’t work.', icon: 'users' }); return }
+    if (!quiet) toast({ kind: 'info', title: `You and ${r.card?.name ?? 'a new friend'} are friends`, desc: 'Race each other in the league, the Daily and Blitz.', icon: 'users' })
+    const p = profileRef.current
+    commit(award(withBests({ ...p, updated: Date.now() }, { friends: r.count })))
+  }, [award, code, commit, publish, toast])
+
+  const booted = useRef(false)
+  useEffect(() => {
+    if (booted.current) return
+    booted.current = true
+    const q = new URLSearchParams(window.location.search)
+    const friend = q.get('friend')
+    const c = q.get('c')
+    if (friend || c) window.history.replaceState(null, '', window.location.pathname)
+    void pull(code, profileRef.current).then(() => { if (friend) void befriend(friend) })
+    if (c) {
+      const cc = c.toUpperCase()
+      setScreen({ name: 'landing', code: cc, challenge: 'loading' })
+      void fetchChallenge(cc).then(ch => setScreen(s => (s.name === 'landing' && s.code === cc ? { ...s, challenge: ch } : s)))
+    }
+  }, [befriend, code, pull])
 
   /* ---------------- lessons */
   // stars belong to the current run: each prestige starts the path over
@@ -167,38 +302,115 @@ export default function RankFileGame() {
   const finished = LEVELS.every(l => starsOf(l.id) > 0)
   const [promoting, setPromoting] = useState<null | 'ask' | 'done'>(null)
   const prestige = () => {
-    commit({ ...profile, prestige: profile.prestige + 1, updated: Date.now() })
+    commit(award({ ...profile, prestige: profile.prestige + 1, updated: Date.now() }))
     setPromoting('done')
-    sfx('win')
+    sfx('prestige')
   }
   const openIds = useMemo(() => LEVELS.filter(l => unlocked(l.n, starsOf)).map(l => l.id), [starsOf])
   const current = LEVELS.find(l => unlocked(l.n, starsOf) && starsOf(l.id) === 0)
+  const today = dayKey()
+  const dailyDone = profile.best.lastDaily === today
 
-  const start = (levelId: string, exercises?: Exercise[]) => {
-    sfx('tap')
-    if (levelId !== PRACTICE_ID) markTipSeen(levelId)
+  const play = (game: Game) => {
+    sfx('go')
     setCard(null)
-    setScreen({ name: 'lesson', levelId, exercises: exercises ?? makeLesson(levelId, profile, openIds), key: Date.now() })
+    setScreen({ name: 'lesson', game, key: nextKey() })
   }
+  const start = (levelId: string, exercises?: Exercise[]) => {
+    if (levelId !== PRACTICE_ID) markTipSeen(levelId)
+    if (levelId === PRACTICE_ID) { play({ kind: 'practice', levelId, exercises: exercises ?? makeLesson(levelId, profile, openIds) }); return }
+    const seed = newSeed()
+    play({ kind: 'path', levelId, seed, exercises: makeLesson(levelId, undefined, undefined, seed) })
+  }
+  const startDaily = () => play({ kind: 'daily', levelId: 'daily', seed: today, exercises: dailyLesson(today) })
+  const startBlitz = () => { const seed = newSeed(); play({ kind: 'blitz', levelId: 'blitz', seed, exercises: blitzRound(seed) }) }
+  const startChallenge = (ch: Challenge) => {
+    if (ch.from) void befriend(ch.from.publicId, true)
+    const exercises = ch.levelId === 'blitz' ? blitzRound(ch.seed) : makeLesson(ch.levelId, undefined, undefined, ch.seed)
+    play({ kind: 'challenge', levelId: ch.levelId, seed: ch.seed, exercises, challenge: ch })
+  }
+  const openDaily = () => { if (dailyDone) { sfx('tap'); setScreen({ name: 'social', tab: 'daily' }) } else startDaily() }
 
-  const done = (levelId: string, outcome: LessonOutcome) => {
-    const today = dayKey()
+  const done = (game: Game, outcome: LessonOutcome) => {
     const before = currentStreak(profile, today)
+    const right = outcome.answers.filter(a => a.ok).length
+    const mistakes = outcome.answers.length - right
     const result: LessonResult = {
       day: today,
-      level: levelId === PRACTICE_ID ? levelId : runKey(levelId, profile.prestige),
+      level: game.kind === 'path' ? runKey(game.levelId, profile.prestige) : game.kind === 'practice' ? PRACTICE_ID : game.kind,
       xp: outcome.xp,
       stars: outcome.stars,
-      ok: outcome.answers.filter(a => a.ok).length,
+      ok: right,
       tot: outcome.answers.length,
       ms: Math.round(outcome.answers.reduce((s, a) => s + a.ms, 0)),
       squares: outcome.answers.map(a => [squareIndex(a.ex.square), a.ok, Math.round(a.ms)]),
     }
-    const next = applyLesson(profile, result)
+    const prevBlitz = profile.best.blitz
+    let next = applyLesson(profile, result)
+    next = withBests(next, {
+      combo: outcome.maxCombo,
+      quick: outcome.quickest,
+      blitz: game.kind === 'blitz' ? outcome.score : 0,
+      blitzOk: game.kind === 'blitz' ? right : 0,
+      dailies: game.kind === 'daily' && profile.best.lastDaily !== today ? profile.best.dailies + 1 : 0,
+      lastDaily: game.kind === 'daily' ? today : '',
+    })
+    const facts: GameFacts = {
+      mode: game.kind === 'path' ? 'lesson' : game.kind,
+      passed: outcome.passed, mistakes, answers: outcome.answers.length,
+      avgMs: result.ms / Math.max(1, result.tot), hour: new Date().getHours(),
+    }
+    next = award(next, facts)
     commit(next)
-    setScreen({ name: 'results', levelId, outcome, streakGrew: currentStreak(next, today) > before })
+
+    const key = nextKey()
+    const scored = game.kind === 'daily' || game.kind === 'blitz' || game.kind === 'challenge'
+    const online = hasBackend()
+    setScreen({
+      name: 'results', game, outcome, key, streakGrew: currentStreak(next, today) > before,
+      rank: scored ? (online ? 'pending' : null) : undefined,
+      newBest: game.kind === 'blitz' && prevBlitz > 0 && outcome.score > prevBlitz,
+    })
+    if (scored && online) {
+      const boardKey = game.kind === 'daily' ? today : game.kind === 'blitz' ? isoWeek(today) : game.challenge!.code
+      const grid = outcome.answers.map(a => (a.ok ? '1' : '0')).join('')
+      // the card first, so the board can show our name
+      void publish(next, code).then(() => submitScore(code, game.kind as 'daily' | 'blitz' | 'challenge', boardKey, {
+        score: outcome.score, ok: right, tot: outcome.answers.length, ms: result.ms, grid,
+      })).then(r => setScreen(s => (s.name === 'results' && s.key === key ? { ...s, rank: r } : s)))
+    }
   }
 
+  /* ---------------- sharing */
+  const shareResult = async (game: Game, outcome: LessonOutcome) => {
+    const right = outcome.answers.filter(a => a.ok).length
+    const grid = gridText(outcome.answers.map(a => (a.ok ? '1' : '0')).join(''))
+    const level = levelById(game.levelId)
+    const text = game.kind === 'daily'
+      ? `Rank & File Daily #${dailyNumber(today)}: ${outcome.score.toLocaleString('en-GB')} points, ${right}/${outcome.answers.length}\n${grid}`
+      : game.kind === 'blitz' || game.levelId === 'blitz'
+        ? `I named ${right} chess squares and pieces in a minute on Rank & File Blitz: ${outcome.score.toLocaleString('en-GB')} points. Beat that.`
+        : game.kind === 'challenge' && game.challenge?.from
+          ? `${outcome.score.toLocaleString('en-GB')} vs ${game.challenge.fromScore.toLocaleString('en-GB')}: my answer to ${game.challenge.from.name}’s Rank & File challenge.\n${grid}`
+          : `Rank & File, ${level?.title ?? 'practice'}: ${right}/${outcome.answers.length}${outcome.stars ? `, ${outcome.stars} star${outcome.stars === 1 ? '' : 's'}` : ''}\n${grid}`
+    const r = await share(text, gameLink())
+    return r === 'copied' ? 'Copied: paste it anywhere.' : r === 'shared' ? 'Shared!' : 'Couldn’t share this time.'
+  }
+  const sendChallenge = async (game: Game, outcome: LessonOutcome) => {
+    if (!hasBackend() || !game.seed) return 'Challenges need the online backend.'
+    if (!loadPublicId(code)) await publish(profileRef.current, code)
+    const c = await createChallenge(code, game.levelId, game.seed, {
+      score: outcome.score, ok: outcome.answers.filter(a => a.ok).length, tot: outcome.answers.length,
+      ms: Math.round(outcome.answers.reduce((s, a) => s + a.ms, 0)), grid: outcome.answers.map(a => (a.ok ? '1' : '0')).join(''),
+    })
+    if (!c) return 'Couldn’t reach the server. Try again in a moment.'
+    const what = game.levelId === 'blitz' ? 'a minute of Blitz' : `“${levelById(game.levelId)?.title ?? 'a lesson'}”`
+    const r = await share(`I scored ${outcome.score.toLocaleString('en-GB')} on ${what} in Rank & File. Same prompts, your turn:`, challengeLink(c))
+    commit(award(withBests({ ...profileRef.current, updated: Date.now() }, { sent: profileRef.current.best.sent + 1 })))
+    return r === 'copied' ? 'Challenge link copied: send it to a friend.' : r === 'shared' ? 'Challenge sent!' : `Send this link: ${challengeLink(c)}`
+  }
+
+  /* ---------------- device code */
   const applyCode = async (raw: string): Promise<string | null> => {
     const c = parseCode(raw)
     if (!c) return 'That doesn’t look like a code: ten letters and digits, like ABCDE-23456.'
@@ -211,124 +423,201 @@ export default function RankFileGame() {
     const merged = mergeProfiles(profileRef.current, remote)
     setPlayerCode(c)
     setCode(c)
+    setPublicId(loadPublicId(c))
     setProfile(merged)
     saveProfile(merged)
     void push(merged, c)
     return 'Done: this device now uses that code, and both records are combined.'
   }
+  const resetAll = () => {
+    const c = newCode()
+    const p = emptyProfile()
+    setPlayerCode(c)
+    setCode(c)
+    setPublicId(null)
+    setProfile(p)
+    saveProfile(p)
+    setSettingsOpen(false)
+    setScreen({ name: 'title' })
+  }
 
-  const toggleMute = () => { const m = !muted; setMutedState(m); saveMuted(m) }
   const menu = () => window.postMessage({ type: 'project:menu' }, window.location.origin)
+
+  /* ---------------- shared bits */
+  const overlays = (
+    <>
+      {settingsOpen && (
+        <Settings settings={settings} code={code} onChange={changeSettings} onClose={() => setSettingsOpen(false)} onReset={resetAll} onPreview={() => sfx('ok', 2)} />
+      )}
+      {toasts.length > 0 && (
+        <div className={styles.toasts} aria-live="polite">
+          {toasts.map(t => (
+            <div key={t.id} className={`${styles.toast} ${t.kind === 'info' ? styles.toastInfo : ''}`} data-out={t.out ? '1' : undefined}>
+              <span className={styles.toastIcon}><Icon name={t.icon} /></span>
+              <div><span className={styles.kicker}>{t.kind === 'ach' ? 'Achievement unlocked' : 'Friends'}</span><b>{t.title}</b><small className={styles.dim}>{t.desc}</small></div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  )
+  const wrap = (body: React.ReactNode) => <div className={styles.game}>{body}{overlays}</div>
 
   /* ---------------- screens */
   if (screen.name === 'lesson') {
-    const level = levelById(screen.levelId)
-    return (
-      <div className={styles.game}>
-        <Lesson
-          key={screen.key}
-          title={level ? level.title : 'Practice'}
-          exercises={screen.exercises}
-          fast={(level?.fast ?? 4500) * (seconds / 10)}
-          seconds={seconds}
-          xpMult={xpMultiplier(run)}
-          color={level ? UNITS[level.unit - 1].color : PRACTICE_COLOR}
-          onDone={o => done(screen.levelId, o)}
-          onQuit={() => setScreen({ name: 'home' })}
-        />
-      </div>
+    const look = lessonLook(screen.game, profile)
+    return wrap(
+      <Lesson
+        key={screen.key}
+        title={look.title}
+        exercises={screen.game.exercises}
+        fast={look.fast}
+        seconds={look.seconds}
+        xpMult={xpMultiplier(run)}
+        color={look.color}
+        mode={look.mode}
+        badge={look.badge}
+        onDone={o => done(screen.game, o)}
+        onQuit={() => setScreen(screen.game.kind === 'path' || screen.game.kind === 'practice' ? { name: 'home' } : { name: 'title' })}
+      />,
     )
   }
 
-  const today = dayKey()
   const streak = currentStreak(profile, today)
   const todayXp = dayStat(profile, today).xp
 
   if (screen.name === 'results') {
-    const level = levelById(screen.levelId)
+    const { game, outcome } = screen
+    const level = game.kind === 'path' ? levelById(game.levelId) : undefined
     const nextLevel = level && LEVELS.find(l => l.n === level.n + 1)
-    return (
-      <div className={styles.game}>
+    const ch = game.challenge
+    return wrap(
+      <>
         <Results
-          outcome={screen.outcome}
+          key={screen.key}
+          outcome={outcome}
+          kind={game.kind}
           level={level}
+          label={game.kind === 'daily' ? `Daily #${dailyNumber(today)}` : game.kind === 'blitz' ? 'Blitz · one minute' : game.kind === 'challenge' ? `Challenge${ch?.from ? ` from ${ch.from.name}` : ''}` : undefined}
+          me={{ avatar: profile.avatar, prestige: run }}
           streak={streak}
           streakGrew={screen.streakGrew}
           goal={profile.goal}
           todayXp={todayXp}
-          onHome={() => setScreen({ name: 'home' })}
-          onRetry={() => start(screen.levelId)}
+          rank={screen.rank}
+          newBest={screen.newBest}
+          rival={ch?.from ? { name: ch.from.name, avatar: cleanAvatar(ch.from.avatar), prestige: ch.from.prestige, score: ch.fromScore } : undefined}
+          onHome={() => setScreen(game.kind === 'path' || game.kind === 'practice' ? { name: 'home' } : { name: 'title' })}
+          onRetry={game.kind === 'path' ? () => start(game.levelId) : game.kind === 'practice' ? () => start(PRACTICE_ID) : game.kind === 'blitz' ? startBlitz : undefined}
           onNext={nextLevel ? () => setCard(nextLevel.id) : undefined}
+          onShare={() => shareResult(game, outcome)}
+          onChallenge={(game.kind === 'path' || game.kind === 'blitz') && game.seed ? () => sendChallenge(game, outcome) : undefined}
+          onBoard={game.kind === 'daily' || game.kind === 'blitz' ? () => setScreen({ name: 'social', tab: game.kind as SocialTab }) : undefined}
         />
         {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} seconds={seconds} onStart={() => start(card)} onClose={() => setCard(null)} />}
-      </div>
+      </>,
     )
   }
 
-  const controls = (
+  const titleControls = (
     <>
-      <button className={styles.iconBtn} onClick={toggleMusic} aria-label={musicOn ? 'Music off' : 'Music on'} data-on={musicOn ? '1' : undefined}><Icon name={musicOn ? 'music' : 'musicOff'} /></button>
-      <button className={styles.iconBtn} onClick={toggleMute} aria-label={muted ? 'Sound on' : 'Sound off'}><Icon name={muted ? 'mute' : 'sound'} /></button>
+      <button className={styles.iconBtn} onClick={() => { sfx('tap'); setSettingsOpen(true) }} aria-label="Settings"><Icon name="gear" /></button>
       <button className={`${styles.iconBtn} ${styles.menuBtn}`} aria-label="Blog menu" onClick={menu}><Icon name="menu" /></button>
     </>
   )
 
+  const go = (s: Screen) => () => { sfx('tap'); setScreen(s) }
   const topbar = (
     <header className={styles.topbar}>
-      <button className={styles.logo} onClick={() => setScreen({ name: 'title' })} aria-label="Rank & File: title screen"><b className={styles.logoLong}>Rank<span>&amp;</span>File</b><b className={styles.logoShort}>R<span>&amp;</span>F</b></button>
-      <button className={styles.crestBtn} onClick={() => setScreen({ name: 'avatar' })} aria-label={`${profile.name || 'Your player'}${run ? `, prestige ${roman(run)} ${tierFor(run).name}` : ''}: edit`} title={profile.name}>
+      <button className={styles.logo} onClick={go({ name: 'title' })} aria-label="Rank & File: title screen"><b className={styles.logoLong}>Rank<span>&amp;</span>File</b><b className={styles.logoShort}>R<span>&amp;</span>F</b></button>
+      <button className={styles.crestBtn} onClick={go({ name: 'avatar' })} aria-label={`${profile.name || 'Your player'}${run ? `, prestige ${roman(run)} ${tierFor(run).name}` : ''}: edit`} title={profile.name}>
         <Avatar spec={profile.avatar} size={38} prestige={run} />
       </button>
       <span className={styles.spacer} />
       <span className={styles.chip} title={`${streak} day streak`} data-on={streak > 0 && dayStat(profile, today).n > 0 ? '1' : undefined}><Icon name="flame" /> {streak}</span>
       <span className={`${styles.chip} ${styles.chipGoal}`} title={`${todayXp} of ${profile.goal} XP today`}><GoalRing value={todayXp} goal={profile.goal} /> {todayXp}<small>/{profile.goal}</small></span>
-      <button className={styles.iconBtn} onClick={() => setScreen(screen.name === 'stats' ? { name: 'home' } : { name: 'stats' })} aria-label="Stats"><Icon name="chart" /></button>
-      {controls}
+      <button className={styles.iconBtn} onClick={go(screen.name === 'social' ? { name: 'home' } : { name: 'social', tab: 'league' })} aria-label="Friends and leaderboards"><Icon name="users" /></button>
+      <button className={styles.iconBtn} onClick={go(screen.name === 'stats' ? { name: 'home' } : { name: 'stats' })} aria-label="Stats"><Icon name="chart" /></button>
+      <button className={styles.iconBtn} onClick={() => { sfx('tap'); setSettingsOpen(true) }} aria-label="Settings"><Icon name="gear" /></button>
+      <button className={`${styles.iconBtn} ${styles.menuBtn}`} aria-label="Blog menu" onClick={menu}><Icon name="menu" /></button>
     </header>
   )
 
+  if (screen.name === 'landing') {
+    const ch = screen.challenge
+    const level = ch && ch !== 'loading' ? levelById(ch.levelId) : undefined
+    return wrap(
+      <div className={styles.landing}>
+        <div className={styles.landingCard}>
+          {ch === 'loading' ? <p className={styles.dim}>Opening the challenge…</p> : !ch ? (
+            <>
+              <Icon name="swords" size={48} />
+              <h1>That challenge wasn’t found</h1>
+              <p className={styles.dim}>{hasBackend() ? 'The link may be mistyped.' : 'Challenges need the online backend, which can’t be reached.'}</p>
+              <button className={styles.btn} onClick={go({ name: 'title' })}>Play Rank &amp; File</button>
+            </>
+          ) : (
+            <>
+              <p className={styles.kicker}>You’ve been challenged</p>
+              <Avatar spec={cleanAvatar(ch.from?.avatar ?? null)} size={110} prestige={ch.from?.prestige ?? 0} />
+              <h1>{ch.from?.name ?? 'A friend'} scored {ch.fromScore.toLocaleString('en-GB')}</h1>
+              <p className={styles.dim}>
+                {ch.levelId === 'blitz' ? 'One minute of Blitz' : `Ten prompts of “${level?.title ?? 'a lesson'}”`}: the same prompts they had, ten seconds each.
+                Right answers score 100, plus up to 100 for speed.{ch.from && ch.from.publicId !== publicId ? ' You’ll become friends, so you can race again.' : ''}
+              </p>
+              <button className={styles.btn} style={{ ['--unit' as string]: 'var(--rf-pink)', ['--unitShade' as string]: '#a8215a' }} onClick={() => startChallenge(ch)}>Accept the challenge</button>
+              <button className={styles.linkBtn} onClick={go({ name: 'title' })}>Not now</button>
+            </>
+          )}
+        </div>
+      </div>,
+    )
+  }
+
   if (screen.name === 'title') {
-    return (
-      <div className={styles.game}>
-        <Title
-          avatar={profile.avatar}
-          name={profile.name}
-          prestige={run}
-          streak={streak}
-          xp={profile.xp}
-          controls={controls}
-          onPlay={() => { sfx('tap'); setScreen({ name: 'home' }) }}
-          onPractice={() => start(PRACTICE_ID)}
-          onProgress={() => { sfx('tap'); setScreen({ name: 'stats' }) }}
-          onEdit={() => { sfx('tap'); setScreen({ name: 'avatar' }) }}
-        />
-      </div>
+    return wrap(
+      <Title
+        avatar={profile.avatar}
+        name={profile.name}
+        prestige={run}
+        streak={streak}
+        xp={profile.xp}
+        controls={titleControls}
+        dailyNo={dailyNumber(today)}
+        dailyDone={dailyDone}
+        blitzBest={profile.best.blitz}
+        onPlay={go({ name: 'home' })}
+        onPractice={() => start(PRACTICE_ID)}
+        onProgress={go({ name: 'stats' })}
+        onEdit={go({ name: 'avatar' })}
+        onDaily={openDaily}
+        onBlitz={startBlitz}
+        onSocial={go({ name: 'social', tab: 'league' })}
+      />,
     )
   }
 
   if (screen.name === 'avatar') {
     const first = !profile.avatar || !profile.name
-    return (
-      <div className={styles.game}>
-        <AvatarMaker
-          initial={profile.avatar}
-          initialName={profile.name}
-          prestige={run}
-          first={first}
-          onSave={(avatar, name) => {
-            commit({ ...profile, avatar, name, updated: Date.now() })
-            sfx('win')
-            setScreen(first ? { name: 'home' } : { name: 'title' })
-          }}
-          onCancel={() => setScreen({ name: 'title' })}
-        />
-      </div>
+    return wrap(
+      <AvatarMaker
+        initial={profile.avatar}
+        initialName={profile.name}
+        prestige={run}
+        first={first}
+        onSave={(avatar, name) => {
+          commit({ ...profile, avatar, name, updated: Date.now() })
+          sfx('win')
+          setScreen(first ? { name: 'home' } : { name: 'title' })
+        }}
+        onCancel={() => setScreen({ name: 'title' })}
+      />,
     )
   }
 
   if (screen.name === 'stats') {
-    return (
-      <div className={styles.game}>
+    return wrap(
+      <>
         {topbar}
         <Stats
           profile={profile}
@@ -339,16 +628,36 @@ export default function RankFileGame() {
           onGoal={g => commit({ ...profile, goal: g, updated: Date.now() })}
           onUseCode={applyCode}
         />
-      </div>
+      </>,
     )
   }
 
-  // home: the week strip, the hero board and the path
+  if (screen.name === 'social') {
+    return wrap(
+      <>
+        {topbar}
+        <Social
+          key={screen.tab}
+          player={code}
+          publicId={publicId}
+          week={isoWeek(today)}
+          today={today}
+          initial={screen.tab}
+          dailyPlayed={dailyDone}
+          onBack={() => setScreen({ name: 'home' })}
+          onPlayDaily={startDaily}
+          onPlayBlitz={startBlitz}
+        />
+      </>,
+    )
+  }
+
+  // home: the week strip, the hero board, the modes and the path
   const weekDays = Array.from({ length: 7 }, (_, k) => shiftDay(today, k - 6))
-  return (
-    <div className={styles.game}>
+  return wrap(
+    <>
       {topbar}
-      <div className={styles.home}>
+      <div className={`${styles.home} ${styles.enter}`}>
         <aside className={styles.side}>
           <div className={styles.hero}>
             <div className={styles.heroStage}><BoardView idle onReady={(b: Board3D) => b.setPosition(START_FEN)} /></div>
@@ -390,13 +699,14 @@ export default function RankFileGame() {
               {current
                 ? <button className={styles.btn} style={{ ['--unit' as string]: UNITS[current.unit - 1].color, ['--unitShade' as string]: UNITS[current.unit - 1].shade }} onClick={() => setCard(current.id)}>Continue: {current.title}</button>
                 : null}
-              <button className={current ? styles.btnGhost : styles.btn} onClick={() => start(PRACTICE_ID)}>Daily practice</button>
+              <button className={current ? styles.btnGhost : styles.btn} onClick={() => start(PRACTICE_ID)}>Practice</button>
             </div>
             <p className={styles.syncNote}>
               <Icon name={sync === 'synced' || sync === 'syncing' ? 'cloud' : 'cloudOff'} /> {sync === 'synced' ? 'Saved online' : sync === 'syncing' ? 'Syncing…' : sync === 'offline' ? 'Offline: saved in this browser' : 'Saved in this browser'}
               {' · '}<button className={styles.linkBtn} onClick={() => setScreen({ name: 'stats' })}>stats &amp; device code</button>
             </p>
           </div>
+          <Modes dailyNo={dailyNumber(today)} dailyDone={dailyDone} blitzBest={profile.best.blitz} onDaily={openDaily} onBlitz={startBlitz} onSocial={go({ name: 'social', tab: 'friends' })} />
         </aside>
 
         <main className={styles.path}>
@@ -404,7 +714,7 @@ export default function RankFileGame() {
             <section key={u.n} className={styles.unit} style={{ ['--unit' as string]: u.color, ['--unitShade' as string]: u.shade }}>
               <div className={styles.unitDeco} aria-hidden="true">
                 <div className={styles.checker} />
-                {UNIT_GHOSTS[u.n - 1].map((g, k) => <Icon key={k} name={g} size={[190, 140, 90][k]} className={styles.ghost} />)}
+                {(UNIT_GHOSTS[u.n - 1] ?? UNIT_GHOSTS[0]).map((g, k) => <Icon key={k} name={g} size={[190, 140, 90][k]} className={styles.ghost} />)}
               </div>
               <div className={styles.unitBanner}>
                 <p className={styles.kicker}>Unit {u.n}</p>
@@ -460,7 +770,7 @@ export default function RankFileGame() {
         <div className={styles.modalWrap} onClick={() => setPromoting(null)}>
           <div className={styles.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Prestige">
             <h2>Prestige {roman(run + 1)}?</h2>
-            <p>Your stars reset and the levels lock again, from White’s view onwards. Your XP, streak, calendar and square stats all stay.</p>
+            <p>Your stars reset and the levels lock again, from White’s view onwards. Your XP, streak, calendar, achievements and square stats all stay.</p>
             <ul className={styles.prestigeList}>
               <li><Icon name="clock" /> {secondsFor(run + 1)} seconds per prompt, instead of {seconds}</li>
               <li><Icon name="bolt" /> ×{xpMultiplier(run + 1)} XP on everything</li>
@@ -484,6 +794,6 @@ export default function RankFileGame() {
           </div>
         </div>
       )}
-    </div>
+    </>,
   )
 }

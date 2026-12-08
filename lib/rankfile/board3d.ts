@@ -10,7 +10,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 export type Side = 'w' | 'b'
 type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k'
-export type Mark = 'ok' | 'bad' | 'hint' | 'from' | 'to'
+export type Mark = 'ok' | 'bad' | 'hint' | 'from' | 'to' | 'select' | 'trail'
 
 export interface MoveToPlay {
   from: string
@@ -422,6 +422,33 @@ export class Board3D {
   }
 
   mark(sq: string, kind: Mark) { this.marks.set(sq, kind); this.paint() }
+  unmark(sq: string) { this.marks.delete(sq); this.paint() }
+
+  /** The piece standing on a square, if any */
+  pieceAt(sq: string): { type: PieceType; color: Side } | null {
+    const o = this.pieces.get(sq)
+    return o ? { type: o.userData.type, color: o.userData.color } : null
+  }
+
+  /** Make every piece vanish with a little sink and shrink (Flash) */
+  vanish(dur = 380): Promise<void> {
+    const all = [...this.pieces.values()]
+    this.pieces.clear()
+    return new Promise(resolve => {
+      this.tween(dur, p => all.forEach(o => { o.scale.setScalar(Math.max(0.001, 1 - p)); o.position.y = -0.4 * p }), () => {
+        all.forEach(o => this.world.remove(o))
+        resolve()
+      })
+    })
+  }
+
+  /** Lift a piece a little, to show it's picked up (play-move) */
+  lift(sq: string | null) {
+    for (const [s, o] of this.pieces) {
+      const target = s === sq ? 0.35 : 0
+      if (Math.abs(o.position.y - target) > 1e-3) { const y0 = o.position.y; this.tween(160, p => { o.position.y = y0 + (target - y0) * p }) }
+    }
+  }
   clearMarks() { this.marks.clear(); this.paint() }
 
   private paint() {
@@ -433,6 +460,8 @@ export class Board3D {
       mat.emissive.set('#000000')
       mat.emissiveIntensity = 1
       if (m === 'from' || m === 'to') { mat.color.lerp(new THREE.Color(PALETTE.move), m === 'to' ? 0.85 : 0.6); mat.emissive.set(PALETTE.move); mat.emissiveIntensity = m === 'to' ? 0.22 : 0.1 }
+      if (m === 'select') { mat.color.lerp(new THREE.Color(PALETTE.hover), 0.7); mat.emissive.set(PALETTE.hover); mat.emissiveIntensity = 0.35 }
+      if (m === 'trail') { mat.color.lerp(new THREE.Color(PALETTE.hover), 0.4); mat.emissive.set(PALETTE.hover); mat.emissiveIntensity = 0.12 }
       if (m === 'ok' || m === 'hint') { mat.color.set(PALETTE.ok); mat.emissive.set(PALETTE.ok); mat.emissiveIntensity = 0.35 }
       if (m === 'bad') { mat.color.set(PALETTE.bad); mat.emissive.set(PALETTE.bad); mat.emissiveIntensity = 0.35 }
       if (sq === this.glowSquare && !m) { mat.color.set(PALETTE.glow); mat.emissive.set(PALETTE.glow) }

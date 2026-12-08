@@ -68,6 +68,17 @@ export const PROJECTS: Project[] = [
     enter: 'Clock in',
   },
   {
+    slug: 'avanti',
+    href: '/avanti',
+    title: 'Avanti!',
+    shortTitle: 'Avanti',
+    kicker: 'Italian course',
+    blurb: 'Italian grammar played like a game: travel from Rome to Puglia through 67 chapters, with a 3D character, a tarantella soundtrack and explanations in English, Russian, Spanish or French.',
+    image: '/projects/avanti.jpg',
+    verbs: ['Dress up', 'Learn', 'Earn stars'],
+    enter: 'Iniziamo',
+  },
+  {
     slug: 'rank-and-file',
     href: '/rank-and-file',
     title: 'Rank & File',

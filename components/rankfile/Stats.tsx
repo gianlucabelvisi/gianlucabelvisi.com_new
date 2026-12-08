@@ -5,6 +5,7 @@ import Crest, { roman, TIERS, tierFor } from './Crest'
 import { prettyCode } from '../../lib/rankfile/storage'
 import type { SyncStatus } from '../../lib/rankfile/sync'
 import Icon, { type IconName } from './Icons'
+import Achievements from './Achievements'
 import styles from './RankFile.module.css'
 
 /** The next round number at or above v (1, 2, 2.5, 5 × a power of ten), so axis ticks read cleanly */
@@ -134,7 +135,7 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
   const [copied, setCopied] = useState(false)
 
   return (
-    <div className={styles.stats}>
+    <div className={`${styles.stats} ${styles.enter}`}>
       <div className={styles.statsHead}>
         <button className={styles.iconBtn} onClick={onBack} aria-label="Back to the path"><Icon name="back" /></button>
         <h1>Your progress</h1>
@@ -176,6 +177,8 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
           <DayChart title="Accuracy" days={last30} values={stats30.map(d => (d.tot ? d.ok / d.tot : null))} kind="line" color="#3fe08a" fmt={pct} max={1} />
         </section>
       </div>
+
+      <Achievements have={profile.ach} />
 
       <section className={styles.card}>
         <div className={styles.cardHead}>

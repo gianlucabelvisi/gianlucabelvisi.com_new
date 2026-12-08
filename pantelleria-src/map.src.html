@@ -105,6 +105,8 @@
   body.photo .panel, body.photo #labels, body.photo #touch, body.photo #vmsg, body.photo #dbgCanvas { display: none !important; }
   #timePop { position: fixed; right: calc(var(--gut) + 122px); top: calc(var(--gut) + var(--safe-t)); width: min(280px, calc(100vw - 160px)); padding: 12px 14px; display: grid; gap: 8px; z-index: 7; }
   #timePop input { width: 100%; accent-color: var(--oak); }
+  #timePop .tplay { font: 500 12px/1 var(--sans, inherit); padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line, #0002); background: transparent; color: inherit; cursor: pointer; justify-self: start; }
+  #timePop .tplay[aria-pressed="true"] { background: var(--oak); color: #fff; }
   #timePop .row { display: flex; justify-content: space-between; font: 400 11px/1 var(--mono); color: var(--muted); }
 
   #nav { position: fixed; right: var(--gut); bottom: calc(var(--gut) + var(--safe-b) + 18px); display: grid; gap: 2px; padding: 4px; z-index: 6; }
@@ -292,8 +294,9 @@
 </div>
 <div id="timePop" class="panel" hidden>
   <div class="eyebrow">Time of day · June</div>
-  <input id="sunrange" type="range" min="5" max="22.5" step="0.05" value="17">
-  <div class="row"><span>05:00</span><span>12:00</span><span>22:30</span></div>
+  <input id="sunrange" type="range" min="0" max="24" step="0.05" value="17">
+  <div class="row"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+  <button id="tPlay" class="tplay" aria-pressed="false" title="Let the day go by (1 hour every 4 seconds)">▶ Let time pass</button>
 </div>
 <div id="nav" class="panel">
   <button id="zin" title="Zoom in (+)">+</button>
@@ -426,14 +429,68 @@ const FOG = new THREE.Color('#cfe2ec');
 scene.fog = new THREE.FogExp2(FOG, 0.0000115);
 
 // sky dome
+// 2026-12-08 (Gianluca: 'an amazing sunset and sunrise with vibrant colors… see the sun as it should be… overnight the stars'):
+// twilight bands (orange/red at the sun, pink and violet above, the pink Belt of Venus over the blue earth shadow opposite),
+// a real sun disc with limb darkening and a halo, a moon with its phase, stars that twinkle and the Milky Way.
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color('#4f9ad6') }, hor: { value: FOG.clone() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color('#fff4dc') } },
+  uniforms: { top: { value: new THREE.Color('#4f9ad6') }, hor: { value: FOG.clone() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color('#fff4dc') },
+    moon: { value: new THREE.Vector3(0, -1, 0) }, tw: { value: 0 }, night: { value: 0 }, sunVis: { value: 1 }, moonVis: { value: 0 }, time: { value: 0 }, haze: { value: 0 } },
   vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position.z = gl_Position.w; }',
   fragmentShader: `layout(location = 1) out highp vec4 gNrm;
-    uniform vec3 top, hor, sun, sunCol; varying vec3 vD;
-    void main(){ gNrm = vec4(0.5, 0.5, 1.0, 1.0); float h = max(vD.y, 0.0); vec3 c = mix(hor, top, pow(h, 0.55));
-      float s = max(dot(normalize(vD), normalize(sun)), 0.0); c += sunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18);
+    uniform vec3 top, hor, sun, sunCol, moon; uniform float tw, night, sunVis, moonVis, time, haze; varying vec3 vD;
+    float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    vec3 starLayer(vec3 d, float scale, float thr, float gain) {
+      vec3 p = d * scale, c = floor(p), f = fract(p) - 0.5; float h = hash(c); if (h < thr) return vec3(0.0);
+      vec3 o = vec3(hash(c + 1.7), hash(c + 3.1), hash(c + 5.3)) - 0.5; float r = length(f - o * 0.55);
+      float px = length(fwidth(p)); float b = (h - thr) / (1.0 - thr);
+      float s = smoothstep(px * 1.25 + 0.02, 0.0, r);                       // about a pixel and a half, whatever the zoom
+      float twk = 0.7 + 0.3 * sin(time * (1.5 + 4.0 * hash(c + 9.0)) + h * 60.0);
+      vec3 col = mix(vec3(0.62, 0.74, 1.0), vec3(1.0, 0.82, 0.62), hash(c + 7.0));
+      return col * s * (0.35 + 2.2 * b * b) * twk * gain; }
+    void main(){ gNrm = vec4(0.5, 0.5, 1.0, 1.0);
+      vec3 d = normalize(vD); float h = max(d.y, 0.0); vec3 c = mix(hor, top, pow(h, 0.55));
+      vec3 sd = normalize(sun);
+      // ---- twilight ----
+      vec2 sa = normalize(sd.xz + vec2(1e-5)); float a = dot(normalize(d.xz + vec2(1e-5)), sa) * 0.5 + 0.5;   // 1 towards the sun
+      float hb = exp(-h * 9.0), hb2 = exp(-h * 2.6);
+      vec3 orange = vec3(1.0, 0.2, 0.018), red = vec3(0.75, 0.035, 0.02), pink = vec3(0.62, 0.11, 0.24), violet = vec3(0.085, 0.035, 0.2);   /* saturated and not too bright: ACES would wash them out */
+      vec3 tcol = mix(red, orange, smoothstep(-0.08, 0.05, sd.y));
+      vec3 band = mix(violet, pink, hb2 * (0.45 + 0.55 * a)); band = mix(band, tcol, hb * pow(a, 1.6));
+      float k = tw * (0.25 + 0.75 * pow(a, 1.8)) * mix(hb2, 1.0, 0.25);
+      c = mix(c, band, clamp(k, 0.0, 0.9));
+      float anti = pow(1.0 - a, 2.5);
+      c += tw * anti * vec3(0.55, 0.20, 0.36) * exp(-pow((h - 0.14) / 0.08, 2.0)) * 0.55;               // Belt of Venus
+      c = mix(c, c * vec3(0.45, 0.5, 0.85), tw * anti * exp(-h * 26.0) * 0.55);                         // earth shadow
+      // ---- stars and Milky Way (thinner near the horizon) ----
+      float ext = smoothstep(0.0, 0.25, d.y) * night * (1.0 - haze);
+      if (ext > 0.001) {
+        vec3 mwN = normalize(vec3(0.42, 0.35, 0.84)); float bd = dot(d, mwN);
+        float mw = exp(-bd * bd / 0.035) * (0.45 + 0.9 * vnoise(d * 9.0) * vnoise(d * 23.0 + 4.0)); mw *= smoothstep(0.15, 0.5, vnoise(d * 5.0 + 11.0) + 0.3);
+        c += vec3(0.18, 0.2, 0.3) * mw * 0.35 * ext;
+        c += (starLayer(d, 210.0, 0.988, 0.85) + starLayer(d, 520.0, 0.9955 - 0.01 * clamp(mw, 0.0, 1.0), 0.4)) * ext;
+      }
+      // ---- sun: limb-darkened disc, corona, wide glow; red and squashed-bright near the horizon ----
+      float cs = dot(d, sd); float ang = acos(clamp(cs, -1.0, 1.0));
+      float R = 0.0105;                                                        // a little larger than the real 0.27 deg: reads on screen
+      float disc = smoothstep(R * 1.06, R * 0.94, ang); float limb = sqrt(max(1.0 - pow(ang / R, 2.0), 0.0));
+      vec3 dcol = mix(vec3(3.4, 0.75, 0.12), vec3(14.0, 12.0, 9.0), smoothstep(0.015, 0.25, sd.y));
+      float above = smoothstep(-0.004, 0.004, d.y);                            // the sea hides it below the horizon
+      c += dcol * disc * (0.55 + 0.45 * limb) * sunVis * above;
+      c += sunCol * (exp(-ang * 55.0) * 0.9 + exp(-ang * 9.0) * 0.28 + pow(max(cs, 0.0), 6.0) * 0.12) * mix(1.0, above, 0.7);
+      // ---- moon: disc lit from the sun's side (phase), faint maria, halo ----
+      vec3 md = normalize(moon); float mc = dot(d, md); float mang = acos(clamp(mc, -1.0, 1.0)); float MR = 0.016;
+      if (moonVis > 0.001 && mang < MR * 1.2) {
+        vec3 rr = normalize(cross(md, vec3(0.0, 1.0, 0.0))), uu = cross(rr, md); vec2 q = vec2(dot(d, rr), dot(d, uu)) / MR;
+        vec3 n = normalize(vec3(q, sqrt(max(1.0 - dot(q, q), 0.0)))); vec3 ls = normalize(vec3(dot(sd, rr), dot(sd, uu), -dot(sd, md)));
+        float lit = smoothstep(-0.08, 0.12, dot(n, ls)); float mar = 0.72 + 0.28 * smoothstep(0.35, 0.65, vnoise(vec3(q * 2.6, 1.0)) * 0.6 + vnoise(vec3(q * 6.0, 3.0)) * 0.4);
+        float md_ = smoothstep(MR * 1.04, MR * 0.96, mang);
+        c = mix(c, vec3(1.25, 1.22, 1.12) * mar * (0.05 + 0.95 * lit), md_ * moonVis * above);
+      }
+      c += vec3(0.25, 0.3, 0.45) * exp(-mang * 30.0) * 0.35 * moonVis;
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -808,7 +865,7 @@ uniform sampler2D coast; uniform vec4 bounds; uniform float time, cel, night; un
         vec3 V = normalize(cameraPosition - vW);
         vec3 N = normalize(vec3((noise(b * 0.6 + time * 0.5) - 0.5) * 0.22, 1.0, (noise(b * 0.6 - time * 0.45 + 7.0) - 0.5) * 0.22));
         float spec = pow(max(dot(reflect(-normalize(sunDir), N), V), 0.0), 900.0);
-        float lit = clamp(sunDir.y * 1.6 + 0.25, 0.12, 1.0);
+        float lit = clamp(sunDir.y * 1.6 + 0.25, 0.12, 1.0) * (1.0 - 0.88 * night);   /* at night sunDir is the moon: the sea stays dark */
         c *= lit * mix(vec3(1.0), sunCol, 0.35);
         c += sunCol * (cel > 0.5 ? step(0.92, spec) * 0.5 : spec * 0.6) * step(0.0, sunDir.y) * smoothstep(300.0, 1500.0, length(cameraPosition - vW));
         c = mix(c, vec3(0.95, 0.97, 0.98) * lit, foam * 0.85);
@@ -1454,6 +1511,8 @@ function terraceSegs(x0, y0, segs) {
     }
   }
 }
+const NOVEG = [[-3457, 4148, 32], [-4986, 4843, 62], [1315, 4370, 20], [5332, 1380, 12], [1337, -481, 6]];   // dug, paved or built: no bushes (x, y, radius)
+function noVeg(x, y) { for (const [a, b, r] of NOVEG) if ((x - a) ** 2 + (y - b) ** 2 < r * r) return true; return false; }
 function steepAt(x, y) {   // nothing grows on a face steeper than ~43 deg (sea cliffs, crater walls): bare rock there (2026-12-05)
   const gx = heightCubic(x + 2, y) - heightCubic(x - 2, y), gy = heightCubic(x, y + 2) - heightCubic(x, y - 2);
   return gx * gx + gy * gy > 16 * 0.93 * 0.93;
@@ -1464,7 +1523,7 @@ function scatter(list, x0, y0, step, test, jitter, salt) {
     const r1 = rnd(a + x0, b + y0, salt), r2 = rnd(b + x0, a + y0, salt + 7);
     const x = x0 + (b + 0.5 + (r1 - 0.5) * jitter) * step, y = y0 + (a + 0.5 + (r2 - 0.5) * jitter) * step;
     const k = test(x, y, r1, r2); if (!k) continue;
-    if (blockedAt(x, y) || steepAt(x, y) || PROM.some((P) => inPoly(P, x, y)) || PLATF2.some((t) => inPoly(t.pts, x, y))) continue;   // nothing grows on the quay or on decks
+    if (blockedAt(x, y) || steepAt(x, y) || noVeg(x, y) || PROM.some((P) => inPoly(P, x, y)) || PLATF2.some((t) => inPoly(t.pts, x, y))) continue;   // nothing grows on the quay or on decks
     list.push(x, y, k);
   }
 }
@@ -1557,13 +1616,13 @@ LAP('t:wallgeo'); yield; _lt = performance.now();   // trees from the island-wid
   const pines = [], bigShrubs = [];
   for (const k of treeIdx.get(tx + ',' + ty) || []) {
     const x = TREES.xyz[k * 3] / 2, y = TREES.xyz[k * 3 + 1] / 2, sc = TREES.ks[k * 2 + 1] / 100;
-    if (steepAt(x, y)) continue;
+    if (steepAt(x, y) || noVeg(x, y)) continue;
     (TREES.ks[k * 2] === 0 ? pines : bigShrubs).push(x, y, sc);
   }
   const shA = [], shB = [], shC = [], olives = [], citrus = [];
   // patches and clearings; much sparser near the sea (wind, salt: low rock and dry grass, a few cushions)
   const coast = (x, y) => [[110, 0], [-110, 0], [0, 110], [0, -110], [60, 60], [-60, -60], [60, -60], [-60, 60]].some(([a, c]) => clsAt(x + a, y + c) === 0) ? (heightCubic(x, y) > 9 ? 1.0 : 0.3) : 1;   // cliff tops stay green
-  const dens = (x, y) => (vnoise(x / 23, y / 23) * 0.65 + vnoise(x / 7, y / 7) * 0.35) * 0.55 * coast(x, y);
+  const dens = (x, y) => (vnoise(x / 23, y / 23) * 0.65 + vnoise(x / 7, y / 7) * 0.35) * 0.55 * coast(x, y) * (y < -3000 ? 0.6 + 0.4 * THREE.MathUtils.clamp((y + 4200) / 1200, 0, 1) : 1);   // the south coast is drier: sparser macchia
   scatter(shA, x0, y0, 3.4, (x, y, r) => { const c = clsAt(x, y), d = dens(x, y); return (c === 5 && r < d * 1.1) || (c === 6 && r < 0.25) || (c === 9 && r < d * 0.9) || (c === 7 && r < 0.45 * Math.max(0, vnoise(x / 17, y / 17) - 0.45) * 2.2) || (c === 11 && r < 0.035) || (c === 12 && r < d * 0.3) ? 1 : 0; }, 0.95, 3);   // coast rock: green macchia in patches
   scatter(shB, x0, y0, 5.0, (x, y, r) => { const c = clsAt(x, y), d = dens(x + 50, y); return (c === 5 && r < d) || (c === 9 && r < d * 0.5) || (c === 12 && r < d * 0.15) || (c === 4 && r < 0.05) ? 1 : 0; }, 0.95, 4);
   scatter(shC, x0, y0, 6.5, (x, y, r) => { const c = clsAt(x, y), d = dens(x, y + 80); return (c === 5 && r < d * 0.8) || (c === 6 && r < 0.2) ? 1 : 0; }, 0.95, 6);
@@ -1906,13 +1965,22 @@ function homeExtras(g, tx, ty) {
 // floor is at most 1.2 m above the lowest ground under the footprint, and where the slope climbs behind it the house
 // is simply dug into the hillside, as dammusi are. No tall plinths, nothing floating.
 function footGround(pts) { let lo = 1e9, hi = -1e9; for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length]; for (const t of [0, 0.5]) { const z = heightCubic(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t); if (z < lo) lo = z; if (z > hi) hi = z; } } return [lo, hi]; }
-function seatBld(d) { const [lo, hi] = footGround(d.pts), o = Object.create(d); o.zmin = lo; o.zmax = Math.min(hi, lo + 2.3); return o; }
+// 2026-12-08: where the plot climbs so steeply that the roof would sink under the uphill ground, the house stands on a
+// dry-stone terrace (as on the real island), raised just enough to keep its roof clear and never more than 3 m.
+function seatBld(d) {
+  const [lo, hi] = footGround(d.pts), o = Object.create(d); o.zmin = lo; o.zmax = Math.min(hi, lo + 2.3);
+  const lift = Math.min(3.0, hi - lo - d.h + 0.8 - 0.5 * Math.min(hi - lo, 2.3));
+  if (lift > 0.3) { o.zmin = lo + lift; o.zmax = Math.min(hi, o.zmin + 2.3); o.plinth = lo; }
+  return o;
+}
+function terraceUnder(b, d) { const base = inset(ccw(d.pts), -0.35); prism(b, base, d.plinth - 1.0, d.zmin, DPAL.grey, -1.5, 7); tCap(b, base, d.zmin, DPAL.lime, 9); }
 function buildingsMeshFor(tx, ty) {
   const L = bldOwn.get(tx + ',' + ty); if (!L) return null;
   const b = TB();
   for (const i of L) {
     let d = BLD[i]; if (d.town) continue;
     const role = homeRole(d); if (!role) d = seatBld(d);
+    if (d.plinth !== undefined) terraceUnder(b, d);
     if (role) homeBuilding(b, d, role);
     else if (d.kind === 0) dammuso(b, d);
     else if (d.kind === 3) ruin(b, d);
@@ -2417,6 +2485,7 @@ function hospital(b, d) {   // Ospedale Bernardo Nagar: dark-red plaster, lunett
   for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length], ai = inn[i], ci = inn[(i + 1) % pts.length];
     for (const v of [a, c, ci, a, ci, ai]) tPush(b, v[0], v[1], top + 0.6, [0, 0, 1], new THREE.Color('#b8b2a6'), 0, 0, 0, 2); }
 }
+let RISACCA_ROOM = null;
 function risacca(b, d) {   // La Risacca: lava-stone vaulted warehouse (arches, lime coping), a glass-enclosed terrace room on top
   const pts = ccw(d.pts), top = d.z + d.h, o = obb(pts);
   prism(b, pts, d.z, top, TPAL[0], d.h, 11); tCap(b, inset(pts, 0.05), top, new THREE.Color('#e9e6de'), 1);
@@ -2428,8 +2497,7 @@ function risacca(b, d) {   // La Risacca: lava-stone vaulted warehouse (arches, 
   const sea = clsAt(o.cx - o.ux * (o.L / 2 + 12), o.cy - o.uy * (o.L / 2 + 12)) === 0 || heightCubic(o.cx - o.ux * (o.L / 2 + 8), o.cy - o.uy * (o.L / 2 + 8)) < heightCubic(ex + o.ux * 8, ey + o.uy * 8) ? -1 : 1;
   const gl = o.L * 0.62, gc = [o.cx + o.ux * sea * (o.L / 2 - gl / 2 - 0.5), o.cy + o.uy * sea * (o.L / 2 - gl / 2 - 0.5)];
   const q = [[-gl / 2, -o.W / 2 + 0.5], [gl / 2, -o.W / 2 + 0.5], [gl / 2, o.W / 2 - 0.5], [-gl / 2, o.W / 2 - 0.5]].map(([s_, t]) => [gc[0] + o.ux * s_ - o.uy * t, gc[1] + o.uy * s_ + o.ux * t]);
-  prism(b, ccw(q), top, top + 2.7, TPAL[0], 0, 12); tCap(b, inset(ccw(q), -0.35), top + 2.75, new THREE.Color('#ecebe6'), 9);
-  prism(b, inset(ccw(q), -0.35), top + 2.7, top + 2.95, TPAL[0], 0, 9);
+  RISACCA_ROOM = { q, o, top, sea };   // the dining room itself is drawn by risaccaRoom() (glass you can see through, a room you can walk into)
 }
 function townVeranda(b, d, deco) {   // white canopy on slim posts, green fascia; tables under it (Tikirriki, Alchimia) or empty (Policardo)
   const pts0 = ccw(d.pts), onQ = PROM.some((P) => inPoly(P, ...pts0[0]) || inPoly(P, (pts0[0][0] + pts0[2][0]) / 2, (pts0[0][1] + pts0[2][1]) / 2));
@@ -2745,7 +2813,7 @@ function buildLandmarks() {
   // pass 2 (photos): one continuous lava mass along a spine: the back low on the cape, rising to the head (~20 m), the
   // brow, then the trunk arching out and down into the sea. The opening under the trunk is the arch (~25 m wide, ~8 m high).
   { const S = [[5636, 846, 1.0, 13, 6], [5652, 858, 5.0, 13, 8], [5668, 872, 11.0, 12, 9.5], [5682, 885, 15.5, 11, 10], [5690, 894, 16.0, 9.5, 8.5],
-               [5689, 902, 14.0, 7.5, 6.5], [5684, 911, 11.5, 6.0, 5.2], [5678, 920, 7.5, 5.0, 4.6], [5672, 928, 2.5, 4.6, 4.4], [5668, 934, -3.0, 4.6, 4.4]];
+               [5689, 902, 15.5, 7.5, 6.0], [5684, 911, 14.5, 6.0, 4.0], [5678, 920, 12.0, 5.0, 3.4], [5672, 928, 6.5, 4.4, 3.6], [5668, 934, -3.0, 4.6, 4.4]];   /* pass 3 (photos): the trunk stays high over the passage, ~8 m clear above the water, then drops into the sea like a leg */
     const path = [], rad = [], N = 60;
     for (let k = 0; k <= N; k++) { const f = k / N * (S.length - 1), i = Math.min(S.length - 2, Math.floor(f)), t = f - i, A = S[i], B = S[i + 1], u = t * t * (3 - 2 * t);
       path.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * u]); rad.push([A[3] + (B[3] - A[3]) * t, A[4] + (B[4] - A[4]) * t]); }
@@ -2784,7 +2852,7 @@ function buildLandmarks() {
     for (let k = 1; k < 9; k++) { const t = k / 9, A = [R0[3][0] + (R0[0][0] - R0[3][0]) * t, R0[3][1] + (R0[0][1] - R0[3][1]) * t], B = [R0[2][0] + (R0[1][0] - R0[2][0]) * t, R0[2][1] + (R0[1][1] - R0[2][1]) * t], z = -0.8 + 2.2 * t + 0.04;
       prism(b, [[A[0], A[1]], [B[0], B[1]], [B[0], B[1] + 0.25], [A[0], A[1] + 0.25]], z, z + 0.08, new THREE.Color('#7a5a3c'), 0.1, 2); } }   // timber steps
   // Faro di Punta Spadillo (Street View): a slim white round tower rising out of the white keeper's house, gallery, lantern
-  lighthouse(b, 2002.8, 4357.8, 17.5);
+  lighthouse(b, 2002.8, 4357.8, 21);   // 21 m (lighthouse list), rising out of the two-storey keeper's house (village_survey)
   // Faro di Punta Li Marsi (lighthouse list: a 5 m round white 'bottle' light, no keeper's house) at its OSM node
   { const x = 3757.4, y = -5027.9, z = heightCubic(x, y), W = new THREE.Color('#f1f0ea'), Gr = new THREE.Color('#7d8285'), Gl = new THREE.Color('#33454c');
     const ring = (r) => { const p = []; for (let k = 0; k < 16; k++) { const a = 2 * Math.PI * k / 16; p.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return p; };
@@ -3005,7 +3073,8 @@ function cicci() {
   box(15.6, 0.12, 0.42, 0, -5.3, 2.45, '#1c1c1e'); box(0.12, 10.6, 0.32, 7.8, 0, 2.5, WHT); box(0.12, 10.6, 0.32, -7.8, 0, 2.5, WHT);
   for (const [e, n] of [[3.4, -2.6], [5.9, -2.6], [3.4, 0.4], [5.9, 0.4], [3.4, 3.2], [5.9, 3.2], [-5.5, -3.6], [-3.2, -3.6]]) {
     box(0.8, 0.8, 0.05, e, n, 1.05, '#2b2b2d'); cyl(0.05, 0.75, e, n, 0.3, '#2b2b2d', 5);
-    for (const sd of [-1, 1]) { box(0.42, 0.42, 0.05, e + sd * 0.62, n, 0.75, '#9ea2a3'); box(0.06, 0.42, 0.45, e + sd * 0.82, n, 0.78, '#9ea2a3'); }
+    for (const sd of [-1, 1]) { box(0.42, 0.42, 0.05, e + sd * 0.62, n, 0.75, '#9ea2a3'); box(0.04, 0.42, 0.45, e + sd * 0.82, n, 0.78, '#9ea2a3');
+      for (const [le, ln] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) box(0.03, 0.03, 0.43, e + sd * 0.62 + le, n + ln, 0.32, '#6e7375'); }   // four legs to the deck
   }
   // flag
   cyl(0.05, 6.4, 7.6, 5.2, 0.3, STEEL, 6); box(0.05, 1.4, 0.9, 7.6, 5.95, 5.6, '#2d5f9a');
@@ -3149,7 +3218,13 @@ function westCoast() {
     const smp = []; for (const e of [-12, 0, 12, 21]) for (const n of [-10, -3, 4]) smp.push(K.gz(...W(e, n)));
     const u = Math.max(...smp) + 0.1, ulo = Math.min(...smp), DARK = '#2a2624', GLASS = '#3b4a5a', p0 = K.parts.length;
     const B = (we, dn, h, e, n, uu, col) => K.parts.push(colorize(boxG(we, h, dn, e, uu + h / 2, -n), col));          // unrotated; turned below
-    B(36, 15.5, u - ulo + 0.6, 4.5, -2.6, ulo - 0.6, LAVA);                                                           // the rock ledge / lava plinth under it all
+    { // the rock ledge: a flat top and banks sloping ~40 deg down to the rocks all round (it was a box with vertical sides)
+      const hgt = u - ulo + 0.6, sp = hgt * 1.2, x0 = 4.5 - 18, x1 = 4.5 + 18, y0 = -2.6 - 7.75, y1 = -2.6 + 7.75, b0 = ulo - 0.6;
+      const T4 = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], Bt = [[x0 - sp, y0 - sp], [x1 + sp, y0 - sp], [x1 + sp, y1 + sp], [x0 - sp, y1 + sp]], pos = [];
+      const v = (p, z) => [p[0], z, -p[1]];
+      for (let k = 0; k < 4; k++) { const a = T4[k], c = T4[(k + 1) % 4], A = Bt[k], C = Bt[(k + 1) % 4]; for (const q of [v(a, u), v(A, b0), v(C, b0), v(a, u), v(C, b0), v(c, u)]) pos.push(...q); }
+      for (const i of [0, 2, 1, 0, 3, 2]) pos.push(...v(T4[i], u - 0.02));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); K.parts.push(colorize(g, LAVA)); }
     for (let k = 0; k < 26; k++) { const t = k / 26, e = -13.5 + 36 * t + ((k * 37) % 7) * 0.2, n = (k % 2 ? 5.15 : -10.35) + (k % 2 ? 0.5 : -0.5), r = 0.9 + ((k * 53) % 5) * 0.25;   // rough lava blocks along the foot: a ledge, not a box
       K.parts.push(colorize(new THREE.DodecahedronGeometry(r, 0).scale(1.3, 0.8, 1).translate(e, ulo - 0.2 + r * 0.3, -n), k % 3 ? '#2e2825' : '#3b322c')); }
     B(36, 7.5, 0.1, 4.5, -6.6, u - 0.08, '#4a423c');                                                                  // dark gravel terrace on the sea side
@@ -3290,8 +3365,15 @@ function westCoast() {
   // --- Balata dei Turchi (2026-12-05; aerial + guides: a long, steep, bumpy dirt road, then a short walk down smooth, wave-
   // worn black lava slabs to deep water; no bar, no shade). Where the drivable track ends, a trodden dirt patch with a few
   // parked cars; the slabs themselves are the coast colouring. ---
-  { const P = [[2899, -5452, 2.4, 3], [2904, -5456, 2.2, 5], [2891, -5458, 0.9, 1], [2885, -5452, 0.7, 7]];
-    make(2894, -5455, (K) => { for (let k = 0; k < 5; k++) for (let j = 0; j < 4; j++) { const e = -10 + k * 5, n = -7 + j * 4.5; K.box(5.2, 4.7, 0.6, e, n, K.gz(e, n) - 0.52, '#8b7a63'); } });
+  { // the spur (aerial; not in OSM) from the end of the mapped track down to where the cars really park, a dirt ribbon on the ground
+    const R = [[2894, -5448], [2925, -5458], [2960, -5474], [2990, -5492], [3012, -5506]], tb = TB(), DIRT = new THREE.Color('#9a8668'), hw = 1.6;
+    for (let i = 0; i + 1 < R.length; i++) { const [ax, ay] = R[i], [bx, by] = R[i + 1], L = Math.hypot(bx - ax, by - ay), n = Math.ceil(L), nx = -(by - ay) / L * hw, ny = (bx - ax) / L * hw;
+      for (let k = 0; k < n; k++) { const p = (t) => [ax + (bx - ax) * t, ay + (by - ay) * t], [x0, y0] = p(k / n), [x1, y1] = p((k + 1) / n), z = (x, y) => heightCubic(x, y) + 0.06;
+        const q = [[x0 - nx, y0 - ny], [x1 - nx, y1 - ny], [x1 + nx, y1 + ny], [x0 + nx, y0 + ny]];
+        for (const j of [0, 1, 2, 0, 2, 3]) tPush(tb, q[j][0], q[j][1], z(q[j][0], q[j][1]), [0, 0, 1], DIRT, 0, 0, 0, 2); } }
+    make(3014, -5508, (K) => { for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) { const e = -8 + k * 5, n = -5 + j * 5; K.box(5.2, 5.2, 0.6, e, n, K.gz(e, n) - 0.52, '#8b7a63'); } });
+    const m = finishTB(tb, MAT.Town); if (m) TOWN.group.add(m);
+    const P = [[3009, -5503, 0.6, 3], [3015, -5506, 0.5, 5], [3020, -5510, 0.7, 1], [3005, -5511, 2.2, 7]];
     const sol = parkedCars(P, (x, y) => heightCubic(x, y) + 0.06, TOWN.group); TOWN.solid = new Float32Array([...(TOWN.solid || []), ...sol]); }
   // --- Scauri Scalo, the little harbour (Street View 2012 + aerial): two concrete moles, flat decks ~1.6 m above the sea with a
   // stepped edge; big rough stone/concrete blocks piled along the open-sea side; a lamp post, bollards; gozzi moored inside. ---
@@ -3373,6 +3455,179 @@ function westCoast() {
     });
   }
 
+  // --- Laghetto delle Ondine (2026-12-08; photos online + aerial): an elongated rock pool, ~25 x 10 m, in the black-brown lava
+  // shelf, turquoise and emerald water, jagged rock 1.5-3 m round it, a higher barrier on the sea side that waves wash over;
+  // you get in from smooth flat slabs on the landward side. The grid is dipped below the sea there (terrain_edits.py). ---
+  make(1315, 4370, (K) => {
+    const A = 12.5, Bh = 5, wz = 0.25 - K.g0, ROCK = ['#2f2824', '#3d332c', '#4a3e34'];
+    const ell = (a, b, n = 40) => { const p = []; for (let k = 0; k < n; k++) { const t = k / n * Math.PI * 2; p.push(new THREE.Vector2(Math.cos(t) * a * (1 + 0.08 * Math.sin(3 * t)), Math.sin(t) * b * (1 + 0.1 * Math.cos(2 * t)))); } return p; };
+    const disc = (pts, y, col) => { const g = new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2).translate(0, y, 0); K.parts.push(colorize(g, col)); };
+    // the water is the sea itself, in the dip of the grid (its colour comes from the shallows shader): no lid on it
+    for (let k = 0; k < 46; k++) { const t = k / 46 * Math.PI * 2, sea = Math.sin(t) > 0.2, entry = Math.sin(t) < -0.6 && Math.abs(Math.cos(t)) < 0.45;
+      if (entry) continue;                                                    // the landward slabs go here
+      const r = 1.1 + ((k * 37) % 5) * 0.25, e = Math.cos(t) * (A + r * 0.6), n = Math.sin(t) * (Bh + r * 0.6), g = Math.max(K.gz(e, n), wz), h = sea ? 2.6 + ((k * 13) % 4) * 0.3 : 1.4 + ((k * 7) % 3) * 0.4;
+      K.parts.push(colorize(new THREE.DodecahedronGeometry(1, 0).scale(r * 1.3, h, r).rotateY(k * 1.7).translate(e, g - h * 0.35 + (sea ? 0.6 : 0), -n), ROCK[k % 3])); }
+    // the way in: three smooth slabs stepping down to the water on the south side
+    for (let k = 0; k < 3; k++) { const n = -Bh - 3.2 + k * 1.1, top = wz + 1.05 - k * 0.35, g = K.gz(0, n);
+      K.box(7 - k, 1.3, top - Math.min(g, top) + 0.6, 0, n, Math.min(g, top) - 0.6, '#5a4c40');
+      PLATF2.push({ pts: [[1315 - (7 - k) / 2, 4370 + n - 0.65], [1315 + (7 - k) / 2, 4370 + n - 0.65], [1315 + (7 - k) / 2, 4370 + n + 0.65], [1315 - (7 - k) / 2, 4370 + n + 0.65]], z: K.g0 + top }); }
+  });
+  // --- Bagno Asciutto, Grotta di Benikula (2026-12-08; photos online + showcaves.com): a natural sauna on the slope of the
+  // Montagna Grande. A tall narrow triangular crevice between two huge leaning grey trachyte slabs, mossy at the top, a floor
+  // of flat stones; outside, a low dry-stone wall with stone seats under an olive; reached on a short stony path. ---
+  make(-401, -953, (K) => {
+    const TR = '#8e8a82', TR2 = '#a39d92', g = K.gz(0, 0), rot = 0.5, c = Math.cos(rot), s_ = Math.sin(rot), L = (e, n) => [e * c - n * s_, e * s_ + n * c];
+    const p0 = K.parts.length;
+    for (const sd of [-1, 1]) {                                               // two huge weathered blocks leaning together (the gap is the sauna)
+      K.parts.push(colorize(new THREE.DodecahedronGeometry(1, 1).scale(1.8, 3.8, 4.4).rotateZ(sd * -0.32).translate(sd * 2.55, g + 2.4, 0), sd < 0 ? TR : TR2));   /* tall, leaning in: a narrow triangular gap ~1.5 m wide at the floor */
+      K.parts.push(colorize(new THREE.DodecahedronGeometry(1, 0).scale(1.6, 1.0, 2.6).translate(sd * 3.6, g + 0.3, 1.6), sd < 0 ? TR2 : TR));
+      K.parts.push(colorize(new THREE.DodecahedronGeometry(1, 0).scale(0.7, 0.35, 2.6).rotateZ(sd * -0.32).translate(sd * 1.7, g + 5.0, -0.6), '#5e7a3e')); }   // moss along the top
+    K.parts.push(colorize(boxG(1.6, 0.08, 6.2, 0, 0, 0).translate(0, g + 0.04, 0), '#a59d90'));    // flat stone floor
+    K.parts.push(colorize(new THREE.DodecahedronGeometry(1, 1).scale(2.8, 2.4, 1.6).translate(0, g + 1.2, 4.2), TR));   // the back of the crevice (rock)
+    for (let k = 0; k < 6; k++) { const e = -3.2 + k * 1.3, w = L(e, 4.6); K.parts.push(colorize(boxG(0.9, 0.35, 0.9, 0, 0, 0).translate(e, K.gz(w[0], w[1]) + 0.17, -4.6), '#7b766d')); }   // stone seats outside
+    for (let k = 0; k < 9; k++) { const e = -4 + k, w = L(e, 5.6); K.parts.push(colorize(boxG(1.05, 0.8, 0.6, 0, 0, 0).translate(e, K.gz(w[0], w[1]) + 0.3, -5.6), '#5d5650')); }     // low dry-stone wall behind the seats
+    for (let k = p0; k < K.parts.length; k++) K.parts[k].rotateY(rot);
+    // olive by the seats
+    K.cyl(0.18, 2.0, L(4.5, -4.5)[0], L(4.5, -4.5)[1], g, '#6a5642', 6); K.parts.push(colorize(new THREE.IcosahedronGeometry(1.8, 1).scale(1.3, 0.8, 1.3).translate(L(4.5, -4.5)[0], g + 2.6, -L(4.5, -4.5)[1]), '#7d8a58'));
+    for (const sd of [-1, 1]) { const a = L(sd * 1.3, -3.3), b = L(sd * 1.3, 3.3); WCS.push(-401 + a[0], -953 + a[1], -401 + b[0], -953 + b[1], 4, 0.4); }
+    { const a = L(-2.3, 3.4), b = L(2.3, 3.4); WCS.push(-401 + a[0], -953 + a[1], -401 + b[0], -953 + b[1], 3, 0.4); }
+  });
+  // --- Favara Grande (2026-12-08; photos online + italia.it + komoot): fumaroles on the dry slope under Monte Gibele. A field of
+  // rough boulders stained red and ochre by the steam, golden dry grass between, plumes of steam from the cracks; an old
+  // dry-stone channel with a black pipe that once took the condensed water to a small round stone cistern for the animals. ---
+  { const ox = 1015, oy = -1958, steam = [];
+    make(ox, oy, (K) => {
+      const COL = ['#8a5a44', '#a07a54', '#6e6258', '#b0956a', '#57504a'];   /* stained, not painted */
+      for (let k = 0; k < 170; k++) { const a = hrand(k, 1) * Math.PI * 2, r = Math.sqrt(hrand(k, 2)) * 26, e = Math.cos(a) * r * 1.3, n = Math.sin(a) * r;
+        const q = nearestRoad(ox + e, oy + n, 9); if (q && q.d < q.r.w / 2 + 1.2) continue;       // the path stays clear
+        const sz = 0.4 + hrand(k, 3) ** 2 * 1.3; K.parts.push(colorize(new THREE.DodecahedronGeometry(sz, 0).scale(1.2, 0.8, 1).rotateY(k).translate(e, K.gz(e, n) + sz * 0.35, -n), COL[k % 5])); }
+      for (let k = 0; k < 24; k++) { const e = -6 + k * 0.7, n = -12 + k * 0.25;                 // the channel: two rows of stones, a black pipe on top
+        for (const d of [-0.4, 0.4]) K.box(0.5, 0.45, 0.45, e, n + d, K.gz(e, n) - 0.1, '#7c6a58', 0.35); }
+      K.parts.push(colorize(new THREE.CylinderGeometry(0.06, 0.06, 17, 6).rotateZ(Math.PI / 2).rotateY(-0.35).translate(2, K.gz(2, -9.2) + 0.5, 9.2), '#1c1c1e'));
+      { const e = 12, n = -7, g = K.gz(e, n); K.parts.push(colorize(new THREE.CylinderGeometry(1.6, 1.7, 1.0, 16, 1, true).translate(e, g + 0.3, -n), '#7c6a58'));   // the round cistern
+        K.cyl(1.45, 0.05, e, n, g + 0.5, '#4f7d74', 16); WCS.push(ox + e - 1.6, oy + n, ox + e + 1.6, oy + n, 1, 1.6); }
+      for (const [e, n] of [[-8, 4], [3, 9], [10, -2], [-14, -6]]) steam.push([ox + e, oy + n, K.g0 + K.gz(e, n)]);
+    });
+    // steam: soft white puffs rising and fading, recycled; not solid, no ink outline
+    const sm = new THREE.MeshBasicMaterial({ color: '#f2f2ef', transparent: true, opacity: 0.18, depthWrite: false }), sg = new THREE.IcosahedronGeometry(1, 1), grp = new THREE.Group();
+    const puffs = []; steam.forEach(([x, y, z], v) => { for (let k = 0; k < 9; k++) { const m = new THREE.Mesh(sg, sm); m.userData.noInk = true; m.userData.v = [x, y, z, k / 9, v]; grp.add(m); puffs.push(m); } });
+    const tick = () => { const t = performance.now() / 1000;
+      for (const m of puffs) { const [x, y, z, ph, v] = m.userData.v, f = (t * 0.12 + ph + v * 0.21) % 1; m.position.copy(b2t(x + f * 4 + Math.sin(ph * 9) * 0.6, y - f * 2.5, z + 0.3 + f * 5.5)); m.scale.setScalar(0.6 + f * 3.2); } };
+    tick(); TOWN.group.add(grp); (window.__anim = window.__anim || []).push(tick); }
+  // --- Cala Levante (2026-12-08; photos online + aerial): a small deep cove at the foot of the cliffs, the lane ends above it,
+  // a concrete ramp drops to a landing at the water where the fishermen pull their gozzi up; more boats moored in the cove. ---
+  make(5326, 1382, (K) => {
+    const CON = '#c9c3b6', L0 = 2.4 - K.g0, F0 = -2.0 - K.g0;
+    const pr = (pts, y0, y1, col) => { const sh = new THREE.Shape(pts.map(([e, n]) => new THREE.Vector2(e, n))); K.parts.push(colorize(new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0, 0), col)); };
+    const land = [[-2, -7], [12, -7], [12, 1], [-2, 1]];   // out over the water's edge, east of the lane's end
+    pr(land, F0, L0, CON);                                                    // the landing, ~1 m above the sea, straight edge to the water
+    PLATF2.push({ pts: land.map(([e, n]) => [5326 + e, 1382 + n]), z: K.g0 + L0 });
+    for (let k = 0; k < 40; k++) { const t = (k + 0.5) / 40, e = 4 + t * 7, top = 6.5 - t * 4.1 - K.g0, n = 5.2 - t * 4.2;   // the ramp from the lane down along the cliff foot
+      K.box(0.3, 3.4, top - Math.min(K.gz(e, n), top) + 0.5, e, n, Math.min(K.gz(e, n), top) - 0.5, CON, -0.54);
+      PLATF2.push({ pts: [[5326 + e - 0.6, 1382 + n - 1.8], [5326 + e + 0.6, 1382 + n - 1.8], [5326 + e + 0.6, 1382 + n + 1.8], [5326 + e - 0.6, 1382 + n + 1.8]], z: K.g0 + top }); }
+    for (let t = -1; t <= 11; t += 4) K.cyl(0.15, 0.45, t, -6.6, L0, '#2b2b2d', 8);       // bollards on the edge
+    const boat = BOATS[0].body(), band = BOATS[0].acc();
+    for (const [e, n, hd, col, z] of [[2, -3, 1.57, '#c0392b', L0 + 0.35], [5.5, -3.5, 1.4, '#2f6fa8', L0 + 0.35], [9, -3, 1.7, '#2f8f5a', L0 + 0.35],   // pulled up on the landing
+      [-8, -32, 0.4, '#e0a030', -K.g0 - 0.08], [9, -34, 2.6, '#ffffff', -K.g0 - 0.08], [31, -42, 1.9, '#c0392b', -K.g0 - 0.08], [34, -62, 0.9, '#2f6fa8', -K.g0 - 0.08]])   // moored (aerial)
+      for (const [g0, c] of [[boat, null], [band, col]]) { const g = c ? colorize(g0.clone(), c) : g0.clone(); g.rotateY(hd); K.parts.push(g.translate(e, z, -n)); }
+  });
+  // --- Campo sportivo comunale (2026-12-08; aerial + photos): a dirt football pitch on the seafront west of the town, inside a
+  // fence, floodlights at the corners, a short covered concrete stand on the road side. The field is levelled (the ground
+  // there slopes 1.5 m), white lines, goals with nets. ---
+  { const Q = [[-4940.1, 4885.0], [-4978.4, 4778.5], [-5038.6, 4798.9], [-4997.6, 4911.6]];
+    const cx = Q.reduce((a, p) => a + p[0], 0) / 4, cy = Q.reduce((a, p) => a + p[1], 0) / 4;
+    let ux = Q[0][0] - Q[1][0], uy = Q[0][1] - Q[1][1]; const ul = Math.hypot(ux, uy); ux /= ul; uy /= ul; const vx = -uy, vy = ux;   // u along the pitch (towards NE), v across
+    make(cx, cy, (K) => {
+      const LEN = 104, WID = 54, PL = 96, PW = 50, T0 = 3; let top = -1e9; for (let i = -5; i <= 5; i++) for (let j = -3; j <= 3; j++) { const s_ = i * LEN / 10, t = j * WID / 6 + T0; top = Math.max(top, K.gz(ux * s_ + vx * t, uy * s_ + vy * t)); } top += 0.15;   /* above the highest ground anywhere under it */
+      const at = (s_, t) => [ux * s_ + vx * (t + T0), uy * s_ + vy * (t + T0)], rot = Math.atan2(uy, ux);   /* rotateY(a) turns +x to (east cos a, north sin a) */
+      const B = (s_, t, a, w, h, u0, col) => { const [e, n] = at(s_, t); K.box(a, w, h, e, n, u0, col, 0); K.parts[K.parts.length - 1].rotateY(0); return [e, n]; };
+      const bx = (s_, t, a, w, h, u0, col) => { const [e, n] = at(s_, t); K.parts.push(colorize(boxG(a, h, w, 0, h / 2, 0).rotateY(rot).translate(e, u0, -n), col)); };
+      const lo = Math.min(...[-1, 1].flatMap((a) => [-1, 1].map((b) => K.gz(a * ux * LEN / 2 + b * vx * WID / 2 + vx * T0, a * uy * LEN / 2 + b * vy * WID / 2 + vy * T0)))) - 0.6;
+      bx(0, 0, LEN, WID, top - lo, lo, '#8a7a66');                           // the levelled platform (concrete edge)
+      bx(0, 0, LEN - 0.4, WID - 0.4, 0.05, top, '#a98a64');                  // dirt
+      const W = '#f1efe8', ln = (s0, t0, s1, t1) => { const a = Math.hypot(s1 - s0, t1 - t0); const [e, n] = at((s0 + s1) / 2, (t0 + t1) / 2); K.parts.push(colorize(boxG(Math.max(a, 0.12), 0.02, 0.12, 0, 0.01, 0).rotateY(rot + Math.atan2(t1 - t0, s1 - s0)).translate(e, top + 0.05, -n), W)); };
+      const L2 = PL / 2, W2 = PW / 2;
+      ln(-L2, -W2, L2, -W2); ln(-L2, W2, L2, W2); /* touchlines */ ln(-L2, -W2, -L2, W2); ln(L2, -W2, L2, W2); ln(0, -W2, 0, W2);
+      for (let k = 0; k < 36; k++) { const a0 = k / 36 * Math.PI * 2, a1 = (k + 1) / 36 * Math.PI * 2; ln(Math.cos(a0) * 9.15, Math.sin(a0) * 9.15, Math.cos(a1) * 9.15, Math.sin(a1) * 9.15); }
+      for (const sg of [-1, 1]) { const g = sg * L2;
+        ln(g, -20.15, g - sg * 16.5, -20.15); ln(g, 20.15, g - sg * 16.5, 20.15); ln(g - sg * 16.5, -20.15, g - sg * 16.5, 20.15);   // penalty area
+        ln(g, -9.15, g - sg * 5.5, -9.15); ln(g, 9.15, g - sg * 5.5, 9.15); ln(g - sg * 5.5, -9.15, g - sg * 5.5, 9.15);           // goal area
+        // goal: posts, crossbar, back frame, net
+        for (const t of [-3.66, 3.66]) { bx(g, t, 0.12, 0.12, 2.44, top, W); bx(g + sg * 1.6, t, 0.06, 0.06, 1.6, top, '#cfcfcf'); }
+        bx(g, 0, 0.12, 7.44, 0.12, top + 2.38, W); bx(g + sg * 1.6, 0, 0.06, 7.4, 0.06, top + 1.55, '#cfcfcf');
+        bx(g + sg * 0.8, 0, 1.6, 7.3, 0.02, top + 2.0, '#e3e3e0'); for (const t of [-3.6, 3.6]) bx(g + sg * 0.8, t, 1.6, 0.02, 2.0, top, '#e3e3e0'); bx(g + sg * 1.6, 0, 0.02, 7.3, 1.6, top, '#e3e3e0'); }
+      // fence: green posts every 3 m, a top rail and a mesh band (drawn as a pale panel at the foot, the rest reads through)
+      for (const [s0, t0, s1, t1] of [[-LEN / 2, -WID / 2, LEN / 2, -WID / 2], [-LEN / 2, WID / 2, LEN / 2, WID / 2], [-LEN / 2, -WID / 2, -LEN / 2, WID / 2], [LEN / 2, -WID / 2, LEN / 2, WID / 2]]) {
+        const L = Math.hypot(s1 - s0, t1 - t0), n = Math.round(L / 3);
+        for (let k = 0; k <= n; k++) { const s_ = s0 + (s1 - s0) * k / n, t = t0 + (t1 - t0) * k / n; bx(s_, t, 0.08, 0.08, 3, top, '#2f5a3a'); }
+        const [ea, na] = at(s0, t0), [eb, nb] = at(s1, t1); K.parts.push(colorize(boxG(L, 0.06, 0.06, 0, 0, 0).rotateY(rot + Math.atan2(t1 - t0, s1 - s0)).translate((ea + eb) / 2, top + 3, -(na + nb) / 2), '#2f5a3a'));
+        if (t0 === WID / 2 && t1 === WID / 2) { const [eg, ng] = at(-3, WID / 2), [eh, nh] = at(3, WID / 2); WCS.push(cx + ea, cy + na, cx + eg, cy + ng, 3, 0.1, cx + eh, cy + nh, cx + eb, cy + nb, 3, 0.1); }   // a gate by the stand
+        else WCS.push(cx + ea, cy + na, cx + eb, cy + nb, 3, 0.1); }
+      // floodlights at the corners: grey mast, a bank of lamps facing the field
+      for (const a of [-1, 1]) for (const b of [-1, 1]) { const s_ = a * (LEN / 2 - 1), t = b * (WID / 2 - 1); bx(s_, t, 0.35, 0.35, 18, top, '#8d9192');
+        const [e, n] = at(s_ - a * 0.6, t - b * 0.6); K.parts.push(colorize(boxG(2.2, 1.2, 0.3, 0, 0, 0).rotateY(rot + Math.atan2(b, a)).translate(e, top + 18.4, -n), '#5b6063')); }
+      // steps down from the gate to the ground outside
+      { let z = top; for (let k = 0; k < 14 && z > K.gz(...at(0, WID / 2 + 0.4 + k * 0.35)) + 0.05; k++) { const t = WID / 2 + 0.2 + k * 0.35, [e, n] = at(0, t), g = K.gz(e, n); z -= 0.17;
+          bx(0, t, 5.6, 0.35, z - Math.min(g, z) + 0.3, Math.min(g, z) - 0.3, '#bdb8ae');
+          PLATF2.push({ pts: [[-2.8, t - 0.18], [2.8, t - 0.18], [2.8, t + 0.18], [-2.8, t + 0.18]].map(([p, q]) => { const [ee, nn] = at(p, q); return [cx + ee, cy + nn]; }), z: K.g0 + z }); } }
+      // covered stand on the road (north-east long) side, outside the fence: three concrete tiers, a canopy on posts
+      for (let k = 0; k < 3; k++) for (const s0 of [-9.5, 9.5]) bx(s0, WID / 2 + 2 + k * 0.8, 11, 0.8, 0.45 * (k + 1), top, '#bdb8ae');   /* two blocks of tiers, the gate steps between them */
+      for (const s_ of [-14, -7, 0, 7, 14]) bx(s_, WID / 2 + 4.6, 0.15, 0.15, 3.6, top, '#6a6f72');
+      bx(0, WID / 2 + 3.2, 31, 3.4, 0.12, top + 3.6, '#c9c4b8');
+      PLATF2.push({ pts: [[-LEN / 2, -WID / 2], [LEN / 2, -WID / 2], [LEN / 2, WID / 2], [-LEN / 2, WID / 2]].map(([s_, t]) => { const [e, n] = at(s_, t); return [cx + e, cy + n]; }), z: K.g0 + top + 0.05 });
+    }); }
+  // --- Acropoli di San Marco e Santa Teresa (2026-12-08; photos + aerial): the hilltop above the airport road where the Punic and
+  // Roman town stood. The excavated area is bare ochre earth inside a retaining wall; low walls of squared blocks mark rooms
+  // and streets; round cistern mouths; a timber walkway with a rail lets visitors look in. ---
+  make(-3457, 4148, (K) => {
+    const EARTH = '#a2805e', BLK = '#a5916f', BLK2 = '#8e7c60';
+    const drape = (pts, lift, col) => {   // a 1.5 m grid inside the outline, each vertex on the ground
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), G = 1.5, pos = [], inP = (x, y) => inPoly(pts, x, y);
+      for (let x = Math.min(...xs); x < Math.max(...xs); x += G) for (let y = Math.min(...ys); y < Math.max(...ys); y += G) {
+        if (!inP(x + G / 2, y + G / 2)) continue; const v = (a, c) => [a, K.gz(a, c) + lift, -c];
+        for (const q of [v(x, y), v(x + G, y), v(x + G, y + G), v(x, y), v(x + G, y + G), v(x, y + G)]) pos.push(...q); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); K.parts.push(colorize(g, col)); };
+    const ex = []; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; ex.push([Math.cos(a) * 30 * (1 + 0.08 * Math.sin(a * 3)), Math.sin(a) * 24 * (1 + 0.06 * Math.cos(a * 2))]); }
+    drape(ex, 0.12, EARTH);
+    // the retaining wall round the dig
+    for (let k = 0; k < 24; k++) { const [e0, n0] = ex[k], [e1, n1] = ex[(k + 1) % 24], L = Math.hypot(e1 - e0, n1 - n0), e = (e0 + e1) / 2, n = (n0 + n1) / 2;
+      K.parts.push(colorize(boxG(L + 0.3, 0.9, 0.5, 0, 0, 0).rotateY(Math.atan2(n1 - n0, e1 - e0)).translate(e, K.gz(e, n) - 0.2, -n), '#6e6458')); }
+    // rooms: wall stubs of squared blocks on a rough grid (two street axes, as the aerial shows)
+    const rnd2 = (k) => hrand(k, 77);
+    for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) { if (rnd2(i * 7 + j) < 0.25) continue;
+      const e = i * 7.5 + (j % 2) * 1.5, n = j * 8, w = 5 + rnd2(i + j * 3) * 2.5, d = 5 + rnd2(i * 3 - j) * 2.5;
+      if (Math.hypot(e / 28, n / 22) > 0.95) continue;
+      for (const [de, dn, a, b] of [[0, -d / 2, w, 0.6], [0, d / 2, w, 0.6], [-w / 2, 0, 0.6, d], [w / 2, 0, 0.6, d]]) { if (rnd2(i * 13 + j * 5 + de + dn) < 0.2) continue;
+        const h = 0.4 + rnd2(i - j * 11 + de) * 1.1; K.box(a, b, h, e + de, n + dn, K.gz(e + de, n + dn) - 0.1, rnd2(i + j + dn) < 0.5 ? BLK : BLK2); } }
+    for (const [e, n] of [[-12, 6], [9, -10], [17, 9]]) { K.cyl(1.1, 0.5, e, n, K.gz(e, n), '#9a8668', 14); K.cyl(0.8, 0.05, e, n, K.gz(e, n) + 0.5, '#2a2622', 14); }   // cistern mouths
+    // the visitors' walkway along the north side, on posts, with a rail
+    for (let k = 0; k < 18; k++) { const e = -24 + k * 2.6, n = 25, g = K.gz(e, n); K.box(2.7, 1.8, 0.08, e, n, g + 0.6, '#8a6a48');
+      K.box(0.1, 0.1, 0.62, e, n - 0.85, g, '#6b5038'); K.box(0.06, 0.06, 1.0, e, n - 0.85, g + 0.68, '#6b5038'); K.box(2.7, 0.05, 0.05, e, n - 0.85, g + 1.68, '#6b5038');
+      PLATF2.push({ pts: [[-3457 + e - 1.35, 4148 + n - 0.9], [-3457 + e + 1.35, 4148 + n - 0.9], [-3457 + e + 1.35, 4148 + n + 0.9], [-3457 + e - 1.35, 4148 + n + 0.9]], z: K.g0 + g + 0.68 }); }
+  });
+  // --- Montagna Grande, the summit (836 m; photos): a red-and-white lattice radio mast on the top, a small fenced viewpoint
+  // with a wooden rail where the trail arrives, grey trachyte boulders breaking through the pine wood. ---
+  make(1337, -481, (K) => {
+    const g = K.gz(0, 0), H = 26;
+    for (let k = 0; k < 8; k++) { const z0 = g + k * H / 8, w = 2.2 - k * 0.2, col = k % 2 ? '#f1efe8' : '#c0392b';   // tapering lattice: four legs and cross braces
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.parts.push(colorize(boxG(0.12, H / 8, 0.12, 0, 0, 0).translate(a * w / 2, z0 + H / 16, -b * w / 2), col));
+      for (const [a, b, rr] of [[0, -1, 0], [0, 1, 0], [-1, 0, 1], [1, 0, 1]]) K.parts.push(colorize(boxG(w, 0.07, 0.07, 0, 0, 0).rotateY(rr * Math.PI / 2).translate(a * w / 2, z0 + H / 8, -b * w / 2), col)); }
+    K.cyl(0.05, 4, 0, 0, g + H, '#c0392b', 6);
+    for (const [y, d] of [[g + H * 0.8, 0.9], [g + H * 0.6, 1.1]]) K.parts.push(colorize(new THREE.CylinderGeometry(d / 2, d / 2, 0.2, 12).rotateX(Math.PI / 2).translate(0.9, y, 0), '#e6e6e2'));   // dishes
+    K.box(4, 3, 2.6, 6, -3, g - 0.2, '#d6d2c8'); K.box(4.2, 3.2, 0.15, 6, -3, g + 2.4, '#bdb8ae');   // the equipment hut
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, e = Math.cos(a) * 3.2, n = Math.sin(a) * 3.2; K.box(0.1, 0.1, 2, e, n, K.gz(e, n), '#7d8285'); }   // fence round the mast
+    // the viewpoint: a levelled gravel patch with a wooden rail on the downhill side, a bench
+    const vp = [14, -12], gv = K.gz(...vp);   // south-east of the mast, clear of the buildings
+    K.box(8, 6, 0.3, vp[0], vp[1], gv - 0.2, '#b9ab90');
+    for (let k = 0; k < 5; k++) { const e = vp[0] - 4 + k * 2, n = vp[1] - 3; K.box(0.12, 0.12, 1.0, e, n, gv, '#6b5038'); }
+    K.box(8.1, 0.08, 0.1, vp[0], vp[1] - 3, gv + 0.95, '#6b5038'); K.box(8.1, 0.08, 0.1, vp[0], vp[1] - 3, gv + 0.5, '#6b5038');
+    K.box(1.8, 0.45, 0.06, vp[0], vp[1] + 1, gv + 0.42, '#8a6a48'); for (const d of [-0.7, 0.7]) K.box(0.08, 0.4, 0.42, vp[0] + d, vp[1] + 1, gv, '#6b5038');
+    PLATF2.push({ pts: [[1337 + vp[0] - 4, -481 + vp[1] - 3], [1337 + vp[0] + 4, -481 + vp[1] - 3], [1337 + vp[0] + 4, -481 + vp[1] + 3], [1337 + vp[0] - 4, -481 + vp[1] + 3]], z: K.g0 + gv + 0.1 });
+    WCS.push(1337 + vp[0] - 4, -481 + vp[1] - 3, 1337 + vp[0] + 4, -481 + vp[1] - 3, 1.0, 0.1);
+    for (let k = 0; k < 7; k++) { const a = hrand(k, 91) * 6.28, r = 9 + hrand(k, 92) * 14, e = Math.cos(a) * r, n = Math.sin(a) * r, s_ = 1.2 + hrand(k, 93) * 1.8;   // trachyte boulders
+      if (Math.hypot(e - vp[0], n - vp[1]) < 9 || Math.hypot(e - 6, n + 3) < 5) continue;
+      K.parts.push(colorize(new THREE.DodecahedronGeometry(s_, 0).scale(1.2, 0.9, 1).rotateY(k).translate(e, K.gz(e, n) + s_ * 0.3, -n), '#8e8a82')); }
+  });
   // --- Mursia hotel: the white tower at the north-east end of the long arcaded block ---
   make(-5541, 3402, (K) => {
     const u = Math.min(K.gz(-3, -3), K.gz(3, 3), K.gz(0, 0)) - 0.3, WH = '#f3f0e8';
@@ -3380,6 +3635,49 @@ function westCoast() {
     K.box(5.6, 5.6, 1.1, 0, 0, u + 17.65, WH, -0.41);
     for (const h of [4.5, 8, 11.5, 15]) for (const s of [-1, 1]) K.box(0.9, 0.12, 1.3, Math.cos(0.41) * s * 1.6 + Math.sin(0.41) * 3.5, Math.sin(0.41) * s * 1.6 - Math.cos(0.41) * 3.5, u + h, '#3b4a5a', -0.41);
   });
+  // --- Ospedale Bernardo Nagar (photos): cars parked nose-in along the west front on the Piazzale, a flat white canopy on
+  // two posts over the main entrance with the red 'OSPEDALE' lettering above it ---
+  { const cars = []; for (let y = 5480; y <= 5534; y += 2.6) for (const x of [-4069, -4075]) { const q = nearestRoad(x, y, 3); if (q && q.d < q.r.w / 2 + 1.8) continue; if (y > 5505 && y < 5521 && x > -4072) continue; cars.push([x, y, x > -4072 ? 0 : Math.PI, Math.round(y * 3) % 7]); }   /* never on a carriageway */
+    const sol = parkedCars(cars, (x, y) => carZ(x, y), TOWN.group); WCS.push(...sol);
+    make(-4060, 5513, (K) => { const g = K.gz(-1.5, 0);
+      K.box(3.2, 6, 0.2, -1.6, 0, g + 3.0, '#f1efe8'); for (const n of [-2.7, 2.7]) K.box(0.18, 0.18, 3.0, -3.0, n, g, '#d8d4c8');
+      try { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d'); x.fillStyle = '#efe9dc'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#b3261e'; x.font = '700 64px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('OSPEDALE', 256, 52);
+        const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.0), new THREE.MeshBasicMaterial({ map: tx }));
+        sg.position.copy(b2t(-4060.3, 5513, K.g0 + g + 4.0)); sg.rotation.y = -Math.PI / 2; sg.userData.noInk = true; TOWN.group.add(sg); } catch (e) {} }); }
+  // --- La Risacca, the dining room (photos, 2026-12-08): the 'inside terrace' on the warehouse roof, level with the street
+  // behind (you walk in from Via ... at roof level). Glazed all round, a low lava wall under the glass, a pitched roof of
+  // exposed dark timber rafters with ceiling fans, terracotta floor, tables in white cloths over burgundy, wooden chairs.
+  if (RISACCA_ROOM) { const { q, o, top, sea } = RISACCA_ROOM, cxr = (q[0][0] + q[2][0]) / 2, cyr = (q[0][1] + q[2][1]) / 2;
+    make(cxr, cyr, (K) => {
+      const u0 = top - K.g0, rot = Math.atan2(o.uy, o.ux), L = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), W = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]);
+      const B = (s_, t, a, w, h, z, col) => { K.parts.push(colorize(boxG(a, h, w, 0, h / 2, 0).rotateY(rot).translate(o.ux * s_ - o.uy * t, z, -(o.uy * s_ + o.ux * t)), col)); };
+      B(0, 0, L, W, 0.06, u0, '#b9673f');                                                                  // terracotta floor
+      for (const t of [-W / 2, W / 2]) B(0, t, L, 0.3, 0.9, u0, '#3a302a');                               // low lava walls along the long sides
+      B(sea * L / 2, 0, 0.3, W, 0.9, u0, '#3a302a');                                                      // and the sea end
+      for (let k = 0; k <= 8; k++) for (const t of [-W / 2, W / 2]) B(-L / 2 + k * L / 8, t, 0.12, 0.12, 2.0, u0 + 0.9, '#f1efe8');   // white mullions
+      // pitched roof on dark rafters: two slopes from the eaves (2.9) to the ridge (4.1), the beams visible from inside
+      const pitch = Math.atan2(1.2, W / 2), sl = Math.hypot(1.2, W / 2);
+      for (const sd of [-1, 1]) { K.parts.push(colorize(boxG(L + 0.8, 0.08, sl + 0.4, 0, 0, 0).rotateX(-sd * pitch).translate(0, 0, 0).rotateY(rot).translate(-o.uy * sd * W / 4, u0 + 3.5, -(o.ux * sd * W / 4)), '#8a6a4c'));
+        for (let k = 0; k <= 10; k++) { const s_ = -L / 2 + k * L / 10; K.parts.push(colorize(boxG(0.14, 0.18, sl, 0, 0, 0).rotateX(-sd * pitch).rotateY(rot).translate(o.ux * s_ - o.uy * sd * W / 4, u0 + 3.38, -(o.uy * s_ + o.ux * sd * W / 4)), '#4a3426')); } }
+      B(0, 0, L, 0.2, 0.2, u0 + 4.0, '#4a3426');                                                          // ridge beam
+      for (let k = 0; k < 3; k++) { const s_ = -L / 3 + k * L / 3; B(s_, 0, 0.04, 0.04, 0.6, u0 + 3.4, '#2b2b2d'); for (const a of [0, 1.57]) K.parts.push(colorize(boxG(1.4, 0.03, 0.14, 0, 0, 0).rotateY(rot + a).translate(o.ux * s_, u0 + 3.4, -o.uy * s_), '#5a4636')); }   // fans
+      // tables: two rows, burgundy cloth under a white square, four wooden chairs each
+      const nt = Math.max(2, Math.floor((L - 3) / 2.4));
+      for (let i = 0; i < nt; i++) for (const t of [-W / 4, W / 4]) { const s_ = -L / 2 + 1.8 + i * (L - 3.6) / Math.max(1, nt - 1);
+        B(s_, t, 1.1, 1.1, 0.3, u0 + 0.46, '#7a2430'); B(s_, t, 0.85, 0.85, 0.02, u0 + 0.77, '#f6f3ec'); B(s_, t, 0.1, 0.1, 0.46, u0, '#3a2c22');
+        for (const [ds, dt] of [[0.75, 0], [-0.75, 0], [0, 0.75], [0, -0.75]]) { B(s_ + ds, t + dt, 0.42, 0.42, 0.04, u0 + 0.45, '#7a5a3c'); B(s_ + ds * 1.25, t + dt * 1.25, ds ? 0.04 : 0.42, dt ? 0.04 : 0.42, 0.5, u0 + 0.49, '#7a5a3c');
+          for (const [a, c] of [[0.17, 0.17], [-0.17, 0.17], [0.17, -0.17], [-0.17, -0.17]]) B(s_ + ds + a, t + dt + c, 0.035, 0.035, 0.45, u0, '#5a4430'); } }
+      PLATF2.push({ pts: q.map((p) => p.slice()), z: top + 0.06, roof: true });
+      { const R = TOWN.data.blds.find((d) => d.kind === 'risacca'); if (R) PLATF2.push({ pts: R.pts.map((p) => p.slice()), z: top, roof: true }); }   // the rest of the roof is the street-level forecourt
+      // walls you bump into: the long sides and the sea end; the street end open (the way in)
+      const P4 = q, se = sea > 0 ? [1, 2] : [3, 0];
+      for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0]]) { const isStreet = (sea > 0 && i === 3) || (sea < 0 && i === 1); if (isStreet) continue; WCS.push(P4[i][0], P4[i][1], P4[j][0], P4[j][1], 2.9, 0.15); }
+    });
+    // the glass: one see-through sheet per side (no ink outline)
+    { const gm = new THREE.MeshBasicMaterial({ color: '#cfe6ee', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }), g = new THREE.Group();
+      for (let i = 0; i < 4; i++) { const a = q[i], c = q[(i + 1) % 4], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if ((sea > 0 && i === 3) || (sea < 0 && i === 1)) continue;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(L, 2.0), gm); m.position.copy(b2t((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, top + 1.9)); m.rotation.y = Math.atan2(c[1] - a[1], c[0] - a[0]); m.userData.noInk = true; g.add(m); }
+      TOWN.group.add(g); } }
   TOWN.solid = new Float32Array([...(TOWN.solid || []), ...WCS]);
 }
 // ---- Campobello props (campo.json: Street View + crowns from the photo) ----
@@ -4150,33 +4448,197 @@ function resizePost() {
   post.color.setSize(w, h); post.nrm.setSize(w, h); if (post.mrt) post.mrt.setSize(w, h); post.mat.uniforms.texel.value.set(1 / w, 1 / h);
 }
 
+// ---------------- night lights (2026-12-08) ----------------
+// Gianluca: 'overnight… the stars… lights in some houses, on the street lamps… the city centre… Campobello almost lightless,
+// except for the lighthouse and the moon and the stars… some houses have some dim lights'.
+// One additive point cloud for every light seen from afar (windows, lamp heads, harbour and lighthouse lanterns), warm pools
+// on the ground under the street lamps, rotating beams on the two big lighthouses, and six real point lights that follow
+// the lamps nearest to you so walls and streets are lit where you are. Town windows ~45 % lit in the evening (a third go off
+// after midnight); village houses ~1 in 4; country dammusi and Campobello ~1 in 10, and dimmer.
+// The town gets wall-mounted street lamps (arm + lantern) on house fronts every ~26 m, as in its streets.
+const NIGHT = { built: false, pts: null, pools: null, beams: [], pl: [], lamps: [], lastPick: 0 };
+function wallLampGeo() {
+  return mergeGeos([colorize(boxG(0.06, 0.32, 0.18, 0.03, 0, 0), '#22272a'),
+    colorize(new THREE.CylinderGeometry(0.025, 0.025, 0.78, 5).rotateZ(Math.PI / 2).translate(0.39, 0.05, 0), '#22272a'),
+    colorize(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 4).translate(0.76, -0.05, 0), '#22272a'),
+    colorize(new THREE.ConeGeometry(0.2, 0.16, 6).translate(0.76, -0.1, 0), '#22272a'),
+    colorize(new THREE.CylinderGeometry(0.12, 0.08, 0.26, 6).translate(0.76, -0.31, 0), '#f3e3b0')]);
+}
+function buildNight() {
+  const T = TOWN.data; if (!T) return;
+  const P = [], C = [], SZ = [], KD = [], PH = [], lamps = [];
+  const pt = (x, y, z, col, sz, kind, ph) => { P.push(x, z, -y); C.push(col.r, col.g, col.b); SZ.push(sz); KD.push(kind); PH.push(ph); };
+  const WARM = new THREE.Color('#ffc27a'), PALE = new THREE.Color('#ffe2b0'), TV = new THREE.Color('#9cc0ff'), SOD = new THREE.Color('#ffc576'), DIM = new THREE.Color('#ff9f4a');
+  // --- street lamps: the seafront posts, the campo lamps, and new wall lamps along the town streets ---
+  for (const [x, y] of T.lamps) { const a = rnd(x, y) * 6.283, hx = x + Math.cos(a) * 0.72, hy = y + Math.sin(a) * 0.72; lamps.push([hx, hy, townGround(x, y) + 3.85]); }
+  if (CAMPO) for (const [kind, x, y, sc, a] of CAMPO.props) if (kind === 'lamp') lamps.push([x + Math.cos(a) * 1.1 * sc, y + Math.sin(a) * 1.1 * sc, heightCubic(x, y) + 6.25 * sc]);
+  const wall = [], taken = new Map(), key = (x, y) => Math.floor(x / 14) + ',' + Math.floor(y / 14);
+  const near = (x, y, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of taken.get((Math.floor(x / 14) + i) + ',' + (Math.floor(y / 14) + j)) || []) if (Math.hypot(q[0] - x, q[1] - y) < r) return true; return false; };
+  const mark = (x, y) => { const k = key(x, y); (taken.get(k) || taken.set(k, []).get(k)).push([x, y]); };
+  for (const l of lamps) mark(l[0], l[1]);
+  for (const r of ROADS2) {
+    if (r.tier > 3 || r.w < 2.6) continue; const n = r.pts.length / 3; let acc = 13, side = 1;
+    for (let i = 0; i + 1 < n; i++) {
+      const ax = r.pts[i * 3], ay = r.pts[i * 3 + 1], bx = r.pts[i * 3 + 3], by = r.pts[i * 3 + 4], L = Math.hypot(bx - ax, by - ay); if (L < 0.01) continue;
+      const ux = (bx - ax) / L, uy = (by - ay) / L;
+      for (let s = 0; s < L; s += 1) {
+        if ((acc += 1) < 26) continue;
+        const cx = ax + ux * s, cy = ay + uy * s; if (!inTown(cx, cy) || PROM.some((Q) => inPoly(Q, cx, cy))) continue;
+        let done = false;
+        for (const sd of [side, -side]) { const nx = -uy * sd, ny = ux * sd;
+          for (let d = r.w / 2 + 0.6; d < r.w / 2 + 5.5 && !done; d += 0.35) { const b = buildingAt(cx + nx * d, cy + ny * d); if (!b) continue;
+            const fx = cx + nx * (d - 0.4), fy = cy + ny * (d - 0.4), g = townGround(fx, fy), z = g + 4.1;
+            if (z > b.zmin + b.h + 0.5 * (b.zmax - b.zmin) - 0.4 || near(fx, fy, 15)) break;
+            wall.push([fx, fy, z, Math.atan2(-ny, -nx)]); mark(fx, fy); lamps.push([fx - nx * 0.76, fy - ny * 0.76, z - 0.32]); done = true; }
+          if (done) break; }
+        if (done) { acc = 0; side = -side; }
+      }
+    }
+  }
+  if (wall.length) {   // the lamps themselves, so every glow hangs on something
+    const im = new THREE.InstancedMesh(wallLampGeo(), MAT.Prop.cel, wall.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    wall.forEach(([x, y, z, a], k) => { q.setFromAxisAngle(Y, a); M.compose(new THREE.Vector3(x, z, -y), q, one); im.setMatrixAt(k, M); });
+    im.userData.mats = MAT.Prop; im.castShadow = false; im.computeBoundingSphere(); TOWN.group.add(im); noInk(im);
+  }
+  for (const [x, y, z] of lamps) pt(x, y, z, SOD, 1.6, 1, rnd(x * 7, y * 7) * 0.3);
+  NIGHT.lamps = lamps;
+  // --- windows ---
+  const winAt = (pts, zf, st, pB, pW, col, dimK, rural) => {
+    let A = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length]; A += a[0] * c[1] - c[0] * a[1]; }
+    const sg = A > 0 ? 1 : -1; let made = 0;
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 2.6) continue;
+      const ux = (c[0] - a[0]) / L, uy = (c[1] - a[1]) / L, nx = uy * sg, ny = -ux * sg, nb = Math.max(1, Math.floor(L / 3.4));
+      for (let k = 0; k < nb; k++) { const t = (k + 0.5) / nb, x = a[0] + ux * L * t + nx * 0.28, y = a[1] + uy * L * t + ny * 0.28;
+        for (let f = 0; f < st; f++) { const z = zf + 1.45 + f * 3.1; if (heightCubic(x, y) > z - 0.9) continue;
+          const r = rnd(x * 13 + f, y * 13, 7); if (r > pW) continue; if (rural && made >= 2) return;
+          const r2 = rnd(x * 5, y * 5 + f, 9), cc = (r2 < 0.05 ? TV : r2 < 0.35 ? PALE : col).clone().multiplyScalar(dimK);
+          pt(x, y, z, cc, rural ? 0.8 : 1.0, 0, rnd(x * 3 + f, y * 3, 11)); made++; } } }
+  };
+  for (const d of T.blds) { if (['castle', 'church', 'site', 'veranda', 'kiosk'].includes(d.kind)) continue;
+    const seed = d.id | 0; if (rnd(seed, 3, 5) > 0.62) continue;
+    winAt(d.pts, d.z, Math.max(1, Math.min(d.st || 2, 6)), 0.62, 0.5, WARM, 1, false); }
+  for (const d of BLD) { if (d.town || d.kind === 2 || d.kind === 3) continue;
+    const camp = d.cx > -2450 && d.cx < -950 && d.cy > 4300 && d.cy < 5800, home = homeRole(d);
+    const pB = home ? 1 : (d.kind === 0 ? 0.1 : 0.26) * (camp ? 0.7 : 1); if (!home && hrand(d.seed, 61) > pB) continue;
+    const g = seatBld(d), rural = d.kind === 0 || camp;
+    winAt(d.pts, g.zmin, d.kind === 0 ? 1 : Math.max(1, Math.round((d.h - 0.6) / 3.1)), pB, rural ? 0.35 : 0.45, rural ? DIM : WARM, rural ? 0.55 : 0.85, rural); }
+  // --- harbour lights (flashing green / red), lighthouse lanterns ---
+  if (T.harbour) for (const [x, y, c] of T.harbour.lights) pt(x, y, Math.max(heightCubic(x, y), 1.6) + 5.65, new THREE.Color(c === 'red' ? '#ff3b2b' : '#2bff6a'), 2.2, 2, rnd(x, y) );
+  const LH = [[2002.8, 4357.8, heightCubic(2002.8, 4357.8) + 22.3, 2], [-2588, -1852, heightCubic(-2588, -1852) + 9.6, 1], [3757.4, -5027.9, heightCubic(3757.4, -5027.9) + 4.1, 0]];
+  for (const [x, y, z, nb] of LH) pt(x, y, z, new THREE.Color('#fff1cf'), nb ? 5 : 3, nb ? 3 : 2, 0.37);
+  // --- the cloud of lights ---
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 3));
+  g.setAttribute('sz', new THREE.Float32BufferAttribute(SZ, 1)); g.setAttribute('kind', new THREE.Float32BufferAttribute(KD, 1)); g.setAttribute('ph', new THREE.Float32BufferAttribute(PH, 1));
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { uOn: { value: 0 }, uLate: { value: 0 }, uTime: { value: 0 }, uScale: { value: 500 } },
+    vertexShader: `attribute vec3 col; attribute float sz, kind, ph; uniform float uOn, uLate, uTime, uScale; varying vec3 vC;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        float on = smoothstep(ph * 0.8, ph * 0.8 + 0.15, uOn);
+        if (kind < 0.5) on *= 1.0 - step(ph, uLate * 0.6);                               // bedtime: some windows go dark after midnight
+        if (kind > 1.5 && kind < 2.5) on *= 0.25 + 0.75 * step(0.72, fract(uTime / 4.0 + ph));   // harbour lights and small lanterns flash
+        float dist = max(-mv.z, 1.0), px = sz * uScale / dist;
+        if (kind < 0.5) on *= smoothstep(18.0, 45.0, dist);                               // close up the facade's own window shows; no orb in front of it
+        gl_PointSize = on > 0.003 ? clamp(px * (kind < 1.5 ? 1.7 : 2.6), 2.2, kind > 2.5 ? 120.0 : 36.0) : 0.0;
+        vC = col * on * clamp(px / 1.2, 0.3, 1.0) * (kind > 2.5 ? 1.6 : 1.0); }`,
+    fragmentShader: `layout(location = 1) out highp vec4 gNrm; varying vec3 vC;
+      void main(){ gNrm = vec4(0.0); vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q); if (r2 > 1.0) discard;
+        float core = exp(-r2 * 22.0) * 1.8, halo = exp(-r2 * 4.0) * 0.28; gl_FragColor = vec4(vC * (core + halo), 1.0); }` });
+  NIGHT.pts = new THREE.Points(g, mat); NIGHT.pts.frustumCulled = false; NIGHT.pts.renderOrder = 5; scene.add(NIGHT.pts);
+  // --- warm pools on the ground under the lamps ---
+  const disc = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
+  const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    uniforms: { uOn: { value: 0 } },
+    vertexShader: `varying float vR; void main(){ vR = length(position.xz); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `layout(location = 1) out highp vec4 gNrm; uniform float uOn; varying float vR;
+      void main(){ gNrm = vec4(0.0); float a = pow(max(1.0 - vR, 0.0), 2.2) * uOn; gl_FragColor = vec4(vec3(1.0, 0.62, 0.26) * a * 0.26, 1.0); }` });
+  const pools = new THREE.InstancedMesh(disc, pm, lamps.length), M = new THREE.Matrix4();
+  lamps.forEach(([x, y, z], k) => { const gz = Math.min(townGround(x, y), z - 2); M.makeScale(7.5, 1, 7.5).setPosition(x, gz + 0.12, -y); pools.setMatrixAt(k, M); });
+  pools.frustumCulled = false; pools.renderOrder = 4; scene.add(pools); NIGHT.pools = pools;
+  // --- lighthouse beams: two at Punta Spadillo, one at Scauri ---
+  const bg = new THREE.CylinderGeometry(6, 0.5, 420, 18, 1, true).translate(0, 210, 0).rotateZ(-Math.PI / 2);
+  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: { uOn: { value: 0 } },
+    vertexShader: `varying float vT; varying vec3 vN, vV; void main(){ vT = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `layout(location = 1) out highp vec4 gNrm; uniform float uOn; varying float vT; varying vec3 vN, vV;
+      void main(){ gNrm = vec4(0.0); float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); float a = pow(1.0 - vT, 1.3) * f * uOn;
+        gl_FragColor = vec4(vec3(1.0, 0.93, 0.75) * a * 0.13, 1.0); }` });
+  for (const [x, y, z, nb] of LH) { if (!nb) continue; const grp = new THREE.Group(); grp.position.set(x, z, -y);
+    for (let k = 0; k < nb; k++) { const m = new THREE.Mesh(bg, bm); m.rotation.y = k * Math.PI; m.rotation.z = -0.02; m.frustumCulled = false; grp.add(m); }
+    grp.userData.period = nb === 2 ? 10 : 6; grp.visible = false; scene.add(grp); NIGHT.beams.push(grp); }
+  NIGHT.beamMat = bm;
+  // --- six real lights that follow the nearest lamps ---
+  for (let k = 0; k < 6; k++) { const L = new THREE.PointLight("#ffbf73", 0, 24, 2.0); L.castShadow = false; scene.add(L); NIGHT.pl.push(L); }
+  NIGHT.built = true; nightUpdate();
+  (window.__anim = window.__anim || []).push(nightTick);
+  console.log('night lights', P.length / 3, 'lamps', lamps.length, 'wall lamps', wall.length);
+}
+function nightUpdate() {
+  if (!NIGHT.built) return;
+  const k = SKY.lightK, h = STYLE.hour, late = THREE.MathUtils.clamp(((h - 22.5 + 24) % 24) / 3.5, 0, 1) * (h > 6 && h < 22.5 ? 0 : 1);
+  NIGHT.pts.material.uniforms.uOn.value = k; NIGHT.pts.material.uniforms.uLate.value = late; NIGHT.pts.visible = k > 0.002;
+  NIGHT.pools.material.uniforms.uOn.value = k; NIGHT.pools.visible = k > 0.002;
+  NIGHT.beamMat.uniforms.uOn.value = SKY.night * (1 - 0.5 * WEATHER.dark) + 0.25 * (k - SKY.night); for (const b of NIGHT.beams) b.visible = k > 0.05;
+  NIGHT.lastPick = 0;
+}
+const _nf = new THREE.Vector3();
+function nightTick() {
+  if (!NIGHT.built || SKY.lightK < 0.002) { if (NIGHT.built && NIGHT.pl[0].intensity) for (const L of NIGHT.pl) L.intensity = 0; return; }
+  const t = clock.getElapsedTime(); NIGHT.pts.material.uniforms.uTime.value = t;
+  NIGHT.pts.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  for (const b of NIGHT.beams) b.rotation.y = -t * 2 * Math.PI / b.userData.period;
+  if (NIGHT.beams.length) kick();
+  const now = performance.now(); if (now - NIGHT.lastPick < 300) return; NIGHT.lastPick = now;
+  // focus: where you are (vehicle / walking) or what the map looks at; real lights only when close to the ground
+  if (VEH.mode === 'map') _nf.copy(controls.target); else _nf.copy(camera.position);
+  const fx = _nf.x, fy = -_nf.z, close = VEH.mode !== 'map' || camera.position.distanceTo(controls.target) < 700;
+  const best = NIGHT.lamps.map((l) => [Math.hypot(l[0] - fx, l[1] - fy), l]).filter((q) => q[0] < 160).sort((a, b) => a[0] - b[0]).slice(0, 6);
+  NIGHT.pl.forEach((L, i) => { const q = best[i]; if (!q || !close) { L.intensity = 0; return; } L.position.set(q[1][0], q[1][2] - 0.25, -q[1][1]); L.intensity = 14 * SKY.lightK; });
+}
+
 // ---------------- sun / time ----------------
 let shadowDirty = true;
+// Sun and moon (2026-12-08). Late June: sunrise ~05:55, sunset ~20:25 (CEST), max elevation ~76 deg. At night the sun keeps
+// going round under the north (down to ~-45 deg) so the dusk and dawn twilights last as long as they should; the moon
+// (waning gibbous) rises in the east at ~19:25, is high in the south at ~03:00 and sets in the west at ~09:55.
+let moonDir = new THREE.Vector3(0, -1, 0);
+const SKY = { el: 0, day: 1, night: 0, tw: 0, moonEl: -10, lightK: 0 };
+function skyArc(h, maxEl) {
+  h = ((h % 24) + 24) % 24;
+  const t = (h - 5.9) / (20.4 - 5.9);
+  if (t >= 0 && t <= 1) return [Math.sin(Math.PI * t) * maxEl, 58 + 244 * t];
+  const hs = ((h - 20.4) % 24 + 24) % 24, f = hs / 9.5;          // hours since setting, over the 9.5 h it is down
+  return [-Math.min(maxEl, 45) * Math.sin(Math.PI * f), 302 + 116 * f];
+}
+function dirOf(el, az) { const er = THREE.MathUtils.degToRad(Math.max(el, -60)), ar = THREE.MathUtils.degToRad(az); return b2t(Math.sin(ar) * Math.cos(er), Math.cos(ar) * Math.cos(er), Math.sin(er)).normalize(); }
 function updateSun(h) {
   STYLE.hour = h;
-  // Pantelleria, late June: sunrise ~05:55, sunset ~20:25 (CEST); max elevation ~76°
-  const t = (h - 5.9) / (20.4 - 5.9);
-  const el = t >= 0 && t <= 1 ? Math.sin(Math.PI * t) * 76 : -10 * Math.min(Math.abs(t < 0 ? t : t - 1) * 8, 1.5);
-  const az = 58 + (302 - 58) * THREE.MathUtils.clamp(t, -0.1, 1.1);   // deg from north, clockwise
-  const er = THREE.MathUtils.degToRad(Math.max(el, -8)), ar = THREE.MathUtils.degToRad(az);
-  sunDir = b2t(Math.sin(ar) * Math.cos(er), Math.cos(ar) * Math.cos(er), Math.sin(er)).normalize();
-  const day = THREE.MathUtils.smoothstep(el, -4, 8), gold = 1 - THREE.MathUtils.smoothstep(el, 4, 30);
-  const sc = new THREE.Color('#fff4e2').lerp(new THREE.Color('#ffb36b'), gold * 0.85);
-  sun.color.copy(sc); sun.intensity = 3.1 * day + 0.25 * (1 - day);
-  if (el < 0) { sun.color.set('#9fb4ff'); sun.intensity = 0.35; }   // moonlight
-  hemi.intensity = 0.25 + 0.95 * day;
-  hemi.color.set('#dbeeff').lerp(new THREE.Color('#ffd3a8'), gold * 0.4).multiplyScalar(0.35 + 0.65 * day);
-  hemi.groundColor.set('#8a7456').multiplyScalar(0.3 + 0.7 * day);
-  const top = new THREE.Color('#4f9ad6').lerp(new THREE.Color('#2c5d9a'), gold * 0.5).lerp(new THREE.Color('#06101f'), 1 - day);
-  const hor = new THREE.Color('#d4e6ef').lerp(new THREE.Color('#f3c79c'), gold * 0.75).lerp(new THREE.Color('#121c2c'), 1 - day);
-  skyMat.uniforms.top.value.copy(top); skyMat.uniforms.hor.value.copy(hor);
-  skyMat.uniforms.sun.value.copy(el < 0 ? sunDir.clone().negate() : sunDir); skyMat.uniforms.sunCol.value.copy(sc).multiplyScalar(day);
+  const [el, az] = skyArc(h, 76), [mEl, mAz] = skyArc(h + 10.5, 55);
+  const sunTrue = dirOf(el, az); moonDir = dirOf(mEl, mAz);
+  const S = THREE.MathUtils.smoothstep, day = S(el, -4, 8), gold = 1 - S(el, 3, 30), red = 1 - S(el, -1, 9);
+  const tw = S(el, -16, -3) * (1 - S(el, 9, 26)), night = 1 - S(el, -15, -5), moonUp = S(mEl, -1, 8);
+  SKY.el = el; SKY.day = day; SKY.night = night; SKY.tw = tw; SKY.moonEl = mEl;
+  SKY.lightK = 1 - S(el, -3, 4);                                    // street and house lights: on from just before sunset
+  // the light: the sun by day; the moon by night (cool, soft); in the dark gap between, a faint skylight from above
+  const sc = new THREE.Color('#fff4e2').lerp(new THREE.Color('#ffb066'), gold * 0.85).lerp(new THREE.Color('#ff6a2e'), red * 0.8);
+  if (el > -3) { sunDir = sunTrue.clone(); if (el < 1.5) sunDir.y = Math.max(sunDir.y, 0.026); sun.color.copy(sc); sun.intensity = 3.1 * day + 0.25 * (1 - day); }
+  else { sunDir = moonDir.y > 0.05 ? moonDir.clone() : new THREE.Vector3(0.2, 1, 0.3).normalize(); sun.color.set('#9fb6ff'); sun.intensity = 0.06 + 0.42 * moonUp * night + 0.25 * (1 - night) * (1 - day); }
+  hemi.intensity = 0.13 + 1.07 * day + 0.1 * tw;
+  hemi.color.set('#dbeeff').lerp(new THREE.Color('#ffc0a0'), gold * 0.45).lerp(new THREE.Color('#e39aa8'), tw * (1 - day) * 0.6).multiplyScalar(0.3 + 0.7 * day);
+  hemi.color.lerp(new THREE.Color('#4a5f8c'), night * 0.8);
+  hemi.groundColor.set('#8a7456').multiplyScalar(0.25 + 0.75 * day).lerp(new THREE.Color('#141a24'), night * 0.8);
+  const top = new THREE.Color('#4f9ad6').lerp(new THREE.Color('#2a4f93'), gold * 0.55).lerp(new THREE.Color('#1a2350'), tw * (1 - day) * 0.85).lerp(new THREE.Color('#03070f'), night);
+  const hor = new THREE.Color('#d4e6ef').lerp(new THREE.Color('#f6c08a'), gold * 0.7).lerp(new THREE.Color('#5b3a63'), tw * (1 - day) * 0.75).lerp(new THREE.Color('#0b1220'), night);
+  const U = skyMat.uniforms;
+  U.top.value.copy(top); U.hor.value.copy(hor);
+  U.sun.value.copy(sunTrue); U.sunCol.value.copy(sc).multiplyScalar(Math.max(day, tw * 0.5));
+  U.tw.value = tw; U.night.value = night; U.sunVis.value = S(el, -1.5, 0.5); U.moonVis.value = moonUp * (0.35 + 0.65 * (1 - day)); U.moon.value.copy(moonDir);
   scene.fog.color.copy(hor); FOG.copy(hor);
-  if (sea) { sea.material.uniforms.sunDir.value.copy(sunDir); sea.material.uniforms.sunCol.value.copy(sc); sea.material.uniforms.night.value = 1 - day; }
-  renderer.toneMappingExposure = 0.95 + 0.25 * (1 - day);
-  const hh = Math.floor(h), mm = Math.round((h - hh) * 60) % 60;
+  if (sea) { sea.material.uniforms.sunDir.value.copy(el > -3 ? sunTrue : moonDir); sea.material.uniforms.sunCol.value.copy(el > -3 ? sc : new THREE.Color('#8fa6d8').multiplyScalar(0.5 * moonUp)); sea.material.uniforms.night.value = Math.max(night, 1 - S(el, -6, 2)) * 0.9 + 0.1 * (1 - day); }
+  renderer.toneMappingExposure = 0.95 + 0.25 * (1 - day) - 0.1 * night;
+  const hh = Math.floor(h) % 24, mm = Math.round((h - Math.floor(h)) * 60) % 60;
   $('qTimeOut').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
   applyWeatherLight();
+  if (typeof nightUpdate === 'function') nightUpdate();
   shadowDirty = true;
 }
 const _sp = new THREE.Vector3();
@@ -4601,6 +5063,13 @@ $('placeQ').addEventListener('input', () => { PLACES.sel = 0; placesRender(); })
 $('placeQ').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { PLACES.sel = Math.min(PLACES.shown.length - 1, PLACES.sel + 1); placesRender(); e.preventDefault(); } else if (e.key === 'ArrowUp') { PLACES.sel = Math.max(0, PLACES.sel - 1); placesRender(); e.preventDefault(); } else if (e.key === 'Enter') goPlace(PLACES.shown[PLACES.sel]); else if (e.key === 'Escape') closePops(); e.stopPropagation(); });
 $('placeList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) goPlace(PLACES.shown[+b.dataset.i]); });
 $('sunrange').addEventListener('input', (e) => { updateSun(+e.target.value); kick(); });
+// time-lapse: one hour every 4 s; the sun (and the shadow map) is updated 8 times a second, not every frame
+const TPLAY = { on: false, acc: 0 };
+$('tPlay').onclick = () => { TPLAY.on = !TPLAY.on; setPressed('tPlay', TPLAY.on); $('tPlay').textContent = TPLAY.on ? '❚❚ Pause' : '▶ Let time pass'; kick(); };
+(window.__anim = window.__anim || []).push(() => {
+  if (!TPLAY.on) return; const now = performance.now(), dt = Math.min(0.25, (now - (TPLAY.last || now)) / 1000); TPLAY.last = now; TPLAY.acc += dt; kick();
+  if (TPLAY.acc < 0.125) return; const h = (STYLE.hour + TPLAY.acc / 4) % 24; TPLAY.acc = 0; updateSun(h); $('sunrange').value = h;
+});
 $('zin').onclick = () => zoomBy(0.5);
 $('zout').onclick = () => zoomBy(2);
 // rotation: right-drag or shift/ctrl/cmd + drag on the map (OrbitControls), two-finger drag on touch,
@@ -6404,7 +6873,7 @@ function buildClouds() {
   if (typeof updateSun === 'function') updateSun(STYLE.hour);
 }
 function applyWeatherLight() {                              // called at the end of updateSun
-  const k = WEATHER.dark; if (!k) { scene.fog.density = 0.0000115; return; }
+  const k = WEATHER.dark; skyMat.uniforms.haze.value = Math.min(1, k * 1.25); if (!k) { scene.fog.density = 0.0000115; return; }
   const grey = new THREE.Color('#7d8792'), greyTop = new THREE.Color('#58616d');
   sun.intensity *= 1 - 0.72 * k; hemi.intensity *= 1 - 0.42 * k;
   hemi.color.lerp(new THREE.Color('#c3cbd4'), 0.6 * k);
@@ -6460,6 +6929,7 @@ function render(now) {
   else { tm('vehicle', () => updateVehicle(dtk)); kick(); }
   tm('fx', () => updateFx(dtk));
   tm('clouds', () => updateClouds(dtk));
+  if (window.__anim) for (const f of window.__anim) f();
   tm('terrainLOD', () => updateTerrainLOD()); tm('siteLOD', () => updateSiteLOD()); tm('vegLOD', () => updateVegLOD());
   tm('culling', () => updateCulling());
   tm('detail tiles', () => updateDetail(idle ? 40 : Math.max(6, Math.min(75, dtk * 300))));   // a slice of the frame time: small when smooth, more when still or slow anyway
@@ -6532,6 +7002,7 @@ async function boot() {
     if (META.campo) try { CAMPO = await (await fetch(MEDIA + 'campo.json')).json(); for (const S of CAMPO.survey) { surveyBox(S); SURVEYS.push(S); } buildCampoProps(CAMPO); } catch (e) { console.warn('campo', e); }
     for (const S of SITES) { try { await buildSite(S); } catch (e) { console.warn('site mesh', S.name, e); } }
     try { westCoast(); styleMeshes(TOWN.group); shadowDirty = true; } catch (e) { console.warn('west coast', e); }
+    try { buildNight(); styleMeshes(TOWN.group); } catch (e) { console.warn('night', e); }
     try { buildCoastRocks(await pj('coast_rocks.json')); } catch (e) { console.warn('coast rocks', e); }
     step('names');
     buildLabels(); buildRoadLabels();

@@ -84,7 +84,30 @@ export interface Profile {
   name: string
   /** null until the player has made one */
   avatar: AvatarSpec | null
+  /** achievement ids (lib/rankfile/achievements.ts), kept forever */
+  ach: string[]
+  /** personal bests and counters for the modes and achievements */
+  best: Bests
 }
+
+export interface Bests {
+  /** longest run of right answers */
+  combo: number
+  /** quickest right answer, ms (0 = none yet) */
+  quick: number
+  /** best Blitz score */
+  blitz: number
+  /** most right answers in one Blitz */
+  blitzOk: number
+  /** Daily challenges played, and the last day one was played (YYYY-MM-DD) */
+  dailies: number
+  lastDaily: string
+  /** challenges sent to friends */
+  sent: number
+  /** friends added */
+  friends: number
+}
+export const emptyBests = (): Bests => ({ combo: 0, quick: 0, blitz: 0, blitzOk: 0, dailies: 0, lastDaily: '', sent: 0, friends: 0 })
 
 /** What a finished lesson adds to the profile */
 export interface LessonResult {
@@ -106,7 +129,7 @@ export const GOALS = [30, 50, 100, 200]
 const zeros = () => Array.from({ length: 64 }, () => 0)
 
 export function emptyProfile(): Profile {
-  return { v: 1, xp: 0, levels: [], days: [], sq: { ok: zeros(), bad: zeros(), ms: zeros() }, bestStreak: 0, goal: 50, updated: 0, prestige: 0, name: '', avatar: null }
+  return { v: 1, xp: 0, levels: [], days: [], sq: { ok: zeros(), bad: zeros(), ms: zeros() }, bestStreak: 0, goal: 50, updated: 0, prestige: 0, name: '', avatar: null, ach: [], best: emptyBests() }
 }
 
 /** a1 = 0 … h8 = 63 */
@@ -208,6 +231,8 @@ export function mergeProfiles(a: Profile, b: Profile): Profile {
     goal: a.updated >= b.updated ? a.goal : b.goal,
     name: (a.updated >= b.updated ? a.name : b.name) || a.name || b.name,
     avatar: (a.updated >= b.updated ? a.avatar : b.avatar) ?? a.avatar ?? b.avatar,
+    ach: [...new Set([...a.ach, ...b.ach])].sort(),
+    best: mergeBests(a.best, b.best),
     updated: Math.max(a.updated, b.updated),
     prestige: Math.max(a.prestige, b.prestige),
   }
@@ -237,7 +262,49 @@ export function sanitizeProfile(raw: unknown): Profile {
     prestige: Math.floor(num(r.prestige, 50)),
     name: cleanName(r.name),
     avatar: cleanAvatar(r.avatar),
+    ach: Array.isArray(r.ach) ? [...new Set(r.ach.filter((x): x is string => typeof x === 'string').map(x => x.slice(0, 32)))].slice(0, 200).sort() : [],
+    best: cleanBests(r.best),
   }
+}
+
+function mergeBests(a: Bests, b: Bests): Bests {
+  const quick = a.quick && b.quick ? Math.min(a.quick, b.quick) : a.quick || b.quick
+  return {
+    combo: Math.max(a.combo, b.combo), quick, blitz: Math.max(a.blitz, b.blitz), blitzOk: Math.max(a.blitzOk, b.blitzOk),
+    dailies: Math.max(a.dailies, b.dailies), lastDaily: a.lastDaily > b.lastDaily ? a.lastDaily : b.lastDaily,
+    sent: Math.max(a.sent, b.sent), friends: Math.max(a.friends, b.friends),
+  }
+}
+function cleanBests(raw: unknown): Bests {
+  const e = emptyBests()
+  if (!raw || typeof raw !== 'object') return e
+  const r = raw as Record<string, unknown>
+  const n = (k: keyof Bests) => (typeof r[k] === 'number' && Number.isFinite(r[k]) ? Math.max(0, Math.min(1e9, Math.floor(r[k] as number))) : 0)
+  return {
+    combo: n('combo'), quick: n('quick'), blitz: n('blitz'), blitzOk: n('blitzOk'), dailies: n('dailies'),
+    lastDaily: typeof r.lastDaily === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.lastDaily) ? r.lastDaily : '',
+    sent: n('sent'), friends: n('friends'),
+  }
+}
+
+/** ISO week of a YYYY-MM-DD day, like 2026-W50: the weekly league runs Monday to Sunday */
+export function isoWeek(day: string): string {
+  const [y, m, d] = day.split('-').map(Number)
+  const date = new Date(Date.UTC(y, m - 1, d))
+  const dow = (date.getUTCDay() + 6) % 7
+  date.setUTCDate(date.getUTCDate() - dow + 3)
+  const firstThursday = new Date(Date.UTC(date.getUTCFullYear(), 0, 4))
+  const week = 1 + Math.round(((date.getTime() - firstThursday.getTime()) / 864e5 - 3 + ((firstThursday.getUTCDay() + 6) % 7)) / 7)
+  return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
+}
+/** XP earned in the week that `day` falls in */
+export function weekXp(p: Profile, day = dayKey()): number {
+  const w = isoWeek(day)
+  return p.days.filter(d => isoWeek(d.d) === w).reduce((s, d) => s + d.xp, 0)
+}
+/** Raise personal bests (never lowers them) */
+export function withBests(p: Profile, b: Partial<Bests>): Profile {
+  return { ...p, best: mergeBests(p.best, { ...emptyBests(), ...b }) }
 }
 
 export const MAX_NAME = 16

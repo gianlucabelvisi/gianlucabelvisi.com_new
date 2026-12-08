@@ -1,5 +1,5 @@
 /**
- * Rank & File: the course. Four units, fifteen levels, each a lesson of LESSON_LENGTH prompts.
+ * Rank & File: the course. Seven units, twenty-five levels, each a lesson of LESSON_LENGTH prompts.
  * A level unlocks when the one before it has at least one star. Every level opens with a short lesson card
  * (`tip`) the first time, and the card can be read again from the level's bubble.
  */
@@ -13,6 +13,14 @@ export type Spec =
   | { kind: 'name-move'; set: MoveSet; pov: Pov }
   | { kind: 'name-piece'; pov: Pov }
   | { kind: 'find-piece'; pov: Pov }
+  /** you get the move in notation and make it on the board: tap the piece, then where it goes */
+  | { kind: 'play-move'; set: 'quiet' | 'pawns' | 'captures' | 'special' | 'openings'; pov: Pov }
+  /** pieces show for a moment, then vanish: tap where the named one stood */
+  | { kind: 'flash'; pov: Pov; ms: number }
+  /** a lone piece and a list of its moves, not shown: tap where it ends up */
+  | { kind: 'follow'; pov: Pov; steps: number }
+  /** the start position and a few moves of an opening, not shown: tap where the last piece came from */
+  | { kind: 'mind-eye'; pov: Pov }
 
 export interface Tip {
   title: string
@@ -52,8 +60,10 @@ export const UNITS: UnitDef[] = [
   { n: 1, title: 'The board', blurb: 'Sixty-four squares, sixty-four names.', color: '#ff4d8d', shade: '#c4245f' },
   { n: 2, title: 'Meet the pieces', blurb: 'Six pieces, five letters, and a pawn with none.', color: '#b57bff', shade: '#7d45d6' },
   { n: 3, title: 'Pieces on the move', blurb: 'A letter for the piece, a square for where it lands.', color: '#33b7f5', shade: '#1683b8' },
-  { n: 4, title: 'The fine print', blurb: 'Castling, promotion, ambiguity and checks.', color: '#ffb020', shade: '#c47f00' },
-  { n: 5, title: 'Real chess', blurb: 'Famous openings and traps, move by move.', color: '#8fd14f', shade: '#5c9a22' },
+  { n: 4, title: 'Play it', blurb: 'Read the move, then make it with your own hands.', color: '#ff8a3d', shade: '#c25a0e' },
+  { n: 5, title: 'The fine print', blurb: 'Castling, promotion, ambiguity and checks.', color: '#ffb020', shade: '#c47f00' },
+  { n: 6, title: 'Real chess', blurb: 'Famous openings and traps, move by move.', color: '#8fd14f', shade: '#5c9a22' },
+  { n: 7, title: 'Blindfold', blurb: 'The board in your head: the last step to fluency.', color: '#2ee6d0', shade: '#109c8b' },
 ]
 
 const MOVES_ALL: Spec[] = [
@@ -65,7 +75,7 @@ const MOVES_ALL: Spec[] = [
   { kind: 'name-move', set: 'check', pov: 'mix' },
 ]
 
-export const LEVELS: LevelDef[] = [
+const ALL_LEVELS: LevelDef[] = [
   {
     id: 'white', n: 1, unit: 1, title: 'White’s view', icon: 'king', goal: 'Name the glowing square', fast: 3500,
     mix: [{ kind: 'name-square', pov: 'w' }],
@@ -214,7 +224,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'special', n: 13, unit: 4, title: 'Special moves', icon: 'rook', goal: 'O-O, e8=Q and en passant', fast: 5500,
+    id: 'special', n: 16, unit: 5, title: 'Special moves', icon: 'rook', goal: 'O-O, e8=Q and en passant', fast: 5500,
     mix: [{ kind: 'name-move', set: 'special', pov: 'mix' }],
     tip: {
       title: 'Moves with their own spelling',
@@ -227,7 +237,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'which', n: 14, unit: 4, title: 'Which one?', icon: 'question', goal: 'Two knights, one square', fast: 6000,
+    id: 'which', n: 17, unit: 5, title: 'Which one?', icon: 'question', goal: 'Two knights, one square', fast: 6000,
     mix: [{ kind: 'name-move', set: 'disambig', pov: 'mix' }],
     tip: {
       title: 'When two pieces could go there',
@@ -240,7 +250,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'check', n: 15, unit: 4, title: 'Check and mate', icon: 'plus', goal: 'Here + and # count', fast: 5500,
+    id: 'check', n: 18, unit: 5, title: 'Check and mate', icon: 'plus', goal: 'Here + and # count', fast: 5500,
     mix: [{ kind: 'name-move', set: 'check', pov: 'mix' }],
     tip: {
       title: 'Plus for check, hash for mate',
@@ -252,7 +262,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'openings', n: 16, unit: 5, title: 'Openings', icon: 'book', goal: 'Play famous lines move by move', fast: 5000,
+    id: 'openings', n: 19, unit: 6, title: 'Openings', icon: 'book', goal: 'Play famous lines move by move', fast: 5000,
     mix: [{ kind: 'name-move', set: 'openings', pov: 'mix' }],
     tip: {
       title: 'Reading a real game',
@@ -263,7 +273,7 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'traps', n: 17, unit: 5, title: 'Famous traps', icon: 'spark', goal: 'Short games with a sting', fast: 5000,
+    id: 'traps', n: 21, unit: 6, title: 'Famous traps', icon: 'spark', goal: 'Short games with a sting', fast: 5000,
     mix: [{ kind: 'name-move', set: 'traps', pov: 'mix' }],
     tip: {
       title: 'Games that end early',
@@ -274,16 +284,104 @@ export const LEVELS: LevelDef[] = [
     },
   },
   {
-    id: 'master', n: 18, unit: 5, title: 'Grandmaster', icon: 'crown', goal: 'Everything, anywhere', fast: 4500,
-    mix: [{ kind: 'name-square', pov: 'mix' }, { kind: 'find-square', pov: 'mix' }, { kind: 'name-piece', pov: 'mix' }, { kind: 'find-piece', pov: 'mix' }, ...MOVES_ALL],
+    id: 'master', n: 25, unit: 7, title: 'Grandmaster', icon: 'crown', goal: 'Everything, anywhere', fast: 4500,
+    mix: [
+      { kind: 'name-square', pov: 'mix' }, { kind: 'find-square', pov: 'mix' }, { kind: 'name-piece', pov: 'mix' }, { kind: 'find-piece', pov: 'mix' }, ...MOVES_ALL,
+      { kind: 'play-move', set: 'captures', pov: 'mix' }, { kind: 'flash', pov: 'mix', ms: 2500 }, { kind: 'follow', pov: 'mix', steps: 3 },
+    ],
     tip: {
       title: 'The final exam',
       body: [
-        'Squares, taps and every kind of move, from both sides. Three stars here and you read notation like a native.',
+        'Squares, pieces, every kind of move, moves to play and boards to remember, from both sides. Three stars here and you read notation like a native.',
       ],
     },
   },
+  {
+    id: 'play', n: 13, unit: 4, title: 'Make the move', icon: 'hand', goal: 'Read Nf3, play Nf3', fast: 4000,
+    mix: [{ kind: 'play-move', set: 'quiet', pov: 'w' }, { kind: 'play-move', set: 'captures', pov: 'w' }, { kind: 'play-move', set: 'pawns', pov: 'w' }],
+    tip: {
+      title: 'Now you move the pieces',
+      body: [
+        'You get a move in notation. Make it on the board: tap the piece that moves, then the square it goes to.',
+        'Tapped the wrong piece? Tap another of yours to change your mind. The second tap on a square that isn’t yours is your answer.',
+        'This is how you replay a game from a book: read, find, move.',
+      ],
+      examples: [['Nf3', 'knight → f3'], ['exd5', 'e-pawn takes on d5'], ['Qh5', 'queen → h5']],
+    },
+  },
+  {
+    id: 'play-both', n: 14, unit: 4, title: 'Both sides', icon: 'flip', goal: 'Move for White and for Black', fast: 4500,
+    mix: [{ kind: 'play-move', set: 'quiet', pov: 'mix' }, { kind: 'play-move', set: 'captures', pov: 'mix' }, { kind: 'play-move', set: 'pawns', pov: 'mix' }],
+    tip: {
+      title: 'Sitting on either side',
+      body: [
+        'Same as before, but now you also play Black, with the board turned round. Check the strip on the near edge of the board to see which side is yours.',
+        'A move tells you the piece and the square, never the colour: the side to move is always the one you play here.',
+      ],
+    },
+  },
+  {
+    id: 'play-special', n: 15, unit: 4, title: 'Castle and promote', icon: 'rook', goal: 'O-O, e8=Q, exd6 by hand', fast: 5000,
+    mix: [{ kind: 'play-move', set: 'special', pov: 'mix' }],
+    tip: {
+      title: 'Special moves, by hand',
+      body: [
+        'To castle, move the king two squares towards the rook: the rook jumps over by itself. O-O goes to g1 (or g8), O-O-O to c1 (or c8).',
+        'To promote, move the pawn onto the last rank. En passant: the pawn moves diagonally to the empty square behind the pawn it takes.',
+      ],
+      examples: [['O-O (White)', 'king e1 → g1'], ['O-O-O (Black)', 'king e8 → c8'], ['e8=Q', 'pawn e7 → e8']],
+    },
+  },
+  {
+    id: 'play-openings', n: 20, unit: 6, title: 'Play the opening', icon: 'knight', goal: 'Both sides of a famous line', fast: 4500,
+    mix: [{ kind: 'play-move', set: 'openings', pov: 'mix' }],
+    tip: {
+      title: 'Replay the book',
+      body: [
+        'A famous opening, read out one move at a time. Play every move yourself, for both White and Black.',
+        'This is exactly what you do when you follow a game in a chess book or an article.',
+      ],
+    },
+  },
+  {
+    id: 'flash', n: 22, unit: 7, title: 'Flash', icon: 'eye', goal: 'Remember where it stood', fast: 4000,
+    mix: [{ kind: 'flash', pov: 'mix', ms: 3000 }],
+    tip: {
+      title: 'Three seconds to look',
+      body: [
+        'The pieces stand on the board for three seconds, then vanish. Tap where the piece you’re asked about was.',
+        'Tip: don’t memorise pictures, memorise names. "Knight on f3" sticks better than a shape on a square.',
+      ],
+    },
+  },
+  {
+    id: 'follow', n: 23, unit: 7, title: 'Follow the piece', icon: 'path', goal: 'Nf3, Ng5, Ne6: where is it?', fast: 6000,
+    mix: [{ kind: 'follow', pov: 'mix', steps: 3 }],
+    tip: {
+      title: 'Moves you don’t see',
+      body: [
+        'A lone piece stands on its square. You get three of its moves in notation, but the board doesn’t move it.',
+        'Follow it in your head and tap the square where it ends up.',
+      ],
+      examples: [['Knight on g1: Nf3, Ng5, Ne6', 'e6'], ['Rook on a1: Ra5, Rh5, Rh2', 'h2']],
+    },
+  },
+  {
+    id: 'mind', n: 24, unit: 7, title: 'Mind’s eye', icon: 'eyeOff', goal: 'Read a game without moving it', fast: 7000,
+    mix: [{ kind: 'mind-eye', pov: 'mix' }],
+    tip: {
+      title: 'Read it, see it',
+      body: [
+        'The board stays in the starting position. Underneath, a few moves of a real opening.',
+        'Play them in your head, then tap the square the last piece came from. If it moved twice, that’s where it stood before its last move.',
+      ],
+      examples: [['1.e4 e5 2.Nf3 Nc6 3.Bb5', 'f1'], ['1.d4 d5 2.c4 dxc4', 'd5']],
+    },
+  },
 ]
+
+/** Path order */
+export const LEVELS: LevelDef[] = [...ALL_LEVELS].sort((a, b) => a.n - b.n)
 
 /** Daily practice: a mix of what you have unlocked, leaning on your weakest squares */
 export const PRACTICE_ID = 'practice'

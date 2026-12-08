@@ -49,3 +49,31 @@ export const saveMusic = (on: boolean) => write(KEY_MUSIC, on)
 /** Levels whose lesson card has been read */
 export const seenTips = (): string[] => read<string[]>(KEY_SEEN) ?? []
 export const markTipSeen = (id: string) => { const s = seenTips(); if (!s.includes(id)) write(KEY_SEEN, [...s, id]) }
+
+/** Player settings, kept on this device */
+export interface Settings {
+  music: boolean
+  musicVol: number
+  sound: boolean
+  sfxVol: number
+  haptics: boolean
+  /** appear on the public league and score boards (friends always see you) */
+  listed: boolean
+}
+const KEY_SETTINGS = 'rankfile:settings'
+export function loadSettings(): Settings {
+  const s = read<Partial<Settings>>(KEY_SETTINGS) ?? {}
+  return {
+    music: s.music ?? loadMusic(),
+    musicVol: typeof s.musicVol === 'number' ? s.musicVol : 0.55,
+    sound: s.sound ?? !loadMuted(),
+    sfxVol: typeof s.sfxVol === 'number' ? s.sfxVol : 0.85,
+    haptics: s.haptics ?? true,
+    listed: s.listed ?? true,
+  }
+}
+export const saveSettings = (s: Settings) => write(KEY_SETTINGS, s)
+
+/** The public id the server gave this player code (convex/rankfileSocial.ts), cached for invite links */
+export const loadPublicId = (code: string) => { const v = read<{ code: string; id: string }>('rankfile:public'); return v && v.code === code ? v.id : null }
+export const savePublicId = (code: string, id: string) => write('rankfile:public', { code, id })

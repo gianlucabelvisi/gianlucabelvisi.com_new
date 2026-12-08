@@ -1,0 +1,566 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { FiX, FiSettings, FiMenu, FiLock, FiCheck, FiBookOpen, FiEdit3, FiInfo, FiStar, FiZap, FiMusic, FiVolumeX } from 'react-icons/fi'
+import { CHAPTERS } from '../../lib/avanti/chapters'
+import {
+  LANGS, UI, UNITS, chapterSteps, isItem, lessonCards, shuffled, starsFor, tx, unitOf,
+  type Block, type Card, type Cell, type Chapter, type Lang, type Question, type Step, type Txt,
+} from '../../lib/avanti/course'
+import {
+  addXp, chapterDone, chapterStars, finishLesson, finishSet, isUnlocked, loadProgress, resetProgress, saveProgress, stepsDone, streak,
+  type Progress,
+} from '../../lib/avanti/progress'
+import type { AvatarSpec } from '../../lib/avanti/avatar'
+import type { Pose } from '../../lib/avanti/avatar3d'
+import { buzz, setMusic, setScene, setSfx, sfx, unlockAudio } from '../../lib/avanti/audio'
+import { Avatar3D, AvatarMaker, Portrait, Welcome } from './Avatar'
+import { Scenery } from './Scenery'
+import styles from './Avanti.module.css'
+
+const byN = (n: number) => CHAPTERS.find(c => c.n === n)!
+const html = (s: string) => ({ __html: s })
+const unitVars = (n: number) => ({ ['--unit' as string]: unitOf(n).color, ['--unitShade' as string]: unitOf(n).shade })
+
+type Sheet = { kind: 'chapter'; n: number } | { kind: 'locked'; n: number } | { kind: 'settings' } | null
+type Screen = { name: 'map' } | { name: 'play'; n: number; step: Step; key: number } | { name: 'avatar' }
+let keySeq = 0
+
+/* ------------------------------------------------------------------ text pieces */
+
+/** An Italian line: tap it to show the translation under it (or always, with "show translations") */
+function Line({ it, tr, lang, always }: { it: Txt; tr?: Txt; lang: Lang; always: boolean }) {
+  const [open, setOpen] = useState(false)
+  const t = tx(tr, lang)
+  if (!t) return <span dangerouslySetInnerHTML={html(tx(it, lang))} />
+  const shown = always || open
+  return (
+    <button type="button" className={styles.line} data-open={shown || undefined} aria-expanded={shown} onClick={() => { sfx('tap'); setOpen(o => !o) }}>
+      <span className={styles.lineIt} dangerouslySetInnerHTML={html(tx(it, lang))} />
+      {shown && <span className={styles.lineTr} dangerouslySetInnerHTML={html(t)} />}
+    </button>
+  )
+}
+
+function CellView({ c, lang }: { c: Cell; lang: Lang }) {
+  if (isItem(c)) return <><span dangerouslySetInnerHTML={html(tx(c.it, lang))} />{c.tr && <small className={styles.cellTr} dangerouslySetInnerHTML={html(tx(c.tr, lang))} />}</>
+  return <span dangerouslySetInnerHTML={html(tx(c, lang))} />
+}
+
+/* Chapter 1's article machine: pick a noun, see all four articles */
+const CAT = (w: string, g: 'm' | 'f') => {
+  const v = /^[aeiou]/i.test(w)
+  if (g === 'f') return v ? 'fv' : 'fc'
+  return v ? 'mv' : /^(s[^aeiou]|z|y|ps|gn|x|pn)/i.test(w) ? 'mz' : 'mc'
+}
+const ART: Record<string, string[]> = { mv: ["l'", 'un', 'gli', 'degli'], mz: ['lo', 'uno', 'gli', 'degli'], mc: ['il', 'un', 'i', 'dei'], fv: ["l'", "un'", 'le', 'delle'], fc: ['la', 'una', 'le', 'delle'] }
+const WHY: Record<string, Record<Lang, string>> = {
+  mv: { en: 'masculine + vowel', ru: 'мужской род + гласная', es: 'masculino + vocal', fr: 'masculin + voyelle' },
+  mz: { en: 'masculine + s+consonant, z, y, ps, gn, x', ru: 'мужской род + s+согласная, z, y, ps, gn, x', es: 'masculino + s+consonante, z, y, ps, gn, x', fr: 'masculin + s+consonne, z, y, ps, gn, x' },
+  mc: { en: 'masculine + consonant', ru: 'мужской род + согласная', es: 'masculino + consonante', fr: 'masculin + consonne' },
+  fv: { en: 'feminine + vowel', ru: 'женский род + гласная', es: 'femenino + vocal', fr: 'féminin + voyelle' },
+  fc: { en: 'feminine + consonant', ru: 'женский род + согласная', es: 'femenino + consonante', fr: 'féminin + consonne' },
+}
+const WORDS: [string, string, 'm' | 'f', Record<Lang, string>][] = [
+  ['libro', 'libri', 'm', { en: 'book', ru: 'книга', es: 'libro', fr: 'livre' }], ['zaino', 'zaini', 'm', { en: 'backpack', ru: 'рюкзак', es: 'mochila', fr: 'sac à dos' }],
+  ['amico', 'amici', 'm', { en: 'friend', ru: 'друг', es: 'amigo', fr: 'ami' }], ['amica', 'amiche', 'f', { en: 'friend (f.)', ru: 'подруга', es: 'amiga', fr: 'amie' }],
+  ['studente', 'studenti', 'm', { en: 'student', ru: 'студент', es: 'estudiante', fr: 'étudiant' }], ['scuola', 'scuole', 'f', { en: 'school', ru: 'школа', es: 'escuela', fr: 'école' }],
+  ['albero', 'alberi', 'm', { en: 'tree', ru: 'дерево', es: 'árbol', fr: 'arbre' }], ['psicologo', 'psicologi', 'm', { en: 'psychologist', ru: 'психолог', es: 'psicólogo', fr: 'psychologue' }],
+  ['gnomo', 'gnomi', 'm', { en: 'gnome', ru: 'гном', es: 'gnomo', fr: 'gnome' }], ['yogurt', 'yogurt', 'm', { en: 'yoghurt', ru: 'йогурт', es: 'yogur', fr: 'yaourt' }],
+  ['isola', 'isole', 'f', { en: 'island', ru: 'остров', es: 'isla', fr: 'île' }], ['zio', 'zii', 'm', { en: 'uncle', ru: 'дядя', es: 'tío', fr: 'oncle' }],
+  ['sedia', 'sedie', 'f', { en: 'chair', ru: 'стул', es: 'silla', fr: 'chaise' }], ['ora', 'ore', 'f', { en: 'hour', ru: 'час', es: 'hora', fr: 'heure' }],
+]
+function Machine({ lang }: { lang: Lang }) {
+  const [i, setI] = useState(0)
+  const [s, p, g, tr] = WORDS[i]
+  const c = CAT(s, g), a = ART[c], ap = ART[CAT(p, g)]
+  const join = (art: string, w: string) => (art.endsWith("'") ? art + w : `${art} ${w}`)
+  return (
+    <div className={styles.machine}>
+      <p className={styles.kicker}>{UI[lang].machine}</p>
+      <div className={styles.chips}>
+        {WORDS.map((w, k) => <button key={w[0]} type="button" className={styles.chip} aria-pressed={k === i} onClick={() => { sfx('select'); setI(k) }}>{w[0]}</button>)}
+      </div>
+      <div className={styles.machineOut}>
+        {([['il / lo / la', join(a[0], s)], ['i / gli / le', join(ap[2], p)], ['un / uno / una', join(a[1], s)], ['dei / degli / delle', join(ap[3], p)]] as const).map(([lab, w], k) => (
+          <div key={k}><small>{lab}</small><b key={w}>{w}</b></div>
+        ))}
+      </div>
+      <p className={styles.dim}><b>{s}</b> = {tr[lang]} · {WHY[c][lang]}</p>
+    </div>
+  )
+}
+
+function BlockView({ b, lang, always }: { b: Block; lang: Lang; always: boolean }) {
+  switch (b.k) {
+    case 'p': return <p className={styles.para}><Line it={b.it} tr={b.tr} lang={lang} always={always} /></p>
+    case 'h': return <h3 className={styles.cardTitle}><Line it={b.it} tr={b.tr} lang={lang} always={always} /></h3>
+    case 'ex': return (
+      <div className={styles.examples}>
+        <p className={styles.kicker}>Esempi</p>
+        {b.items.map((x, i) => <Line key={i} it={x.it} tr={x.tr} lang={lang} always={always} />)}
+      </div>
+    )
+    case 'nb': return (
+      <div className={styles.nb}>
+        <p className={styles.kicker}>Nota bene</p>
+        <ul>{b.items.map((x, i) => <li key={i}><Line it={x.it} tr={x.tr} lang={lang} always={always} /></li>)}</ul>
+      </div>
+    )
+    case 'tip': return <div className={styles.tip}><FiInfo aria-hidden="true" /><p dangerouslySetInnerHTML={html(tx(b.tr, lang))} /></div>
+    case 'tab': return (
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <thead><tr>{b.head.map((h, i) => <th key={i}><CellView c={h} lang={lang} /></th>)}</tr></thead>
+          <tbody>{b.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}><CellView c={c} lang={lang} /></td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    )
+    case 'machine': return <Machine lang={lang} />
+  }
+}
+
+/* ------------------------------------------------------------------ the player */
+
+type Item = { t: 'card'; card: Card; idx: number; total: number } | { t: 'q'; q: Question; key: string; quick?: boolean; retry?: boolean }
+
+/** The lesson: its cards, with a quick check (taken from the chapter's exercises) after every second card and at the end */
+function lessonItems(c: Chapter): Item[] {
+  const cards = lessonCards(c)
+  const pool = c.sets.flatMap((s, si) => s.q.map((q, qi) => ({ q, key: `${c.n}-${si}-${qi}` })))
+  const out: Item[] = []
+  let k = 0
+  const quick = () => { if (!pool.length) return; const pick = pool[(k * 5 + 1) % pool.length]; k++; out.push({ t: 'q', q: pick.q, key: pick.key, quick: true }) }
+  cards.forEach((card, i) => {
+    out.push({ t: 'card', card, idx: i, total: cards.length })
+    if (i % 2 === 1 && i < cards.length - 1) quick()
+  })
+  quick()
+  return out
+}
+
+interface Result { kind: 'lesson' | 'set'; first: number; total: number; xp: number }
+
+function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, onNext, hasNext }: {
+  chapter: Chapter; step: Step; lang: Lang; always: boolean; avatar: AvatarSpec; name: string
+  onQuit: () => void; onFinish: (r: Result) => void; onNext: () => void; hasNext: boolean
+}) {
+  const t = UI[lang]
+  const initial = useMemo<Item[]>(() => step.kind === 'lesson'
+    ? lessonItems(chapter)
+    : chapter.sets[step.i].q.map((q, qi) => ({ t: 'q', q, key: `${chapter.n}-${step.i}-${qi}` })), [chapter, step])
+  const [items, setItems] = useState<Item[]>(initial)
+  const [pos, setPos] = useState(0)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [checked, setChecked] = useState(false)
+  const [first, setFirst] = useState(0)
+  const [combo, setCombo] = useState(0)
+  const [pose, setPose] = useState<Pose>('idle')
+  const [result, setResult] = useState<Result | null>(null)
+  const [cheer, setCheer] = useState(0)
+  const [leaving, setLeaving] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+  const item = items[pos]
+  const total = step.kind === 'set' ? chapter.sets[step.i].q.length : 0
+
+  useEffect(() => { body.current?.scrollTo({ top: 0 }) }, [pos])
+
+  const opts = useMemo(() => (item && item.t === 'q' ? shuffled(item.q.o, item.key + item.q.s) : []), [item])
+  const right = item && item.t === 'q' ? item.q.o[0] : ''
+  const ok = checked && picked === right
+
+  const finish = useCallback((firstOk: number) => {
+    const r: Result = step.kind === 'lesson' ? { kind: 'lesson', first: firstOk, total: 0, xp: 10 } : { kind: 'set', first: firstOk, total, xp: 5 + firstOk * 2 }
+    setResult(r)
+    onFinish(r)
+    sfx('complete')
+    setCheer(c => c + 1)
+    if (r.kind === 'set') { const s = starsFor(r.first / r.total); for (let k = 0; k < s; k++) setTimeout(() => sfx('star', k), 700 + k * 260) }
+  }, [step, total, onFinish])
+
+  const check = useCallback(() => {
+    if (!item || item.t !== 'q' || !picked) return
+    setChecked(true)
+    if (picked === right) { sfx('ok', combo); setCombo(c => c + 1); setPose('cheer'); buzz(15) }
+    else { sfx('bad'); setCombo(0); setPose('sad'); buzz([40, 40, 40]) }
+  }, [item, picked, right, combo])
+
+  const advance = useCallback(() => {
+    let nextItems = items, firstOk = first
+    if (item.t === 'q' && checked) {
+      if (picked === right) { if (!item.retry && !item.quick) firstOk++ }
+      else if (!item.quick && !item.retry) nextItems = [...items, { ...item, retry: true }]
+    }
+    setFirst(firstOk); setItems(nextItems); setPicked(null); setChecked(false); setPose('idle')
+    if (pos + 1 >= nextItems.length) finish(firstOk)
+    else { setPos(pos + 1); if (item.t === 'card') sfx('page') }
+  }, [items, first, item, checked, picked, right, pos, finish])
+
+  const primary = () => {
+    if (!item || result) return
+    if (item.t === 'card') advance()
+    else if (!checked) check()
+    else advance()
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (result || leaving) return
+      if (e.key === 'Enter') { e.preventDefault(); primary() }
+      if (item?.t === 'q' && !checked && /^[1-9]$/.test(e.key)) { const o = opts[+e.key - 1]; if (o) { sfx('select'); setPicked(o) } }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const progress = result ? 1 : pos / items.length
+
+  if (result) {
+    const score = result.total ? result.first / result.total : 1
+    const stars = result.kind === 'set' ? starsFor(score) : 0
+    return (
+      <div className={styles.player} style={unitVars(chapter.n)}>
+        <div className={styles.result}>
+          <div className={styles.resultStage}><Avatar3D spec={avatar} pose="cheer" cheer={cheer} /></div>
+          <p className={styles.kicker}>{t.chapter} {chapter.n} · {step.kind === 'lesson' ? t.lesson : `${t.exercise} ${step.i + 1}`}</p>
+          <h2>{stars === 3 || result.kind === 'lesson' ? `Fantastico, ${name}!` : stars === 2 ? `Ottimo lavoro, ${name}!` : `Avanti così, ${name}!`}</h2>
+          <p className={styles.dim}>{result.kind === 'lesson' ? t.lessonDone : t.setDone}</p>
+          {result.kind === 'set' && <div className={styles.bigStars} aria-label={`${stars}/3`}>{[1, 2, 3].map(s => <FiStar key={s} data-on={s <= stars || undefined} />)}</div>}
+          <div className={styles.resultStats}>
+            {result.kind === 'set' && <div><b>{result.first}/{result.total}</b><span>{t.firstTry}</span></div>}
+            <div><b>+{result.xp}</b><span>{t.xp}</span></div>
+          </div>
+          <div className={styles.resultBtns}>
+            {hasNext && <button type="button" className={styles.btn} onClick={() => { sfx('open'); onNext() }} autoFocus>{t.nextStep}</button>}
+            <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => { sfx('tap'); onQuit() }}>{t.toMap}</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className={styles.player} style={unitVars(chapter.n)}>
+      <div className={styles.playerTop}>
+        <button type="button" className={styles.iconBtn} onClick={() => { sfx('tap'); setLeaving(true) }} aria-label={t.quit}><FiX /></button>
+        <div className={styles.bar}><i style={{ width: `${progress * 100}%` }} /></div>
+        {combo >= 2 && <span className={styles.combo} key={combo}><FiZap />{combo} {t.inARow}</span>}
+      </div>
+      <div className={styles.playerBody} ref={body}>
+        <div className={styles.playerInner} key={pos}>
+          {item.t === 'card' ? (
+            <>
+              <p className={styles.kicker}>{t.chapter} {chapter.n} · {t.lesson} · {item.idx + 1}/{item.total}</p>
+              {item.idx === 0 && <h2 className={styles.lessonTitle}><Line it={chapter.it} tr={chapter.tr} lang={lang} always /></h2>}
+              {item.card.title && <h3 className={styles.cardTitle}><Line it={item.card.title.it} tr={item.card.title.tr} lang={lang} always={always} /></h3>}
+              {item.card.blocks.map((b, i) => <BlockView key={i} b={b} lang={lang} always={always} />)}
+              {item.idx === 0 && !always && <p className={styles.hint}>{t.tapHint}</p>}
+            </>
+          ) : (
+            <>
+              <div className={styles.qHead}>
+                <div className={styles.qStage}><Avatar3D spec={avatar} pose={pose} framing="bust" /></div>
+                <div>
+                  <p className={styles.kicker}>{item.quick ? t.quickCheck : `${t.exercise} ${step.kind === 'set' ? step.i + 1 : ''}`}{item.retry ? ` · ${t.retry}` : ''}</p>
+                  {step.kind === 'set' && <p className={styles.instr}>{tx(chapter.sets[step.i].tr, lang)}</p>}
+                </div>
+              </div>
+              <p className={styles.sentence}>
+                {item.q.s.split('___').map((part, i, all) => (
+                  <span key={i}>{part}{i < all.length - 1 && <span className={styles.gap} data-state={checked ? (ok ? 'ok' : 'bad') : picked ? 'set' : undefined}>{picked ?? ' '}</span>}</span>
+                ))}
+              </p>
+              <div className={styles.options}>
+                {opts.map((o, i) => (
+                  <button key={o} type="button" className={styles.option} disabled={checked} aria-pressed={picked === o}
+                    data-result={checked ? (o === right ? 'right' : o === picked ? 'wrong' : undefined) : undefined}
+                    onClick={() => { sfx('select'); setPicked(o) }}>
+                    <kbd>{i + 1}</kbd>{o}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      <div className={styles.footer} data-state={checked ? (ok ? 'ok' : 'bad') : undefined}>
+        <div className={styles.footerInner}>
+          {checked && item.t === 'q' && (
+            <div className={styles.feedback}>
+              <span className={styles.feedbackIcon}>{ok ? <FiCheck /> : <FiX />}</span>
+              <div>
+                <b>{ok ? (combo >= 3 ? 'Perfetto!' : 'Giusto!') : 'Quasi!'}</b>
+                {!ok && <p>{t.right}: <strong>{right}</strong></p>}
+                {item.q.why && <p dangerouslySetInnerHTML={html(tx(item.q.why, lang))} />}
+              </div>
+            </div>
+          )}
+          <button type="button" className={styles.btn} disabled={item.t === 'q' && !checked && !picked} onClick={primary}>
+            {item.t === 'q' && !checked ? t.check : t.continue}
+          </button>
+        </div>
+      </div>
+      {leaving && (
+        <div className={styles.scrim} onClick={() => setLeaving(false)}>
+          <div className={styles.sheet} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+            <h2 className={styles.sheetTitle}>{t.quitSure}</h2>
+            <div className={styles.rowBtns}>
+              <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => { sfx('tap'); onQuit() }}>{t.quitYes}</button>
+              <button type="button" className={styles.btn} onClick={() => { sfx('tap'); setLeaving(false) }} autoFocus>{t.stay}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ the game */
+
+const OFFSETS = [0, 1, 1.5, 1, 0, -1, -1.5, -1]
+
+export default function AvantiGame() {
+  // client-only component (dynamic import with ssr: false), so localStorage can be read right away
+  const [p, setP] = useState<Progress>(loadProgress)
+  const [screen, setScreen] = useState<Screen>({ name: 'map' })
+  const [sheet, setSheet] = useState<Sheet>(null)
+  const [sure, setSure] = useState(false)
+  const [draft, setDraft] = useState<AvatarSpec | null>(null)
+  const scrolled = useRef(false)
+
+  const update = useCallback((f: (p: Progress) => Progress) => setP(old => { const n = f(old); saveProgress(n); return n }), [])
+  const lang = p.lang
+  const t = UI[lang]
+  const onboarded = p.ready
+
+  // sound follows the saved switches; the first tap anywhere starts it (browsers need one)
+  useEffect(() => { setMusic(p.music); setSfx(p.sfx) }, [p.music, p.sfx])
+  useEffect(() => { setScene(screen.name === 'play' ? 'lesson' : sheet || screen.name !== 'map' ? 'menu' : 'map') }, [screen, sheet])
+
+  const current = useMemo(() => CHAPTERS.find(c => isUnlocked(p, c.n) && !chapterDone(p, c))?.n ?? 67, [p])
+  const totalSteps = useMemo(() => CHAPTERS.reduce((a, c) => a + 1 + c.sets.length, 0), [])
+  const doneSteps = useMemo(() => CHAPTERS.reduce((a, c) => a + stepsDone(p, c), 0), [p])
+
+  // on the map, bring the current chapter into view once
+  const currentRef = useCallback((el: HTMLLIElement | null) => {
+    if (el && !scrolled.current) { scrolled.current = true; setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350) }
+  }, [])
+
+  const nextStep = (n: number): Step | null => {
+    const c = byN(n), cp = p.ch[n]
+    return chapterSteps(c).find(s => (s.kind === 'lesson' ? !cp?.lesson : cp?.sets[s.i] == null)) ?? null
+  }
+  const play = (n: number, step: Step) => { setSheet(null); setScreen({ name: 'play', n, step, key: ++keySeq }) }
+  const openNode = (n: number) => { sfx(isUnlocked(p, n) ? 'open' : 'tap'); setSheet(isUnlocked(p, n) ? { kind: 'chapter', n } : { kind: 'locked', n }) }
+  const menu = () => window.postMessage({ type: 'project:menu' }, window.location.origin)
+  const after = (n: number, step: Step): { n: number; step: Step } | null => {
+    const steps = chapterSteps(byN(n))
+    const i = steps.findIndex(s => s.kind === step.kind && (s.kind === 'lesson' || (step.kind === 'set' && s.i === step.i)))
+    if (i + 1 < steps.length) return { n, step: steps[i + 1] }
+    return n < 67 ? { n: n + 1, step: { kind: 'lesson' } } : null
+  }
+  const closeSheet = () => { setSheet(null); setSure(false) }
+
+  let content: ReactNode
+  if (!onboarded) {
+    content = (
+      <Welcome
+        initial={{ lang: p.lang, name: p.name, avatar: p.avatar }}
+        onLang={l => update(o => ({ ...o, lang: l }))}
+        onDone={({ lang: l, name, avatar }) => update(o => ({ ...o, lang: l, name, avatar, ready: true }))}
+      />
+    )
+  } else if (screen.name === 'play') {
+    const c = byN(screen.n), nx = after(screen.n, screen.step), step = screen.step
+    content = (
+      <Player
+        key={screen.key} chapter={c} step={step} lang={lang} always={p.showTr} avatar={p.avatar} name={p.name}
+        onQuit={() => { scrolled.current = false; setScreen({ name: 'map' }) }}
+        onFinish={r => update(old => addXp(step.kind === 'lesson' ? finishLesson(old, c.n) : finishSet(old, c.n, step.i, r.first / r.total), r.xp))}
+        hasNext={!!nx}
+        onNext={() => nx && play(nx.n, nx.step)}
+      />
+    )
+  } else if (screen.name === 'avatar' && draft) {
+    content = (
+      <div className={styles.welcome}>
+        <div className={styles.welcomeYou}>
+          <div className={styles.welcomeStage}><Avatar3D spec={draft} interactive /><p className={styles.stageHint}>{t.drag}</p></div>
+          <div className={styles.welcomeForm}>
+            <h1 className={styles.welcomeTitle}>{t.editAvatar}</h1>
+            <AvatarMaker spec={draft} onChange={setDraft} lang={lang} />
+            <div className={styles.rowBtns}>
+              <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setScreen({ name: 'map' })}>{t.cancel}</button>
+              <button type="button" className={styles.btn} onClick={() => { sfx('complete'); update(o => ({ ...o, avatar: draft })); setScreen({ name: 'map' }) }}>{t.save}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  } else {
+    const st = streak(p)
+    content = (
+      <>
+        <header className={styles.topbar}>
+          <button type="button" className={`${styles.iconBtn} ${styles.menuBtn}`} onClick={menu} aria-label={t.menu}><FiMenu /></button>
+          <button type="button" className={styles.me} onClick={() => { sfx('open'); setSheet({ kind: 'settings' }) }} aria-label={t.profile}>
+            <Portrait spec={p.avatar} size={36} /><span>{p.name}</span>
+          </button>
+          <span className={styles.spacer} />
+          <span className={styles.stat} data-kind="streak" title={t.streak}><FiZap />{st}</span>
+          <span className={styles.stat} data-kind="xp" title={t.xp}><FiStar />{p.xp}</span>
+          <button type="button" className={styles.iconBtn} onClick={() => update(o => ({ ...o, music: !o.music }))} aria-label={t.music} aria-pressed={p.music}>
+            {p.music ? <FiMusic /> : <FiVolumeX />}
+          </button>
+          <button type="button" className={styles.iconBtn} onClick={() => { sfx('open'); setSheet({ kind: 'settings' }) }} aria-label={t.settings}><FiSettings /></button>
+        </header>
+
+        <main className={styles.home}>
+          <section className={styles.hero}>
+            <div className={styles.heroStage}><Avatar3D spec={p.avatar} turntable /></div>
+            <div className={styles.heroText}>
+              <p className={styles.kicker}>Ciao, {p.name}!</p>
+              <h1>Avanti<em>!</em></h1>
+              <p className={styles.heroSub}>{t.tagline}</p>
+              <div className={styles.heroBar}><i style={{ width: `${(doneSteps / totalSteps) * 100}%` }} /></div>
+              <p className={styles.dim}>{doneSteps} {t.of} {totalSteps} {t.steps} · {st} {t.streak}</p>
+              <button type="button" className={styles.btn} style={unitVars(current)} onClick={() => { const s = nextStep(current); if (s) { sfx('open'); play(current, s) } else openNode(current) }}>
+                {doneSteps ? t.resume : t.begin} · {t.chapter} {current}
+              </button>
+            </div>
+          </section>
+
+          <div className={styles.path}>
+            {UNITS.map((u, ui) => {
+              const chs = CHAPTERS.filter(c => c.n >= u.from && c.n <= u.to)
+              const done = chs.filter(c => chapterDone(p, c)).length
+              return (
+                <section key={u.id} className={styles.unit} style={{ ['--unit' as string]: u.color, ['--unitShade' as string]: u.shade }}>
+                  <Scenery unit={u} next={UNITS[ui + 1]} />
+                  <div className={styles.unitBanner}>
+                    <p className={styles.unitPlace}>{u.place}</p>
+                    <h2>{u.it}</h2>
+                    <p className={styles.unitSub}>Unità {u.id} · {u.tr[lang]} · {done}/{chs.length}</p>
+                  </div>
+                  <ol className={styles.nodes}>
+                    {chs.map((c, k) => {
+                      const open = isUnlocked(p, c.n), stars = chapterStars(p, c), started = stepsDone(p, c) > 0
+                      const state = !open ? 'locked' : stars === 3 ? 'gold' : stars ? 'done' : started ? 'started' : 'open'
+                      const isCur = c.n === current
+                      return (
+                        <li key={c.n} ref={isCur ? currentRef : undefined} className={styles.nodeWrap} style={{ ['--x' as string]: `${OFFSETS[k % 8]}` }}>
+                          {isCur && <span className={styles.bubble}>{doneSteps ? 'Avanti!' : 'Inizia!'}</span>}
+                          <button type="button" className={styles.node} data-state={state} data-current={isCur || undefined} onClick={() => openNode(c.n)} aria-label={`${t.chapter} ${c.n}: ${c.it}`}>
+                            <span className={styles.nodeFace}>{open ? (stars ? <FiCheck /> : c.n) : <FiLock />}</span>
+                            {started && !stars && <svg className={styles.nodeRing} viewBox="0 0 80 80" aria-hidden="true"><rect x="3" y="3" width="74" height="74" rx="22" pathLength="1" strokeDasharray={`${stepsDone(p, c) / (1 + c.sets.length)} 1`} /></svg>}
+                          </button>
+                          <span className={styles.nodeLabel}>
+                            <span className={styles.nodeStars} aria-hidden="true">{[1, 2, 3].map(s => <FiStar key={s} data-on={s <= stars || undefined} />)}</span>
+                            <b>{c.it}</b>
+                            <small>{tx(c.tr, lang)}</small>
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </section>
+              )
+            })}
+            <p className={styles.pathEnd}>{t.end}</p>
+          </div>
+        </main>
+      </>
+    )
+  }
+
+  return (
+    <div className={styles.game} onPointerDown={unlockAudio} onKeyDown={unlockAudio}>
+      {content}
+
+      {sheet && onboarded && screen.name === 'map' && (
+        <div className={styles.scrim} onClick={closeSheet}>
+          <div className={styles.sheet} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()} style={sheet.kind !== 'settings' ? unitVars(sheet.n) : undefined}>
+            <button type="button" className={`${styles.iconBtn} ${styles.sheetClose}`} onClick={closeSheet} aria-label={t.close}><FiX /></button>
+
+            {sheet.kind === 'chapter' && (() => {
+              const c = byN(sheet.n), cp = p.ch[c.n], nx = nextStep(c.n)
+              return (
+                <>
+                  <p className={styles.kicker}>{unitOf(c.n).place} · {t.chapter} {c.n}</p>
+                  <h2 className={styles.sheetTitle}>{c.it}</h2>
+                  <p className={styles.dim}>{tx(c.tr, lang)}</p>
+                  <ol className={styles.steps}>
+                    {chapterSteps(c).map((s, i) => {
+                      const score = s.kind === 'set' ? cp?.sets[s.i] : undefined
+                      const done = s.kind === 'lesson' ? !!cp?.lesson : score != null
+                      const isNext = nx && nx.kind === s.kind && (s.kind === 'lesson' || (nx.kind === 'set' && nx.i === s.i))
+                      return (
+                        <li key={i}>
+                          <button type="button" className={styles.stepBtn} data-done={done || undefined} data-next={isNext || undefined} onClick={() => { sfx('open'); play(c.n, s) }}>
+                            <span className={styles.stepIcon}>{done ? <FiCheck /> : s.kind === 'lesson' ? <FiBookOpen /> : <FiEdit3 />}</span>
+                            <span className={styles.stepText}>
+                              <b>{s.kind === 'lesson' ? t.lesson : `${t.exercise} ${s.i + 1}`}</b>
+                              <small>{s.kind === 'lesson' ? `${lessonCards(c).length} ${t.cards}` : tx(c.sets[s.i].tr, lang)}</small>
+                            </span>
+                            {score != null && <span className={styles.stepScore}>{[1, 2, 3].map(k => <FiStar key={k} data-on={k <= starsFor(score) || undefined} />)}</span>}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                  <button type="button" className={styles.btn} onClick={() => { sfx('open'); play(c.n, nx ?? { kind: 'lesson' }) }}>
+                    {nx ? (nx.kind === 'lesson' ? t.start : `${t.exercise} ${nx.i + 1}`) : t.review}
+                  </button>
+                </>
+              )
+            })()}
+
+            {sheet.kind === 'locked' && (
+              <>
+                <p className={styles.kicker}>{unitOf(sheet.n).place} · {t.chapter} {sheet.n}</p>
+                <h2 className={styles.sheetTitle}>{byN(sheet.n).it}</h2>
+                <p><FiLock /> {t.locked}</p>
+                <p className={styles.dim}>{t.jump}</p>
+                <div className={styles.rowBtns}>
+                  <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={closeSheet}>{t.cancel}</button>
+                  <button type="button" className={styles.btn} onClick={() => { sfx('unlock'); update(o => ({ ...o, opened: [...o.opened, sheet.n] })); setSheet({ kind: 'chapter', n: sheet.n }) }}>{t.unlock}</button>
+                </div>
+              </>
+            )}
+
+            {sheet.kind === 'settings' && (
+              <>
+                <h2 className={styles.sheetTitle}>{t.settings}</h2>
+                <div className={styles.profileRow}>
+                  <Portrait spec={p.avatar} size={64} />
+                  <label className={styles.field}>
+                    <span className={styles.kicker}>{t.nameLabel}</span>
+                    <input value={p.name} maxLength={18} onChange={e => { const v = e.target.value; update(o => ({ ...o, name: v })) }} />
+                  </label>
+                </div>
+                <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => { sfx('open'); setDraft(p.avatar); setSheet(null); setScreen({ name: 'avatar' }) }}>{t.editAvatar}</button>
+                <p className={styles.kicker}>{t.language}</p>
+                <div className={styles.langGrid}>
+                  {LANGS.map(l => <button key={l.id} type="button" aria-pressed={lang === l.id} onClick={() => { sfx('select'); update(o => ({ ...o, lang: l.id })) }}>{l.name}</button>)}
+                </div>
+                <p className={styles.dim}>{t.langNote}</p>
+                <label className={styles.toggle}><input type="checkbox" checked={p.music} onChange={e => { const v = e.target.checked; update(o => ({ ...o, music: v })) }} /><span>{t.music}</span></label>
+                <label className={styles.toggle}><input type="checkbox" checked={p.sfx} onChange={e => { const v = e.target.checked; update(o => ({ ...o, sfx: v })) }} /><span>{t.sounds}</span></label>
+                <label className={styles.toggle}><input type="checkbox" checked={p.showTr} onChange={e => { const v = e.target.checked; update(o => ({ ...o, showTr: v })) }} /><span>{t.showTr}</span></label>
+                {!sure
+                  ? <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setSure(true)}>{t.reset}</button>
+                  : (
+                    <>
+                      <p>{t.resetSure}</p>
+                      <div className={styles.rowBtns}>
+                        <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setSure(false)}>{t.cancel}</button>
+                        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => { update(resetProgress); closeSheet() }}>{t.yes}</button>
+                      </div>
+                    </>
+                  )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

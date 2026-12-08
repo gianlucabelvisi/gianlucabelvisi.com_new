@@ -6,6 +6,7 @@ are pulled towards the plot's mean level (never by more than 4 m), full under th
 Roads are never touched: nodes within (half width + 16 m) of any drivable road keep their height (the bicubic surface of
 a node reaches two cells), and so do nodes in the sea or inside the 0.5 m site patches. Prints what it could not fix.
 Works from the grid as it is after the sites; run once per build (ground_fix.py follows)."""
+import sys
 import json, math, os, glob
 import numpy as np
 from scipy import ndimage
@@ -21,7 +22,13 @@ for r in F['roads']:
 RP = np.concatenate(RP); RW = np.concatenate(RW); RT = cKDTree(RP)
 jj, ii = np.meshgrid(np.arange(NX), np.arange(NY)); XS, YS = X0 + jj * C, Y0 + ii * C
 d, k = RT.query(np.column_stack([XS.ravel(), YS.ravel()]), distance_upper_bound=40)
-prot = (d < RW[np.minimum(k, len(RW) - 1)] + 16).reshape(Z.shape) | (Z < 0.5)
+dr = (d - RW[np.minimum(k, len(RW) - 1)]).reshape(Z.shape)      # distance from the road edge
+prot = (dr < 4).reshape(Z.shape) | (Z < 0.5)
+# 2026-12-08 (Gianluca: 'let's fix them', ~400 houses buried uphill because they stand near a road): between 4 and 16 m from
+# a road edge a node may only be CUT (never raised onto the road), by at most 0.45 m per metre beyond 4 m
+semi = (dr >= 4) & (dr < 16)
+if '--second' in sys.argv: prot |= dr < 26; semi &= False      # the second pass keeps 26 m clear of roads (grid cells are 10 m: cubic sampling reaches the road)
+CUTMAX = np.where(semi, 0.45 * (dr - 4), 4.0)
 SITES = [(-640.0, 3070.0, 60.0, 3990.0)]                       # sites/lago.py
 if os.path.exists('web/assets/site_bue.json'): J = json.load(open('web/assets/site_bue.json')); SITES.append((J['x0'], J['y0'], J['x1'], J['y1']))
 for bb in SITES: prot |= (XS > bb[0] - 20) & (XS < bb[2] + 20) & (YS > bb[1] - 20) & (YS < bb[3] + 20)
@@ -41,7 +48,9 @@ for b in F['buildings']:
     if w.max() < 0.5: left.append([b['id'], round(hi - lo, 1), round(cx), round(cy)]); continue
     accw[i0:i1 + 1, j0:j1 + 1] += w; accz[i0:i1 + 1, j0:j1 + 1] += w * float(z.mean()); n_pad += 1      # the plot's mean level: as much cut as fill
 m = accw > 0; tgt = np.where(m, accz / np.maximum(accw, 1e-9), Z); wf = np.clip(accw, 0, 1)
-Z2 = Z + np.clip((tgt - Z) * wf, -4.0, 4.0)                 # 'a tiny bit': no node moves more than 4 m
+dz = np.clip((tgt - Z) * wf, -4.0, 4.0)                 # 'a tiny bit': no node moves more than 4 m
+dz = np.where(semi, np.clip(dz, -CUTMAX, 0.0), dz)            # near roads: cut only, limited
+Z2 = Z + dz
 assert np.abs((Z2 - Z)[prot]).max() == 0
 G['z'] = Z2.astype(G['z'].dtype); np.savez('prep/grid.npz', **G)
 json.dump(left, open('prep/house_pads_left.json', 'w'))

@@ -30,14 +30,12 @@
   .page { animation: none; }
 }
 
-/* Project viewers on phones (upright or sideways): the viewer takes the whole screen, over the site header and
-   footer; its own button opens the blog menu (components/BlogMenu.tsx). Only pages that add this class are affected. */
-@media (max-width: 900px), (orientation: landscape) and (max-height: 520px) {
-  .immersive {
-    position: fixed;
-    inset: 0;
-    padding-top: 0;
-    z-index: 300;
-    animation: none;
-  }
+/* Project viewers take the whole screen, over the site header and footer, on every screen size; their own button
+   opens the blog menu (components/BlogMenu.tsx). Only pages that add this class are affected. */
+.immersive {
+  position: fixed;
+  inset: 0;
+  padding-top: 0;
+  z-index: 300;
+  animation: none;
 }

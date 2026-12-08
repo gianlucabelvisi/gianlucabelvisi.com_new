@@ -79,7 +79,7 @@ export function buildRules(run: RunState): Rules {
   BASE.forEach(s => { weights[s] = 4 })
   for (const [s, d] of Object.entries(run.weightDelta) as [Shape, number][]) weights[s] = Math.max(0, (weights[s] ?? 0) + d)
   const r: Rules = {
-    cols: 10, rows: 20 + run.extraRows,
+    cols: 10, rows: 20,
     gravity: baseGravity(run.plan) + totalPace(run) - (v('calm') ? 1 : 0),
     ramp: run.plan <= 2 ? 2 : 3,
     gravityMulLate: 1, gravityMul: 1, lockDelay: 500, infiniteSpin: false,
@@ -129,7 +129,6 @@ export interface QuotaReport { passed: boolean; reason: RoundResult['reason']; l
 export function finishQuota(run: RunState, res: RoundResult): { run: RunState; report: QuotaReport } {
   const next = clone(run)
   next.board = res.board
-  next.extraRows += 5 * res.amnestyUsed
   next.amnesty = res.amnesty
   next.tools = [...res.tools]
   next.totalProduction += res.score

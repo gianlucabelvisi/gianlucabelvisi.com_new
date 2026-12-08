@@ -156,12 +156,18 @@ for q_, r in enumerate(minor):
     for i_ in range(1, nl + 1):
         m_ = lab == i_
         if m_.sum() * st > 25 and not (m_[0] or m_[-1]): pin[m_] = False
-    zs = ndimage.gaussian_filter1d(z0, max(1.0, 8.0 / st), mode='nearest')
-    for it in range(8):
-        zs[pin] = zp[pin]
-        for i in range(1, n): zs[i] = min(max(zs[i], zs[i - 1] - g), zs[i - 1] + g)
-        for i in range(n - 2, -1, -1): zs[i] = min(max(zs[i], zs[i + 1] - g), zs[i + 1] + g)
-    zs = ndimage.gaussian_filter1d(zs, max(0.8, 3.0 / st), mode='nearest')
+    # 2026-12-08: a capped grade between pinned ends built 10-20 m embankments where the ground really is that steep (Via
+    # Martingana down to the sea, Gianluca: 'an artificial canyon'). If the graded road leaves the ground by more than 4 m,
+    # allow it to be steeper, up to 30 %, before forcing earthworks.
+    for gg in (g, 0.24 * st, 0.30 * st):
+        if gg < g: continue
+        zs = ndimage.gaussian_filter1d(z0, max(1.0, 8.0 / st), mode='nearest')
+        for it in range(8):
+            zs[pin] = zp[pin]
+            for i in range(1, n): zs[i] = min(max(zs[i], zs[i - 1] - gg), zs[i - 1] + gg)
+            for i in range(n - 2, -1, -1): zs[i] = min(max(zs[i], zs[i + 1] - gg), zs[i + 1] + gg)
+        zs = ndimage.gaussian_filter1d(zs, max(0.8, 3.0 / st), mode='nearest')
+        if np.abs(zs - z0).max() <= 4.0: break
     if pin.any():                                   # ease exactly onto the pinned level over 12 m
         dp = ndimage.distance_transform_edt(~pin) * st; near_i = ndimage.distance_transform_edt(~pin, return_distances=False, return_indices=True)[0]
         w_ = np.clip(1 - dp / 12.0, 0, 1) ** 2; zs = zs * (1 - w_) + zp[near_i] * w_

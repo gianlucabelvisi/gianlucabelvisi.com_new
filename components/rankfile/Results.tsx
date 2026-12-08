@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { LEVELS, type LevelDef } from '../../lib/rankfile/levels'
 import type { LessonOutcome } from './Lesson'
 import Icon from './Icons'
+import Avatar from './Avatar'
+import type { AvatarSpec } from '../../lib/rankfile/profile'
+import { sfx } from '../../lib/rankfile/audio'
 import styles from './RankFile.module.css'
 
 const secs = (ms: number) => (ms / 1000).toFixed(1)
@@ -12,16 +15,36 @@ const clock = (ms: number) => {
 }
 
 /** End of a lesson: stars, XP, accuracy, speed, streak, and every mistake with its answer */
-export default function Results({ outcome, level, streak, streakGrew, goal, todayXp, onHome, onRetry, onNext }: {
+/** Where a game came from: the path, practice, the Daily, Blitz, or a friend's challenge */
+export type GameKind = 'path' | 'practice' | 'daily' | 'blitz' | 'challenge'
+export interface RankInfo { rank: number; total: number; counted: boolean; best: number }
+export interface Rival { name: string; avatar: AvatarSpec | null; prestige: number; score: number }
+
+export default function Results({ outcome, kind, level, label, me, streak, streakGrew, goal, todayXp, rank, rival, newBest, onHome, onRetry, onNext, onShare, onChallenge, onBoard }: {
   outcome: LessonOutcome
+  kind: GameKind
   level?: LevelDef
+  /** the kicker for modes without a level: "Daily #8", "Blitz" */
+  label?: string
+  /** your avatar, for the head-to-head */
+  me?: { avatar: AvatarSpec | null; prestige: number }
   streak: number
   streakGrew: boolean
   goal: number
   todayXp: number
+  /** the place on the board for scored modes: pending while the server answers, null offline */
+  rank?: RankInfo | null | 'pending'
+  /** the friend who sent the challenge */
+  rival?: Rival | null
+  newBest?: boolean
   onHome: () => void
-  onRetry: () => void
+  onRetry?: () => void
   onNext?: () => void
+  /** share the result; resolves to a line to show ("Copied") */
+  onShare?: () => Promise<string>
+  /** send this exact round to a friend; resolves to a line to show */
+  onChallenge?: () => Promise<string>
+  onBoard?: () => void
 }) {
   const { answers, passed, xp, stars, bonus } = outcome
   const right = answers.filter(a => a.ok).length
@@ -36,13 +59,79 @@ export default function Results({ outcome, level, streak, streakGrew, goal, toda
   }, [])
   const next = level && LEVELS.find(l => l.n === level.n + 1)
   const goalHit = todayXp >= goal && todayXp - xp < goal
+  const scored = outcome.mode !== 'lesson'
+  const [note, setNote] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const run = (fn?: () => Promise<string>) => async () => {
+    if (!fn || busy) return
+    setBusy(true)
+    try { setNote(await fn()) } finally { setBusy(false) }
+  }
+  useEffect(() => { if (shown > 0 && !scored && shown <= stars) sfx('star', shown - 1) }, [shown, scored, stars])
+  const won = rival ? outcome.score > rival.score : false
+
+  const hasNext = !scored && passed && !!onNext && !!next
+  const shareBtn = onShare && (passed || scored) && <button key="share" className={styles.socialBtn} onClick={run(onShare)} disabled={busy}><Icon name="share" /> Share result</button>
+  const challengeBtn = onChallenge && passed && <button key="ch" className={styles.socialBtn} data-c="pink" onClick={run(onChallenge)} disabled={busy}><Icon name="swords" /> Challenge a friend</button>
+  const retryLabel = passed ? 'Play again' : 'Try again'
+  const homeBtn = <button key="home" className={styles.btnGhost} onClick={onHome}>{scored ? 'Home' : 'Back to the path'}</button>
+  const boardBtn = onBoard && <button key="board" className={styles.btnGhost} onClick={onBoard}><Icon name="trophy" /> Leaderboard</button>
+  let primary: React.ReactNode
+  let secondary: React.ReactNode[] = []
+  let social: React.ReactNode[] = []
+  if (hasNext) {
+    primary = <button className={`${styles.btn} ${styles.btnWide}`} onClick={onNext}>Next: {next!.title}</button>
+    secondary = [onRetry && <button key="retry" className={styles.btnGhost} onClick={onRetry}>{retryLabel}</button>, homeBtn]
+    social = [shareBtn, challengeBtn]
+  } else if (onRetry) {
+    primary = <button className={`${styles.btn} ${styles.btnWide}`} onClick={onRetry}>{retryLabel}</button>
+    secondary = [boardBtn, homeBtn]
+    social = [shareBtn, challengeBtn]
+  } else {
+    // the Daily and challenges: the result is the thing to share
+    primary = onShare
+      ? <button className={`${styles.btn} ${styles.btnWide}`} style={{ ['--unit' as string]: 'var(--rf-sky)', ['--unitShade' as string]: '#1683b8' }} onClick={run(onShare)} disabled={busy}><Icon name="share" /> Share result</button>
+      : homeBtn
+    secondary = onShare ? [boardBtn, homeBtn] : [boardBtn]
+    social = [challengeBtn]
+  }
+  secondary = secondary.filter(Boolean)
+  social = social.filter(Boolean)
 
   return (
     <div className={styles.results}>
       <div className={styles.resultsCard}>
-        <p className={styles.kicker}>{level ? `Level ${level.n} · ${level.title}` : 'Practice'}</p>
-        <h1 className={styles.resultsTitle}>{passed ? (stars === 3 ? 'Flawless!' : 'Lesson complete!') : 'Out of hearts'}</h1>
-        {level && (
+        <p className={styles.kicker}>{label ?? (level ? `Level ${level.n} · ${level.title}` : 'Practice')}</p>
+        {scored ? (
+          <>
+            <h1 className={styles.resultsTitle}>{rival ? (won ? 'You win!' : outcome.score === rival.score ? 'A draw!' : 'So close!') : outcome.mode === 'blitz' ? 'Time!' : right === answers.length ? 'Perfect!' : 'Done!'}</h1>
+            {newBest && <span className={styles.newBest}>New best</span>}
+            <div className={styles.bigScore}>{outcome.score.toLocaleString('en-GB')}</div>
+            <p className={styles.kicker}>points{outcome.mode === 'blitz' ? ` · ${right} right in a minute` : ''}</p>
+            {outcome.mode !== 'blitz' && (
+              <div className={styles.shareGrid} aria-label={`${right} of ${answers.length} right`}>
+                {answers.map((a, k) => <i key={k} data-ok={a.ok ? '1' : undefined} style={{ ['--k' as string]: k }} />)}
+              </div>
+            )}
+            {rank !== undefined && (
+              <span className={styles.rankLine}>
+                <Icon name="trophy" />
+                {rank === 'pending' ? 'Checking the leaderboard…'
+                  : rank === null ? 'Offline: not on the leaderboard'
+                    : !rank.counted && kind === 'daily' ? `Practice round: your first go (${rank.best.toLocaleString('en-GB')}) is on the board`
+                      : `#${rank.rank} of ${rank.total}${outcome.mode === 'blitz' && rank.best > outcome.score ? ` · best ${rank.best.toLocaleString('en-GB')}` : ''}`}
+              </span>
+            )}
+            {rival && (
+              <div className={styles.vs}>
+                <div data-win={won ? '1' : undefined}>{me && <Avatar spec={me.avatar} size={56} prestige={me.prestige} />}<span>You</span><b>{outcome.score.toLocaleString('en-GB')}</b></div>
+                <i>vs</i>
+                <div data-win={!won && outcome.score !== rival.score ? '1' : undefined}><Avatar spec={rival.avatar} size={56} prestige={rival.prestige} /><span>{rival.name}</span><b>{rival.score.toLocaleString('en-GB')}</b></div>
+              </div>
+            )}
+          </>
+        ) : <h1 className={styles.resultsTitle}>{passed ? (stars === 3 ? 'Flawless!' : 'Lesson complete!') : 'Out of hearts'}</h1>}
+        {level && !scored && (
           <div className={styles.bigStars} aria-label={`${stars} of 3 stars`}>
             {[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= stars && shown >= k ? styles.starOn : styles.starOff} />)}
           </div>
@@ -70,27 +159,30 @@ export default function Results({ outcome, level, streak, streakGrew, goal, toda
           {streakGrew ? <span><b>{streak} day streak!</b> Come back tomorrow to keep it going.</span>
             : streak > 0 ? <span><b>{streak} day streak.</b> Today already counts.</span>
               : <span>Finish a lesson to start a streak.</span>}
+          {goalHit && <span className={styles.goalChip}><Icon name="target" /> Daily goal reached</span>}
         </div>
-        {goalHit && <p className={styles.goalHit}><Icon name="target" /> Daily goal of {goal} XP reached</p>}
 
         {misses.length > 0 && (
           <div className={styles.misses}>
             <h3>To review</h3>
             <ul>
-              {misses.map((a, k) => (
+              {misses.slice(0, 8).map((a, k) => (
                 <li key={k}>
                   <code className={styles.good}>{a.ex.answer}</code>
                   <span className={styles.dim}>{a.typed === null ? 'ran out of time' : <>you {a.ex.kind === 'find-square' ? 'tapped' : 'typed'} <code className={styles.badCode}>{a.typed}</code></>}{a.ex.pov === 'b' ? ' · as Black' : ''}</span>
                 </li>
               ))}
             </ul>
+            {misses.length > 8 && <p className={styles.dim}>and {misses.length - 8} more</p>}
           </div>
         )}
 
-        <div className={styles.resultsBtns}>
-          {passed && onNext && next ? <button className={styles.btn} onClick={onNext}>Next: {next.title}</button> : null}
-          <button className={passed && onNext && next ? styles.btnGhost : styles.btn} onClick={onRetry}>{passed ? 'Play again' : 'Try again'}</button>
-          <button className={styles.btnGhost} onClick={onHome}>Back to the path</button>
+        {/* one clear next step, then the quieter ones, then sharing */}
+        <div className={styles.actions}>
+          {primary}
+          {secondary.length > 0 && <div className={styles.actionsRow} data-n={secondary.length}>{secondary}</div>}
+          {social.length > 0 && <div className={styles.socialRow}>{social}</div>}
+          {note && <p className={styles.actionNote} role="status">{note}</p>}
         </div>
       </div>
     </div>

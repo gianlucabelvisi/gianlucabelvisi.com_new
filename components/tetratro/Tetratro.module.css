@@ -323,16 +323,13 @@
 /* ---------- full-screen frame (pages/tetratro.tsx), like the other projects ---------- */
 /* Desktop: fills the window under the site header. Phones and short landscape screens: the whole screen, over
    the header, with its own ☰ for the blog menu. The game scrolls inside itself, never sideways. */
-.page { position: fixed; inset: 4rem 0 0 0; background: #12131f; overflow: hidden; }
+/* full screen over the site header at every size, like the other projects; ☰ opens the blog menu */
+.page { position: fixed; inset: 0; z-index: 300; padding-top: env(safe-area-inset-top, 0px); background: #12131f; overflow: hidden; }
 .game { height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .playing { overflow: hidden; display: flex; flex-direction: column; padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
 .playing > .round { flex: 1; min-height: 0; }
-.menuBtn { display: none; background: var(--panel2); color: var(--paper); border: 1px solid var(--rule); border-radius: var(--r); width: 36px; height: 34px; font-size: 1.1rem !important; line-height: 1; }
+.menuBtn { display: inline-block; background: var(--panel2); color: var(--paper); border: 1px solid var(--rule); border-radius: var(--r); width: 36px; height: 34px; font-size: 1.1rem !important; line-height: 1; }
 .backLink { display: none; }
-@media (max-width: 900px), (orientation: landscape) and (max-height: 520px) {
-  .page { inset: 0; z-index: 300; padding-top: env(safe-area-inset-top, 0px); }
-  .menuBtn { display: inline-block; }
-}
 
 /* ---------- the round: board always fits, no scrolling ---------- */
 .round {
@@ -609,3 +606,24 @@
 .amOpt { padding: 2px; border-radius: 6px; border: 2px solid transparent; background: var(--panel2); line-height: 0; }
 .amSw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--rule); }
 .amOn { border-color: var(--gold) !important; box-shadow: 0 0 0 2px #f0b42955; }
+.holder3d { display: grid; line-height: 0; }
+
+/* ---------------------------------------------------------------- tutorial v2: larger, pauses the game, explicit OK */
+.tourBubble { padding: 16px 18px 14px; border-top-width: 5px; }
+.tourKicker { font: 700 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: #8a5a3c; margin-bottom: 6px; }
+.tourText { font: 600 1.12rem/1.45 var(--text); }
+.tourFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.tourOk { background: var(--red); color: #fff; border: 0; border-radius: var(--r); padding: 12px 20px; font: 800 1rem var(--text) !important; box-shadow: 0 3px 0 #9e2219; }
+.tourOk:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.tourSkip { background: none; border: 0; color: #6b6658; text-decoration: underline; font: 600 0.85rem var(--text) !important; padding: 6px 2px; }
+.tourPill { position: fixed; z-index: 400; pointer-events: none; padding: 10px 14px; border-radius: 8px; background: var(--paper); color: var(--cardInk); font: 600 1rem/1.35 var(--text); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); border-left: 5px solid var(--red); }
+.tourPill b { color: var(--red); text-transform: uppercase; font: 800 0.78rem var(--mono); letter-spacing: 0.06em; margin-right: 6px; }
+@media (max-width: 520px) { .tourText { font-size: 1.02rem; } }
+
+/* multipliers land like a stamp, so they can't be missed */
+.ssMul { animation: ssStamp 0.45s cubic-bezier(.2, 1.4, .4, 1); transform-origin: center; }
+.ssMul em { font-size: clamp(1.1rem, 9cqi, 1.6rem) !important; }
+@keyframes ssStamp { 0% { transform: scale(1.6) rotate(-4deg); opacity: 0; } 60% { transform: scale(0.96) rotate(1deg); opacity: 1; } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ssMul { animation: none; } }
+.tourFoot .tourOk { background: var(--red); color: #fff; text-decoration: none; padding: 12px 22px; border-radius: var(--r); font: 800 1rem var(--text) !important; box-shadow: 0 3px 0 #9e2219; }
+.tourFoot .tourOk:active { transform: translateY(2px); box-shadow: 0 1px 0 #9e2219; }

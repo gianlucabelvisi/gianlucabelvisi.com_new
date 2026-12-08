@@ -13,7 +13,7 @@ const RankFileGame = dynamic(() => import('../components/rankfile/RankFileGame')
 
 /**
  * Rank & File: a Duolingo-style course in chess notation on a three.js board.
- * Full screen like the other projects: under the site header on desktop, the whole screen on phones,
+ * Full screen like the other projects, at every size (over the site header),
  * where the game's ☰ button opens the blog menu (components/BlogMenu.tsx).
  * Course and logic in lib/rankfile/, screens in components/rankfile/, progress in convex/rankfile.ts.
  */

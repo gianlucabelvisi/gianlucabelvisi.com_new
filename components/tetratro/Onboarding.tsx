@@ -46,7 +46,7 @@ export function Handbook({ onClose }: { onClose: () => void }) {
         </div>
         <section>
           <h3>The goal</h3>
-          <p>Meet every quota of 8 Plans. Each shift runs on a clock (90 seconds, 105 for the Inspector): reach the Production target before the whistle, and everything above it is overproduction, which pays up to 6к. Missing a quota or topping out ends the run. One <b>Amnesty</b> saves you from a top-out (+5 rows); comrades and Vouchers can give more.</p>
+          <p>Meet every quota of 8 Plans. Each shift runs on a clock (90 seconds, 105 for the Inspector): reach the Production target before the whistle, and everything above it is overproduction, which pays up to 6к. Missing a quota or topping out ends the run. One <b>Amnesty</b> saves you from a top-out: the top 5 rows of your stack are pardoned; comrades and Vouchers can give more.</p>
         </section>
         <section>
           <h3>Production</h3>

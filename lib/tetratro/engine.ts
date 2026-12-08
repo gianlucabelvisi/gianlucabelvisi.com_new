@@ -238,12 +238,28 @@ export class Round {
     if (this.collide(m, x, -top)) this.topOut(s)
   }
 
+  /**
+   * Topping out. The training shift (clock not started yet) just wipes the board: nobody loses a run while learning.
+   * Otherwise an Amnesty pardons the top 5 rows of the stack (the board keeps its size, so nothing on screen
+   * shrinks); without one the run is over.
+   */
   private topOut(respawn?: Shape) {
+    if (this.clockFrozen) {
+      this.board = this.board.map(() => emptyRow(this.cols))
+      this.events.push({ type: 'amnesty' })
+      this.canHold = true
+      this.spawn(respawn)
+      return
+    }
     if (this.amnesty > 0) {
       this.amnesty--
       this.amnestyUsed++
-      this.rows += 5
-      for (let i = 0; i < 5; i++) this.board.unshift(emptyRow(this.cols))
+      const top = this.board.findIndex(r => r.some(Boolean))
+      if (top >= 0) for (let y = top; y < Math.min(this.rows, top + 5); y++) this.board[y] = emptyRow(this.cols)
+      // a stack with holes may still block the spawn: keep pardoning rows until the piece fits
+      const m = toMatrix(respawn ?? this.queue[0] ?? 'O')
+      let y = Math.max(0, top + 5)
+      while (y < this.rows && this.collide(m, Math.floor((this.cols - m.length) / 2), -m.findIndex(row => row.some(Boolean)))) { this.board[y] = emptyRow(this.cols); y++ }
       this.events.push({ type: 'amnesty' })
       this.canHold = true
       this.spawn(respawn)
