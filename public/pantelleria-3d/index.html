@@ -109,6 +109,7 @@
   #timePop input { width: 100%; accent-color: var(--oak); }
   #timePop .tplay { font: 500 12px/1 var(--sans, inherit); padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line, #0002); background: transparent; color: inherit; cursor: pointer; justify-self: start; }
   #timePop .tplay[aria-pressed="true"] { background: var(--oak); color: #fff; }
+  #timePop .eyebrow input { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line, #0003); border-radius: 6px; padding: 1px 4px; }
   #timePop .row { display: flex; justify-content: space-between; font: 400 11px/1 var(--mono); color: var(--muted); }
 
   #nav { position: fixed; right: var(--gut); bottom: calc(var(--gut) + var(--safe-b) + 18px); display: grid; gap: 2px; padding: 4px; z-index: 6; }
@@ -229,28 +230,114 @@
     body.phone #rotHint { display: none; }
   }
   body.tilt.touch #tStick.caronly { display: none; }
+
+  /* ===== streamlined interface (2026-12-09) =====
+     top left: ☰ blog menu (when the page fills the window) + the name, which reopens the welcome card; top centre: how you
+     explore (icons); top right: find a place, settings. Bottom right: zoom and compass (map only). One settings panel holds
+     time of day, weather, names, sound and detail. */
+  #info { display: none !important; }
+  #backBtn { width: 38px; height: 38px; }
+  body.covered #backBtn { display: block; }
+  #brand { position: fixed; left: var(--gut); top: calc(var(--gut) + var(--safe-t)); z-index: 6; height: 38px; padding: 0 12px; display: flex; align-items: baseline; gap: 6px; color: var(--ink); cursor: pointer; }
+  #brand b { font: 700 15px/38px var(--ui); letter-spacing: -.01em; } #brand span { font: 500 10px/1 var(--mono); color: var(--oak); letter-spacing: .08em; }
+  #brand:hover { background: rgba(40, 34, 26, .9); }
+  body.covered #brand { left: calc(var(--gut) + 46px); }
+  #modes { padding: 3px; gap: 2px; }
+  #modes button { padding: 0 12px; height: 32px; gap: 7px; font: 500 13px/1 var(--ui); }
+  #modes button:hover { color: var(--ink); background: rgba(255, 255, 255, .06); }
+  .ic { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  #quick { grid-auto-flow: column; padding: 3px; gap: 2px; }
+  #quick button { width: 38px; height: 32px; padding: 0; justify-content: center; color: var(--ink); }
+  #quick button:hover { background: rgba(255, 255, 255, .06); }
+  #menu, #places { top: calc(var(--gut) + var(--safe-t) + 48px); }
+  #menu { width: 300px; padding: 6px 14px 12px; gap: 0; display: block; }
+  #menu section { padding: 10px 0 12px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+  #menu .mh { font: 600 11px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: baseline; }
+  #menu .mh b { font: 500 15px/1 var(--mono); color: var(--ink); letter-spacing: 0; text-transform: none; }
+  #menu input[type=range] { width: 100%; accent-color: var(--oak); margin: 2px 0; }
+  #menu .trow { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  #menu input[type=date] { font: 500 12px/1 var(--ui); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; color-scheme: dark; }
+  #menu button { width: auto; padding: 0; }
+  #menu .chip { font: 500 12px/1 var(--ui); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  #menu .chip:hover { background: var(--oak-dim); } #menu .chip[aria-pressed="true"] { background: var(--oak); border-color: var(--oak); color: #1a140d; }
+  #menu kbd { font: 500 10px/1 var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+  #menu .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; }
+  #menu .seg button { font: 500 12px/1 var(--ui); color: var(--muted); padding: 8px 4px; border-radius: 7px; justify-content: center; }
+  #menu .seg button:hover { color: var(--ink); background: rgba(255, 255, 255, .06); }
+  #menu .seg button[aria-pressed="true"] { color: #1a140d; background: var(--oak); }
+  #menu .sw { font: 500 13px/1 var(--ui); color: var(--ink); width: 100%; padding: 7px 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer; border-radius: 0; }
+  #menu .sw:hover { background: none; color: var(--ink); }
+  #menu .sw::after { content: ""; margin-left: auto; width: 34px; height: 20px; border-radius: 10px; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px var(--line);
+    background-image: radial-gradient(circle at 10px 10px, #f2ede4 7px, transparent 7.5px); transition: background .15s; }
+  #menu .sw[aria-pressed="true"]::after { background-color: var(--oak); background-image: radial-gradient(circle at 24px 10px, #fff 7px, transparent 7.5px); }
+  #menu .sw[aria-pressed="true"] i, #menu .sw i { display: none; }
+  #menu .mfoot { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; }
+  #mTilt { display: none !important; } body.touch #mTilt { display: flex !important; }
+  #nav #rotL, #nav #rotR { display: none; }
+  #nav button { width: 38px; height: 38px; }
+  body.phone.covered #brand { display: none; } body.touch #menu kbd { display: none; }
+  body.phone #brand span { display: none; } body.phone #brand { height: 34px; padding: 0 9px; } body.phone #brand b { font-size: 13px; line-height: 34px; }
+  body.phone #modes button span { display: none; } body.phone #modes button { padding: 0 9px; height: 30px; }
+  body.phone #quick button { width: 34px; height: 30px; } body.phone #backBtn { width: 34px; height: 34px; }
+  body.phone #menu { width: min(320px, calc(100vw - 2 * var(--gut))); right: var(--gut); max-height: calc(100dvh - 70px); grid-template-columns: none; min-width: 0; }
+  @media (max-width: 760px) { #modes button span { display: none; } #modes button { padding: 0 10px; } }
+  #coord { position: fixed; left: var(--gut); bottom: calc(var(--gut) + var(--safe-b) + 60px); z-index: 5; padding: 6px 10px; font: 500 11.5px/1.25 var(--mono); color: var(--ink); text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+  #coord small { display: block; font-size: 10px; color: var(--muted); } #coord.ok small { color: var(--oak); }
+  body.vehicle #coord { bottom: auto; top: calc(var(--gut) + var(--safe-t) + 48px); }
+  body.phone #coord { font-size: 10px; padding: 4px 7px; bottom: calc(var(--gut) + var(--safe-b) + 50px); } body.phone #coord small { font-size: 9px; }
+  body.phone.vehicle #coord { display: none; }
+  body.welcoming #coord { visibility: hidden; }
+  /* welcome card: it is also the loading screen; the island turns slowly behind it once it is ready */
+  #loading.welcome { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; box-sizing: border-box; overflow: auto;
+    background: radial-gradient(ellipse at 50% 40%, #1d1a15, #0b0a09 75%); transition: background .8s, opacity .5s; }
+  #loading.welcome.ready { background: radial-gradient(ellipse at 50% 45%, rgba(12, 11, 9, .15), rgba(12, 11, 9, .7) 80%); }
+  .wcard { width: min(560px, 100%); padding: 26px 26px 20px; display: grid; gap: 14px; box-sizing: border-box; background: rgba(22, 20, 16, .86); }
+  .wcard h1 { font: 700 34px/1 var(--ui); letter-spacing: -.02em; margin: 0; }
+  .wcard .lede { margin: 0; font-size: 14.5px; line-height: 1.55; color: #d6cfc3; text-wrap: pretty; }
+  .wload { display: flex; align-items: center; gap: 10px; font: 400 11.5px/1 var(--mono); color: var(--muted); }
+  .wload .bar { flex: 1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .wload .bar div { height: 100%; width: 0; background: var(--oak); transition: width .2s; }
+  .welcome.ready .wload { display: none; }
+  .wh { font: 600 11px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+  .wmodes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .wmodes button { text-align: left; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 4px; align-items: center;
+    padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); color: var(--ink); cursor: pointer; transition: background .15s, border-color .15s, opacity .3s; }
+  .wmodes button .ic { width: 24px; height: 24px; color: var(--oak); grid-row: 1; }
+  .wmodes button b { font: 600 14.5px/1.1 var(--ui); }
+  .wmodes button span { grid-column: 1 / -1; font: 400 12px/1.4 var(--ui); color: var(--muted); }
+  .wmodes button:hover:not(:disabled), .wmodes button:focus-visible { background: var(--oak-dim); border-color: var(--oak); }
+  .wmodes button:first-child { grid-column: 1 / -1; grid-template-columns: auto auto 1fr; } .wmodes button:first-child span { grid-column: 3; grid-row: 1; padding-left: 6px; }
+  .wmodes button:disabled { opacity: .45; cursor: progress; }
+  .wfoot { font: 400 12px/1.4 var(--ui); color: var(--muted); }
+  body.welcoming #modes, body.welcoming #quick, body.welcoming #nav, body.welcoming #scale, body.welcoming #brand, body.welcoming #labels { visibility: hidden; }
+  @media (max-width: 520px) { .wcard { padding: 18px 16px 14px; gap: 11px; } .wcard h1 { font-size: 27px; } .wcard .lede { font-size: 13.5px; }
+    .wmodes { grid-template-columns: 1fr 1fr; } .wmodes button:first-child span { grid-column: 1 / -1; grid-row: 2; padding-left: 0; } .wmodes button:first-child { grid-template-columns: auto 1fr; } .wmodes button span { display: none; } .wmodes button:first-child span { display: block; } }
 </style>
 
 <div id="stage" data-media="/pantelleria-3d/"></div>
 <div id="labels"></div>
-<div id="info" class="panel"><div class="da">Pantelleria</div><div class="en" id="infoName">Figlia del vento · 83 km² · 836 m</div><div class="co" id="infoCo"></div></div>
+<button id="brand" class="panel" title="About this map · choose how to explore"><b>Pantelleria</b><span>3D</span></button>
+<div id="info" class="panel" hidden><div class="da">Pantelleria</div><div class="en" id="infoName">Figlia del vento · 83 km² · 836 m</div><div class="co" id="infoCo"></div></div>
 <div id="quick" class="panel" role="toolbar" aria-label="Map options">
-  <button id="qPlaces" aria-pressed="false" title="Find a place (/)"><i>/</i><span>Places</span></button>
-  <button id="qMenu" aria-pressed="false" title="Settings"><i>☰</i><span>Settings</span></button>
+  <button id="qPlaces" aria-pressed="false" title="Find a place (/)" aria-label="Find a place"><svg viewBox="0 0 24 24" class="ic"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
+  <button id="qMenu" aria-pressed="false" title="Settings: time, weather, names, sound" aria-label="Settings"><svg viewBox="0 0 24 24" class="ic"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
 </div>
-<div id="menu" class="panel" hidden>
-  <button id="qLabels" aria-pressed="true" title="Names (L)"><i>L</i><span>Place names</span></button>
-  <button id="qStreets" aria-pressed="true" title="Street names (S)"><i>S</i><span>Street names</span></button>
-  <button id="qTime" aria-pressed="false" title="Time of day (H)"><i>H</i><span>Time of day · <span id="qTimeOut">17:00</span></span></button>
-  <button id="mSound" aria-pressed="true" title="Sound (M while driving or flying)"><i>M</i><span>Sound</span></button>
-  <button id="mWeather" aria-pressed="false" title="Weather: clear, few clouds, many clouds, storm"><i>☁</i><span id="mWeatherOut">Weather</span></button>
-  <button id="mAuto" aria-pressed="true" title="Lower the resolution for a moment when frames run slow"><i>A</i><span>Automatic resolution</span></button>
-  <button id="mQuality" aria-pressed="false" title="Detail distance: Auto, High or Low (reloads the map)"><i>Q</i><span id="mQualityOut">Detail: auto</span></button>
-  <button id="mPhoto" aria-pressed="false" title="Hide the interface (P)"><i>P</i><span>Photo mode</span></button>
-  <button id="mTilt" aria-pressed="false" title="Steer the car and fly by tilting the phone"><i>↔</i><span>Tilt to steer</span></button>
-  <button id="mFull" aria-pressed="false" title="Full screen"><i>⤢</i><span>Full screen</span></button>
-  <button id="qDebug" aria-pressed="false" title="Debug: off · light (FPS) · heavy (building numbers) (G)"><i>G</i><span id="qDebugOut">Debug</span></button>
-  <button id="mHelp" aria-pressed="false" title="Keys and tips (?)"><i>?</i><span>Keys and tips</span></button>
+<div id="menu" class="panel" hidden role="dialog" aria-label="Settings">
+  <section><div class="mh">Time of day <b id="qTimeOut">17:00</b></div>
+    <input id="sunrange" type="range" min="0" max="24" step="0.05" value="17" aria-label="Time of day">
+    <div class="trow"><input id="sundate" type="date" aria-label="Date"><button id="tPlay" class="chip" aria-pressed="false" title="Let the day go by (1 hour every 4 seconds)">▶ Let time pass</button></div></section>
+  <section><div class="mh">Weather</div>
+    <div class="seg" id="wSeg"><button data-w="clear">Clear</button><button data-w="few">Clouds</button><button data-w="many">Overcast</button><button data-w="storm">Storm</button></div></section>
+  <section><div class="mh">Show</div>
+    <button id="qLabels" class="sw" aria-pressed="true">Place names <kbd>L</kbd></button>
+    <button id="qStreets" class="sw" aria-pressed="true">Street names <kbd>S</kbd></button>
+    <button id="mSound" class="sw" aria-pressed="true">Sound <kbd>M</kbd></button>
+    <button id="mTilt" class="sw" aria-pressed="false">Tilt the phone to steer</button></section>
+  <section><div class="mh">Detail</div>
+    <div class="seg" id="qSeg"><button data-q="auto">Auto</button><button data-q="high">High</button><button data-q="low">Low</button></div>
+    <button id="mAuto" class="sw" aria-pressed="true">Lower the resolution when it runs slow</button></section>
+  <div class="mfoot"><button id="mPhoto" class="chip">Photo mode <kbd>P</kbd></button><button id="mFull" class="chip">Full screen</button><button id="mHelp" class="chip">Keys and tips <kbd>?</kbd></button><button id="mAbout" class="chip">About</button></div>
+  <button id="mWeather" hidden><span id="mWeatherOut"></span></button><button id="mQuality" hidden><span id="mQualityOut"></span></button><button id="qDebug" hidden><span id="qDebugOut"></span></button>
 </div>
 <div id="places" class="panel" hidden>
   <input id="placeQ" type="search" placeholder="Find a place…" autocomplete="off" spellcheck="false">
@@ -262,12 +349,12 @@
 <canvas id="dbgCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3" hidden></canvas>
 <div id="dbgFps" class="panel" hidden style="position:absolute;left:16px;bottom:84px;padding:6px 10px;font:500 12px/1.3 var(--mono);z-index:5"></div>
 <div id="benchOut" class="panel" hidden style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 18px;z-index:20;max-width:92vw"><pre style="margin:0 0 12px;font:500 12px/1.5 var(--mono);white-space:pre-wrap"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button id="benchCopy">Copy</button><button id="benchClose">Close</button></div></div>
-<div id="modes" class="panel" role="toolbar" aria-label="Navigation mode">
-  <button data-m="map" aria-pressed="true" title="Map (1)">Map<i>1</i></button>
-  <button data-m="car" aria-pressed="false" title="Drive a car (2)">Car<i>2</i></button>
-  <button data-m="plane" aria-pressed="false" title="Fly a Cessna (3)">Plane<i>3</i></button>
-  <button data-m="heli" aria-pressed="false" title="Fly a helicopter (4)">Heli<i>4</i></button>
-  <button data-m="walk" aria-pressed="false" title="Walk around (5)">Walk<i>5</i></button>
+<div id="modes" class="panel" role="toolbar" aria-label="How to explore">
+  <button data-m="map" aria-pressed="true" title="Look around the map (1)"><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg><span>Map</span></button>
+  <button data-m="car" aria-pressed="false" title="Drive (2)"><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg><span>Drive</span></button>
+  <button data-m="walk" aria-pressed="false" title="Walk (5)"><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg><span>Walk</span></button>
+  <button data-m="plane" aria-pressed="false" title="Fly a plane (3)"><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg><span>Plane</span></button>
+  <button data-m="heli" aria-pressed="false" title="Helicopter (4)"><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg><span>Heli</span></button>
 </div>
 <button id="backBtn" class="panel" aria-label="Site menu" title="Site menu">☰</button>
 <div id="hud" class="panel" hidden>
@@ -294,12 +381,6 @@
     <div id="tThr" class="tthr" aria-label="Throttle"><div class="fill"></div><span>Throttle</span></div>
   </div>
 </div>
-<div id="timePop" class="panel" hidden>
-  <div class="eyebrow">Time of day · June</div>
-  <input id="sunrange" type="range" min="0" max="24" step="0.05" value="17">
-  <div class="row"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
-  <button id="tPlay" class="tplay" aria-pressed="false" title="Let the day go by (1 hour every 4 seconds)">▶ Let time pass</button>
-</div>
 <div id="nav" class="panel">
   <button id="zin" title="Zoom in (+)">+</button>
   <button id="zout" title="Zoom out (−)">−</button>
@@ -307,9 +388,26 @@
   <button id="rotR" title="Rotate right (E)">⟳</button>
   <button id="north" title="Click: north up (N) · drag: rotate and tilt"><svg width="22" height="22" viewBox="-11 -11 22 22"><g id="compassNeedle"><path d="M0 -9 L3.2 0 L-3.2 0Z" fill="#e0573a"/><path d="M0 9 L3.2 0 L-3.2 0Z" fill="#f2ede4"/></g></svg></button>
 </div>
+<button id="coord" class="panel" title="Coordinates (WGS84). Click to copy">—</button>
 <div id="scale" class="panel"><div class="lab" id="scaleLab">1 km</div><div class="bar" id="scaleBar" style="width:80px"></div></div>
 <div id="attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · DEM TINITALY/1.1 INGV (CC BY 4.0) · <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> 2024 by EOX (CC BY-NC-SA 4.0)</div>
-<div id="loading"><div class="box"><div class="t">Pantelleria</div><div class="bar"><div id="loadBar"></div></div><div class="p" id="loadMsg">loading…</div></div></div>
+<div id="loading" class="welcome" role="dialog" aria-label="Welcome">
+  <div class="wcard panel">
+    <div class="eyebrow">Strait of Sicily · 36°47′N 11°59′E</div>
+    <h1>Pantelleria</h1>
+    <p class="lede"><i>Figlia del vento</i>, the daughter of the wind. A hand-built 3D map of the volcanic island between Sicily and Tunisia: the real terrain, every house and road, the coves and the lighthouses, its sunsets and its starry nights.</p>
+    <div class="wload"><div class="bar"><div id="loadBar"></div></div><span id="loadMsg">loading…</span></div>
+    <div class="wh">How do you want to explore it?</div>
+    <div class="wmodes">
+      <button data-go="map" disabled><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg><b>Look around</b><span>Over the island like a map: drag, zoom, find places.</span></button>
+      <button data-go="car" disabled><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg><b>Drive</b><span>A Panda, a rally car, a Vespa or a go-kart on the real roads.</span></button>
+      <button data-go="walk" disabled><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg><b>Walk</b><span>Stroll through the town and along the harbour.</span></button>
+      <button data-go="plane" disabled><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg><b>Fly a plane</b><span>A small Cessna over the coast and the craters.</span></button>
+      <button data-go="heli" disabled><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg><b>Helicopter</b><span>Hover anywhere, land by the lighthouses and the coves.</span></button>
+    </div>
+    <div class="wfoot">You can switch any time from the bar at the top.</div>
+  </div>
+</div>
 
 <script type="importmap">
 { "imports": {
@@ -383,13 +481,16 @@ function heightCubicRaw(x, y) {
   const hi = Math.max(HGT[i * NX + j], HGT[i * NX + j + 1], HGT[(i + 1) * NX + j], HGT[(i + 1) * NX + j + 1]);
   return Math.min(Math.max(h, lo - 1.5), hi + 1.5);    // no wild overshoot at cliffs
 }
-const R_EARTH = 6378137, E2 = 0.00669438;
-function toLatLon(x, y) {   // small-area inverse of the local transverse Mercator (sub-metre over the island)
-  const lat0 = META.lat0 * Math.PI / 180, s = Math.sin(lat0);
-  const M = R_EARTH * (1 - E2) / Math.pow(1 - E2 * s * s, 1.5), N = R_EARTH / Math.sqrt(1 - E2 * s * s);
-  const lat = META.lat0 + (y / M) * 180 / Math.PI - (x * x * Math.tan(lat0) / (2 * M * N)) * 180 / Math.PI;
-  const lon = META.lon0 + (x / (N * Math.cos(lat * Math.PI / 180))) * 180 / Math.PI;
-  return [lat, lon];
+const R_EARTH = 6378137, E2 = 0.00669437999014;
+function toLatLon(x, y) {   // exact inverse of the local transverse Mercator (k0 = 1, WGS84; Snyder 8-6..8-9): millimetre level
+  const a = R_EARTH, e2 = E2, ep2 = e2 / (1 - e2), lat0 = META.lat0 * Math.PI / 180;
+  const Mf = (p) => a * ((1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256) * p - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * p) + (15 * e2 * e2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * p) - (35 * e2 ** 3 / 3072) * Math.sin(6 * p));
+  const mu = (Mf(lat0) + y) / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256)), e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+  const p1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 * e1 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+  const C1 = ep2 * Math.cos(p1) ** 2, T1 = Math.tan(p1) ** 2, N1 = a / Math.sqrt(1 - e2 * Math.sin(p1) ** 2), R1 = a * (1 - e2) / Math.pow(1 - e2 * Math.sin(p1) ** 2, 1.5), D = x / N1;
+  const lat = p1 - (N1 * Math.tan(p1) / R1) * (D * D / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * D ** 4 / 24 + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * D ** 6 / 720);
+  const lon = (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * D ** 5 / 120) / Math.cos(p1);
+  return [lat * 180 / Math.PI, META.lon0 + lon * 180 / Math.PI];
 }
 function fromLatLon(lat, lon) {
   const lat0 = META.lat0 * Math.PI / 180, s = Math.sin(lat0);
@@ -423,7 +524,7 @@ controls.zoomSpeed = 1.4;
 controls.rotateSpeed = 0.6;
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 
-const STYLE = { cel: true, labels: true, streets: true, trees: true, buildings: true, hour: 17 };
+const STYLE = { cel: true, labels: true, streets: true, trees: true, buildings: true, hour: 17, date: (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })() };
 const WEATHER = { mode: (() => { try { const m = localStorage.getItem('pan.weather'); return ['clear', 'few', 'many', 'storm'].includes(m) ? m : 'few'; } catch (e) { return 'few'; } })(),
   group: null, clouds: [], wind: new THREE.Vector2(4, -3), dark: 0, shT: 0 };
 const W_LABEL = { clear: 'clear', few: 'few clouds', many: 'many clouds', storm: 'storm' };
@@ -457,7 +558,7 @@ const skyMat = new THREE.ShaderMaterial({
       vec3 d = normalize(vD); float h = max(d.y, 0.0); vec3 c = mix(hor, top, pow(h, 0.55));
       vec3 sd = normalize(sun);
       // ---- twilight ----
-      vec2 sa = normalize(sd.xz + vec2(1e-5)); float a = dot(normalize(d.xz + vec2(1e-5)), sa) * 0.5 + 0.5;   // 1 towards the sun
+      vec2 sa = normalize(sd.xz + vec2(1e-5)); float a = clamp(dot(normalize(d.xz + vec2(1e-5)), sa) * 0.5 + 0.5, 0.0, 1.0);   /* clamped: pow(1-a) of a hair below 0 was NaN, a dotted line above the sun */   // 1 towards the sun
       float hb = exp(-h * 9.0), hb2 = exp(-h * 2.6);
       vec3 orange = vec3(1.0, 0.2, 0.018), red = vec3(0.75, 0.035, 0.02), pink = vec3(0.62, 0.11, 0.24), violet = vec3(0.085, 0.035, 0.2);   /* saturated and not too bright: ACES would wash them out */
       vec3 tcol = mix(red, orange, smoothstep(-0.08, 0.05, sd.y));
@@ -1513,7 +1614,7 @@ function terraceSegs(x0, y0, segs) {
     }
   }
 }
-const NOVEG = [[-3457, 4148, 32], [-4986, 4843, 62], [1315, 4370, 20], [5332, 1380, 12], [1337, -481, 6]];   // dug, paved or built: no bushes (x, y, radius)
+const NOVEG = [[-3457, 4148, 32], [-4986, 4843, 62], [1315, 4370, 20], [5332, 1380, 12], [1337, -481, 6], [-1464.5, 4687.8, 6.5]];   // dug, paved or built (last: the veranda at Via Posta Vecchia 33): no bushes (x, y, radius)
 function noVeg(x, y) { for (const [a, b, r] of NOVEG) if ((x - a) ** 2 + (y - b) ** 2 < r * r) return true; return false; }
 function steepAt(x, y) {   // nothing grows on a face steeper than ~43 deg (sea cliffs, crater walls): bare rock there (2026-12-05)
   const gx = heightCubic(x + 2, y) - heightCubic(x - 2, y), gy = heightCubic(x, y + 2) - heightCubic(x, y - 2);
@@ -1841,14 +1942,15 @@ function dammuso(b, d, opt = {}) {
     const v = [[a[0], a[1], zb, u, zb - g], [c[0], c[1], zb, u + L, zb - g], [ct[0], ct[1], z1, u + L, z1 - g], [at[0], at[1], z1, u, z1 - g]];
     for (const k of [0, 1, 2, 0, 2, 3]) tPush(b, v[k][0], v[k][1], v[k][2], nn, wallCol, v[k][3], v[k][4], doorU, wallKind);
     // lime coping where the roof wraps over the wall top
-    tQuad(b, [at[0], at[1], z1, zt], [ct[0], ct[1], z1, zt], nn, DPAL.lime, u, u + L, 0, 0, -1, 9);
+    tQuad(b, [at[0], at[1], z1, zt], [ct[0], ct[1], z1, zt], nn, opt.trim || DPAL.lime, u, u + L, 0, 0, -1, opt.trim ? 2 : 9);
     u += L;
   }
   tCap(b, top, zt, opt.roofCol || DPAL.lime, opt.roofCol ? 2 : 9);
   if (opt.flat) {   // flat terrace roof behind a low lime parapet
     const inn = inset(top, 0.25), z2 = zt + (opt.parapet ?? 0.35);
-    prism(b, top, zt, z2, DPAL.lime, -1, 9); prism(b, inn, zt, z2, DPAL.lime, -1, 9, false);
-    for (let i = 0; i < n; i++) { const a = top[i], c = top[(i + 1) % n], ai = inn[i], ci = inn[(i + 1) % n]; for (const v of [a, c, ci, a, ci, ai]) tPush(b, v[0], v[1], z2, [0, 0, 1], DPAL.lime, 0, 0, -1, 9); }
+    const TC = opt.trim || DPAL.lime, TK = opt.trim ? 2 : 9;
+    prism(b, top, zt, z2, TC, -1, TK); prism(b, inn, zt, z2, TC, -1, TK, false);
+    for (let i = 0; i < n; i++) { const a = top[i], c = top[(i + 1) % n], ai = inn[i], ci = inn[(i + 1) % n]; for (const v of [a, c, ci, a, ci, ai]) tPush(b, v[0], v[1], z2, [0, 0, 1], TC, 0, 0, -1, TK); }
   }
   // cupolas: one per room along the long axis (as the far model), rounded-square domes
   const o = obb(pts), area = Math.abs(pts.reduce((s, p, i) => s + p[0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * p[1], 0) / 2);
@@ -1906,15 +2008,25 @@ const HOME = {
   wall: [[-1473.2, 4709.1], [-1461.7, 4703.7], [-1448.1, 4688.6], [-1443.4, 4681.4], [-1451.3, 4669.5], [-1465.7, 4666.3], [-1479.2, 4669.5], [-1485.2, 4675.0], [-1480.0, 4688.6], [-1475.2, 4703.7]],
   gates: [0, 7],                                                     // openings: by the fork, and on the lane past the shed
   garden: [[-1471.4, 4726.0], [-1467.3, 4727.2], [-1461.7, 4726.4], [-1456.1, 4722.8], [-1452.1, 4716.5], [-1452.5, 4712.9], [-1455.7, 4711.7], [-1460.9, 4708.9], [-1464.9, 4712.9], [-1468.4, 4718.1], [-1470.8, 4722.4]],
-  palm: [-1461.4, 4694.2],
-  shrubs: [[-1465.2, 4697.6, 1.1], [-1458.7, 4696.4, 0.9], [-1456.2, 4692.4, 1.2], [-1453.6, 4688.9, 1.0], [-1466.9, 4695.2, 0.8], [-1460.2, 4699.5, 1.0], [-1455.0, 4685.0, 0.9]],
+  palm: [-1467.5, 4681.9],
+  shrubs: [[-1465.1, 4683.2, 1.1], [-1461.5, 4688.8, 0.8], [-1462.6, 4694.4, 1.0], [-1459.2, 4686.4, 0.9], [-1475.2, 4684.2, 1.0], [-1477.0, 4689.4, 0.9]],
 };
 function homeRole(d) { for (const [x, y, r] of HOME.bld) if (Math.hypot(d.cx - x, d.cy - y) < 1.6) return r; return null; }
 function homeRect(cx, cy, ux, uy, hl, hw) { const vx = -uy, vy = ux; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + ux * hl * a + vx * hw * b, cy + uy * hl * a + vy * hw * b]); }
+// 2026-12-09 (Gianluca, aerial + photos of Via Posta Vecchia 33): the pink house runs along the aerial's long axis, 12 deg east
+// of north (OSM 1159135006), one storey, flat roof; its west front has the veranda, facing the sea and the July sunset; the
+// old two-storey lava-stone house (a ruin) stands at its north end with the date palm in front of it.
+HOME.u = [-0.211, -0.977]; HOME.n = [0.977, -0.211];   /* 2026-12-09 later: turned 180 deg (Gianluca): the veranda is on the east front, the ruin and palm at the south end */ HOME.c = [-1468.7, 4688.7]; HOME.hl = 5.3; HOME.hw = 2.85;
+HOME.at = (s, t) => [HOME.c[0] + HOME.u[0] * s + HOME.n[0] * t, HOME.c[1] + HOME.u[1] * s + HOME.n[1] * t];   // s along the house (north +), t out of the west front
 HOME.over = {
-  pink: homeRect(-1468.2, 4688.7, 0.977, -0.211, 6.9, 2.85),     // ~13.8 x 5.7 m: three rooms, two cupolas
-  tower: homeRect(-1468.9, 4683.85, 0.977, -0.211, 3.2, 1.9),
+  pink: homeRect(-1468.7, 4688.7, 0.211, 0.977, 5.3, 2.85),
+  tower: homeRect(...HOME.at(7.2, 0.05), 0.211, 0.977, 1.9, 1.8),
 };
+let HOME_FLOOR = null;
+function homeFloor() {   // the house and veranda floor: a step above the garden on the veranda's outer edge
+  if (HOME_FLOOR !== null) return HOME_FLOOR;
+  return (HOME_FLOOR = heightCubic(...HOME.at(0, HOME.hw + 0.5)) + 0.25);   // the ground falls ~1.2 m along the house (south to north): the veranda is cut into it at the south end
+}
 const WOOD = new THREE.Color('#3b2a20'), CLOTH = new THREE.Color('#f4efe4'), TERRA = new THREE.Color('#a9573a');
 function veranda(b, d, toward) {   // dark timber pergola on the garden front, white curtains tied at the posts, a raised terrace
   const pts = ccw(d.pts), g = d.zmin, n = pts.length;
@@ -1942,7 +2054,11 @@ function veranda(b, d, toward) {   // dark timber pergola on the garden front, w
 function homeBuilding(b, d, role) {
   if (role === 'brown') dammuso(b, d, { variant: 'brown', col: new THREE.Color('#9c7257'), plain: true });
   else if (role === 'shed') dammuso(b, d, { variant: 'stone', h: 2.3, flat: true, parapet: 0.12, roofCol: TERRA, plain: true });
-  else if (role === 'pink') { dammuso(b, d, { variant: 'pink', col: new THREE.Color('#f1a68a'), plain: true }); veranda(b, d, HOME.palm); }
+  else if (role === 'pink') {   // flat-roofed, pink to the parapet; a lava-stone base where the ground falls away behind it
+    const o = Object.create(d), F = homeFloor(), PINK = new THREE.Color('#f0a283'); o.zmin = o.zmax = F;
+    const [lo] = footGround(d.pts); if (F - 1 > lo) prism(b, inset(ccw(d.pts), -0.04), lo - 0.6, F - 0.95, new THREE.Color('#5a4c42'), -1.5, 7);
+    dammuso(b, o, { variant: 'pink', col: PINK, plain: true, flat: true, parapet: 0.32, trim: new THREE.Color('#f3ab8e'), roofCol: new THREE.Color('#d9c9b6'), h: 3.05 });
+  }
   else if (role === 'tower') ruin(b, d, 6.6);
   else ruin(b, d, 2.8, 2.2);
 }
@@ -3425,6 +3541,81 @@ function westCoast() {
     { const [e, n] = at(3.6, 2.2); K.cyl(0.04, 2.4, e, n, K.gz(e, n), '#8d8a84', 5); K.parts.push(colorize(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 14).rotateX(Math.PI / 2).rotateY(rot).translate(e, K.gz(e, n) + 2.1, -n), '#2f5f98')); }
   });
 
+  // --- Via Posta Vecchia 33 (Gianluca's house; his photos and aerial, 2026-12-09): the veranda along the pink house's west
+  // front. Speckled pale tiles at the house floor; on the open side a pink stepped wall (a tiled bench, then a planter of basil
+  // and bougainvillea); five dark timber posts and heavy beams under a cane roof; white curtains hanging in a V in each of the
+  // four bays, tied low in the middle; two pendant lamps; a round iron table with white chairs by the wall. French doors with
+  // dark brown shutters open onto it. The north end is open, with three steps down into the garden. Walkable. ---
+  { const [cx, cy] = HOME.c, F = homeFloor(), R = Math.atan2(HOME.u[1], HOME.u[0]);
+    make(cx, cy, (K) => {
+      const f = F - K.g0, L = (s, t) => { const [x, y] = HOME.at(s, t + HOME.hw); return [x - cx, y - cy]; };   /* t from the west front */
+      const B = (sl, tl, h, s, t, z, col) => { const [e, n] = L(s, t); K.box(sl, tl, h, e, n, z, col, R); };
+      const PINK = '#ee9e80', PINK2 = '#f4b49a', TILE = '#e7dccb', TILE2 = '#d8cbb6', WD = '#2e231c', CANE = '#9c8158', CL = '#f6f2ea', S0 = -5.45, S1 = 2.95, D = 3.1;
+      // floor: the covered part, and a narrow strip on along the house to its north end (the brown dammuso's corner is just
+      // beyond); a skirt down into the ground; pale tiles on top
+      const SN = 5.25, TN = 1.15, gmin = (pts) => Math.min(...pts.map(([a, b]) => K.gz(...L(a, b))));
+      B(S1 - S0, D, 1.8, (S0 + S1) / 2, D / 2, f - 1.8, '#cbbca6'); B(S1 - S0, D, 0.04, (S0 + S1) / 2, D / 2, f - 0.02, TILE);
+      B(SN - S1, TN, 1.8, (S1 + SN) / 2, TN / 2, f - 1.8, '#cbbca6'); B(SN - S1, TN, 0.04, (S1 + SN) / 2, TN / 2, f - 0.02, TILE);
+      for (let s = S0 + 0.6; s < S1; s += 1.2) B(0.03, D, 0.005, s, D / 2, f + 0.02, TILE2);                        // tile joints
+      // the stepped pink wall on the open side: bench (0.45 m, tiled top), planter behind (0.95 m) of basil and herbs
+      B(S1 - S0, 0.45, 0.45, (S0 + S1) / 2, D - 0.62, f, PINK); B(S1 - S0, 0.47, 0.04, (S0 + S1) / 2, D - 0.62, f + 0.45, TILE);
+      const gO = gmin([[-5, D + 0.3], [-2, D + 0.3], [1, D + 0.3], [2.9, D + 0.3]]);
+      B(S1 - S0, 0.42, f + 0.95 - Math.min(gO, f) + 0.3, (S0 + S1) / 2, D - 0.2, Math.min(gO, f) - 0.3, PINK); B(S1 - S0, 0.3, 0.06, (S0 + S1) / 2, D - 0.2, f + 0.93, '#4a3428');
+      for (let s = S0 + 0.5; s < S1 - 0.2; s += 0.42) { const [e, n] = L(s, D - 0.2), r = 0.16 + 0.1 * rnd(s * 9, 3);
+        K.parts.push(colorize(new THREE.IcosahedronGeometry(r, 0).translate(e, f + 1.0 + r * 0.7, -n), rnd(s * 7, 5) < 0.5 ? '#4f8a3a' : '#5f9a45')); }
+      // north end of the covered part and the strip: a low pink wall; the strip ends against a low wall by the palm
+      const gN = gmin([[S1 + 0.3, TN + 0.5], [SN, TN + 0.4], [SN + 0.4, 0.4]]);
+      B(0.4, D - TN, f + 0.95 - Math.min(gN, f) + 0.3, S1 + 0.2, (D + TN) / 2, Math.min(gN, f) - 0.3, PINK);
+      B(SN - S1, 0.22, f + 0.8 - Math.min(gN, f) + 0.3, (S1 + SN) / 2, TN + 0.11, Math.min(gN, f) - 0.3, PINK);
+      B(0.22, TN + 0.22, f + 0.8 - Math.min(gN, f) + 0.3, SN + 0.11, (TN + 0.22) / 2, Math.min(gN, f) - 0.3, PINK);
+      // the way in: an opening in the south end wall, steps up to the garden (it is higher there)
+      const gS = K.gz(...L(S0 - 1.3, 1.6)), rise = gS - f;
+      B(0.42, 0.6, 0.95, S0 + 0.21, 0.3, f, PINK); B(0.42, D - 2.6, 0.95, S0 + 0.21, (D + 2.6) / 2, f, PINK);
+      const stepP = (sc, top) => { const q = [[sc - 0.17, 0.65], [sc + 0.17, 0.65], [sc + 0.17, 2.55], [sc - 0.17, 2.55]].map(([a, b]) => HOME.at(a, b + HOME.hw)); PLATF2.push({ pts: q, z: K.g0 + top }); };   /* walkable treads */
+      if (rise > 0.12) { const k = Math.round(rise / 0.16); for (let i = 1; i <= k; i++) { const sc = S0 - 0.17 - (i - 1) * 0.34; B(0.34, 1.9, rise * i / k + 0.3, sc, 1.6, f - 0.3, TILE2); stepP(sc, f + rise * i / k); } }
+      else if (rise < -0.12) { const k = Math.round(-rise / 0.16); for (let i = 1; i <= k; i++) { const sc = S0 - 0.17 - (i - 1) * 0.34, top = gS - rise * (k - i + 1) / (k + 1); B(0.34, 1.9, top - gS + 0.3, sc, 1.6, gS - 0.3, TILE2); stepP(sc, top); } }
+      // posts, beams, cane roof
+      const HP = 2.75, PS = [0, 1, 2, 3, 4].map((i) => S0 + 0.25 + i * (S1 - S0 - 0.5) / 4);
+      for (const s of PS) B(0.2, 0.2, HP, s, D - 0.25, f, WD);
+      B(S1 - S0 + 0.3, 0.22, 0.28, (S0 + S1) / 2, D - 0.25, f + HP, WD); B(S1 - S0 + 0.3, 0.16, 0.2, (S0 + S1) / 2, 0.08, f + HP + 0.05, WD);
+      for (const s of PS) B(0.18, D + 0.25, 0.2, s, D / 2, f + HP + 0.28, WD);                                       // cross beams over the posts
+      for (let s = S0; s <= S1; s += 0.55) B(0.07, D + 0.3, 0.06, s, D / 2, f + HP + 0.48, WD);                           // rafters
+      B(S1 - S0 + 0.5, D + 0.5, 0.07, (S0 + S1) / 2, D / 2, f + HP + 0.54, CANE);                                      // cane roof
+      // curtains: in each bay hung from the front beam and gathered to a tie in the middle, a short tail below (a V from outside)
+      const cloth = (a, b, c) => { const P = [], tri = (p, q, r) => P.push(...p, ...q, ...r); tri(a, b, c); tri(a, c, b); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return colorize(g, CL); };
+      const W3 = (s, t, z) => { const [e, n] = L(s, t); return [e, z, -n]; };
+      // (from inside, as in his sunset photo, each bay opens as a tall triangle: the two panels meet at the top of the bay and
+      // are pulled aside and tied at the posts; from the garden that reads as a white V at every post)
+      const tc = D - 0.38, zt = f + HP - 0.02, zk = f + 1.15;
+      for (let i = 0; i < 4; i++) { const pa = PS[i] + 0.12, pb = PS[i + 1] - 0.12, sm = (PS[i] + PS[i + 1]) / 2;
+        K.parts.push(cloth(W3(pa, tc, zt), W3(sm, tc, zt), W3(pa + 0.06, tc - 0.04, zk)), cloth(W3(sm, tc, zt), W3(pb, tc, zt), W3(pb - 0.06, tc - 0.04, zk)));
+        for (const [q, dq] of [[pa + 0.06, 1], [pb - 0.06, -1]]) {
+          K.parts.push(cloth(W3(q - 0.1, tc, zk), W3(q + 0.1, tc, zk), W3(q + 0.02 * dq, tc - 0.03, f + 0.62)));
+          const [ke, kn] = L(q, tc - 0.03); K.parts.push(colorize(new THREE.SphereGeometry(0.08, 6, 4).translate(ke, zk, -kn), CL)); } }
+      // pendant lamps
+      for (const s of [-3.3, 0.4]) { const [e, n] = L(s, 1.35); K.cyl(0.008, 0.6, e, n, f + HP - 0.1, '#222', 3); K.cone(0.2, 0.18, e, n, f + HP - 0.32, '#f2efe8', 10); }
+      // round iron table with a mosaic top, three white chairs
+      { const [e, n] = L(0.4, 0.8); K.cyl(0.48, 0.03, e, n, f + 0.74, '#6a5444', 14); K.cyl(0.03, 0.72, e, n, f + 0.02, '#1c1a19', 5);
+        for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4, ce = e + Math.cos(a) * 0.82, cn = n + Math.sin(a) * 0.82;
+          K.box(0.42, 0.42, 0.03, ce, cn, f + 0.45, '#f2f0ea', a); for (const [p, q] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) K.box(0.025, 0.025, 0.45, ce + p, cn + q, f, '#e8e6e0');
+          K.box(0.04, 0.42, 0.45, ce + Math.cos(a) * 0.2, cn + Math.sin(a) * 0.2, f + 0.47, '#f2f0ea', a); } }
+      // the house front: two French doors and a window with dark brown louvred shutters, a white downpipe
+      for (const [s, w, z0, h] of [[-3.3, 1.25, 0, 2.25], [0.0, 1.25, 0, 2.25], [3.6, 1.0, 0.95, 1.15]]) {
+        B(w, 0.05, h, s, 0.03, f + z0, '#1d1714'); for (const sd of [-1, 1]) B(w / 2 - 0.04, 0.06, h - 0.06, s + sd * w / 4, 0.06, f + z0 + 0.03, '#4a2f20'); }
+      B(0.09, 0.09, 3.1, -5.2, 0.06, f, '#f4f2ee');
+      // a satellite dish on the roof edge
+      { const [e, n] = L(-4.4, 0.4); K.parts.push(colorize(new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, 0.9).rotateZ(1.2).translate(e, f + 3.65, -n), '#e9e9e6')); K.cyl(0.03, 0.4, e, n, f + 3.05, '#9a9a96', 4); }
+      // walking: the two floors; walls on the open side, at the ends; posts and table
+      const AT = (s, t) => HOME.at(s, t + HOME.hw), R4 = (s0, t0, s1, t1) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]].map(([a, b]) => AT(a, b));
+      PLATF2.push({ pts: R4(S0, 0, S1, D), z: F + 0.02 }, { pts: R4(S1 - 0.1, 0, SN, TN), z: F + 0.02 });
+      const seg = (s0, t0, s1, t1, h, w) => { const a = AT(s0, t0), c = AT(s1, t1); WCS.push(a[0], a[1], c[0], c[1], h, w); };
+      seg(S0, D - 0.2, S1, D - 0.2, 1.0, 0.85); seg(S1 + 0.2, TN + 0.35, S1 + 0.2, D, 1.0, 0.4); seg(S1, TN + 0.11, SN, TN + 0.11, 0.9, 0.3); seg(SN + 0.11, 0, SN + 0.11, TN, 0.9, 0.3);
+      seg(S0 + 0.21, 0, S0 + 0.21, 0.6, 1.0, 0.45); seg(S0 + 0.21, 2.6, S0 + 0.21, D, 1.0, 0.45);
+      for (const s of PS) { const q = AT(s, D - 0.25); WCS.push(q[0] - 0.1, q[1], q[0] + 0.1, q[1], 2.7, 0.25); }
+      { const q = AT(0.4, 0.8); WCS.push(q[0] - 0.05, q[1], q[0] + 0.05, q[1], 0.8, 0.5); }
+    });
+  }
+
   // --- Faro di Scauri (Punta Tre Pietre): a small white light tower with a gallery and a glazed lantern (generic form, not surveyed) ---
   make(-2588, -1852, (K) => {
     const u = K.gz(0, 0) - 0.2;
@@ -4502,6 +4693,7 @@ function buildNight() {
     wall.forEach(([x, y, z, a], k) => { q.setFromAxisAngle(Y, a); M.compose(new THREE.Vector3(x, z, -y), q, one); im.setMatrixAt(k, M); });
     im.userData.mats = MAT.Prop; im.castShadow = false; im.computeBoundingSphere(); TOWN.group.add(im); noInk(im);
   }
+  for (const s of [-3.3, 0.4]) { const [x, y] = HOME.at(s, HOME.hw + 1.35); lamps.push([x, y, homeFloor() + 2.25, 'nopool']); }   // the veranda pendants at Via Posta Vecchia 33
   for (const [x, y, z] of lamps) pt(x, y, z, SOD, 1.6, 1, rnd(x * 7, y * 7) * 0.3);
   NIGHT.lamps = lamps;
   // --- windows ---
@@ -4553,9 +4745,11 @@ function buildNight() {
     uniforms: { uOn: { value: 0 } },
     vertexShader: `varying float vR; void main(){ vR = length(position.xz); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
     fragmentShader: `layout(location = 1) out highp vec4 gNrm; uniform float uOn; varying float vR;
-      void main(){ gNrm = vec4(0.0); float a = pow(max(1.0 - vR, 0.0), 2.2) * uOn; gl_FragColor = vec4(vec3(1.0, 0.62, 0.26) * a * 0.26, 1.0); }` });
+      void main(){ gNrm = vec4(0.0); float a = pow(max(1.0 - vR, 0.0), 2.2) * uOn; gl_FragColor = vec4(vec3(1.0, 0.62, 0.26) * a * 0.3, 1.0); }` });
   const pools = new THREE.InstancedMesh(disc, pm, lamps.length), M = new THREE.Matrix4();
-  lamps.forEach(([x, y, z], k) => { const gz = Math.min(townGround(x, y), z - 2); M.makeScale(7.5, 1, 7.5).setPosition(x, gz + 0.12, -y); pools.setMatrixAt(k, M); });
+  lamps.forEach(([x, y, z, np], k) => {   // on top of whatever is drawn there (road ribbons sit above the terrain): the highest of five samples
+    let gz = -1e9; for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) gz = Math.max(gz, townGround(x + dx, y + dy), carZ(x + dx, y + dy));
+    gz = Math.min(gz, z - 2); M.makeScale(np ? 0.001 : 9, 1, np ? 0.001 : 9).setPosition(x, gz + 0.1, -y); pools.setMatrixAt(k, M); });
   pools.frustumCulled = false; pools.renderOrder = 4; scene.add(pools); NIGHT.pools = pools;
   // --- lighthouse beams: two at Punta Spadillo, one at Scauri ---
   const bg = new THREE.CylinderGeometry(6, 0.5, 420, 18, 1, true).translate(0, 210, 0).rotateZ(-Math.PI / 2);
@@ -4569,7 +4763,20 @@ function buildNight() {
     grp.userData.period = nb === 2 ? 10 : 6; grp.visible = false; scene.add(grp); NIGHT.beams.push(grp); }
   NIGHT.beamMat = bm;
   // --- six real lights that follow the nearest lamps ---
-  for (let k = 0; k < 6; k++) { const L = new THREE.PointLight("#ffbf73", 0, 24, 2.0); L.castShadow = false; scene.add(L); NIGHT.pl.push(L); }
+  for (let k = 0; k < 10; k++) { const L = new THREE.PointLight("#ffbf73", 0, 42, 1.7); L.castShadow = false; scene.add(L); NIGHT.pl.push(L); }
+  // --- car lamps (2026-12-09): one headlight beam, a red glow behind, four lamp glows; made once (constant light count, no
+  // shader recompiles) and hung on whichever car you drive ---
+  const CL = NIGHT.car = { spot: new THREE.SpotLight('#fff2d8', 0, 75, 0.46, 0.65, 1.6), tgt: new THREE.Object3D(), red: new THREE.PointLight('#ff2a1a', 0, 9, 2), grp: new THREE.Group(), on: null };
+  CL.spot.castShadow = false; CL.spot.target = CL.tgt; CL.grp.add(CL.spot, CL.tgt, CL.red);
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3)); cg.setAttribute('col', new THREE.Float32BufferAttribute([1, 0.95, 0.85, 1, 0.95, 0.85, 1, 0.08, 0.04, 1, 0.08, 0.04], 3));
+  CL.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uOn: { value: 0 }, uScale: { value: 500 }, uBrake: { value: 0 } },
+    vertexShader: `attribute vec3 col; uniform float uOn, uScale, uBrake; varying vec3 vC; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+      bool rear = col.g < 0.5; float px = (rear ? 0.35 : 0.5) * uScale / max(-mv.z, 0.5); gl_PointSize = uOn > 0.003 ? clamp(px * 2.2, 2.5, 70.0) : 0.0;
+      vC = col * uOn * (rear ? 0.7 + 1.1 * uBrake : 1.4); }`,
+    fragmentShader: `layout(location = 1) out highp vec4 gNrm; varying vec3 vC; void main(){ gNrm = vec4(0.0); vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q); if (r2 > 1.0) discard;
+      gl_FragColor = vec4(vC * (exp(-r2 * 18.0) * 1.8 + exp(-r2 * 4.0) * 0.3), 1.0); }` });
+  CL.pts = new THREE.Points(cg, CL.mat); CL.pts.frustumCulled = false; CL.pts.renderOrder = 6; CL.grp.add(CL.pts);
+  scene.add(CL.grp); CL.grp.visible = true;
   NIGHT.built = true; nightUpdate();
   (window.__anim = window.__anim || []).push(nightTick);
   console.log('night lights', P.length / 3, 'lamps', lamps.length, 'wall lamps', wall.length);
@@ -4582,19 +4789,38 @@ function nightUpdate() {
   NIGHT.beamMat.uniforms.uOn.value = SKY.night * (1 - 0.5 * WEATHER.dark) + 0.25 * (k - SKY.night); for (const b of NIGHT.beams) b.visible = k > 0.05;
   NIGHT.lastPick = 0;
 }
-const _nf = new THREE.Vector3();
+const _nf = new THREE.Vector3(), _nd = new THREE.Vector3(), _box = new THREE.Box3();
+function carLamps(off) {
+  const CL = NIGHT.car, c = VEH.car; if (!CL) return;
+  const want = !off && c && VEH.mode === 'car' && c.group.visible && c.type !== 'kart';
+  if (!want) { if (CL.spot.intensity || CL.mat.uniforms.uOn.value) { CL.spot.intensity = 0; CL.red.intensity = 0; CL.mat.uniforms.uOn.value = 0; } return; }
+  const host = c.body || c.group;
+  if (CL.on !== host) {   // measure the car once: lamps at the front and back corners of its body
+    if (!c.lampBox) { const g = c.group, p = g.position.clone(), r = g.rotation.clone(); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
+      _box.setFromObject(host); const inv = host.matrixWorld.clone().invert(); _box.applyMatrix4(inv); c.lampBox = _box.clone(); g.position.copy(p); g.rotation.copy(r); g.updateMatrixWorld(true); }
+    const B = c.lampBox, H = B.max.y - B.min.y, W = B.max.z - B.min.z, one = c.type === 'vespa';
+    const fy = B.min.y + (one ? 0.6 : 0.8) * H, ry = B.min.y + (one ? 0.47 : 0.83) * H, fz = one ? 0 : 0.32 * W, rz = one ? 0 : 0.34 * W, fx = B.max.x - 0.05, rx = B.min.x + 0.06;
+    const P = CL.pts.geometry.attributes.position; P.setXYZ(0, fx + 0.12, fy, fz); P.setXYZ(1, fx + 0.12, fy, -fz); P.setXYZ(2, rx - 0.12, ry, rz); P.setXYZ(3, rx - 0.12, ry, -rz);   /* just proud of the body so the depth test keeps them */ P.needsUpdate = true;
+    CL.spot.position.set(fx, fy, 0); CL.tgt.position.set(fx + 25, fy - 2.2, 0); CL.red.position.set(rx - 0.4, ry, 0);
+    host.add(CL.grp); CL.on = host;
+  }
+  const k = SKY.lightK; CL.spot.intensity = 170 * k; CL.red.intensity = (1.2 + 3 * (c.brk || 0)) * k;
+  CL.mat.uniforms.uOn.value = k; CL.mat.uniforms.uBrake.value = Math.min(1, c.brk || 0); CL.mat.uniforms.uScale.value = NIGHT.pts.material.uniforms.uScale.value;
+}
 function nightTick() {
-  if (!NIGHT.built || SKY.lightK < 0.002) { if (NIGHT.built && NIGHT.pl[0].intensity) for (const L of NIGHT.pl) L.intensity = 0; return; }
+  if (!NIGHT.built || SKY.lightK < 0.002) { if (NIGHT.built && NIGHT.pl[0].intensity) for (const L of NIGHT.pl) L.intensity = 0; if (NIGHT.built) carLamps(true); return; }
   const t = clock.getElapsedTime(); NIGHT.pts.material.uniforms.uTime.value = t;
   NIGHT.pts.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   for (const b of NIGHT.beams) b.rotation.y = -t * 2 * Math.PI / b.userData.period;
   if (NIGHT.beams.length) kick();
+  carLamps();
   const now = performance.now(); if (now - NIGHT.lastPick < 300) return; NIGHT.lastPick = now;
   // focus: where you are (vehicle / walking) or what the map looks at; real lights only when close to the ground
-  if (VEH.mode === 'map') _nf.copy(controls.target); else _nf.copy(camera.position);
-  const fx = _nf.x, fy = -_nf.z, close = VEH.mode !== 'map' || camera.position.distanceTo(controls.target) < 700;
-  const best = NIGHT.lamps.map((l) => [Math.hypot(l[0] - fx, l[1] - fy), l]).filter((q) => q[0] < 160).sort((a, b) => a[0] - b[0]).slice(0, 6);
-  NIGHT.pl.forEach((L, i) => { const q = best[i]; if (!q || !close) { L.intensity = 0; return; } L.position.set(q[1][0], q[1][2] - 0.25, -q[1][1]); L.intensity = 14 * SKY.lightK; });
+  // (in a vehicle or on foot: a point ~30 m ahead of the eye, so the street in front of you is lit, not only round you)
+  if (VEH.mode === 'map') _nf.copy(controls.target); else { camera.getWorldDirection(_nd); _nd.y = 0; _nd.normalize(); _nf.copy(camera.position).addScaledVector(_nd, 30); }
+  const fx = _nf.x, fy = -_nf.z, close = VEH.mode !== 'map' || camera.position.distanceTo(controls.target) < 900;
+  const best = NIGHT.lamps.map((l) => [Math.hypot(l[0] - fx, l[1] - fy), l]).filter((q) => q[0] < 220).sort((a, b) => a[0] - b[0]).slice(0, NIGHT.pl.length);
+  NIGHT.pl.forEach((L, i) => { const q = best[i]; if (!q || !close) { L.intensity = 0; return; } L.position.set(q[1][0], q[1][2] - 0.25, -q[1][1]); L.intensity = 16 * SKY.lightK; });
 }
 
 // ---------------- sun / time ----------------
@@ -4604,17 +4830,35 @@ let shadowDirty = true;
 // (waning gibbous) rises in the east at ~19:25, is high in the south at ~03:00 and sets in the west at ~09:55.
 let moonDir = new THREE.Vector3(0, -1, 0);
 const SKY = { el: 0, day: 1, night: 0, tw: 0, moonEl: -10, lightK: 0 };
-function skyArc(h, maxEl) {
-  h = ((h % 24) + 24) % 24;
-  const t = (h - 5.9) / (20.4 - 5.9);
-  if (t >= 0 && t <= 1) return [Math.sin(Math.PI * t) * maxEl, 58 + 244 * t];
-  const hs = ((h - 20.4) % 24 + 24) % 24, f = hs / 9.5;          // hours since setting, over the 9.5 h it is down
-  return [-Math.min(maxEl, 45) * Math.sin(Math.PI * f), 302 + 116 * f];
+// Real sun and moon (2026-12-09, Gianluca: 'see the sun and the moon in their proper position geographically'):
+// the SunCalc formulas (V. Agafonkin, after Meeus / the Astronomy Answers articles) at Pantelleria (36.785 N, 11.99 E) for
+// the chosen date; the time slider is local time in Italy (CET/CEST). Accurate to well under a degree: plenty for the eye.
+const EPH = { lat: 36.785, lon: 11.99 };
+const _R = Math.PI / 180, _E = _R * 23.4397;
+function _days(ms) { return ms / 86400000 - 0.5 + 2440588 - 2451545; }
+function _ra(l, b) { return Math.atan2(Math.sin(l) * Math.cos(_E) - Math.tan(b) * Math.sin(_E), Math.cos(l)); }
+function _dec(l, b) { return Math.asin(Math.sin(b) * Math.cos(_E) + Math.cos(b) * Math.sin(_E) * Math.sin(l)); }
+function _sunC(d) { const M = _R * (357.5291 + 0.98560028 * d), C = _R * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)), L = M + C + _R * 102.9372 + Math.PI; return { ra: _ra(L, 0), dec: _dec(L, 0) }; }
+function _moonC(d) { const L = _R * (218.316 + 13.176396 * d), M = _R * (134.963 + 13.064993 * d), F = _R * (93.272 + 13.22935 * d), l = L + _R * 6.289 * Math.sin(M), b = _R * 5.128 * Math.sin(F);
+  return { ra: _ra(l, b), dec: _dec(l, b), dist: 385001 - 20905 * Math.cos(M) }; }
+function _altAz(d, c) { const lw = -_R * EPH.lon, phi = _R * EPH.lat, H = _R * (280.16 + 360.9856235 * d) - lw - c.ra;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(c.dec) + Math.cos(phi) * Math.cos(c.dec) * Math.cos(H));
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(c.dec) * Math.cos(phi));   // from south, westwards
+  return [alt / _R, (az / _R + 180 + 360) % 360]; }                                                     // -> deg, from north clockwise
+function romeOffset(y, m, d) {   // hours ahead of UTC in Italy on that day (1 or 2)
+  try { const hh = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', hourCycle: 'h23' }).format(new Date(Date.UTC(y, m - 1, d, 12))); return hh - 12; } catch (e) { return m > 3 && m < 11 ? 2 : 1; }
 }
+function ephAt(h) {   // local hour on STYLE.date -> sun/moon [alt, az], moon illuminated fraction
+  const [y, m, dd] = STYLE.date.split('-').map(Number), ms = Date.UTC(y, m - 1, dd) + (h - romeOffset(y, m, dd)) * 3600000, d = _days(ms);
+  const sc = _sunC(d), mc = _moonC(d), sun = _altAz(d, sc), moon = _altAz(d, mc);
+  const ph = Math.acos(Math.sin(sc.dec) * Math.sin(mc.dec) + Math.cos(sc.dec) * Math.cos(mc.dec) * Math.cos(sc.ra - mc.ra)), inc = Math.atan2(149598000 * Math.sin(ph), mc.dist - 149598000 * Math.cos(ph));
+  return { sun, moon, frac: (1 + Math.cos(inc)) / 2 };
+}
+function sunsetHour() { let last = 12; for (let h = 12; h < 23; h += 0.05) { if (ephAt(h).sun[0] < 0) return last; last = h; } return 20; }
 function dirOf(el, az) { const er = THREE.MathUtils.degToRad(Math.max(el, -60)), ar = THREE.MathUtils.degToRad(az); return b2t(Math.sin(ar) * Math.cos(er), Math.cos(ar) * Math.cos(er), Math.sin(er)).normalize(); }
 function updateSun(h) {
   STYLE.hour = h;
-  const [el, az] = skyArc(h, 76), [mEl, mAz] = skyArc(h + 10.5, 55);
+  const E_ = ephAt(h), [el, az] = E_.sun, [mEl, mAz] = E_.moon; SKY.moonFrac = E_.frac;
   const sunTrue = dirOf(el, az); moonDir = dirOf(mEl, mAz);
   const S = THREE.MathUtils.smoothstep, day = S(el, -4, 8), gold = 1 - S(el, 3, 30), red = 1 - S(el, -1, 9);
   const tw = S(el, -16, -3) * (1 - S(el, 9, 26)), night = 1 - S(el, -15, -5), moonUp = S(mEl, -1, 8);
@@ -4623,7 +4867,7 @@ function updateSun(h) {
   // the light: the sun by day; the moon by night (cool, soft); in the dark gap between, a faint skylight from above
   const sc = new THREE.Color('#fff4e2').lerp(new THREE.Color('#ffb066'), gold * 0.85).lerp(new THREE.Color('#ff6a2e'), red * 0.8);
   if (el > -3) { sunDir = sunTrue.clone(); if (el < 1.5) sunDir.y = Math.max(sunDir.y, 0.026); sun.color.copy(sc); sun.intensity = 3.1 * day + 0.25 * (1 - day); }
-  else { sunDir = moonDir.y > 0.05 ? moonDir.clone() : new THREE.Vector3(0.2, 1, 0.3).normalize(); sun.color.set('#9fb6ff'); sun.intensity = 0.06 + 0.42 * moonUp * night + 0.25 * (1 - night) * (1 - day); }
+  else { sunDir = moonDir.y > 0.05 ? moonDir.clone() : new THREE.Vector3(0.2, 1, 0.3).normalize(); sun.color.set('#9fb6ff'); sun.intensity = 0.06 + 0.42 * moonUp * night * (0.15 + 0.85 * E_.frac) + 0.25 * (1 - night) * (1 - day); }
   hemi.intensity = 0.13 + 1.07 * day + 0.1 * tw;
   hemi.color.set('#dbeeff').lerp(new THREE.Color('#ffc0a0'), gold * 0.45).lerp(new THREE.Color('#e39aa8'), tw * (1 - day) * 0.6).multiplyScalar(0.3 + 0.7 * day);
   hemi.color.lerp(new THREE.Color('#4a5f8c'), night * 0.8);
@@ -4633,7 +4877,7 @@ function updateSun(h) {
   const U = skyMat.uniforms;
   U.top.value.copy(top); U.hor.value.copy(hor);
   U.sun.value.copy(sunTrue); U.sunCol.value.copy(sc).multiplyScalar(Math.max(day, tw * 0.5));
-  U.tw.value = tw; U.night.value = night; U.sunVis.value = S(el, -1.5, 0.5); U.moonVis.value = moonUp * (0.35 + 0.65 * (1 - day)); U.moon.value.copy(moonDir);
+  U.tw.value = tw; U.night.value = night; U.sunVis.value = S(el, -1.5, 0.5); U.moonVis.value = moonUp * (0.35 + 0.65 * (1 - day)) * THREE.MathUtils.smoothstep(E_.frac, 0.01, 0.06);   /* nothing to see at new moon */ U.moon.value.copy(moonDir);
   scene.fog.color.copy(hor); FOG.copy(hor);
   if (sea) { sea.material.uniforms.sunDir.value.copy(el > -3 ? sunTrue : moonDir); sea.material.uniforms.sunCol.value.copy(el > -3 ? sc : new THREE.Color('#8fa6d8').multiplyScalar(0.5 * moonUp)); sea.material.uniforms.night.value = Math.max(night, 1 - S(el, -6, 2)) * 0.9 + 0.1 * (1 - day); }
   renderer.toneMappingExposure = 0.95 + 0.25 * (1 - day) - 0.1 * night;
@@ -4783,6 +5027,25 @@ function occluded(p) {
   return false;
 }
 
+// ---------------- coordinates (2026-12-09: 'bring back the GPS coordinates, as precise as possible') ----------------
+// Map mode: the point under the pointer (on touch: the centre of the view). Driving, flying, walking: where you are.
+// Six decimals (~0.1 m) plus degrees-minutes-seconds and the height of the ground; a click copies them.
+const COORD = { x: 0, y: 0, txt: '' };
+function dms(v, pos, neg) { const s = v < 0 ? neg : pos; v = Math.abs(v); const d = Math.floor(v), m = Math.floor((v - d) * 60), sec = ((v - d) * 60 - m) * 60; return `${d}°${String(m).padStart(2, '0')}′${sec.toFixed(2).padStart(5, '0')}″${s}`; }
+function setCoord(x, y, src) {
+  const [lat, lon] = toLatLon(x, y), z = heightAt(x, y), el = $('coord');
+  COORD.x = x; COORD.y = y; COORD.txt = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+  el.innerHTML = `${lat.toFixed(6)}° N  ${lon.toFixed(6)}° E<small>${dms(lat, 'N', 'S')} ${dms(lon, 'E', 'W')} · ${z > 0.3 ? Math.round(z) + ' m' : 'sea'}${src === 'you' ? ' · you' : ''}</small>`;
+}
+$('coord').onclick = () => { try { navigator.clipboard.writeText(COORD.txt); const el = $('coord'); el.classList.add('ok'); const sm = el.querySelector('small'); if (sm) sm.textContent = 'copied ' + COORD.txt; setTimeout(() => el.classList.remove('ok'), 1500); } catch (e) {} };
+(window.__anim = window.__anim || []).push(() => {
+  const now = performance.now(); if (now - (COORD.t || 0) < 150) return; COORD.t = now;
+  if (VEH.mode === 'walk') setCoord(WALK.x, WALK.y, 'you');
+  else if (VEH.mode === 'car' && VEH.car) setCoord(VEH.car.x, VEH.car.y, 'you');
+  else if (VEH.mode === 'plane' && VEH.plane) setCoord(VEH.plane.group.position.x, -VEH.plane.group.position.z, 'you');
+  else if (VEH.mode === 'heli' && VEH.heli) setCoord(VEH.heli.group.position.x, -VEH.heli.group.position.z, 'you');
+  else if (document.body.classList.contains('touch') || !COORD.txt || now - (COORD.hover || 0) > 1500) setCoord(controls.target.x, -controls.target.z, 'view');   /* no pointer over the map: the centre of the view */
+});
 // ---------------- hover readout ----------------
 let hoverPending = null;
 renderer.domElement.addEventListener('pointermove', (e) => { hoverPending = e; });
@@ -4790,10 +5053,9 @@ function updateHover() {
   if (!hoverPending) return; const e = hoverPending; hoverPending = null;
   const ndc = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
   const hit = pickGround(ndc);
-  if (!hit) { $('infoCo').textContent = ''; return; }
-  const x = hit.x, y = -hit.z, z = heightAt(x, y);
-  const [lat, lon] = toLatLon(x, y);
-  $('infoCo').textContent = z > 0.5 ? `${lat.toFixed(5)}°N ${lon.toFixed(5)}°E · ${Math.round(z)} m` : `${lat.toFixed(5)}°N ${lon.toFixed(5)}°E · sea`;
+  if (!hit) return;
+  const x = hit.x, y = -hit.z;
+  setCoord(x, y, 'cursor'); COORD.hover = performance.now();
   // nearest named thing within 400 m
   let best = null, bd = 400;
   for (const L of labelEls) { const d = Math.hypot(L.l.x - x, L.l.y - y); if (d < bd && L.l.kind !== 'cape') { bd = d; best = L.l; } }
@@ -5016,13 +5278,18 @@ function drawDebug(now) {
   }
 }
 $('qStreets').onclick = () => { STYLE.streets = !STYLE.streets; setPressed('qStreets', STYLE.streets); try { localStorage.setItem('pan.streets', STYLE.streets ? '1' : '0'); } catch (e) {} kick(); };
-$('qTime').onclick = () => { const p = $('timePop'); p.hidden = !p.hidden; setPressed('qTime', !p.hidden); };
 // ---- settings menu, places search, help, photo mode, full screen (2026-11-11) ----
 function closePops(except) { for (const [id, btn] of [['menu', 'qMenu'], ['places', 'qPlaces']]) if (id !== except) { $(id).hidden = true; setPressed(btn, false); } }
 $('qMenu').onclick = () => { const m = $('menu'); closePops('menu'); m.hidden = !m.hidden; setPressed('qMenu', !m.hidden); };
 $('mSound').onclick = () => { sndSet(!SND.on); setPressed('mSound', SND.on); };
 $('mWeatherOut').textContent = 'Weather: ' + W_LABEL[WEATHER.mode];
 $('mWeather').onclick = () => { const L = ['clear', 'few', 'many', 'storm']; setWeather(L[(L.indexOf(WEATHER.mode) + 1) % L.length]); };
+function segSync() { for (const b of document.querySelectorAll('#wSeg button')) setPressedEl(b, b.dataset.w === WEATHER.mode); for (const b of document.querySelectorAll('#qSeg button')) setPressedEl(b, b.dataset.q === QPREF); }
+function setPressedEl(b, on) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+for (const b of document.querySelectorAll('#wSeg button')) b.onclick = () => { setWeather(b.dataset.w); segSync(); };
+for (const b of document.querySelectorAll('#qSeg button')) b.onclick = () => { if (b.dataset.q === QPREF) return; try { localStorage.setItem('pan.quality', b.dataset.q); } catch (e) {} writeHash(); location.reload(); };
+segSync();
+$('mAbout').onclick = () => openWelcome(); $('brand').onclick = () => openWelcome();
 $('mAuto').onclick = () => { DYN.on = !DYN.on; try { localStorage.setItem('pan.autores', DYN.on ? '1' : '0'); } catch (e) {} setPressed('mAuto', DYN.on); kick(); };
 $('mQuality').onclick = () => { const cur = QPREF, nxt = cur === 'auto' ? 'high' : cur === 'high' ? 'low' : 'auto'; try { localStorage.setItem('pan.quality', nxt); } catch (e) {} writeHash(); location.reload(); };
 $('mQualityOut').textContent = 'Detail: ' + QPREF;
@@ -5041,6 +5308,23 @@ const HELP_HTML = `<h3>Pantelleria in 3D</h3>
   <h4>Everywhere</h4><kbd>C</kbd> camera · <kbd>M</kbd> sound · <kbd>Esc</kbd> back to the map · <kbd>1</kbd>–<kbd>4</kbd> switch mode. A gamepad works too.`;
 function showHelp(first) { $('helpBody').innerHTML = HELP_HTML; $('help').hidden = false; closePops(); try { localStorage.setItem('pan.seen', '1'); } catch (e) {} }
 $('mHelp').onclick = () => showHelp(); $('helpClose').onclick = () => { $('help').hidden = true; };
+// ---- welcome card (2026-12-09): what this is + how to explore; it is the loading screen too ----
+const WELCOME = { open: true };
+document.body.classList.add('welcoming');
+function openWelcome() { const w = $('loading'); if (!w) return; closePops(); if (VEH.mode !== 'map') setMode('map'); w.hidden = false; w.style.opacity = 1; WELCOME.open = true; document.body.classList.add('welcoming');
+  setView({ x: -600, y: -300, dist: 21000, heading: getView().heading, tilt: 48 }); setTimeout(() => w.querySelector('.wmodes button')?.focus(), 50); kick(); }
+function closeWelcome() { const w = $('loading'); WELCOME.open = false; document.body.classList.remove('welcoming'); if (!w) return; w.style.opacity = 0; setTimeout(() => { if (!WELCOME.open) w.hidden = true; }, 500); }
+const GO_AT = { car: { x: -4170, y: 5180, dist: 120, heading: 50, tilt: 55 }, walk: { x: -4045, y: 5235, dist: 70, heading: 40, tilt: 60, yaw: 2.2 } };   /* Via Cagliari, looking along the shops */
+function welcomeGo(m) {
+  closeWelcome();
+  if (m === 'map') return;
+  if (GO_AT[m]) setView(GO_AT[m]);
+  setMode(m, true);
+  if (m === 'walk' && GO_AT.walk.yaw !== undefined) WALK.yaw = GO_AT.walk.yaw;
+}
+for (const b of document.querySelectorAll('#loading .wmodes button')) b.onclick = () => welcomeGo(b.dataset.go);
+addEventListener('keydown', (e) => { if (!WELCOME.open || !window.__ready) return; if (e.key === 'Escape' || e.key === 'Enter' && document.activeElement === document.body) { e.preventDefault(); welcomeGo('map'); } }, true);
+(window.__anim = window.__anim || []).push(() => { if (!WELCOME.open || VEH.mode !== 'map' || !window.__ready) return; const v = getView(); setView({ ...v, heading: v.heading + 0.06 }); kick(); });
 // places: everything with a name, nearest matches first
 const PLACES = { list: null, sel: 0, shown: [] };
 function placesInit() {
@@ -5065,6 +5349,8 @@ $('placeQ').addEventListener('input', () => { PLACES.sel = 0; placesRender(); })
 $('placeQ').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { PLACES.sel = Math.min(PLACES.shown.length - 1, PLACES.sel + 1); placesRender(); e.preventDefault(); } else if (e.key === 'ArrowUp') { PLACES.sel = Math.max(0, PLACES.sel - 1); placesRender(); e.preventDefault(); } else if (e.key === 'Enter') goPlace(PLACES.shown[PLACES.sel]); else if (e.key === 'Escape') closePops(); e.stopPropagation(); });
 $('placeList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) goPlace(PLACES.shown[+b.dataset.i]); });
 $('sunrange').addEventListener('input', (e) => { updateSun(+e.target.value); kick(); });
+$('sundate').value = STYLE.date;
+$('sundate').addEventListener('change', (e) => { if (/^\d{4}-\d\d-\d\d$/.test(e.target.value)) { STYLE.date = e.target.value; updateSun(STYLE.hour); kick(); } });
 // time-lapse: one hour every 4 s; the sun (and the shadow map) is updated 8 times a second, not every frame
 const TPLAY = { on: false, acc: 0 };
 $('tPlay').onclick = () => { TPLAY.on = !TPLAY.on; setPressed('tPlay', TPLAY.on); $('tPlay').textContent = TPLAY.on ? '❚❚ Pause' : '▶ Let time pass'; kick(); };
@@ -5116,7 +5402,7 @@ addEventListener('keydown', (e) => {
   if (k === 'b' && VEH.mode === 'map' && DBG.mode > 0 && !BENCH.on) { startBench(); return; }
   if (k === 'o' && DBG.mode > 0 && VEH.mode === 'map') { setSat((SAT.level + 1) % 3); return; }
   if (k === 'k' && DBG.mode > 0) { openStreetView(); return; }
-  if (k === 'g' && VEH.mode === 'map') $('qDebug').click(); else if (k === 'l') $('qLabels').click(); else if (k === 's' && VEH.mode === 'map') $('qStreets').click(); else if (k === 'h') $('qTime').click();
+  if (k === 'g' && VEH.mode === 'map') $('qDebug').click(); else if (k === 'l') $('qLabels').click(); else if (k === 's' && VEH.mode === 'map') $('qStreets').click(); else if (k === 'h') { if ($('menu').hidden) $('qMenu').click(); }
   else if (k === 'n') $('north').click(); else if (k === '+' || k === '=') zoomBy(0.5); else if (k === '-') zoomBy(2);
   if (MOVE_KEYS.has(k)) { HELD.add(k); e.preventDefault(); kick(); }
 });
@@ -6567,6 +6853,7 @@ renderer.domElement.addEventListener('pointermove', (e) => { const L = WALK.look
   const k = 0.0042 * (e.pointerType === 'touch' ? 1.3 : 1); WALK.yaw -= (e.clientX - L.x) * k; WALK.pitch = THREE.MathUtils.clamp(WALK.pitch - (e.clientY - L.y) * k, -1.2, 1.2); L.x = e.clientX; L.y = e.clientY; kick(); });
 for (const ev of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(ev, (e) => { if (WALK.look && WALK.look.id === e.pointerId) WALK.look = null; });
 function setMode(m, direct) {
+  if (WELCOME.open && window.__ready && m !== 'map') closeWelcome();
   if (m === 'map' && VEH.mode === 'map') { stopPlacing(); return; }
   if (m === VEH.mode) return;
   if (m !== 'map' && !window.__ready) return;
@@ -7009,14 +7296,15 @@ async function boot() {
     step('names');
     buildLabels(); buildRoadLabels();
     setupPost();
+    STYLE.hour = Math.round((sunsetHour() - 1.5) * 4) / 4; $('sunrange').value = STYLE.hour;   // open on the golden hour of today
     updateSun(STYLE.hour);
     setView(readHash() || { x: -600, y: -300, dist: 21000, heading: 20, tilt: 48 });
     styleMeshes(scene);
     step('ready');
-    $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
+    { const w = $('loading'); w.classList.add('ready'); for (const b of w.querySelectorAll('.wmodes button')) b.disabled = false; setTimeout(() => w.querySelector('.wmodes button')?.focus({ preventScroll: true }), 60);
+      if (readHash() || /[?&]nowelcome/.test(location.search) || (navigator.webdriver && !/[?&]welcome/.test(location.search))) welcomeGo('map'); }   /* deep links and test runs skip it */
     window.__ready = true;
     setPressed('mSound', SND.on); setPressed('mAuto', DYN.on);
-    try { if (!localStorage.getItem('pan.seen') && !/[?&]nohelp/.test(location.search) && !navigator.webdriver) setTimeout(() => showHelp(true), 900); } catch (e) {}
     requestAnimationFrame(render);
   } catch (err) {
     console.error(err); loadMsg.textContent = 'Could not load: ' + err.message;
@@ -7058,7 +7346,7 @@ function junctionCheck(bx0, by0, bx1, by1, tol = 0.12) {
   }
   return { n, bad };
 }
-window.__pan = { walkGround2: (x, y) => walkGround(x, y), walkBlocked2: (x, y) => walkBlocked(x, y), TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
+window.__pan = { SKY, NIGHT, walkGround2: (x, y) => walkGround(x, y), walkBlocked2: (x, y) => walkBlocked(x, y), TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
   perf: () => ({ ms: ftimes.reduce((a, b) => a + b, 0) / Math.max(1, ftimes.length), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() }) };
 </script>
 
