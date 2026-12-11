@@ -48,3 +48,11 @@ export function boardPref(): '3d' | '2d' {
 export function setBoardPref(v: '3d' | '2d') {
   try { window.localStorage.setItem('tetratro:board', v) } catch { /* private mode */ }
 }
+
+/** Phone or tablet: a coarse pointer, or touch without hover. The round also flips to touch on the first touch. */
+export function isTouch(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return !!window.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !window.matchMedia?.('(hover: hover)').matches)
+  } catch { return false }
+}

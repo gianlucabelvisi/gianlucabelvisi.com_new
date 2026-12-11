@@ -1,6 +1,6 @@
 // node wk_at.mjs '[{"x":..,"y":..,"yaw":..,"out":"name.png"}]' : walk-mode eye-level shots
 import { chromium } from 'playwright';
-const S = '/tmp/claude-0/-home-claude/a36f7772-a762-51a3-9f5d-ca4a82d08706/scratchpad/';
+const S = process.env.OUT || '/tmp/claude-0/s/077023472890/scratchpad/';
 const V = JSON.parse(process.argv[2]);
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 900, height: 560 } });

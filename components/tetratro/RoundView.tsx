@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Round, type GameEvent, type RoundResult } from '../../lib/tetratro/engine'
 import { buildRules, currentInspector, quotaName, roundExtras, type RunState } from '../../lib/tetratro/run'
 import { COMRADE_BY, FX_INFO, TOOL_BY, activeRules, comradeFx, overPay, paceOf } from '../../lib/tetratro/content'
 import { drawBoard, drawMini } from '../../lib/tetratro/render'
 import { Motion } from '../../lib/tetratro/motion'
 import { Board3D, webglAvailable } from '../../lib/tetratro/board3d'
-import { boardPref } from '../../lib/tetratro/storage'
+import { boardPref, isTouch } from '../../lib/tetratro/storage'
 import { playMusic, sfx } from '../../lib/tetratro/audio'
 import type { Shape } from '../../lib/tetratro/pieces'
 import type { ScoreStep } from '../../lib/tetratro/types'
@@ -20,20 +20,18 @@ import styles from './Tetratro.module.css'
 const fmt = (n: number) => n.toLocaleString('en-US')
 const DAS = 160, ARR = 45
 const clock = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
-const touch = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
 /** The training shift: learn the controls by doing them, then see where Production comes from. The clock waits. */
-function roundSteps(run: RunState): TourStep[] {
-  const t = touch()
+function roundSteps(run: RunState, t: boolean): TourStep[] {
   const first = run.brigade[0] ? COMRADE_BY[run.brigade[0].id] : null
   return [
-    { at: 'board', wait: 'move', mark: 'r-move', text: <>This is a practice shift: the clock won&rsquo;t start until you&rsquo;re ready, and you can&rsquo;t lose. First, move the falling piece {t ? <><b>by swiping left or right</b> anywhere on the screen</> : <>with the <b>← and →</b> arrow keys</>}.</>, doText: t ? 'Swipe left or right.' : 'Press ← or →.' },
-    { at: 'board', wait: 'rotate', mark: 'r-rotate', text: <>Now turn it. {t ? <><b>Tap</b> anywhere to rotate the piece.</> : <>Press <b>↑</b> to rotate the piece.</>}</>, doText: t ? 'Tap to rotate.' : 'Press ↑.' },
-    { at: 'board', wait: 'drop', mark: 'r-drop', text: <>When it&rsquo;s where you want it, drop it straight down: {t ? <><b>swipe down</b>.</> : <>press <b>Space</b>.</>}</>, doText: t ? 'Swipe down.' : 'Press Space.' },
-    { at: 'board', wait: 'clear', mark: 'r-clear', text: <>The goal: fill a whole row from wall to wall. A full row is <b>cleared</b> and turns into Production. Take your time.</>, doText: 'Fill a row from wall to wall.' },
-    { at: 'score', wait: 'tap', mark: 'r-score', text: <>Every clear is worth <b className={styles.chipsTxt}>Bricks</b> × <b className={styles.multTxt}>Zeal</b>. Bricks come from the cells you cleared; Zeal comes from the kind of clear and from your comrades. Bigger clears (4 rows at once is a Tetris) are worth far more.</> },
-    ...(first ? [{ at: 'rail', wait: 'tap', mark: 'r-rail', text: <>This is your brigade. <b>{first.name}</b> works on every clear and adds to its score. Later you&rsquo;ll hire more comrades; they work in order, left to right, and you&rsquo;ll watch each one add its part.</> }] : []),
-    { at: 'quota', wait: 'tap', mark: 'r-quota', text: <>Your target for this shift is <b>{fmt(buildRules(run).target)}</b>. Reach it before the whistle and the shift is a success; anything above it pays extra kopeki. When you press OK, the clock starts.</> },
+    { at: 'board', place: 'middle', wait: 'move', mark: 'r-move', text: <>Practice: no clock, no losing.<br />{t ? <><b>Swipe left or right</b> to move.</> : <><b>← →</b> to move.</>}</>, doText: t ? 'Swipe left or right.' : 'Press ← or →.' },
+    { at: 'board', place: 'middle', wait: 'rotate', mark: 'r-rotate', text: t ? <><b>Tap</b> to rotate.</> : <><b>↑</b> to rotate.</>, doText: t ? 'Tap the screen.' : 'Press ↑.' },
+    { at: 'board', place: 'middle', wait: 'drop', mark: 'r-drop', text: t ? <><b>Swipe down</b> to drop.</> : <><b>Space</b> to drop.</>, doText: t ? 'Swipe down.' : 'Press Space.' },
+    { at: 'board', place: 'middle', wait: 'clear', mark: 'r-clear', text: <>Fill a row, wall to wall, to <b>clear</b> it.</>, doText: 'Fill a whole row.' },
+    { at: 'score', wait: 'tap', mark: 'r-score', text: <>Score = <b className={styles.chipsTxt}>Bricks</b> × <b className={styles.multTxt}>Zeal</b>.<br />Bigger clears, bigger score.</> },
+    ...(first ? [{ at: 'rail', wait: 'tap', mark: 'r-rail', text: <>Your brigade. <b>{first.name.replace(/^The /, '')}</b> boosts every clear.</> }] : []),
+    { at: 'quota', wait: 'tap', mark: 'r-quota', text: <>Make <b>{fmt(buildRules(run).target)}</b> before the whistle.<br /><b>Got it</b> starts the clock.</> },
   ]
 }
 
@@ -49,8 +47,13 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
     r.clockFrozen = training
     return r
   })
-  const [steps] = useState(() => (training ? unseen(roundSteps(run)) : []))
+  // the texts follow the controls in use: a touch screen shows swipes and taps (and the first touch switches them)
+  const [touchMode, setTouchMode] = useState(isTouch)
+  const [marks] = useState(() => (training ? unseen(roundSteps(run, false)).map(st => st.mark) : []))
+  const steps = useMemo(() => roundSteps(run, touchMode).filter(st => marks.includes(st.mark)), [run, touchMode, marks])
   const tour = useTour(steps)
+  // the whole tutorial stops the game: the piece hangs still until you act
+  useEffect(() => { g.setStill(tour.active) }, [tour.active, g])
   const tourFire = useRef(tour.fire)
   useEffect(() => { tourFire.current = tour.fire }, [tour.fire])
   // while a tutorial card is up the whole game waits
@@ -324,6 +327,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
   // swipes: drag to move, tap to rotate, flick down to drop, flick up to hold
   const swipe = useRef<{ id: number; sx: number; sy: number; lx: number; ly: number; t0: number; moved: boolean } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch' && !touchMode) setTouchMode(true)
     if ((e.target as HTMLElement).closest('button')) return
     if (tally.current) { tally.current.fast = true; setFastShown(true); return }
     if (e.pointerType === 'mouse') return

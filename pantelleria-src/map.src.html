@@ -1,7 +1,7 @@
 <title>Pantelleria 3D</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
   :root {
     color-scheme: dark;
@@ -229,96 +229,164 @@
   }
   body.tilt.touch #tStick.caronly { display: none; }
 
-  /* ===== streamlined interface (2026-12-09) =====
-     top left: ☰ blog menu (when the page fills the window) + the name, which reopens the welcome card; top centre: how you
-     explore (icons); top right: find a place, settings. Bottom right: zoom and compass (map only). One settings panel holds
-     time of day, weather, names, sound and detail. */
+  /* ===== "Island postcard" (2026-12-11, Gianluca chose direction A from the mockups): Pantelleria's own look ===========
+     sun-bleached cream panels, sea blue and terracotta, Fraunces for the name and headings, DM Sans for the rest. Map: the
+     name top left (reopens the welcome), a search bar in the middle, time + map options on the right, a labelled dock at the
+     bottom ("How do you want to explore?"), zoom + compass bottom right, coordinates bottom left. Vehicles: a round gauge,
+     a key legend, the vehicle card, "Back to the map". */
+  :root { color-scheme: light; --cream: #fbf5ec; --cream2: #f3e9da; --ink: #2b2420; --muted: #6d5f53; --line: rgba(43, 36, 32, .12);
+    --sea: #1f6e8c; --terra: #c8643b; --gold: #f2c879; --oak: #c8643b; --oak-dim: rgba(200, 100, 59, .14); --panel: var(--cream);
+    --ui: "DM Sans", "Helvetica Neue", Arial, sans-serif; --display: "Fraunces", Georgia, serif; --shadow: 0 8px 24px rgba(40, 20, 10, .22); --gut: 18px; }
+  body { color: var(--ink); }
+  .panel { background: var(--cream); border: 0; border-radius: 16px; box-shadow: var(--shadow); backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--ink); }
+  .pill { display: inline-flex; align-items: center; gap: 9px; background: var(--cream); color: var(--ink); border: 0; border-radius: 16px; padding: 0 15px; height: 44px; font: 500 14px/1 var(--ui); box-shadow: var(--shadow); cursor: pointer; white-space: nowrap; }
+  .pill:hover { background: #fff; } .pill .ic { color: var(--terra); }
+  .pill[aria-pressed="true"] { background: var(--ink); color: var(--cream); } .pill[aria-pressed="true"] .ic { color: var(--gold); }
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   #info { display: none !important; }
-  #backBtn { width: 38px; height: 38px; }
+  /* top left: blog + name */
+  #backBtn { position: fixed; left: var(--gut); top: calc(var(--gut) + var(--safe-t)); z-index: 7; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 16px; background: var(--cream); color: var(--ink); font: 600 18px/1 var(--ui); box-shadow: var(--shadow); display: none; cursor: pointer; }
   body.covered #backBtn { display: block; }
-  #brand { position: fixed; left: var(--gut); top: calc(var(--gut) + var(--safe-t)); z-index: 6; height: 38px; padding: 0 12px; display: flex; align-items: baseline; gap: 6px; color: var(--ink); cursor: pointer; }
-  #brand b { font: 700 15px/38px var(--ui); letter-spacing: -.01em; } #brand span { font: 500 10px/1 var(--mono); color: var(--oak); letter-spacing: .08em; }
-  #brand:hover { background: rgba(40, 34, 26, .9); }
-  body.covered #brand { left: calc(var(--gut) + 46px); }
-  #modes { padding: 3px; gap: 2px; }
-  #modes button { padding: 0 12px; height: 32px; gap: 7px; font: 500 13px/1 var(--ui); }
-  #modes button:hover { color: var(--ink); background: rgba(255, 255, 255, .06); }
-  .ic { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-  #quick { grid-auto-flow: column; padding: 3px; gap: 2px; }
-  #quick button { width: 38px; height: 32px; padding: 0; justify-content: center; color: var(--ink); }
-  #quick button:hover { background: rgba(255, 255, 255, .06); }
-  #menu, #places { top: calc(var(--gut) + var(--safe-t) + 48px); }
-  #menu { width: 300px; padding: 6px 14px 12px; gap: 0; display: block; }
-  #menu section { padding: 10px 0 12px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
-  #menu .mh { font: 600 11px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: baseline; }
-  #menu .mh b { font: 500 15px/1 var(--mono); color: var(--ink); letter-spacing: 0; text-transform: none; }
-  #menu input[type=range] { width: 100%; accent-color: var(--oak); margin: 2px 0; }
+  #brand { position: fixed; left: var(--gut); top: calc(var(--gut) + var(--safe-t)); z-index: 6; height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 8px; background: var(--cream); border: 0; border-radius: 16px; box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
+  #brand b { font: 600 21px/1 var(--display); letter-spacing: -.01em; } #brand span { font: 500 11px/1 var(--ui); color: #9a8a7c; letter-spacing: .06em; }
+  body.covered #brand { left: calc(var(--gut) + 54px); }
+  /* top middle: search */
+  #qPlaces.search { position: fixed; top: calc(var(--gut) + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(460px, calc(100vw - 560px)); min-width: 240px; z-index: 6; border-radius: 99px; color: #8a7a6c; font-weight: 400; padding: 0 20px; }
+  #qPlaces.search .ic { color: var(--sea); } #qPlaces.search span { overflow: hidden; text-overflow: ellipsis; }
+  #qPlaces.search[aria-pressed="true"] { background: #fff; color: #8a7a6c; } #qPlaces.search[aria-pressed="true"] .ic { color: var(--sea); }
+  #places { position: fixed; top: calc(var(--gut) + var(--safe-t) + 54px); left: 50%; right: auto; transform: translateX(-50%); width: min(460px, calc(100vw - 2 * var(--gut))); padding: 10px; z-index: 8; }
+  #placeQ { font: 400 15px/1 var(--ui); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; background: #fff; }
+  #placeList button { font: 500 14px/1.2 var(--ui); color: var(--ink); border-radius: 10px; padding: 10px; } #placeList button:hover, #placeList button.sel { background: var(--cream2); color: var(--ink); }
+  #placeList small { color: var(--muted); }
+  /* top right: time + map options */
+  #quick { position: fixed; right: var(--gut); top: calc(var(--gut) + var(--safe-t)); display: flex; gap: 10px; padding: 0; background: none; box-shadow: none; z-index: 6; }
+  #quick .pill { width: auto; height: 44px; padding: 0 15px; background: var(--cream); color: var(--ink); border-radius: 16px; font: 500 14px/1 var(--ui); gap: 9px; }
+  #quick .pill:hover { background: #fff; } #quick .pill[aria-pressed="true"] { background: var(--ink); color: var(--cream); } #quick .pill span { display: inline; }
+  #qTimeLab { font-variant-numeric: tabular-nums; }
+  #menu { position: fixed; right: var(--gut); top: calc(var(--gut) + var(--safe-t) + 54px); width: 320px; padding: 6px 18px 16px; max-height: calc(100vh - 110px); overflow: auto; display: block; z-index: 8; }
+  #menu section { padding: 12px 0 14px; border-bottom: 1px solid var(--line); display: grid; gap: 9px; }
+  #menu .mh { font: 600 18px/1.1 var(--display); color: var(--ink); display: flex; justify-content: space-between; align-items: baseline; letter-spacing: 0; text-transform: none; }
+  #menu .mh b { font: 500 16px/1 var(--ui); color: var(--sea); font-variant-numeric: tabular-nums; }
+  #menu input[type=range] { width: 100%; accent-color: var(--terra); }
   #menu .trow { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-  #menu input[type=date] { font: 500 12px/1 var(--ui); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; color-scheme: dark; }
+  #menu input[type=date] { font: 500 13px/1 var(--ui); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color-scheme: light; }
   #menu button { width: auto; padding: 0; }
-  #menu .chip { font: 500 12px/1 var(--ui); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-  #menu .chip:hover { background: var(--oak-dim); } #menu .chip[aria-pressed="true"] { background: var(--oak); border-color: var(--oak); color: #1a140d; }
-  #menu kbd { font: 500 10px/1 var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
-  #menu .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; }
-  #menu .seg button { font: 500 12px/1 var(--ui); color: var(--muted); padding: 8px 4px; border-radius: 7px; justify-content: center; }
-  #menu .seg button:hover { color: var(--ink); background: rgba(255, 255, 255, .06); }
-  #menu .seg button[aria-pressed="true"] { color: #1a140d; background: var(--oak); }
-  #menu .sw { font: 500 13px/1 var(--ui); color: var(--ink); width: 100%; padding: 7px 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer; border-radius: 0; }
-  #menu .sw:hover { background: none; color: var(--ink); }
-  #menu .sw::after { content: ""; margin-left: auto; width: 34px; height: 20px; border-radius: 10px; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px var(--line);
-    background-image: radial-gradient(circle at 10px 10px, #f2ede4 7px, transparent 7.5px); transition: background .15s; }
-  #menu .sw[aria-pressed="true"]::after { background-color: var(--oak); background-image: radial-gradient(circle at 24px 10px, #fff 7px, transparent 7.5px); }
-  #menu .sw[aria-pressed="true"] i, #menu .sw i { display: none; }
-  #menu .mfoot { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; }
+  #menu .chip { font: 500 13px/1 var(--ui); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  #menu .chip:hover { border-color: var(--terra); } #menu .chip[aria-pressed="true"] { background: var(--terra); border-color: var(--terra); color: #fff; }
+  #menu kbd { font: 500 10.5px/1 var(--ui); color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 2px 5px; background: #fff; }
+  #menu .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--cream2); border-radius: 12px; padding: 3px; gap: 3px; }
+  #menu .seg button { justify-content: center; text-align: center; font: 500 13px/1 var(--ui); color: var(--muted); padding: 9px 4px; border-radius: 9px; border: 0; background: none; cursor: pointer; }
+  #menu .seg button:hover { color: var(--ink); } #menu .seg button[aria-pressed="true"] { color: #fff; background: var(--sea); }
+  #menu .sw { font: 500 14px/1 var(--ui); color: var(--ink); width: 100%; padding: 7px 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer; }
+  #menu .sw::after { content: ""; margin-left: auto; width: 38px; height: 22px; border-radius: 11px; background-color: #e2d6c4; background-image: radial-gradient(circle at 11px 11px, #fff 8px, transparent 8.5px); transition: background .15s; }
+  #menu .sw[aria-pressed="true"]::after { background-color: var(--sea); background-image: radial-gradient(circle at 27px 11px, #fff 8px, transparent 8.5px); }
+  #menu .mfoot { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
   #mTilt { display: none !important; } body.touch #mTilt { display: flex !important; }
-  #nav #rotL, #nav #rotR { display: none; }
-  #nav button { width: 38px; height: 38px; }
-  body.phone.covered #brand { display: none; } body.touch #menu kbd { display: none; }
-  body.phone #brand span { display: none; } body.phone #brand { height: 34px; padding: 0 9px; } body.phone #brand b { font-size: 13px; line-height: 34px; }
-  body.phone #modes button span { display: none; } body.phone #modes button { padding: 0 9px; height: 30px; }
-  body.phone #quick button { width: 34px; height: 30px; } body.phone #backBtn { width: 34px; height: 34px; }
-  body.phone #menu { width: min(320px, calc(100vw - 2 * var(--gut))); right: var(--gut); max-height: calc(100dvh - 70px); grid-template-columns: none; min-width: 0; }
-  @media (max-width: 760px) { #modes button span { display: none; } #modes button { padding: 0 10px; } }
-  #coord { position: fixed; left: var(--gut); bottom: calc(var(--gut) + var(--safe-b) + 60px); z-index: 5; padding: 6px 10px; font: 500 11.5px/1.25 var(--mono); color: var(--ink); text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
-  #coord small { display: block; font-size: 10px; color: var(--muted); } #coord.ok small { color: var(--oak); }
-  body.vehicle #coord { bottom: auto; top: calc(var(--gut) + var(--safe-t) + 48px); }
-  body.phone #coord { font-size: 10px; padding: 4px 7px; bottom: calc(var(--gut) + var(--safe-b) + 50px); } body.phone #coord small { font-size: 9px; }
-  body.phone.vehicle #coord { display: none; }
-  body.welcoming #coord { visibility: hidden; }
-  /* welcome card: it is also the loading screen; the island turns slowly behind it once it is ready */
-  #loading.welcome { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; box-sizing: border-box; overflow: auto;
-    background: radial-gradient(ellipse at 50% 40%, #1d1a15, #0b0a09 75%); transition: background .8s, opacity .5s; }
-  #loading.welcome.ready { background: radial-gradient(ellipse at 50% 45%, rgba(12, 11, 9, .15), rgba(12, 11, 9, .7) 80%); }
-  .wcard { width: min(560px, 100%); padding: 26px 26px 20px; display: grid; gap: 14px; box-sizing: border-box; background: rgba(22, 20, 16, .86); }
-  .wcard h1 { font: 700 34px/1 var(--ui); letter-spacing: -.02em; margin: 0; }
-  .wcard .lede { margin: 0; font-size: 14.5px; line-height: 1.55; color: #d6cfc3; text-wrap: pretty; }
-  .wload { display: flex; align-items: center; gap: 10px; font: 400 11.5px/1 var(--mono); color: var(--muted); }
-  .wload .bar { flex: 1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
-  .wload .bar div { height: 100%; width: 0; background: var(--oak); transition: width .2s; }
+  /* bottom: the dock */
+  #modes { position: fixed; left: 50%; bottom: calc(var(--gut) + var(--safe-b) + 12px); top: auto; transform: translateX(-50%); display: flex; gap: 4px; padding: 8px; background: var(--cream); border-radius: 22px; box-shadow: 0 14px 34px rgba(40, 20, 10, .28); z-index: 6; }
+  #modes .cap { position: absolute; left: 0; right: 0; top: -26px; text-align: center; font: 500 11.5px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .55); pointer-events: none; }
+  #modes button { display: grid; justify-items: center; gap: 5px; min-width: 96px; height: auto; padding: 10px 14px 9px; border-radius: 16px; border: 0; background: none; color: var(--muted); font: 500 13px/1 var(--ui); cursor: pointer; }
+  #modes button .ic { width: 24px; height: 24px; } #modes button span { display: block; }
+  #modes button:hover { background: var(--cream2); color: var(--ink); }
+  #modes button[aria-pressed="true"] { background: var(--sea); color: #fff; }
+  #modes button.placing { background: var(--terra); color: #fff; }
+  body.vehicle #modes { display: none; }
+  #hint { position: fixed; left: 50%; bottom: calc(var(--gut) + var(--safe-b) + 128px); transform: translateX(-50%); z-index: 6; background: rgba(43, 36, 32, .84); color: #fff8ee; border-radius: 99px; padding: 11px 20px; font: 400 14px/1.2 var(--ui); display: flex; gap: 18px; white-space: nowrap; transition: opacity .6s; pointer-events: none; }
+  #hint b { color: var(--gold); font-weight: 700; } body.vehicle #hint { bottom: calc(var(--gut) + var(--safe-b) + 84px); }
+  /* bottom right: zoom + compass; bottom left: coordinates + scale */
+  #nav { right: var(--gut); bottom: calc(var(--gut) + var(--safe-b) + 12px); background: none; box-shadow: none; padding: 0; gap: 8px; }
+  #nav button { width: 46px; height: 46px; background: var(--cream); color: var(--ink); border-radius: 14px; box-shadow: var(--shadow); font: 500 22px/1 var(--ui); }
+  #nav button:hover { background: #fff; } #nav #rotL, #nav #rotR { display: none; }
+  #coord { position: fixed; z-index: 5; left: var(--gut); bottom: calc(var(--gut) + var(--safe-b) + 12px); top: auto; background: rgba(251, 245, 236, .94); border: 0; border-radius: 12px; box-shadow: var(--shadow); padding: 8px 12px; font: 500 12.5px/1.35 var(--ui); color: var(--ink); text-align: left; cursor: pointer; }
+  #coord small { display: block; font: 400 11px/1.35 var(--ui); color: var(--muted); } #coord.ok small { color: var(--terra); }
+  #scale { left: var(--gut); bottom: calc(var(--gut) + var(--safe-b) + 66px); background: rgba(251, 245, 236, .85); box-shadow: none; border-radius: 8px; padding: 4px 8px 5px; }
+  #scale .lab { font: 500 10.5px/1 var(--ui); color: var(--ink); } #scale .bar { border-color: var(--ink); }
+  body.vehicle #coord { bottom: auto; top: calc(var(--gut) + var(--safe-t) + 54px); left: var(--gut); }
+  #attrib { font: 400 10px/1.3 var(--ui); background: rgba(251, 245, 236, .7); color: #5d5045; }
+  /* vehicles */
+  #backMap { position: fixed; right: var(--gut); top: calc(var(--gut) + var(--safe-t)); z-index: 6; }
+  body.vehicle #backMap { display: inline-flex !important; } body:not(.vehicle) #backMap { display: none !important; }
+  body.vehicle #quick, body.vehicle #qPlaces { display: none; }
+  #gauge { position: fixed; left: calc(var(--gut) + 8px); bottom: calc(var(--gut) + var(--safe-b) + 12px); width: 150px; height: 150px; border-radius: 50%; background: var(--cream); border: 6px solid var(--gold); box-shadow: 0 14px 34px rgba(40, 20, 10, .3); display: grid; place-content: center; text-align: center; z-index: 6; box-sizing: border-box; }
+  #gauge b { font: 600 52px/1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; } #gauge span { font: 500 11.5px/1.3 var(--ui); color: #8a7a6c; letter-spacing: .08em; text-transform: uppercase; margin-top: 4px; }
+  body.vehicle #gauge { display: grid !important; } body:not(.vehicle) #gauge, body.walking #gauge { display: none !important; }
+  #hud { position: static; transform: none; padding: 0; background: none; box-shadow: none; display: contents; }
+  #hud[hidden] { display: none !important; }
+  #hudMain { position: fixed; left: 50%; top: calc(var(--gut) + var(--safe-t)); transform: translateX(-50%); z-index: 6; background: var(--cream); border-radius: 99px; box-shadow: var(--shadow); padding: 0 18px; height: 44px; display: flex; align-items: center; gap: 8px; font: 500 13.5px/1 var(--ui); color: var(--ink); white-space: nowrap; }
+  #hudMain:empty { display: none; } #hudMain .sep { width: 1px; height: 16px; background: var(--line); margin: 0 4px; } #hudMain .warn { color: var(--terra); font-weight: 700; } #hudMain b { font: 600 16px/1 var(--ui); }
+  #hudMain small { color: var(--muted); font-size: 12px; } #hudMain .thr { width: 60px; height: 6px; border-radius: 3px; background: var(--cream2); overflow: hidden; } #hudMain .thr i { display: block; height: 100%; background: var(--sea); }
+  #hudKeys { position: fixed; left: 50%; bottom: calc(var(--gut) + var(--safe-b) + 18px); transform: translateX(-50%); z-index: 6; background: rgba(43, 36, 32, .84); color: #fff8ee; border-radius: 16px; padding: 11px 16px; font: 400 13.5px/1.9 var(--ui); max-width: min(620px, calc(100vw - 2 * 190px)); text-align: center; }
+  #hudKeys b { font: 700 11.5px/1 var(--ui); background: var(--cream); color: var(--ink); border: 0; border-radius: 6px; padding: 3px 7px; margin: 0 4px 0 10px; }
+  #hud .hb { position: fixed; right: var(--gut); bottom: calc(var(--gut) + var(--safe-b) + 12px); z-index: 6; background: var(--cream); border-radius: 18px; box-shadow: 0 14px 34px rgba(40, 20, 10, .3); padding: 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 330px; }
+  #hud .hb button { font: 500 12.5px/1 var(--ui); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+  #hud .hb button:hover { border-color: var(--terra); background: #fff; }
+  .vseg { flex-basis: 100%; display: grid; gap: 7px; margin-bottom: 4px; } .vseg > span { font: 500 12.5px/1 var(--ui); color: var(--muted); }
+  .vseg div { display: flex; gap: 6px; } .vseg div button { flex: 1; } #hud .hb .vseg button[aria-pressed="true"] { background: var(--terra); border-color: var(--terra); color: #fff; }
+  body:not(.driving) .vseg, #hudCar { display: none !important; }
+  #hudMore { display: none !important; }
+  #vmsg { font: 600 16px/1.25 var(--ui); }
+  /* the welcome: a full-screen postcard; it is the loading screen too, and the island turns slowly behind it */
+  #loading.welcome { position: fixed; inset: 0; z-index: 20; display: block; padding: 0; overflow: hidden; transition: background .9s, opacity .5s;
+    background: radial-gradient(ellipse at 60% 40%, #2b3f52, #101820 80%); color: #fff8ee; font-family: var(--ui); }
+  #loading.welcome.ready { background: linear-gradient(180deg, rgba(255, 236, 210, .02) 0%, rgba(255, 226, 196, .08) 42%, rgba(43, 28, 18, .78) 100%); }
+  .wtop { position: absolute; top: calc(28px + var(--safe-t)); left: 72px; right: 72px; display: flex; justify-content: space-between; align-items: center; }
+  .pill.ghost { background: rgba(255, 248, 238, .16); color: #fff8ee; border: 1px solid rgba(255, 248, 238, .35); box-shadow: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: default; }
+  #wTime:empty { display: none; }
+  body.welcoming.covered #backBtn { background: rgba(255, 248, 238, .16); color: #fff8ee; border: 1px solid rgba(255, 248, 238, .35); box-shadow: none; z-index: 21; left: 72px; top: calc(28px + var(--safe-t)); }
+  .wbody { position: absolute; left: 72px; right: 72px; bottom: calc(52px + var(--safe-b)); }
+  .wbody .eyebrow { font: 500 13px/1 var(--ui); letter-spacing: .24em; text-transform: uppercase; color: #fff8ee; opacity: .85; }
+  .wbody h1 { font: 600 clamp(64px, 9vw, 112px)/.95 var(--display); margin: 14px 0 8px; letter-spacing: -.02em; text-shadow: 0 2px 30px rgba(60, 30, 10, .35); }
+  .wbody .tag { font: italic 500 clamp(20px, 2.2vw, 28px)/1.2 var(--display); margin: 0 0 14px; opacity: .95; }
+  .wbody .lede { font: 400 17px/1.55 var(--ui); max-width: 640px; opacity: .92; margin: 0 0 26px; text-shadow: 0 1px 10px rgba(0, 0, 0, .35); }
+  .wload { display: flex; align-items: center; gap: 12px; font: 400 13px/1 var(--ui); color: #fff8ee; opacity: .9; margin: -10px 0 18px; max-width: 420px; }
+  .wload .bar { flex: 1; height: 4px; background: rgba(255, 248, 238, .25); border-radius: 2px; overflow: hidden; } .wload .bar div { height: 100%; width: 0; background: var(--gold); transition: width .3s; }
   .welcome.ready .wload { display: none; }
-  .wh { font: 600 11px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
-  .wmodes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .wmodes button { text-align: left; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 4px; align-items: center;
-    padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); color: var(--ink); cursor: pointer; transition: background .15s, border-color .15s, opacity .3s; }
-  .wmodes button .ic { width: 24px; height: 24px; color: var(--oak); grid-row: 1; }
-  .wmodes button b { font: 600 14.5px/1.1 var(--ui); }
-  .wmodes button span { grid-column: 1 / -1; font: 400 12px/1.4 var(--ui); color: var(--muted); }
-  .wmodes button:hover:not(:disabled), .wmodes button:focus-visible { background: var(--oak-dim); border-color: var(--oak); }
-  .wmodes button:first-child { grid-column: 1 / -1; grid-template-columns: auto auto 1fr; } .wmodes button:first-child span { grid-column: 3; grid-row: 1; padding-left: 6px; }
-  .wmodes button:disabled { opacity: .45; cursor: progress; }
-  .wfoot { font: 400 12px/1.4 var(--ui); color: var(--muted); }
-  body.welcoming #modes, body.welcoming #quick, body.welcoming #nav, body.welcoming #scale, body.welcoming #brand, body.welcoming #labels { visibility: hidden; }
-  @media (max-width: 520px) { .wcard { padding: 18px 16px 14px; gap: 11px; } .wcard h1 { font-size: 27px; } .wcard .lede { font-size: 13.5px; }
-    .wmodes { grid-template-columns: 1fr 1fr; } .wmodes button:first-child span { grid-column: 1 / -1; grid-row: 2; padding-left: 0; } .wmodes button:first-child { grid-template-columns: auto 1fr; } .wmodes button span { display: none; } .wmodes button:first-child span { display: block; } }
+  .wmodes { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr 1fr; gap: 16px; }
+  .wmodes button { text-align: left; padding: 0; border: 0; border-radius: 20px; overflow: hidden; background: var(--cream); color: var(--ink); box-shadow: 0 18px 40px rgba(40, 20, 10, .35); cursor: pointer; display: block; transition: transform .2s, box-shadow .2s, opacity .4s; font-family: var(--ui); }
+  .wmodes button img { display: block; width: 100%; height: 118px; object-fit: cover; background: #c9d8de; }
+  .wmodes button .t { padding: 12px 16px 14px; display: grid; gap: 5px; }
+  .wmodes button b { font: 600 21px/1.1 var(--display); display: flex; align-items: center; gap: 8px; } .wmodes button b .ic { color: var(--terra); width: 20px; height: 20px; }
+  .wmodes button span { font: 400 13.5px/1.35 var(--ui); color: var(--muted); }
+  .wmodes button:first-child { outline: 3px solid var(--gold); }
+  .wmodes button:hover:not(:disabled), .wmodes button:focus-visible { transform: translateY(-4px); box-shadow: 0 24px 46px rgba(40, 20, 10, .45); outline: 3px solid var(--gold); }
+  .wmodes button:disabled { opacity: .55; cursor: progress; }
+  body.welcoming #modes, body.welcoming #quick, body.welcoming #qPlaces, body.welcoming #nav, body.welcoming #scale, body.welcoming #brand, body.welcoming #labels, body.welcoming #coord, body.welcoming #hint, body.welcoming .lb { visibility: hidden !important; }
+  /* phones */
+  body.phone { --gut: 10px; }
+  body.phone #brand span { display: none; } body.phone #brand { height: 40px; padding: 0 12px; } body.phone #brand b { font-size: 17px; }
+  body.phone.covered #brand { display: none; }
+  body.phone #qPlaces.search { top: calc(var(--gut) + var(--safe-t)); left: auto; right: calc(var(--gut) + 50px); transform: none; width: 40px; min-width: 0; height: 40px; padding: 0; justify-content: center; }
+  body.phone #qPlaces.search span { display: none; }
+  body.phone #quick { gap: 6px; } body.phone #quick .pill { height: 40px; padding: 0 11px; } body.phone #quick .pill span { display: none; } body.phone #qTime { display: none; }
+  body.phone #modes { top: auto !important; bottom: calc(var(--gut) + var(--safe-b) + 10px) !important; left: 50% !important; transform: translateX(-50%) !important; }
+  body.phone #modes { padding: 5px; gap: 2px; border-radius: 18px; } body.phone #modes button { min-width: 0; padding: 8px 9px 7px; font-size: 11px; } body.phone #modes .cap { display: none; }
+  body.phone #nav { bottom: calc(var(--gut) + var(--safe-b) + 92px); } body.phone #nav button { width: 40px; height: 40px; }
+  body.phone #coord { bottom: calc(var(--gut) + var(--safe-b) + 92px); font-size: 11px; padding: 6px 9px; } body.phone #coord small { font-size: 9.5px; } body.phone.vehicle #coord { display: none; }
+  body.phone #scale { display: none; }
+  body.phone #places, body.phone #menu { top: calc(var(--gut) + var(--safe-t) + 50px); right: var(--gut); left: var(--gut); transform: none; width: auto; max-height: calc(100dvh - 80px); }
+  body.phone #hint { bottom: calc(var(--gut) + var(--safe-b) + 150px); font-size: 12.5px; gap: 12px; padding: 9px 14px; }
+  body.phone #gauge { width: 96px; height: 96px; border-width: 4px; } body.phone #gauge b { font-size: 32px; } body.phone #gauge span { font-size: 9.5px; }
+  body.phone #hudKeys { display: none; } body.phone #hudMain { height: 36px; font-size: 12px; padding: 0 12px; top: calc(var(--gut) + var(--safe-t) + 46px); }
+  body.phone #hud .hb { max-width: calc(100vw - 2 * var(--gut)); left: var(--gut); right: var(--gut); top: calc(var(--gut) + var(--safe-t) + 88px); bottom: auto; padding: 8px; justify-content: center; }
+  body.phone.touch.vehicle #hud .hb { display: none; } body.phone.touch.vehicle.hbopen #hud .hb { display: flex; }
+  body.phone #backMap span { display: none; } body.phone #backMap { height: 40px; padding: 0 12px; }
+  body.phone.touch #gauge { left: auto; right: var(--gut); top: calc(var(--gut) + var(--safe-t) + 46px); bottom: auto; }
+  body.phone .wtop { left: 18px; right: 18px; top: calc(16px + var(--safe-t)); } body.phone.welcoming.covered #backBtn { left: 18px; top: calc(16px + var(--safe-t)); }
+  body.phone .wbody { left: 18px; right: 18px; bottom: calc(20px + var(--safe-b)); } body.phone .wbody .lede { font-size: 14px; margin-bottom: 16px; } body.phone .wbody h1 { font-size: 54px; }
+  body.phone .wmodes { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 62%; overflow-x: auto; gap: 10px; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+  body.phone .wmodes button { scroll-snap-align: start; } body.phone .wmodes button img { height: 92px; } body.phone .wmodes button b { font-size: 18px; } body.phone .wmodes button span { font-size: 12px; }
+  @media (orientation: landscape) and (max-height: 520px) { body.phone .wbody .lede, body.phone .wbody .tag { display: none; } body.phone .wbody h1 { font-size: 40px; margin: 6px 0 10px; } body.phone .wmodes { grid-auto-columns: 30%; } body.phone .wmodes button img { height: 64px; } }
+  @media (max-width: 1100px) { body:not(.phone) #modes button { min-width: 0; } body:not(.phone) #quick .pill span { display: none; } }
 </style>
 
 <div id="stage" data-media="media/"></div>
 <div id="labels"></div>
 <button id="brand" class="panel" title="About this map · choose how to explore"><b>Pantelleria</b><span>3D</span></button>
 <div id="info" class="panel" hidden><div class="da">Pantelleria</div><div class="en" id="infoName">Figlia del vento · 83 km² · 836 m</div><div class="co" id="infoCo"></div></div>
-<div id="quick" class="panel" role="toolbar" aria-label="Map options">
-  <button id="qPlaces" aria-pressed="false" title="Find a place (/)" aria-label="Find a place"><svg viewBox="0 0 24 24" class="ic"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
-  <button id="qMenu" aria-pressed="false" title="Settings: time, weather, names, sound" aria-label="Settings"><svg viewBox="0 0 24 24" class="ic"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+<button id="qPlaces" class="pill search" aria-pressed="false" title="Find a place (/)"><svg viewBox="0 0 24 24" class="ic"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Search a place: a beach, a village, a restaurant…</span></button>
+<div id="quick" role="toolbar" aria-label="Map options">
+  <button id="qTime" class="pill" title="Time of day, date and weather"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="qTimeLab">17:00</span></button>
+  <button id="qMenu" class="pill" aria-pressed="false" title="Map options: names, time, weather, sound, detail"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Map options</span></button>
 </div>
 <div id="menu" class="panel" hidden role="dialog" aria-label="Settings">
   <section><div class="mh">Time of day <b id="qTimeOut">17:00</b></div>
@@ -347,20 +415,23 @@
 <canvas id="dbgCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3" hidden></canvas>
 <div id="dbgFps" class="panel" hidden style="position:absolute;left:16px;bottom:84px;padding:6px 10px;font:500 12px/1.3 var(--mono);z-index:5"></div>
 <div id="benchOut" class="panel" hidden style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 18px;z-index:20;max-width:92vw"><pre style="margin:0 0 12px;font:500 12px/1.5 var(--mono);white-space:pre-wrap"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button id="benchCopy">Copy</button><button id="benchClose">Close</button></div></div>
-<div id="modes" class="panel" role="toolbar" aria-label="How to explore">
-  <button data-m="map" aria-pressed="true" title="Look around the map (1)"><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg><span>Map</span></button>
+<div id="modes" role="toolbar" aria-label="How to explore"><span class="cap">How do you want to explore?</span>
+  <button data-m="map" aria-pressed="true" title="Look around the map (1)"><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg><span>Look around</span></button>
   <button data-m="car" aria-pressed="false" title="Drive (2)"><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg><span>Drive</span></button>
   <button data-m="walk" aria-pressed="false" title="Walk (5)"><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg><span>Walk</span></button>
   <button data-m="plane" aria-pressed="false" title="Fly a plane (3)"><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg><span>Plane</span></button>
-  <button data-m="heli" aria-pressed="false" title="Helicopter (4)"><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg><span>Heli</span></button>
+  <button data-m="heli" aria-pressed="false" title="Helicopter (4)"><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg><span>Helicopter</span></button>
 </div>
 <button id="backBtn" class="panel" aria-label="Site menu" title="Site menu">☰</button>
-<div id="hud" class="panel" hidden>
+<div id="gauge" hidden><b id="gaugeV">0</b><span id="gaugeU">km/h</span></div>
+<button id="backMap" class="pill" hidden><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg><span>Back to the map</span></button>
+<div id="hud" hidden>
   <div id="hudMain"></div><button id="hudMore" aria-label="More" aria-expanded="false">⋯</button>
   <div id="hudKeys"></div>
-  <div class="hb"><button id="hudCam">Follow (C)</button><button id="hudSnd">Sound on (M)</button><button id="hudCar">Panda 4x4 (V)</button><button id="hudStyle" hidden>Rally (X)</button><button id="hudRally">Rally stage (Y)</button><button id="hudTilt" aria-pressed="false">Tilt to steer</button><button id="hudReset">Respawn</button></div>
+  <div class="hb"><div id="vehSeg" class="vseg"><span>Your vehicle</span><div><button data-car="panda">Panda</button><button data-car="rally">Rally</button><button data-car="vespa">Vespa</button><button data-car="kart">Kart</button></div></div><button id="hudCam">Follow (C)</button><button id="hudSnd">Sound on (M)</button><button id="hudCar">Panda 4x4 (V)</button><button id="hudStyle" hidden>Rally (X)</button><button id="hudRally">Rally stage (Y)</button><button id="hudTilt" aria-pressed="false">Tilt to steer</button><button id="hudReset">Respawn</button></div>
 </div>
 <div id="vmsg" hidden></div>
+<div id="hint" hidden></div>
 <div id="touch" hidden>
   <div id="tStick" class="tpad" aria-label="Steering"><div class="knob"></div></div>
   <div id="tCar" class="tside">
@@ -390,23 +461,16 @@
 <div id="scale" class="panel"><div class="lab" id="scaleLab">1 km</div><div class="bar" id="scaleBar" style="width:80px"></div></div>
 <div id="attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · DEM TINITALY/1.1 INGV (CC BY 4.0) · <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> 2024 by EOX (CC BY-NC-SA 4.0)</div>
 <div id="loading" class="welcome" role="dialog" aria-label="Welcome">
-  <div class="wcard panel">
+  <div class="wtop"><span></span><span id="wTime" class="pill ghost"></span></div>
+  <div class="wbody">
     <div class="eyebrow">Strait of Sicily · 36°47′N 11°59′E</div>
     <h1>Pantelleria</h1>
-    <p class="lede"><i>Figlia del vento</i>, the daughter of the wind. A hand-built 3D map of the volcanic island between Sicily and Tunisia: the real terrain, every house and road, the coves and the lighthouses, its sunsets and its starry nights.</p>
-    <div class="wload"><div class="bar"><div id="loadBar"></div></div><span id="loadMsg">loading…</span></div>
-    <div class="wh">How do you want to explore it?</div>
-    <div class="wmodes">
-      <button data-go="map" disabled><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg><b>Look around</b><span>Over the island like a map: drag, zoom, find places.</span></button>
-      <button data-go="car" disabled><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg><b>Drive</b><span>A Panda, a rally car, a Vespa or a go-kart on the real roads.</span></button>
-      <button data-go="walk" disabled><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg><b>Walk</b><span>Stroll through the town and along the harbour.</span></button>
-      <button data-go="plane" disabled><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg><b>Fly a plane</b><span>A small Cessna over the coast and the craters.</span></button>
-      <button data-go="heli" disabled><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg><b>Helicopter</b><span>Hover anywhere, land by the lighthouses and the coves.</span></button>
-    </div>
-    <div class="wfoot">You can switch any time from the bar at the top.</div>
+    <div class="tag">the daughter of the wind</div>
+    <p class="lede">A hand-built 3D island: the real terrain, every house and road, the coves and the lighthouses, its sunsets and its starry nights. Choose how you want to explore it.</p>
+    <div class="wload"><div class="bar"><div id="loadBar"></div></div><span id="loadMsg">loading the island…</span></div>
+    <div class="wmodes"><button data-go="map" disabled><img alt="" data-thumb="map"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg>Look around</b><span>Over the island like a map: drag, zoom, find places</span></div></button><button data-go="car" disabled><img alt="" data-thumb="car"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg>Drive</b><span>Panda, rally car, Vespa or go-kart on the real roads</span></div></button><button data-go="walk" disabled><img alt="" data-thumb="walk"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg>Walk</b><span>Stroll along the harbour and through the town</span></div></button><button data-go="plane" disabled><img alt="" data-thumb="plane"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg>Fly a plane</b><span>A small Cessna over the coast and the craters</span></div></button><button data-go="heli" disabled><img alt="" data-thumb="heli"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg>Helicopter</b><span>Hover anywhere, land by the lighthouses and coves</span></div></button></div>
   </div>
 </div>
-
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -1612,7 +1676,7 @@ function terraceSegs(x0, y0, segs) {
     }
   }
 }
-const NOVEG = [[-3457, 4148, 32], [-4986, 4843, 62], [1315, 4370, 20], [5332, 1380, 12], [1337, -481, 6], [-1464.5, 4687.8, 6.5]];   // dug, paved or built (last: the veranda at Via Posta Vecchia 33): no bushes (x, y, radius)
+const NOVEG = [[-3457, 4148, 32], [-4986, 4843, 62], [1315, 4370, 20], [5332, 1380, 12], [1337, -481, 6], [-1464.5, 4687.8, 6.5], [-1462.9, 4695.2, 3.2]];   // dug, paved or built (last: the veranda at Via Posta Vecchia 33): no bushes (x, y, radius)
 function noVeg(x, y) { for (const [a, b, r] of NOVEG) if ((x - a) ** 2 + (y - b) ** 2 < r * r) return true; return false; }
 function steepAt(x, y) {   // nothing grows on a face steeper than ~43 deg (sea cliffs, crater walls): bare rock there (2026-12-05)
   const gx = heightCubic(x + 2, y) - heightCubic(x - 2, y), gy = heightCubic(x, y + 2) - heightCubic(x, y - 2);
@@ -2007,7 +2071,7 @@ const HOME = {
   gates: [0, 7],                                                     // openings: by the fork, and on the lane past the shed
   garden: [[-1471.4, 4726.0], [-1467.3, 4727.2], [-1461.7, 4726.4], [-1456.1, 4722.8], [-1452.1, 4716.5], [-1452.5, 4712.9], [-1455.7, 4711.7], [-1460.9, 4708.9], [-1464.9, 4712.9], [-1468.4, 4718.1], [-1470.8, 4722.4]],
   palm: [-1467.5, 4681.9],
-  shrubs: [[-1465.1, 4683.2, 1.1], [-1461.5, 4688.8, 0.8], [-1462.6, 4694.4, 1.0], [-1459.2, 4686.4, 0.9], [-1475.2, 4684.2, 1.0], [-1477.0, 4689.4, 0.9]],
+  shrubs: [[-1465.1, 4683.2, 1.1], [-1461.5, 4688.8, 0.8], [-1458.6, 4692.6, 1.0], [-1459.2, 4686.4, 0.9], [-1475.2, 4684.2, 1.0], [-1477.0, 4689.4, 0.9]],
 };
 function homeRole(d) { for (const [x, y, r] of HOME.bld) if (Math.hypot(d.cx - x, d.cy - y) < 1.6) return r; return null; }
 function homeRect(cx, cy, ux, uy, hl, hw) { const vx = -uy, vy = ux; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + ux * hl * a + vx * hw * b, cy + uy * hl * a + vy * hw * b]); }
@@ -4881,6 +4945,10 @@ function updateSun(h) {
   renderer.toneMappingExposure = 0.95 + 0.25 * (1 - day) - 0.1 * night;
   const hh = Math.floor(h) % 24, mm = Math.round((h - Math.floor(h)) * 60) % 60;
   $('qTimeOut').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  { const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], [yy, mo, dd] = STYLE.date.split('-').map(Number), hm = $('qTimeOut').textContent;
+    $('qTimeLab').textContent = hm + ' · ' + MON[mo - 1];
+    let note = ''; try { const ss = sunsetHour(), dt = ss - h; if (dt > 0 && dt < 3) note = ' · sunset in ' + (dt < 1 ? Math.round(dt * 60) + ' min' : Math.floor(dt) + ' h ' + String(Math.round((dt % 1) * 60)).padStart(2, '0')); else if (el < -6) note = ' · night'; } catch (e) {}
+    $('wTime').textContent = dd + ' ' + MON[mo - 1] + ' · ' + hm + note; }
   applyWeatherLight();
   if (typeof nightUpdate === 'function') nightUpdate();
   shadowDirty = true;
@@ -5288,6 +5356,25 @@ for (const b of document.querySelectorAll('#wSeg button')) b.onclick = () => { s
 for (const b of document.querySelectorAll('#qSeg button')) b.onclick = () => { if (b.dataset.q === QPREF) return; try { localStorage.setItem('pan.quality', b.dataset.q); } catch (e) {} writeHash(); location.reload(); };
 segSync();
 $('mAbout').onclick = () => openWelcome(); $('brand').onclick = () => openWelcome();
+$('backMap').onclick = () => setMode('map');
+$('qTime').onclick = () => { if ($('menu').hidden) $('qMenu').click(); };
+$('gauge').onclick = () => document.body.classList.toggle('hbopen');
+function vehSync() { for (const b of document.querySelectorAll('#vehSeg button')) b.setAttribute('aria-pressed', b.dataset.car === (VEH.carType || 'panda') ? 'true' : 'false'); }
+for (const b of document.querySelectorAll('#vehSeg button')) b.onclick = () => { if (VEH.mode === 'car' && VEH.car) { makeCar(b.dataset.car, true); VEH.car.group.visible = true; } else VEH.carType = b.dataset.car; vehSync(); };
+for (const im of document.querySelectorAll('#loading img[data-thumb]')) im.src = MEDIA + 'thumb_' + im.dataset.thumb + '.webp';
+// first-time hints, one per mode, in plain words; gone after you have used the controls (or after 12 s)
+const HINTS = { map: ['<span><b>Drag</b> to move</span><span><b>Scroll</b> to zoom</span><span><b>Right-drag</b> to tilt and turn</span>', '<span><b>Drag</b> to move</span><span><b>Pinch</b> to zoom</span><span><b>Two fingers</b> to tilt and turn</span>'],
+  car: ['<span><b>W</b> to drive, <b>A</b> <b>D</b> to steer</span><span><b>Esc</b> back to the map</span>', '<span>Hold <b>Gas</b> and steer with the left pad</span>'],
+  walk: ['<span><b>W</b> to walk</span><span><b>Drag</b> to look around</span><span><b>Shift</b> to run</span>', '<span>Left thumb walks</span><span><b>Drag</b> to look around</span>'],
+  plane: ['<span><b>Shift</b> for throttle</span><span><b>S</b> to pull up, <b>A</b> <b>D</b> to roll</span>', '<span>Throttle on the right, steer with the left pad</span>'],
+  heli: ['<span>It hovers by itself</span><span><b>W</b> forward, <b>Shift</b> up</span><span><b>L</b> lands</span>', '<span>It hovers by itself</span><span><b>Up</b> / <b>Down</b> on the right</span>'] };
+const HINT = { t: 0 };
+function showHint(m) { const el = $('hint'), h = HINTS[m]; let seen = {}; try { seen = JSON.parse(localStorage.getItem('pan.hints') || '{}'); } catch (e) {}
+  if (!h || seen[m] || WELCOME.open || (navigator.webdriver && !/[?&]welcome/.test(location.search))) { el.hidden = true; return; } el.innerHTML = h[document.body.classList.contains('touch') ? 1 : 0]; el.hidden = false; el.style.opacity = 1; HINT.m = m; HINT.t = performance.now(); }
+function hintDone() { if ($('hint').hidden || performance.now() - HINT.t < 2500) return; const el = $('hint'); el.style.opacity = 0; setTimeout(() => { el.hidden = true; }, 600);
+  try { const seen = JSON.parse(localStorage.getItem('pan.hints') || '{}'); seen[HINT.m] = 1; localStorage.setItem('pan.hints', JSON.stringify(seen)); } catch (e) {} }
+for (const ev of ['pointerup', 'wheel', 'keyup']) addEventListener(ev, hintDone, { passive: true });
+setInterval(() => { if (!$('hint').hidden && performance.now() - HINT.t > 12000) { HINT.t = 0; hintDone(); } }, 1000);
 $('mAuto').onclick = () => { DYN.on = !DYN.on; try { localStorage.setItem('pan.autores', DYN.on ? '1' : '0'); } catch (e) {} setPressed('mAuto', DYN.on); kick(); };
 $('mQuality').onclick = () => { const cur = QPREF, nxt = cur === 'auto' ? 'high' : cur === 'high' ? 'low' : 'auto'; try { localStorage.setItem('pan.quality', nxt); } catch (e) {} writeHash(); location.reload(); };
 $('mQualityOut').textContent = 'Detail: ' + QPREF;
@@ -5311,7 +5398,7 @@ const WELCOME = { open: true };
 document.body.classList.add('welcoming');
 function openWelcome() { const w = $('loading'); if (!w) return; closePops(); if (VEH.mode !== 'map') setMode('map'); w.hidden = false; w.style.opacity = 1; WELCOME.open = true; document.body.classList.add('welcoming');
   setView({ x: -600, y: -300, dist: 21000, heading: getView().heading, tilt: 48 }); setTimeout(() => w.querySelector('.wmodes button')?.focus(), 50); kick(); }
-function closeWelcome() { const w = $('loading'); WELCOME.open = false; document.body.classList.remove('welcoming'); if (!w) return; w.style.opacity = 0; setTimeout(() => { if (!WELCOME.open) w.hidden = true; }, 500); }
+function closeWelcome() { const w = $('loading'); WELCOME.open = false; if (WEATHER.group) WEATHER.group.visible = true; document.body.classList.remove('welcoming'); setTimeout(() => showHint(VEH.mode), 400); if (!w) return; w.style.opacity = 0; setTimeout(() => { if (!WELCOME.open) w.hidden = true; }, 500); }
 const GO_AT = { car: { x: -4170, y: 5180, dist: 120, heading: 50, tilt: 55 }, walk: { x: -4045, y: 5235, dist: 70, heading: 40, tilt: 60, yaw: 2.2 } };   /* Via Cagliari, looking along the shops */
 function welcomeGo(m) {
   closeWelcome();
@@ -5322,7 +5409,7 @@ function welcomeGo(m) {
 }
 for (const b of document.querySelectorAll('#loading .wmodes button')) b.onclick = () => welcomeGo(b.dataset.go);
 addEventListener('keydown', (e) => { if (!WELCOME.open || !window.__ready) return; if (e.key === 'Escape' || e.key === 'Enter' && document.activeElement === document.body) { e.preventDefault(); welcomeGo('map'); } }, true);
-(window.__anim = window.__anim || []).push(() => { if (!WELCOME.open || VEH.mode !== 'map' || !window.__ready) return; const v = getView(); setView({ ...v, heading: v.heading + 0.06 }); kick(); });
+(window.__anim = window.__anim || []).push(() => { if (!WELCOME.open || VEH.mode !== 'map' || !window.__ready) return; if (WEATHER.group && WEATHER.group.visible) WEATHER.group.visible = false; const v = getView(); setView({ ...v, heading: v.heading + 0.06 }); kick(); });
 // places: everything with a name, nearest matches first
 const PLACES = { list: null, sel: 0, shown: [] };
 function placesInit() {
@@ -6010,7 +6097,7 @@ function makeCar(type, keep) {
   if (old) VEH.group.remove(old.group);
   VEH.car = { ...CAR_TYPES[type].model(), type, x: 0, y: 0, h: 0, phi: 0, v: 0, steer: 0, roll: 0, slip: 0, drift: 0, wheel: 0, gas: 0, brk: 0, gear: 'N', rpm: 900 };
   if (keep && old) Object.assign(VEH.car, { x: old.x, y: old.y, h: old.h, phi: old.h, z: old.z });
-  VEH.carType = type; VEH.group.add(VEH.car.group); styleMeshes(VEH.car.group);
+  VEH.carType = type; VEH.group.add(VEH.car.group); styleMeshes(VEH.car.group); if (typeof vehSync === 'function') vehSync();
   try { localStorage.setItem('pan.car', type); } catch (e) {}
   if (old) VEH.car.group.visible = old.group.visible;
   if ($('hudCar')) $('hudCar').textContent = CAR_TYPES[type].name + ' (V)';
@@ -6753,33 +6840,32 @@ function rallyStep(dt) {
 }
 // ---- UI ----
 function vMsg(t) { const m = $('vmsg'); m.textContent = t; m.hidden = false; VEH.msgT = performance.now() + 2600; }
-const HELP = {
-  heli: '<b>Shift</b>/<b>R</b> up <b>Ctrl</b>/<b>F</b> down <b>W/S</b> forward · back <b>A/D</b> turn <b>Q/E</b> sideways <b>Space</b> stop <b>L</b> auto-land <b>N</b> next landing spot · let go to hover · <b>C</b> camera <b>drag</b> look <b>wheel</b> zoom <b>Esc</b> map',
-  car: '<b>W</b> accelerator <b>S</b> brake · reverse <b>A/D</b> steer <b>Space</b> handbrake <b>V</b> change car · <b>C</b> camera <b>drag</b> look <b>wheel</b> zoom <b>Esc</b> map · gamepad: triggers + stick',
-  plane: '<b>S/↓</b> pull up <b>W/↑</b> push down <b>A/D</b> roll <b>Q/E</b> rudder · <b>Shift</b>/<b>R</b> throttle + <b>Ctrl</b>/<b>F</b> throttle − <b>Space</b> brake · <b>C</b> camera <b>drag</b> look <b>wheel</b> zoom <b>T</b> runway <b>[ ]</b> speed ×1…×4 <b>Esc</b> map · gamepad: stick, triggers = throttle',
+const HELP = {   // the short legend at the bottom; everything else is in Keys and tips
+  heli: '<b>W</b><b style="margin-left:2px">S</b>forward · back <b>A</b><b style="margin-left:2px">D</b>turn <b>Shift</b>up <b>Ctrl</b>down <b>L</b>land <b>C</b>camera',
+  car: '<b>W</b>gas <b>S</b>brake <b>A</b><b style="margin-left:2px">D</b>steer <b>Space</b>handbrake <b>C</b>camera',
+  plane: '<b>W</b><b style="margin-left:2px">S</b>nose down · up <b>A</b><b style="margin-left:2px">D</b>roll <b>Shift</b><b style="margin-left:2px">Ctrl</b>throttle <b>T</b>runway <b>C</b>camera',
 };
 const CAM_NAME = { follow: 'Follow', free: 'Free orbit', cockpit: 'First person' };
+function gaugeSet(v, u) { const a = $('gaugeV'), b = $('gaugeU'); if (a.textContent !== String(v)) a.textContent = v; if (b.textContent !== u) b.textContent = u; }
 function updateHud(dt) {
   if (performance.now() > VEH.msgT) $('vmsg').hidden = true;
   if ((VEH.hudT -= dt) > 0) return; VEH.hudT = 0.1;
   if (document.body.classList.contains('touch')) for (const b of document.querySelectorAll('#hud .hb button')) { const t = b.textContent.replace(/\s*\([A-Z]\)$/, ''); if (t !== b.textContent) b.textContent = t; }   // no key hints on a touch screen
   if (VEH.mode === 'car') {
     const c = VEH.car, gas = Math.max(c.gas, VEH.pad.gas || 0), brk = Math.max(c.brk, VEH.pad.brake || 0);
-    $('hudMain').innerHTML = `<b>${Math.round(Math.abs(c.v) * 3.6)}</b><small>km/h</small><span class="sep"></span><b class="gear">${c.gear}</b>` +
-      `<span class="thr rpm x"><i style="width:${Math.min(100, Math.round(c.rpm / 65))}%"></i></span><small class="x">${(c.rpm / 1000).toFixed(1)}k rpm</small><span class="sep x"></span>` +
-      `<small class="x">gas</small><span class="thr x"><i style="width:${Math.round(gas * 100)}%"></i></span><small class="x">brake</small><span class="thr brk x"><i style="width:${Math.round(brk * 100)}%"></i></span>` +
-      `<span class="sep"></span><span>${c.surface}</span>` + (RALLY.state === 'run' ? `<span class="sep"></span><span class="warn">${rallyFmt(RALLY.t)} · gate ${RALLY.next + 1}/${RALLY.gates.length}</span>` : '') + (c.type === 'rally' && Math.abs(c.slip || 0) > 0.18 && Math.abs(c.v) > 8 ? `<span class="sep"></span><span class="warn">DRIFT ${Math.round(Math.abs(c.slip) * 57.3)}°</span>` : '');
+    gaugeSet(Math.round(Math.abs(c.v) * 3.6), 'km/h · ' + (c.gear === 'R' ? 'reverse' : c.gear === 'N' ? 'neutral' : 'gear ' + c.gear));
+    $('hudMain').innerHTML = (c.surface === 'dirt' ? '<span>on a dirt track</span>' : c.surface === 'off road' ? '<span>off road</span>' : '') + (RALLY.state === 'run' ? `<span class="sep"></span><span class="warn">${rallyFmt(RALLY.t)} · gate ${RALLY.next + 1}/${RALLY.gates.length}</span>` : '') + (c.type === 'rally' && Math.abs(c.slip || 0) > 0.18 && Math.abs(c.v) > 8 ? `<span class="sep"></span><span class="warn">DRIFT ${Math.round(Math.abs(c.slip) * 57.3)}°</span>` : '');
   } else if (VEH.mode === 'heli') {
     const s = VEH.heli.s, agl = s.z - heliGround(s.x, s.y), hdg = (Math.round(90 - THREE.MathUtils.radToDeg(s.psi)) % 360 + 360) % 360, sp = Math.hypot(s.vx, s.vy);
     $('tThr').firstElementChild.style.height = Math.round(s.col * 100) + '%';
-    $('hudMain').innerHTML = `<b>${Math.round(sp * 1.944)}</b><small>kt</small><span class="sep"></span><b>${Math.round(agl)}</b><small>m<span class="x"> above ground</span></small>` +
-      `<span class="sep x"></span><span class="x">${String(hdg).padStart(3, '0')}°</span><span class="sep"></span><span>${s.vz > 0.5 ? '▲ ' + s.vz.toFixed(1) : s.vz < -0.5 ? '▼ ' + (-s.vz).toFixed(1) : 'level'} m/s</span>` +
+    gaugeSet(Math.round(sp * 3.6), 'km/h · ' + Math.round(agl) + ' m up');
+    $('hudMain').innerHTML = `<span>heading ${String(hdg).padStart(3, '0')}°</span><span class="sep"></span><span>${s.vz > 0.5 ? '▲ ' + s.vz.toFixed(1) : s.vz < -0.5 ? '▼ ' + (-s.vz).toFixed(1) : 'level'} m/s</span>` +
       (s.ground ? '<span class="sep"></span><span>landed</span>' : sp < 2 && Math.abs(s.vz) < 0.5 ? '<span class="sep x"></span><span class="x">hover</span>' : '');
   } else {
     $('tThr').firstElementChild.style.height = Math.round(VEH.plane.s.thr * 100) + '%';
     const s = VEH.plane.s, agl = s.z - groundAt(s.x, s.y), hdg = (Math.round(90 - THREE.MathUtils.radToDeg(s.psi)) % 360 + 360) % 360;
-    $('hudMain').innerHTML = `<b>${Math.round(s.v * 1.944)}</b><small>kt</small><span class="sep"></span><b>${Math.round(s.z * 3.281)}</b><small>ft</small>` +
-      `<span class="sep x"></span><span class="x">${String(hdg).padStart(3, '0')}°</span><span class="sep"></span><span class="thr x"><i style="width:${Math.round(s.thr * 100)}%"></i></span><span>${Math.round(s.thr * 100)}%</span>` +
+    gaugeSet(Math.round(s.v * 3.6), 'km/h · ' + Math.round(s.z) + ' m');
+    $('hudMain').innerHTML = `<span>heading ${String(hdg).padStart(3, '0')}°</span><span class="sep"></span><span>throttle</span><span class="thr"><i style="width:${Math.round(s.thr * 100)}%"></i></span><span>${Math.round(s.thr * 100)}%</span>` +
       planeApproach(s) + (s.ground ? '<span class="sep"></span><span>on ground</span>' : agl < 60 ? `<span class="sep"></span><span class="warn">${Math.round(agl)} m AGL</span>` : '') +
       (!s.ground && s.v < 26 ? '<span class="warn"> STALL</span>' : '') + (VEH.pspd !== 1 ? `<span class="sep"></span><span class="warn">speed ×${VEH.pspd}</span>` : '');
   }
@@ -6817,7 +6903,7 @@ function spawnWalk(was) {
   if (SND.ctx) for (const g of [SND.engG, SND.tyG, SND.wiG, SND.roG, SND.whG, SND.sqG, SND.grG]) if (g) g.gain.setTargetAtTime(0, SND.ctx.currentTime, 0.15);
   if (VEH.car && was !== 'car') VEH.car.group.visible = false; if (VEH.car && was === 'car') VEH.car.group.visible = true;   // the car stays where you left it
   camera.up.copy(Y_UP); camera.near = 0.15; camera.fov = 68; camera.updateProjectionMatrix();
-  $('hudKeys').innerHTML = '<b>W/S</b> walk <b>A/D</b> sidestep <b>←/→</b> or <b>drag</b> look <b>Shift</b> run <b>Esc</b> map';
+  $('hudKeys').innerHTML = '<b>W</b><b style="margin-left:2px">S</b>walk <b>A</b><b style="margin-left:2px">D</b>step aside <b>drag</b>look around <b>Shift</b>run';
   for (const id of ['hudCar', 'hudRally', 'hudStyle', 'hudReset', 'hudCam', 'hudSnd', 'hudTilt']) $(id).hidden = true; $('hudMore').hidden = true;
   vMsg(document.body.classList.contains('touch') ? 'Left thumb walks · drag to look around' : 'Walking · W/S walk, A/D sidestep, drag or arrows to look, Shift runs');
 }
@@ -6842,7 +6928,7 @@ function stepWalk(dt) {
   camera.up.copy(Y_UP); camera.lookAt(WALK.x + c * cp, eye + Math.sin(WALK.pitch), -WALK.y - sn * cp);
   if (camera.near !== 0.15 || camera.fov !== 68) { camera.near = 0.15; camera.fov = 68; camera.updateProjectionMatrix(); }
   controls.target.set(WALK.x, WALK.z, -WALK.y);
-  if ((VEH.hudT -= dt) <= 0) { VEH.hudT = 0.25; let nm = '', bd = 45; for (const R of ROADS) { const dd = Math.hypot(R.p.x - WALK.x, R.p.z + WALK.y); if (dd < bd) { bd = dd; nm = R.n; } } $('hudMain').innerHTML = `<b>${(WALK.v * 3.6).toFixed(0)}</b><small>km/h</small>` + (nm ? `<span class="sep"></span><span>${nm}</span>` : ''); }
+  if ((VEH.hudT -= dt) <= 0) { VEH.hudT = 0.25; let nm = '', bd = 45; for (const R of ROADS) { const dd = Math.hypot(R.p.x - WALK.x, R.p.z + WALK.y); if (dd < bd) { bd = dd; nm = R.n; } } $('hudMain').innerHTML = nm ? `<span>${nm}</span>` : ''; }
   if (performance.now() > VEH.msgT) $('vmsg').hidden = true;
 }
 // look around by dragging (mouse or a finger that is not on the stick)
@@ -6860,7 +6946,7 @@ function setMode(m, direct) {
   const was = VEH.mode;
   VEH.mode = m; VEH.keys.clear(); HELD.clear();
   for (const b of document.querySelectorAll('#modes button')) b.setAttribute('aria-pressed', b.dataset.m === m ? 'true' : 'false');
-  document.body.classList.toggle('vehicle', m !== 'map');
+  document.body.classList.toggle('vehicle', m !== 'map'); document.body.classList.toggle('driving', m === 'car'); document.body.classList.toggle('walking', m === 'walk'); showHint(m);
   $('hud').hidden = m === 'map'; touchUI();
   if (m === 'map') {
     if (SND.ctx) for (const g of [SND.engG, SND.tyG, SND.wiG, SND.roG, SND.whG, SND.sqG, SND.grG]) if (g) g.gain.setTargetAtTime(0, SND.ctx.currentTime, 0.15);
@@ -7299,6 +7385,7 @@ async function boot() {
     setView(readHash() || { x: -600, y: -300, dist: 21000, heading: 20, tilt: 48 });
     styleMeshes(scene);
     step('ready');
+    vehSync();
     { const w = $('loading'); w.classList.add('ready'); for (const b of w.querySelectorAll('.wmodes button')) b.disabled = false; setTimeout(() => w.querySelector('.wmodes button')?.focus({ preventScroll: true }), 60);
       if (readHash() || /[?&]nowelcome/.test(location.search) || (navigator.webdriver && !/[?&]welcome/.test(location.search))) welcomeGo('map'); }   /* deep links and test runs skip it */
     window.__ready = true;

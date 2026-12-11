@@ -11,29 +11,31 @@ import type { ClearId } from '../../lib/tetratro/types'
 import { ComradeCard, OfferCard } from './Cards'
 import { ShapeIcon, ShapeSheet } from './Posters'
 import { Tour, unseen, useTour, type TourStep } from './Tour'
+import { isTouch } from '../../lib/tetratro/storage'
 import { POSTER_BY } from '../../lib/tetratro/content'
 import styles from './Tetratro.module.css'
 
 interface Props { run: RunState; shop: ShopState; onChange: (run: RunState, shop: ShopState) => void; onLeave: () => void }
 
 // Only the kinds whose use isn't obvious from the card get a line (the card's own kind line covers the rest)
-const KIND_STEP: Record<string, string> = {
-  tool: 'A Tool rides on your toolbelt. Use it mid-shift with 1, 2, 3 or the buttons under the board.',
-  voucher: 'A Voucher is permanent. Start with the Hold Permit: holding a piece isn’t free here.',
-}
+const KIND_STEP = (touch: boolean): Record<string, string> => ({
+  tool: touch ? 'Tools: tap their button under the board, mid-shift.' : 'Tools: press 1, 2 or 3 mid-shift.',
+  voucher: 'Vouchers last all run. Hold needs the Hold Permit.',
+})
 /** At most three lines per visit: the essentials first, then new kinds of card (the rest wait for the next visit) */
 function shopSteps(shop: ShopState): TourStep[] {
   const steps: TourStep[] = [
-    { at: 'counter', wait: 'tap', mark: 's-counter', text: 'Cards for sale. Tags show what each is good at; a ★ ribbon means it fits your brigade.' },
-    { at: 'brigade', wait: 'tap', mark: 's-brigade', text: 'Your brigade fires left to right on every clear: +Zeal first, ×Zeal last.' },
+    { at: 'counter', wait: 'tap', mark: 's-counter', text: 'Cards for sale. ★ = suits your brigade.' },
+    { at: 'brigade', wait: 'tap', mark: 's-brigade', text: 'They work left to right: +Zeal before ×Zeal.' },
   ]
   const offers = [...shop.offers, shop.voucher]
   offers.forEach((o, slot) => {
-    if (o && KIND_STEP[o.kind] && !steps.some(st => st.mark === 'k-' + o.kind)) steps.push({ at: `offer-${slot}`, wait: 'tap', mark: 'k-' + o.kind, text: KIND_STEP[o.kind] })
+    const ks = KIND_STEP(isTouch())
+    if (o && ks[o.kind] && !steps.some(st => st.mark === 'k-' + o.kind)) steps.push({ at: `offer-${slot}`, wait: 'tap', mark: 'k-' + o.kind, text: ks[o.kind] })
   })
   return unseen(steps).slice(0, 3)
 }
-const PAINT_STEP: TourStep[] = [{ at: 'supply', wait: 'tap', mark: 'k-paint', text: 'Painted shapes share a colour. Clear a row of one colour for a Mono Line: 35 × 4 instead of a Single’s 10 × 1.' }]
+const PAINT_STEP: TourStep[] = [{ at: 'supply', wait: 'tap', mark: 'k-paint', text: 'Same colour = one colour. A one-colour row is a Mono Line: big score.' }]
 
 /** The Commissary: hire and fire comrades, buy paperwork and Tools, stamp a Voucher, then clock in. */
 export default function Shop({ run, shop, onChange, onLeave }: Props) {

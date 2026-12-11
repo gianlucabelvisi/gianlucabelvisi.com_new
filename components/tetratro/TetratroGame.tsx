@@ -229,8 +229,8 @@ export default function TetratroGame() {
               <p className={styles.dim}>No pause: once the shift starts, it runs until the whistle.</p>
             </div>
             <ScreenTour key={`${run.plan}-${run.quota}`} steps={[
-              { at: 'ordertitle', wait: 'tap', mark: 'o-order', text: 'Your target for the next shift. Reach it before the whistle; everything above it pays extra.' },
-              ...(run.quota === 2 ? [{ at: 'inspector', wait: 'tap', mark: 'o-inspector', text: 'The third shift of every Plan has an Inspector who changes one rule.' }] : []),
+              { at: 'ordertitle', wait: 'tap', mark: 'o-order', text: 'Your next target. Anything above it pays extra.' },
+              ...(run.quota === 2 ? [{ at: 'inspector', wait: 'tap', mark: 'o-inspector', text: 'Every third shift, an Inspector changes a rule.' }] : []),
             ]} />
           </div>
         )
@@ -258,7 +258,7 @@ export default function TetratroGame() {
             {report.planCleared && <p className={styles.dim}>New Plan, clean board. {run.amnesty} Amnesty left.</p>}
             <button className={styles.btnBig} onClick={toCommissary}>{report.won ? 'Report to the Ministry' : 'To the Commissary'}</button>
           </div>
-          <ScreenTour steps={[{ at: 'paylines', wait: 'tap', mark: 'p-pay', text: 'Payday: the quota’s reward, overproduction, and interest on what you saved.' }]} />
+          <ScreenTour steps={[{ at: 'paylines', wait: 'tap', mark: 'p-pay', text: 'Payday: reward, overproduction bonus, interest.' }]} />
         </div>
       )}
 

@@ -94,6 +94,8 @@ export class Round {
   shiftMs: number
   /** the training shift keeps the clock still until the guided tour starts it */
   clockFrozen = false
+  /** tutorial: the piece hangs still until you act (no gravity, no lock timer); soft and hard drop still work */
+  still = false
   quotaMet = false
   /** score freeze (hitstop): while clock < freezeUntil nothing moves and the shift clock stops */
   freezeUntil = 0
@@ -305,6 +307,8 @@ export class Round {
   setSoft(on: boolean) { this.soft = on && this.rules.softDrop }
   /** End of the training shift's tour: the shift clock starts running */
   startClock() { this.clockFrozen = false }
+  /** Tutorial: hold the piece in place while the guided tour is up */
+  setStill(on: boolean) { this.still = on; if (on && this.state === 'countdown') { this.countdown = 0; this.state = 'play' } }
 
   private exec(a: Action) {
     if (this.state !== 'play' || !this.cur) return
@@ -425,6 +429,7 @@ export class Round {
     let interval = gravityMs(this.gravityNow()) / mul
     if (this.soft) interval = Math.min(interval, 30)
     this.interval = interval
+    if (this.still && !this.soft) { this.gravAcc = 0; this.lockTimer = 0; return }
     if (this.grounded()) {
       this.gravAcc = 0
       this.lockTimer += dt

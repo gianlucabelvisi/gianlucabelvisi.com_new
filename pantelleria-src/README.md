@@ -578,3 +578,7 @@ Gianluca: the steep road up to Tracino's square now feels right, but it had cent
 - b63 (2026-12-09): Via Posta Vecchia 33 rebuilt from Gianluca photos and aerial: pink house turned to its real axis (12 deg E of N), flat roof; walkable veranda on the west front (tiles, pink bench + planter, dark posts, cane roof, curtains tied at the posts, pendant lamps, table and chairs; entrance with steps at the south end); two-storey ruin at the north end with the palm in front. GPS readout back (exact WGS84, 6 decimals + DMS + height, click to copy).
 
 - b64 (2026-12-09): Via Posta Vecchia 33 turned 180 deg (Gianluca): veranda on the east front looking at the sea and the dawn; ruin and palm at the south end; veranda steps walkable.
+
+- b65 (2026-12-11): bush moved off the veranda steps at Via Posta Vecchia 33 (and no wild shrubs there).
+
+- b66 (2026-12-11): new look, Island postcard (Gianluca chose mockup A): cream panels, sea blue and terracotta, Fraunces + DM Sans. Full-screen welcome postcard with picture cards (thumb_*.webp, real renders); map: name, search bar, time + map options, labelled dock, first-time hints, coordinates, zoom/compass; driving: round gauge, key legend, vehicle chooser, Back to the map.
