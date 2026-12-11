@@ -90,7 +90,7 @@ export default function Results({ outcome, kind, level, label, me, streak, strea
   } else {
     // the Daily and challenges: the result is the thing to share
     primary = onShare
-      ? <button className={`${styles.btn} ${styles.btnWide}`} style={{ ['--unit' as string]: 'var(--rf-sky)', ['--unitShade' as string]: '#1683b8' }} onClick={run(onShare)} disabled={busy}><Icon name="share" /> Share result</button>
+      ? <button className={`${styles.btn} ${styles.btnWide}`} style={{ ['--unit' as string]: 'var(--rf-sky)', ['--unitShade' as string]: 'var(--rf-skyShade)' }} onClick={run(onShare)} disabled={busy}><Icon name="share" /> Share result</button>
       : homeBtn
     secondary = onShare ? [boardBtn, homeBtn] : [boardBtn]
     social = [challengeBtn]
@@ -148,10 +148,10 @@ export default function Results({ outcome, kind, level, label, me, streak, strea
         )}
 
         <div className={`${styles.tiles} ${styles.resultTiles}`}>
-          <div className={styles.tile} style={{ ['--tile' as string]: '#ffb020' }}><span>Total XP</span><b>+{xp}</b>{bonus > 0 && <small>incl. {bonus} bonus</small>}</div>
-          <div className={styles.tile} style={{ ['--tile' as string]: '#3fe08a' }}><span>Accuracy</span><b>{Math.round((right / Math.max(1, answers.length)) * 100)}%</b><small>{right} of {answers.length}</small></div>
-          <div className={styles.tile} style={{ ['--tile' as string]: '#33b7f5' }}><span>Avg. time</span><b>{secs(avg)}s</b>{fastest < Infinity && <small>fastest {secs(fastest)}s</small>}</div>
-          <div className={styles.tile} style={{ ['--tile' as string]: '#ff4d8d' }}><span>Total time</span><b>{clock(total)}</b><small>thinking, {answers.length} answers</small></div>
+          <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-sun)' }}><span>Total XP</span><b>+{xp}</b>{bonus > 0 && <small>incl. {bonus} bonus</small>}</div>
+          <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-mint)' }}><span>Accuracy</span><b>{Math.round((right / Math.max(1, answers.length)) * 100)}%</b><small>{right} of {answers.length}</small></div>
+          <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-sky)' }}><span>Avg. time</span><b>{secs(avg)}s</b>{fastest < Infinity && <small>fastest {secs(fastest)}s</small>}</div>
+          <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-pink)' }}><span>Total time</span><b>{clock(total)}</b><small>thinking, {answers.length} answers</small></div>
         </div>
 
         <div className={styles.streakLine}>

@@ -9,6 +9,9 @@ import styles from '../styles/Apartment.module.css'
  * (TINITALY DEM, OpenStreetMap, Sentinel-2) via pantelleria-src/; this route frames it under the site header.
  * Full screen at every size (over the site header); its ☰ button opens the blog menu (components/BlogMenu.tsx).
  */
+/** the blog's Convex deployment, passed to the viewer so it can save each visitor's islander (convex/pantelleria.ts) */
+const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
+
 export default function Pantelleria() {
   const frame = useRef<HTMLIFrameElement>(null)
   return (
@@ -22,7 +25,7 @@ export default function Pantelleria() {
       <iframe
         ref={frame}
         className={styles.frame}
-        src="/pantelleria-3d/index.html"
+        src={convexUrl ? `/pantelleria-3d/index.html?cx=${encodeURIComponent(convexUrl)}` : '/pantelleria-3d/index.html'}
         title="3D map of Pantelleria"
         allow="fullscreen; accelerometer; gyroscope"
         allowFullScreen

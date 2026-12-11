@@ -2,7 +2,7 @@
 .backdrop { position: absolute; inset: 0; overflow: hidden; container-type: size; pointer-events: none; z-index: 0; }
 .backdrop svg { width: auto; aspect-ratio: 1; }
 .veil { position: absolute; inset: 0; transition: background 0.4s; }
-.veil[data-dim] { background: #17123ab3; }
+.veil[data-dim] { background: var(--rf-veil, #17123ab3); }
 .backdrop[data-still] *, .backdrop[data-still] *::before, .backdrop[data-still] *::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .backdrop *, .backdrop *::before, .backdrop *::after { animation: none !important; } }
 
@@ -11,7 +11,7 @@
 @keyframes bd-twinkle { from { opacity: 0.25; } to { opacity: 0.95; } }
 
 /* ---------- B: paper hills ---------- */
-.paper { background: linear-gradient(#2b2170, #3c2f8f 70%); }
+.paper { background: linear-gradient(#a9dcff 0%, #d9efff 45%, #fff3dc 80%); }
 .paperSun { position: absolute; right: 12%; top: 8%; width: 22cqmin; aspect-ratio: 1; border-radius: 50%; background: #ffd27a; box-shadow: 0 0 0 3cqmin #ffd27a1f, 0 0 0 6cqmin #ffd27a12; }
 .cloud { position: absolute; width: 26cqmin; height: 8cqmin; border-radius: 99px; background: #fff; opacity: 0.92; box-shadow: 0 0.8cqmin 0 #d9d2ff; animation: bd-cloud 60s linear infinite alternate; }
 .cloud::before { content: ''; position: absolute; left: 22%; bottom: 40%; width: 48%; height: 140%; border-radius: 50%; background: #fff; }

@@ -140,7 +140,7 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
             {publicId ? (
               <div className={styles.codeRow}>
                 <span className={styles.linkBox}>{inviteLink(publicId)}</span>
-                <button className={`${styles.btn} ${styles.btnSmall}`} style={{ ['--unit' as string]: 'var(--rf-sky)', ['--unitShade' as string]: '#1683b8' }} onClick={invite}><Icon name="share" /> Share</button>
+                <button className={`${styles.btn} ${styles.btnSmall}`} style={{ ['--unit' as string]: 'var(--rf-sky)', ['--unitShade' as string]: 'var(--rf-skyShade)' }} onClick={invite}><Icon name="share" /> Share</button>
               </div>
             ) : <p className={styles.dim}>Your invite link appears once your progress has synced.</p>}
             {shared && <p className={styles.goalHit}>{shared}</p>}
@@ -176,8 +176,8 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
               ? 'The same ten prompts for everyone today. Only your first go counts.'
               : 'One minute, as many as you can. Your best score this week counts.'}
           </p>
-          {tab === 'daily' && !dailyPlayed && <button className={`${styles.btn}`} style={{ ['--unit' as string]: 'var(--rf-sun)', ['--unitShade' as string]: '#c47f00' }} onClick={onPlayDaily}>Play today’s Daily</button>}
-          {tab === 'blitz' && <button className={styles.btn} style={{ ['--unit' as string]: 'var(--rf-pink)', ['--unitShade' as string]: '#a8215a' }} onClick={onPlayBlitz}>Play Blitz</button>}
+          {tab === 'daily' && !dailyPlayed && <button className={`${styles.btn}`} style={{ ['--unit' as string]: 'var(--rf-sun)', ['--unitShade' as string]: 'var(--rf-sunShade)' }} onClick={onPlayDaily}>Play today’s Daily</button>}
+          {tab === 'blitz' && <button className={styles.btn} style={{ ['--unit' as string]: 'var(--rf-pink)', ['--unitShade' as string]: 'var(--rf-pinkShade)' }} onClick={onPlayBlitz}>Play Blitz</button>}
           {scoreBoard(board, tab === 'daily' ? 'players today' : 'players this week')}
         </section>
       )}

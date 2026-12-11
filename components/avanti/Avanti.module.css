@@ -82,42 +82,27 @@
 .heroBar i, .bar i { display: block; height: 100%; border-radius: inherit; background: var(--basil); transition: width 0.35s; min-width: 12px; }
 
 /* ---------- the journey ---------- */
-.path { display: grid; min-width: 0; border-radius: 18px 18px 0 0; overflow: hidden; }
-.unit { position: relative; display: grid; gap: 22px; padding: 26px 0 70px; isolation: isolate; }
+.path { display: grid; min-width: 0; border-radius: 18px 18px 0 0; overflow: hidden; container-type: inline-size; background: #a0cd6e; }
+.unit { position: relative; display: grid; align-content: start; gap: 22px; padding: 0 0 80px; isolation: isolate; min-height: min(150cqw, 1100px); }
+.unit:first-child { padding-top: 28px; }
+/* a signboard across the road: cream card, the unit's colour as a thick top band */
 .unitBanner {
-  position: relative; z-index: 2; justify-self: center; text-align: center; display: grid; gap: 2px; width: min(92%, 440px);
-  padding: 14px 18px; border-radius: 14px; background: color-mix(in srgb, #0b1022 55%, transparent); backdrop-filter: blur(6px);
-  border: 1px solid color-mix(in srgb, var(--unit) 50%, transparent);
+  position: relative; z-index: 3; justify-self: center; text-align: center; display: grid; gap: 2px; width: calc(100% - 20px);
+  padding: 12px 18px 12px; border-radius: 16px; background: #fbf3e4; color: #24203a;
+  border-top: 8px solid var(--unit); box-shadow: 0 6px 0 color-mix(in srgb, var(--unitShade) 75%, #000), 0 16px 26px -10px #0008;
 }
-.unitPlace { font: 700 1.9rem/1 var(--display); color: var(--unit); }
+.unitPlace { font: 700 1.8rem/1 var(--display); color: var(--unitShade); }
 .unitBanner h2 { font: 600 1.05rem var(--display); }
-.unitSub { font-size: 0.82rem; color: var(--dim); font-weight: 700; }
+.unitSub { font-size: 0.8rem; color: #6b6478; font-weight: 700; }
+/* every banner after the first straddles the seam with the unit above (later units paint on top), hiding the join */
+.unit + .unit > .unitBanner { margin-top: -58px; }
 
-.scenery { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; color: color-mix(in srgb, #070a18 70%, var(--unit)); }
-.landmark { position: absolute; width: clamp(130px, 30%, 240px); opacity: 0.7; }
-.landmarkA { left: -2%; top: 16%; }
-.landmarkB { right: -2%; top: 46%; }
-.landmarkC { right: -2%; top: 8%; transform: scaleX(-1); }
-.landmarkD { left: -2%; top: 74%; transform: scaleX(-1); }
-@media (max-width: 600px) { .landmark { width: 42%; opacity: 0.58; } .landmarkA, .landmarkD { left: -9%; } .landmarkB, .landmarkC { right: -9%; } }
-.landmark path, .landmark ellipse, .landmark circle, .landmark rect { fill: currentColor; }
-.landmark .lamp { fill: var(--lamp); opacity: 0.4; }
-.landmark .lemon { fill: #f6d047; opacity: 0.8; }
-.landmark .smoke { fill: #c9c3d6; opacity: 0.25; }
-.landmark .snow { fill: #eef0ff; opacity: 0.5; }
-.landmark .house0 { fill: #c96b4f; opacity: 0.8; } .landmark .house1 { fill: #d9a64a; opacity: 0.8; }
-.landmark .house2 { fill: #5f8fb8; opacity: 0.8; } .landmark .house3 { fill: #b85a6b; opacity: 0.8; }
-.hills { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 70px; }
-.hillFar { fill: color-mix(in srgb, #070a18 55%, var(--unit)); opacity: 0.45; }
-.hillNear { fill: color-mix(in srgb, #070a18 75%, var(--unit)); opacity: 0.7; }
-.stars { position: absolute; inset: 0; opacity: 0.7;
-  background-image: radial-gradient(1.5px 1.5px at 12% 20%, #fff, transparent), radial-gradient(1px 1px at 30% 8%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 52% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 14%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 86% 38%, #fff, transparent), radial-gradient(1px 1px at 22% 60%, #fff, transparent),
-    radial-gradient(1px 1px at 64% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 90% 80%, #fff, transparent);
-}
-.sun { position: absolute; right: 12%; top: 6%; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, #ffd98a, #f2784b 60%, transparent 72%); opacity: 0.45; }
-.moon { position: absolute; right: 14%; top: 8%; width: 56px; height: 56px; border-radius: 50%; box-shadow: inset -14px -4px 0 0 #f5ecd2; opacity: 0.8; }
+.scenery { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #a0cd6e; }
+/* the painted panel; the meadow fades top and bottom make neighbouring units meet in plain grass */
+.panel { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+.scenery::before, .scenery::after { content: ''; position: absolute; left: 0; right: 0; height: 84px; z-index: 1; }
+.scenery::before { top: 0; background: linear-gradient(#a0cd6e 50%, #a0cd6e00); }
+.scenery::after { bottom: 0; background: linear-gradient(#a0cd6e00, #a0cd6e 50%); }
 
 .nodes { position: relative; z-index: 2; list-style: none; margin: 0; padding: 30px 0 0; display: grid; gap: 34px; justify-items: center; }
 .nodeWrap { position: relative; display: grid; justify-items: center; text-align: center; transform: translateX(calc(var(--x) * min(80px, 12vw))); max-width: min(230px, 60vw); }
@@ -144,20 +129,21 @@
 .nodeRing { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); pointer-events: none; }
 .nodeRing rect { fill: none; stroke: #fbf3e4; stroke-width: 4; stroke-linecap: round; }
 .nodeLabel {
-  display: grid; justify-items: center; margin-top: 14px; padding: 6px 12px 8px; border-radius: 12px;
-  background: color-mix(in srgb, #0b1022 72%, transparent); backdrop-filter: blur(4px);
+  display: grid; justify-items: center; margin-top: 14px; padding: 5px 12px 7px; border-radius: 12px;
+  background: #fbf3e4ee; color: #24203a; box-shadow: 0 3px 0 #0002, 0 10px 18px -8px #0007;
 }
 .nodeLabel b { font: 600 1rem/1.2 var(--display); }
-.nodeLabel small { font-size: 0.78rem; color: var(--dim); font-weight: 600; max-width: 26ch; }
-.nodeStars { display: inline-flex; gap: 2px; font-size: 0.85rem; color: #4a5680; margin-bottom: 2px; }
+.nodeLabel small { font-size: 0.76rem; color: #6b6478; font-weight: 700; max-width: 26ch; }
+.nodeStars { display: inline-flex; gap: 2px; font-size: 0.85rem; color: #c9bfae; margin-bottom: 2px; }
 .nodeStars [data-on], .stepScore [data-on], .bigStars [data-on] { color: var(--sun); fill: var(--sun); }
+.nodeLabel .nodeStars [data-on] { color: #d99a12; fill: #f6c94a; }
 .bubble {
   position: absolute; top: -40px; background: #fbf3e4; color: var(--unitShade); font: 800 0.78rem var(--ui); text-transform: uppercase;
   letter-spacing: 0.08em; padding: 6px 12px; border-radius: 9px; z-index: 1; animation: av-bob 1.8s ease-in-out infinite; white-space: nowrap;
 }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-top-color: #fbf3e4; border-bottom: 0; }
 @keyframes av-bob { 50% { transform: translateY(-5px); } }
-.pathEnd { text-align: center; font: 600 1.3rem var(--display); padding: 30px 16px 90px; background: #141936; color: var(--lamp); }
+.pathEnd { text-align: center; font: 600 1.3rem var(--display); padding: 30px 16px 90px; background: #a0cd6e; color: #2c4a17; }
 
 /* ---------- sheets ---------- */
 .scrim { position: fixed; inset: 0; z-index: 400; background: #060914c0; display: grid; place-items: end center; animation: av-fade 0.15s; }

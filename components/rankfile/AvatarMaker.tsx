@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { cleanName, MAX_NAME, type AvatarSpec } from '../../lib/rankfile/profile'
+import { badName } from '../../lib/rankfile/names'
 import { sfx } from '../../lib/rankfile/audio'
 import Avatar, {
   AV_BG_PATTERNS, AV_BGS, AV_BODIES, AV_BROWS, AV_EYES, AV_EYEWEAR, AV_FACE, AV_MOUTHS, AV_NECK, AV_PATTERNS, AV_PIECES, AV_TRIMS,
@@ -60,6 +61,7 @@ export default function AvatarMaker({ initial, initialName, prestige, first, onS
   )
 
   const clean = cleanName(name)
+  const rude = !!clean && badName(clean)
   return (
     <div className={styles.maker}>
       <div className={styles.makerHead}>
@@ -77,8 +79,9 @@ export default function AvatarMaker({ initial, initialName, prestige, first, onS
             </span>
           </label>
           <button className={styles.btnGhost} onClick={() => { sfx('tap'); setA(randomAvatar()); setBump(b => b + 1) }}><Icon name="shuffle" /> Surprise me</button>
-          <button className={styles.btn} disabled={!clean} onClick={() => onSave(a, clean)}>{first ? 'That’s me!' : 'Save'}</button>
+          <button className={styles.btn} disabled={!clean || rude} onClick={() => onSave(a, clean)}>{first ? 'That’s me!' : 'Save'}</button>
           {!clean && <p className={styles.dim}>Give your player a name to continue.</p>}
+          {rude && <p className={styles.danger}>Friends and strangers see this name on the leaderboards: please pick another.</p>}
         </div>
         <div className={styles.makerPanel}>
           <div className={styles.makerTabs} role="tablist" aria-label="Avatar parts">

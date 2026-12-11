@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Settings as S } from '../../lib/rankfile/storage'
 import { prettyCode } from '../../lib/rankfile/storage'
 import Backdrop, { BACKDROPS } from './Backdrop'
+import { THEMES } from '../../lib/rankfile/themes'
 import Icon, { type IconName } from './Icons'
 import styles from './RankFile.module.css'
 
@@ -42,10 +43,14 @@ export default function Settings({ settings, code, onChange, onClose, onReset, o
     <div className={styles.modalWrap} onClick={onClose}>
       <div className={styles.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Settings">
         <div className={styles.cardHead}><h2>Settings</h2><button className={styles.iconBtn} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
-        <div className={styles.scenes} role="radiogroup" aria-label="Scenery">
+        <h3 className={styles.settingsHead}>Theme</h3>
+        <div className={styles.scenes} role="radiogroup" aria-label="Theme">
           {BACKDROPS.map(b => (
             <button key={b.id} className={styles.scene} role="radio" aria-checked={settings.bg === b.id} data-on={settings.bg === b.id ? '1' : undefined} onClick={() => set({ bg: b.id })}>
-              <span className={styles.sceneThumb}><Backdrop id={b.id} still /></span>
+              <span className={styles.sceneThumb} style={THEMES[b.id].vars as React.CSSProperties}>
+                <Backdrop id={b.id} still />
+                <span className={styles.thumbUi}><i /><b /><span><u /><u /><u /></span></span>
+              </span>
               <small>{b.name}</small>
             </button>
           ))}

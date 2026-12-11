@@ -35,6 +35,18 @@ export const PALETTE = {
   move: '#ffe14d',
   whitePiece: '#fff6ea',
   blackPiece: '#2b1f4f',
+  /** lights: rim from behind, hemisphere sky and ground, and the cartoon outline */
+  rim: '#ff5ca8',
+  sky: '#cfe0ff',
+  ground: '#4a2a7a',
+  outline: '#0f0a24',
+}
+export type BoardPalette = typeof PALETTE
+const DEFAULT_PALETTE: BoardPalette = { ...PALETTE }
+/** The theme's board colours (lib/rankfile/themes.ts); boards built afterwards use them */
+export function setBoardPalette(p: Partial<BoardPalette>) {
+  Object.assign(PALETTE, DEFAULT_PALETTE, p)
+  OUTLINE.color.set(PALETTE.outline)
 }
 
 const FILES = 'abcdefgh'
@@ -55,7 +67,7 @@ function lathe(points: [number, number][], segments = 32) {
 const BASE: [number, number][] = [[0, 0], [0.34, 0], [0.355, 0.035], [0.34, 0.075], [0.28, 0.1], [0.26, 0.14]]
 
 /** Dark back-face shell drawn around every piece: a cartoon outline that keeps silhouettes readable on any square */
-const OUTLINE = new THREE.MeshBasicMaterial({ color: '#0f0a24', side: THREE.BackSide })
+const OUTLINE = new THREE.MeshBasicMaterial({ color: PALETTE.outline, side: THREE.BackSide })
 /** The slit of the bishop's mitre and other cut details */
 const INK = new THREE.MeshStandardMaterial({ color: '#140e2e', roughness: 0.6 })
 
@@ -223,7 +235,7 @@ export class Board3D {
     }
 
     // lights: a warm key with shadows, a sky fill, and a pink rim from behind
-    this.scene.add(new THREE.HemisphereLight('#cfe0ff', '#4a2a7a', 1.1))
+    this.scene.add(new THREE.HemisphereLight(PALETTE.sky, PALETTE.ground, 1.1))
     const key = new THREE.DirectionalLight('#fff1dd', 2.4)
     key.position.set(-4, 10, 6)
     key.castShadow = true
@@ -232,7 +244,7 @@ export class Board3D {
     key.shadow.bias = -0.0004
     key.shadow.radius = 4
     this.scene.add(key)
-    const rim = new THREE.DirectionalLight('#ff5ca8', 1.3)
+    const rim = new THREE.DirectionalLight(PALETTE.rim, 1.3)
     rim.position.set(5, 4, -8)
     this.scene.add(rim)
     const fill = new THREE.DirectionalLight('#5ad8ff', 0.6)

@@ -496,12 +496,12 @@ export default function AvantiGame() {
           </section>
 
           <div className={styles.path}>
-            {UNITS.map((u, ui) => {
+            {UNITS.map(u => {
               const chs = CHAPTERS.filter(c => c.n >= u.from && c.n <= u.to)
               const done = chs.filter(c => chapterDone(p, c)).length
               return (
                 <section key={u.id} className={styles.unit} style={{ ['--unit' as string]: u.color, ['--unitShade' as string]: u.shade }}>
-                  <Scenery unit={u} next={UNITS[ui + 1]} />
+                  <Scenery unit={u} />
                   <div className={styles.unitBanner}>
                     <p className={styles.unitPlace}>{u.place}</p>
                     <h2>{u.it}</h2>

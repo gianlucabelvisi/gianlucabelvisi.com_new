@@ -2,6 +2,7 @@ import { ConvexError, v } from 'convex/values'
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
 import { cleanName } from '../lib/rankfile/profile'
+import { publicName } from '../lib/rankfile/names'
 import { rankfileAvatar } from './rankfileValidators'
 
 /**
@@ -57,7 +58,7 @@ type CardOut = typeof cardOut.type
 
 function toCard(c: Doc<'rankfileCards'>, week?: string): CardOut {
   return {
-    publicId: c.publicId, name: c.name || 'Anonymous player', avatar: c.avatar, prestige: c.prestige,
+    publicId: c.publicId, name: publicName(c.name, c.publicId), avatar: c.avatar, prestige: c.prestige,
     xp: c.xp, streak: c.streak, weekXp: week === undefined || c.week === week ? c.weekXp : 0,
   }
 }

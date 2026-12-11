@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { LEVELS, UNITS } from '../../lib/rankfile/levels'
+import { LEVELS } from '../../lib/rankfile/levels'
 import { currentStreak, dayKey, dayStat, GOALS, levelStat, longestStreak, runKey, secondsFor, shiftDay, squareName, type Profile } from '../../lib/rankfile/profile'
 import Crest, { roman, TIERS, tierFor } from './Crest'
 import { prettyCode } from '../../lib/rankfile/storage'
 import type { SyncStatus } from '../../lib/rankfile/sync'
 import Icon, { type IconName } from './Icons'
 import Achievements from './Achievements'
+import { unitLook, type ThemeId } from '../../lib/rankfile/themes'
 import styles from './RankFile.module.css'
 
 /** The next round number at or above v (1, 2, 2.5, 5 × a power of ten), so axis ticks read cleanly */
@@ -77,8 +78,9 @@ function DayChart({ days, values, kind, color, fmt, max, title }: {
   )
 }
 
-export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, onUseCode }: {
+export default function Stats({ profile, code, sync, themeId = 'paper', onBack, onDrill, onGoal, onUseCode }: {
   profile: Profile
+  themeId?: ThemeId
   code: string
   sync: SyncStatus
   onBack: () => void
@@ -143,10 +145,10 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
 
       <div className={styles.tiles}>
         <div className={styles.tile} style={{ ['--tile' as string]: '#ff7a1a' }}><span>Streak</span><b><Icon name="flame" style={{ color: '#ff7a1a' }} /> {streak}</b><small>best {best} day{best === 1 ? '' : 's'}</small></div>
-        <div className={styles.tile} style={{ ['--tile' as string]: '#ffb020' }}><span>Today</span><b>{todayStat.xp} XP</b><small>goal {profile.goal}</small></div>
+        <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-sun)' }}><span>Today</span><b>{todayStat.xp} XP</b><small>goal {profile.goal}</small></div>
         <div className={styles.tile} style={{ ['--tile' as string]: '#8fd14f' }}><span>Total</span><b>{profile.xp.toLocaleString('en-GB')} XP</b><small>{lessons} lesson{lessons === 1 ? '' : 's'}</small></div>
-        <div className={styles.tile} style={{ ['--tile' as string]: '#3fe08a' }}><span>Accuracy · 7 days</span><b>{wTot ? pct(wOk / wTot) : '–'}</b><small>{wTot} answers</small></div>
-        <div className={styles.tile} style={{ ['--tile' as string]: '#33b7f5' }}><span>Avg. time · 7 days</span><b>{wTot ? secs(wMs / wTot) : '–'}</b><small>per answer</small></div>
+        <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-mint)' }}><span>Accuracy · 7 days</span><b>{wTot ? pct(wOk / wTot) : '–'}</b><small>{wTot} answers</small></div>
+        <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-sky)' }}><span>Avg. time · 7 days</span><b>{wTot ? secs(wMs / wTot) : '–'}</b><small>per answer</small></div>
       </div>
 
       <section className={styles.card}>
@@ -242,7 +244,7 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
         <ul className={styles.levelList}>
           {LEVELS.map(l => {
             const s = levelStat(profile, runKey(l.id, profile.prestige))
-            const u = UNITS[l.unit - 1]
+            const u = unitLook(themeId, l.unit)
             return (
               <li key={l.id} style={{ ['--unit' as string]: u.color }}>
                 <span className={styles.levelDot}><Icon name={l.icon as IconName} /></span>

@@ -106,6 +106,15 @@ export default defineSchema({
     grid: v.string(),
     at: v.number(),
   }).index('by_key', ['mode', 'key', 'score']).index('by_player', ['mode', 'key', 'publicId']),
+  // Pantelleria 3D (convex/pantelleria.ts): one islander per anonymous player. `player` is the browser's secret id;
+  // `publicId` is what other players see. `look` is flat data from public/pantelleria-3d/islander.js.
+  panPlayers: defineTable({
+    player: v.string(),
+    publicId: v.string(),
+    name: v.string(),
+    look: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
+    updated: v.number(),
+  }).index('by_player', ['player']).index('by_public', ['publicId']),
   rankfileChallenges: defineTable({
     code: v.string(),
     levelId: v.string(),
