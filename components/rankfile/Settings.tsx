@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Settings as S } from '../../lib/rankfile/storage'
 import { prettyCode } from '../../lib/rankfile/storage'
+import Backdrop, { BACKDROPS } from './Backdrop'
 import Icon, { type IconName } from './Icons'
 import styles from './RankFile.module.css'
 
@@ -41,8 +42,16 @@ export default function Settings({ settings, code, onChange, onClose, onReset, o
     <div className={styles.modalWrap} onClick={onClose}>
       <div className={styles.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Settings">
         <div className={styles.cardHead}><h2>Settings</h2><button className={styles.iconBtn} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
+        <div className={styles.scenes} role="radiogroup" aria-label="Scenery">
+          {BACKDROPS.map(b => (
+            <button key={b.id} className={styles.scene} role="radio" aria-checked={settings.bg === b.id} data-on={settings.bg === b.id ? '1' : undefined} onClick={() => set({ bg: b.id })}>
+              <span className={styles.sceneThumb}><Backdrop id={b.id} still /></span>
+              <small>{b.name}</small>
+            </button>
+          ))}
+        </div>
         <div>
-          <Line icon={settings.music ? 'music' : 'musicOff'} title="Music" desc="A different tune for the path, lessons and Blitz">
+          <Line icon={settings.music ? 'music' : 'musicOff'} title="Music" desc="A calm tune in the background">
             <Toggle on={settings.music} onChange={v => set({ music: v })} label="Music" />
             {settings.music && <input type="range" min={0} max={1} step={0.05} value={settings.musicVol} aria-label="Music volume" onChange={e => set({ musicVol: +e.target.value })} />}
           </Line>

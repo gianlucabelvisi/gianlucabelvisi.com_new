@@ -1,5 +1,6 @@
 /** Rank & File, browser side: the player code, the local copy of the profile, and small settings */
 import { emptyProfile, sanitizeProfile, type Profile } from './profile'
+import { isBackdrop, type BackdropId } from './backdrops'
 
 const KEY_PLAYER = 'rankfile:player'
 const KEY_PROFILE = 'rankfile:profile'
@@ -59,6 +60,8 @@ export interface Settings {
   haptics: boolean
   /** appear on the public league and score boards (friends always see you) */
   listed: boolean
+  /** the scenery behind every screen (components/rankfile/Backdrop.tsx) */
+  bg: BackdropId
 }
 const KEY_SETTINGS = 'rankfile:settings'
 export function loadSettings(): Settings {
@@ -70,6 +73,7 @@ export function loadSettings(): Settings {
     sfxVol: typeof s.sfxVol === 'number' ? s.sfxVol : 0.85,
     haptics: s.haptics ?? true,
     listed: s.listed ?? true,
+    bg: isBackdrop(s.bg) ? s.bg : 'paper',
   }
 }
 export const saveSettings = (s: Settings) => write(KEY_SETTINGS, s)

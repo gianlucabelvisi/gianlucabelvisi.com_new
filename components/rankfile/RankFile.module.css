@@ -29,10 +29,10 @@
   font-family: var(--ui);
   font-size: 16px;
   line-height: 1.45;
-  background:
-    radial-gradient(60vmax 40vmax at 110% -10%, #ff4d8d33, transparent 60%),
-    radial-gradient(50vmax 40vmax at -10% 110%, #33b7f533, transparent 60%),
-    var(--rf-bg);
+  /* the scenery (Backdrop.tsx) sits behind, in .page */
+  position: relative;
+  z-index: 1;
+  background: transparent;
   box-sizing: border-box;
 }
 .game *, .game *::before, .game *::after { box-sizing: border-box; }
@@ -692,3 +692,12 @@
 .actionNote { font-weight: 800; color: var(--rf-sun); font-size: 0.92rem; }
 .goalChip { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; white-space: nowrap; font: 900 0.8rem var(--ui); color: #17123a; background: var(--rf-sun); border-radius: 99px; padding: 4px 10px; }
 .streakLine { width: min(560px, 100%); flex-wrap: wrap; }
+
+/* ---------- settings: scenery picker ---------- */
+.scenes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.scene { min-width: 0; display: grid; gap: 5px; justify-items: center; background: none; border: 0; padding: 0; }
+.sceneThumb { position: relative; width: 100%; aspect-ratio: 3 / 4.6; border-radius: 12px; overflow: hidden; outline: 3px solid transparent; outline-offset: 2px; box-shadow: 0 3px 0 #0006; transition: outline-color 0.15s, transform 0.15s; }
+.scene small { font: 800 0.68rem var(--ui); max-width: 100%; overflow-wrap: anywhere; color: var(--rf-dim); text-align: center; line-height: 1.2; }
+.scene[data-on] .sceneThumb { outline-color: var(--rf-sun); }
+.scene[data-on] small { color: var(--rf-text); }
+@media (hover: hover) { .scene:hover .sceneThumb { transform: translateY(-2px); } }

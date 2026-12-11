@@ -25,6 +25,7 @@ import Results, { type GameKind, type RankInfo } from './Results'
 import Stats from './Stats'
 import Social, { type SocialTab } from './Social'
 import Settings from './Settings'
+import Backdrop from './Backdrop'
 import Icon, { type IconName } from './Icons'
 import Crest, { roman, tierFor } from './Crest'
 import Avatar from './Avatar'
@@ -461,7 +462,14 @@ export default function RankFileGame() {
       )}
     </>
   )
-  const wrap = (body: React.ReactNode) => <div className={styles.game}>{body}{overlays}</div>
+  // the scenery: full strength on the title and challenge screens, under a veil where there's text to read
+  const dim = !(screen.name === 'title' || screen.name === 'landing' || screen.name === 'avatar')
+  const wrap = (body: React.ReactNode) => (
+    <>
+      <Backdrop id={settings.bg} dim={dim} still={screen.name === 'lesson'} />
+      <div className={styles.game}>{body}{overlays}</div>
+    </>
+  )
 
   /* ---------------- screens */
   if (screen.name === 'lesson') {

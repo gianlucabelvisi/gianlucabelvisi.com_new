@@ -1,22 +1,11 @@
 import { useEffect } from 'react'
 import type { AvatarSpec } from '../../lib/rankfile/profile'
-import type { Board3D } from '../../lib/rankfile/board3d'
 import Avatar from './Avatar'
-import BoardView from './BoardView'
 import { roman, tierFor } from './Crest'
-import Icon, { type IconName } from './Icons'
+import Icon from './Icons'
 import Logo from './Logo'
 import styles from './RankFile.module.css'
 
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-const DRIFT: { icon: IconName; x: string; y: string; s: number; d: number }[] = [
-  { icon: 'knight', x: '6%', y: '14%', s: 120, d: 0 },
-  { icon: 'rook', x: '84%', y: '10%', s: 96, d: 3 },
-  { icon: 'bishop', x: '88%', y: '64%', s: 130, d: 6 },
-  { icon: 'pawn', x: '10%', y: '70%', s: 84, d: 2 },
-  { icon: 'queen', x: '46%', y: '86%', s: 70, d: 4 },
-  { icon: 'king', x: '70%', y: '30%', s: 60, d: 8 },
-]
 
 /** The three ways to play besides the path: today's Daily, a minute of Blitz, friends and boards */
 export function Modes({ dailyNo, dailyDone, blitzBest, onDaily, onBlitz, onSocial }: {
@@ -70,13 +59,6 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, da
 
   return (
     <div className={styles.title}>
-      <div className={styles.titleBoard} aria-hidden="true">
-        <BoardView idle onReady={(b: Board3D) => b.setPosition(START_FEN)} />
-      </div>
-      <div className={styles.titleShade} aria-hidden="true" />
-      <div className={styles.titleDrift} aria-hidden="true">
-        {DRIFT.map(d => <Icon key={d.icon} name={d.icon} size={d.s} style={{ left: d.x, top: d.y, animationDelay: `-${d.d}s` }} />)}
-      </div>
       <div className={styles.titleControls}>{controls}</div>
 
       <div className={`${styles.titleMain} ${styles.enter}`}>
