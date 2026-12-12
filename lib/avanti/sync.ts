@@ -9,6 +9,7 @@
 import { api } from '../../convex/_generated/api'
 import { convex } from '../convex'
 import { sanitizeProgress, type Progress } from './progress'
+import { cleanAvatar, type AvatarSpec } from './avatar'
 
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'offline'
 
@@ -61,12 +62,27 @@ export async function pullProgress(code: string): Promise<Progress | null | 'err
   }
 }
 
-export async function pushProgress(code: string, progress: Progress): Promise<Progress | 'error'> {
+/** Save (merging on the server); `at` is the chapter the learner is on, where their character stands on everyone's map */
+export async function pushProgress(code: string, progress: Progress, at?: string): Promise<Progress | 'error'> {
   if (!convex) return 'error'
   try {
-    return sanitizeProgress(await convex.mutation(api.avanti.save, { player: code, progress }))
+    return sanitizeProgress(await convex.mutation(api.avanti.save, { player: code, progress, at }))
   } catch (e) {
     console.warn('[avanti] could not save progress', e)
     return 'error'
+  }
+}
+
+export interface Neighbour { id: string; name: string; avatar: AvatarSpec; at: string; me: boolean }
+
+/** The other learners on the map (at most five per city, see convex/avanti.ts `crowd`), or null when offline */
+export async function pullCrowd(code: string): Promise<Neighbour[] | null> {
+  if (!convex) return null
+  try {
+    const list = await convex.query(api.avanti.crowd, { player: code })
+    return list.map(n => ({ ...n, avatar: cleanAvatar(n.avatar) }))
+  } catch (e) {
+    console.warn('[avanti] could not load the other players', e)
+    return null
   }
 }

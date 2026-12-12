@@ -627,3 +627,38 @@
 @media (prefers-reduced-motion: reduce) { .ssMul { animation: none; } }
 .tourFoot .tourOk { background: var(--red); color: #fff; text-decoration: none; padding: 12px 22px; border-radius: var(--r); font: 800 1rem var(--text) !important; box-shadow: 0 3px 0 #9e2219; }
 .tourFoot .tourOk:active { transform: translateY(2px); box-shadow: 0 1px 0 #9e2219; }
+
+/* ---------------------------------------------------------------- scoring beside the board (the game never stops for it) */
+.ssPanel { position: static; inset: auto; z-index: auto; background: none; backdrop-filter: none; padding: 0; gap: 6px; justify-items: stretch; pointer-events: none; }
+.ssPanel .ssName { font-size: 1rem; text-align: left; }
+.ssPanel .ssEq { justify-content: center; }
+.ssPanel .ssEq b { font-size: clamp(1rem, 11cqi, 1.6rem); min-width: 2.6em; }
+.ssPanel .ssCard { width: 100%; padding: 6px 8px; }
+.ssPanel .ssCard em { font-size: 1rem; }
+.ssPanel .ssTotal { font-size: clamp(1.3rem, 14cqi, 2rem); justify-self: center; }
+.ssPanel .ssTrail { width: 100%; }
+.ssIdle { margin: 6px 0; font: 600 0.8rem/1.4 var(--text); color: var(--dimc); }
+/* phones: a one-line strip over the brigade rail */
+.stripWrap { display: none; width: 100%; }
+.ssStrip { position: static; inset: auto; z-index: auto; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 8px; padding: 5px 8px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); backdrop-filter: none; pointer-events: none; min-height: 44px; }
+.ssStrip .ssName { font-size: 0.8rem; }
+.ssStrip .ssEq b { min-width: 2.2em; font-size: 1rem; padding: 2px 6px; box-shadow: none; }
+.ssStrip .ssEq i { font-size: 0.9rem; }
+.ssStrip .ssCard { width: auto; min-width: 0; padding: 3px 8px; gap: 6px; box-shadow: none; flex-wrap: nowrap; }
+.ssStrip .ssWho b { font-size: 0.78rem; }
+.ssStrip .ssCard em { font-size: 0.85rem !important; }
+.ssStrip .ssTotal { font-size: 1.2rem; }
+@media (max-width: 700px) and (orientation: portrait) { .stripWrap { display: block; } }
+@media (orientation: landscape) and (max-height: 520px) { .ssPanel .ssTrail, .ssPanel .ssName { display: none; } }
+
+/* ---------------------------------------------------------------- first hire, and words on the cards */
+.pick { max-width: 900px; margin: 0 auto; display: grid; gap: 14px; padding-top: 12px; justify-items: start; }
+.pick h2 { font-size: clamp(1.4rem, 5vw, 2rem); }
+.pickLegend { margin: 0; max-width: 620px; font-size: 1rem; line-height: 1.45; }
+.pick .cardRow { width: 100%; }
+.boonWord { font: 800 0.62rem var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: #2e8b3e; margin-right: 3px; }
+.baneWord { font: 800 0.62rem var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: #b52a22; margin-right: 3px; }
+.pickLegend .boonWord, .pickLegend .baneWord { font-size: 0.8rem; }
+.pickLegend .boonWord { color: #5bbf6a; }
+.pickLegend .baneWord { color: #ff6a5f; }
+.bane small { opacity: 0.7; font-size: 0.85em; }

@@ -84,47 +84,47 @@ const w = (r: Rules, s: Shape, f: (v: number) => number) => { r.weights[s] = Mat
 const cellsOf = (s: ScoreCtx, shape: string) => s.cleared.filter(c => c.s === shape).length
 
 export const BANES: Record<string, BaneDef> = {
-  needtoknow: { id: 'needtoknow', name: 'Need to Know', text: 'The preview queue is censored.', power: 4, mods: r => { r.previewHidden = true } },
-  disinfo: { id: 'disinfo', name: 'Capitalist Disinformation', text: '1 in 3 pieces shown in the preview is a lie.', power: 3, mods: r => { r.previewLie = Math.max(r.previewLie, 1 / 3) } },
-  redacted: { id: 'redacted', name: 'Redacted', text: 'No ghost piece.', power: 2, mods: r => { r.ghost = false } },
-  delay: { id: 'delay', name: 'Bureaucratic Delay', text: 'Every input is processed 120 ms late.', power: 3, mods: r => { r.inputDelay = 120 } },
-  discipline: { id: 'discipline', name: 'Iron Discipline', text: 'Soft drop is disabled.', power: 1, mods: r => { r.softDrop = false } },
-  committee: { id: 'committee', name: 'Committee Decision', text: 'Every 6th piece drops in a column chosen by vote (at random).', power: 3, mods: r => { r.committeeEvery = 6 } },
-  westwind: { id: 'westwind', name: 'Market Forces', text: 'The invisible hand swaps left and right for 1 piece in 5.', power: 3, mods: r => { r.swapLR = 0.2 } },
-  hangover: { id: 'hangover', name: 'Monday Morning', text: 'Every 7th piece spawns already rotated.', power: 1, mods: r => { r.hangoverEvery = 7 } },
-  accelerated: { id: 'accelerated', name: 'Accelerated Plan', text: 'Gravity +3 levels.', power: 3, mods: r => { r.gravity += 3 } },
-  overtime: { id: 'overtime', name: 'Overtime Rush', text: 'Gravity doubles in the last 20 seconds of a shift.', power: 2, mods: r => { r.gravityMulLate = 2 } },
-  surplus: { id: 'surplus', name: 'Surplus Zigzags', text: 'S and Z appear more often (+2 weight each).', power: 1, mods: r => { w(r, 'S', v => v + 2); w(r, 'Z', v => v + 2) } },
-  redsurplus: { id: 'redsurplus', name: 'Red Surplus', text: 'Z pieces appear twice as often.', power: 1, mods: r => { w(r, 'Z', v => v * 2) } },
-  crooked: { id: 'crooked', name: 'Crooked Production', text: 'Pentominoes join the Supply Plan.', power: 2, mods: r => { PENTAS.forEach(p => w(r, p, v => Math.max(v, 2))) } },
-  housing: { id: 'housing', name: 'Housing Shortage', text: 'The board is 2 rows shorter.', power: 2, mods: r => { r.rows -= 2 } },
-  steppe: { id: 'steppe', name: 'Endless Steppe', text: 'The board is 12 columns wide.', power: 3, mods: r => { r.cols = 12 } },
-  wagons: { id: 'wagons', name: 'Smaller Wagons', text: 'Fewer cells per line means fewer Bricks.', power: 1 },
-  rubble: { id: 'rubble', name: 'Rubble from the Last Shift', text: 'Every shift starts with 2 garbage rows.', power: 2, mods: r => { r.startGarbage += 2 } },
-  shortshift: { id: 'shortshift', name: 'Short Shift', text: 'Every shift is 10 seconds shorter.', power: 2, mods: r => { r.shift -= 10 } },
-  fuel: { id: 'fuel', name: 'Fuel Rationing', text: '−1 Burn per shift.', power: 1, mods: r => { r.burns -= 1 } },
-  requisition: { id: 'requisition', name: 'Requisition', text: '20% of every payday is requisitioned.', power: 2, payday: p => { const t = p.subtotal(); if (t > 0) p.add('Requisition', -Math.floor(t * 0.2)) } },
-  kickback: { id: 'kickback', name: 'Kickback', text: 'Commissary prices +1к.', power: 1 },
-  combofee: { id: 'combofee', name: 'Fine for Idleness', text: 'Breaking a combo costs 1к.', power: 1, payday: p => { if (p.comboBreaks) p.add(`Idleness fines ×${p.comboBreaks}`, -p.comboBreaks) } },
-  egal: { id: 'egal', name: 'Egalitarian Pay', text: 'Every clear type uses the base of a Double.', power: 3, mods: r => { r.egal = true } },
-  smalltax: { id: 'smalltax', name: 'Tax on Small Plots', text: 'Singles and Doubles produce nothing.', power: 3, mods: r => { r.taxSmall = true } },
-  zealcut: { id: 'zealcut', name: 'Low Morale', text: '−3 Zeal on every clear.', power: 2, score: (s, me) => addMult(s, me, 'Low Morale', -3, true) },
-  goslow: { id: 'goslow', name: 'Go-Slow', text: '×0.75 Zeal on every clear.', power: 2, score: (s, me) => mulMult(s, me, 'Go-Slow', 0.75, true) },
-  tithe: { id: 'tithe', name: 'Party Dues', text: '×0.9 Zeal on every clear.', power: 1, score: (s, me) => mulMult(s, me, 'Party Dues', 0.9, true) },
-  jealous: { id: 'jealous', name: 'Jealousy', text: '−1 Zeal for every other comrade in the brigade.', power: 1, score: (s, me) => { if (s.brigadeSize > 1) addMult(s, me, 'Jealousy', -(s.brigadeSize - 1), true) } },
-  nospin: { id: 'nospin', name: 'Ban on Acrobatics', text: 'T-Spins are not recognised.', power: 1, mods: r => { r.tspin = false } },
-  blackout: { id: 'blackout', name: 'Power Cut', text: 'The board goes dark for a second after every clear.', power: 2, mods: r => { r.blackout = true } },
-  revision: { id: 'revision', name: 'Plan Revision', text: 'Resets to ×1 if you overproduce by less than 10%.', power: 1 },
-  melt: { id: 'melt', name: 'Thaw', text: 'Loses 12 Bricks for every Single.', power: 1 },
-  strike: { id: 'strike', name: 'Work to Rule', text: 'Sits out every 4th clear.', power: 1 },
-  expensive: { id: 'expensive', name: 'Expensive Tastes', text: '−2к at every payday.', power: 1, payday: p => p.add('Expensive Tastes', -2) },
-  paranoid: { id: 'paranoid', name: 'Paranoia', text: 'The preview shows only one piece.', power: 2, mods: r => { r.preview = Math.min(r.preview, 1) } },
-  nohold: { id: 'nohold', name: 'No Hoarding', text: 'Hold is disabled.', power: 2, mods: r => { r.hold = false } },
-  lazy: { id: 'lazy', name: 'Slack Foreman', text: 'Gravity +1 and pieces lock 150 ms sooner.', power: 2, mods: r => { r.gravity += 1; r.lockDelay -= 150 } },
-  sabotage: { id: 'sabotage', name: 'Sabotage', text: 'A garbage row rises every 12 pieces.', power: 2, mods: r => { r.risingEvery = r.risingEvery ? Math.min(r.risingEvery, 12) : 12 } },
-  clumsy: { id: 'clumsy', name: 'Butterfingers', text: '1 rotation in 10 fails.', power: 1, mods: r => { r.rotFail = Math.max(r.rotFail, 0.1) } },
-  ambition: { id: 'ambition', name: 'Ambitious Targets', text: 'Every quota target is 15% higher.', power: 2, mods: r => { r.target = Math.round(r.target * 1.15) } },
-  nohard: { id: 'nohard', name: 'Careful Handling', text: 'Hard drop is disabled: pieces must fall on their own or be soft-dropped.', power: 3, mods: r => { r.noHard = true } },
+  needtoknow: { id: 'needtoknow', name: 'Need to Know', text: "You can't see the next pieces.", power: 4, mods: r => { r.previewHidden = true } },
+  disinfo: { id: 'disinfo', name: 'Capitalist Disinformation', text: "1 in 3 of the next pieces shown is wrong.", power: 3, mods: r => { r.previewLie = Math.max(r.previewLie, 1 / 3) } },
+  redacted: { id: 'redacted', name: 'Redacted', text: "No landing shadow (ghost piece).", power: 2, mods: r => { r.ghost = false } },
+  delay: { id: 'delay', name: 'Bureaucratic Delay', text: "Your controls react a little late (0.12 s).", power: 3, mods: r => { r.inputDelay = 120 } },
+  discipline: { id: 'discipline', name: 'Iron Discipline', text: "No soft drop: pieces can't be sped down gently.", power: 1, mods: r => { r.softDrop = false } },
+  committee: { id: 'committee', name: 'Committee Decision', text: "Every 6th piece appears in a random column.", power: 3, mods: r => { r.committeeEvery = 6 } },
+  westwind: { id: 'westwind', name: 'Market Forces', text: "1 piece in 5 has left and right swapped.", power: 3, mods: r => { r.swapLR = 0.2 } },
+  hangover: { id: 'hangover', name: 'Monday Morning', text: "Every 7th piece arrives already turned.", power: 1, mods: r => { r.hangoverEvery = 7 } },
+  accelerated: { id: 'accelerated', name: 'Accelerated Plan', text: "Pieces fall faster (gravity +3).", power: 3, mods: r => { r.gravity += 3 } },
+  overtime: { id: 'overtime', name: 'Overtime Rush', text: "Pieces fall twice as fast in the last 20 seconds.", power: 2, mods: r => { r.gravityMulLate = 2 } },
+  surplus: { id: 'surplus', name: 'Surplus Zigzags', text: "More S and Z pieces, the awkward zigzags.", power: 1, mods: r => { w(r, 'S', v => v + 2); w(r, 'Z', v => v + 2) } },
+  redsurplus: { id: 'redsurplus', name: 'Red Surplus', text: "Twice as many Z pieces.", power: 1, mods: r => { w(r, 'Z', v => v * 2) } },
+  crooked: { id: 'crooked', name: 'Crooked Production', text: "Five-cell pieces (pentominoes) start to appear.", power: 2, mods: r => { PENTAS.forEach(p => w(r, p, v => Math.max(v, 2))) } },
+  housing: { id: 'housing', name: 'Housing Shortage', text: "The board is 2 rows shorter.", power: 2, mods: r => { r.rows -= 2 } },
+  steppe: { id: 'steppe', name: 'Endless Steppe', text: "The board is 12 columns wide: rows take longer to fill.", power: 3, mods: r => { r.cols = 12 } },
+  wagons: { id: 'wagons', name: 'Smaller Wagons', text: "Narrow rows hold fewer cells, so fewer Bricks.", power: 1 },
+  rubble: { id: 'rubble', name: 'Rubble from the Last Shift', text: "Every shift starts with 2 junk rows at the bottom.", power: 2, mods: r => { r.startGarbage += 2 } },
+  shortshift: { id: 'shortshift', name: 'Short Shift', text: "Every shift is 10 seconds shorter.", power: 2, mods: r => { r.shift -= 10 } },
+  fuel: { id: 'fuel', name: 'Fuel Rationing', text: "One Burn fewer per shift.", power: 1, mods: r => { r.burns -= 1 } },
+  requisition: { id: 'requisition', name: 'Requisition', text: "Every payday is 20% smaller.", power: 2, payday: p => { const t = p.subtotal(); if (t > 0) p.add('Requisition', -Math.floor(t * 0.2)) } },
+  kickback: { id: 'kickback', name: 'Kickback', text: "Everything in the shop costs 1к more.", power: 1 },
+  combofee: { id: 'combofee', name: 'Fine for Idleness', text: "Each time a combo ends, you pay 1к.", power: 1, payday: p => { if (p.comboBreaks) p.add(`Idleness fines ×${p.comboBreaks}`, -p.comboBreaks) } },
+  egal: { id: 'egal', name: 'Egalitarian Pay', text: "Every clear scores like a Double: big clears lose their edge.", power: 3, mods: r => { r.egal = true } },
+  smalltax: { id: 'smalltax', name: 'Tax on Small Plots', text: "Clearing 1 or 2 rows at once scores nothing.", power: 3, mods: r => { r.taxSmall = true } },
+  zealcut: { id: 'zealcut', name: 'Low Morale', text: "−3 Zeal on every clear.", power: 2, score: (s, me) => addMult(s, me, 'Low Morale', -3, true) },
+  goslow: { id: 'goslow', name: 'Go-Slow', text: "Every clear's Zeal is cut by a quarter.", power: 2, score: (s, me) => mulMult(s, me, 'Go-Slow', 0.75, true) },
+  tithe: { id: 'tithe', name: 'Party Dues', text: "Every clear's Zeal is cut by 10%.", power: 1, score: (s, me) => mulMult(s, me, 'Party Dues', 0.9, true) },
+  jealous: { id: 'jealous', name: 'Jealousy', text: "−1 Zeal for every other comrade you have.", power: 1, score: (s, me) => { if (s.brigadeSize > 1) addMult(s, me, 'Jealousy', -(s.brigadeSize - 1), true) } },
+  nospin: { id: 'nospin', name: 'Ban on Acrobatics', text: "T-Spins count as ordinary clears.", power: 1, mods: r => { r.tspin = false } },
+  blackout: { id: 'blackout', name: 'Power Cut', text: "The board goes dark for a second after every clear.", power: 2, mods: r => { r.blackout = true } },
+  revision: { id: 'revision', name: 'Plan Revision', text: "Loses all its growth if you beat a quota by less than 10%.", power: 1 },
+  melt: { id: 'melt', name: 'Thaw', text: "Every 1-row clear melts 12 of its Bricks away.", power: 1 },
+  strike: { id: 'strike', name: 'Work to Rule', text: "Does nothing on every 4th clear.", power: 1 },
+  expensive: { id: 'expensive', name: 'Expensive Tastes', text: "−2к at every payday.", power: 1, payday: p => p.add('Expensive Tastes', -2) },
+  paranoid: { id: 'paranoid', name: 'Paranoia', text: "You only see the very next piece.", power: 2, mods: r => { r.preview = Math.min(r.preview, 1) } },
+  nohold: { id: 'nohold', name: 'No Hoarding', text: "You can't hold pieces.", power: 2, mods: r => { r.hold = false } },
+  lazy: { id: 'lazy', name: 'Slack Foreman', text: "Pieces fall a bit faster and lock sooner.", power: 2, mods: r => { r.gravity += 1; r.lockDelay -= 150 } },
+  sabotage: { id: 'sabotage', name: 'Sabotage', text: "Every 12 pieces, a junk row pushes up from the bottom.", power: 2, mods: r => { r.risingEvery = r.risingEvery ? Math.min(r.risingEvery, 12) : 12 } },
+  clumsy: { id: 'clumsy', name: 'Butterfingers', text: "1 turn in 10 fails.", power: 1, mods: r => { r.rotFail = Math.max(r.rotFail, 0.1) } },
+  ambition: { id: 'ambition', name: 'Ambitious Targets', text: "Every quota target is 15% higher.", power: 2, mods: r => { r.target = Math.round(r.target * 1.15) } },
+  nohard: { id: 'nohard', name: 'Careful Handling', text: "No hard drop: pieces must fall on their own or be sped down.", power: 3, mods: r => { r.noHard = true } },
 }
 
 const C = (d: ComradeDef) => d
@@ -306,11 +306,12 @@ export const INSPECTORS: InspectorDef[] = [
 export const INSPECTOR_BY: Record<string, InspectorDef> = Object.fromEntries(INSPECTORS.map(i => [i.id, i]))
 
 // ---------------------------------------------------------------- ministries & pacing
-export interface MinistryDef { id: string; name: string; text: string; starter: string }
+/** starter: kept for old saves; the first comrade is now chosen by the player (STARTER_POOL) */
+export interface MinistryDef { id: string; name: string; text: string; starter?: string }
 export const MINISTRIES: MinistryDef[] = [
-  { id: 'construction', name: 'Ministry of Construction', text: 'Starts with the Stakhanovite (+4 Zeal on every clear). The recommended first run.', starter: 'stakhanovite' },
-  { id: 'fuel', name: 'Ministry of Fuel', text: 'Starts with the Shock Worker (Zeal for combos). +1 Burn every quota.', starter: 'shockworker' },
-  { id: 'labour', name: 'Ministry of Labour', text: 'Starts with the Bricklayer (double Bricks per cell). Shifts last 15 seconds longer.', starter: 'bricklayer' },
+  { id: 'construction', name: 'Ministry of Construction', text: 'No twist: the plain game. The recommended first run.' },
+  { id: 'fuel', name: 'Ministry of Fuel', text: 'One extra Burn every shift (throw away a piece you don’t want).' },
+  { id: 'labour', name: 'Ministry of Labour', text: 'Every shift lasts 15 seconds longer.' },
 ]
 
 /** One-line answers to "what is this card?", shown on every card and in the Handbook */
@@ -482,3 +483,8 @@ export function activeRules(run: { brigade: ComradeInst[] }, inspector?: { name:
   if (inspector) out.push({ text: inspector.text, who: inspector.name, bad: true })
   return out
 }
+
+/** Simple Apprentices to choose your first comrade from: each one's boon and bane are easy to see in play */
+export const STARTER_POOL = ['stakhanovite', 'shockworker', 'bricklayer', 'miner', 'welder', 'pipefitter', 'mason', 'sprinter', 'rooster', 'pawnbroker', 'lumberjack', 'queuekeeper']
+/** Kopeki for starting with nobody */
+export const NOBODY_BONUS = 6

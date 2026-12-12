@@ -49,11 +49,11 @@ export function ComradeCard({ inst, id, price, action, disabledNote, fired, smal
       <div className={styles.cardTop}><span>{RANK_NAME[d.rank]}</span><span className={`${styles.fx} ${styles['fx_' + comradeFx(id)]}`}>{FX_INFO[comradeFx(id)].name}</span></div>
       <Worker role={d.role} outfit={d.outfit} pose={d.role === 'flag' || d.role === 'hammer' || d.role === 'stamp' ? 'work' : 'idle'} shirt={look.shirt} hat={look.hat} size={48} animate speed={300 + (d.name.length % 5) * 40} className={styles.portrait} />
       <h4>{d.name}</h4>
-      <p className={styles.boon}>▲ {d.boon}{extra}</p>
+      <p className={styles.boon}><b className={styles.boonWord}>▲ Boon</b> {d.boon}{extra}</p>
       {bane ? (
-        <p className={`${styles.bane} ${cleared ? styles.baneCleared : ''}`}>▼ <b>{bane.name}.</b> {bane.text}{cleared ? ' (rehabilitated)' : ''}</p>
+        <p className={`${styles.bane} ${cleared ? styles.baneCleared : ''}`}><b className={styles.baneWord}>▼ Bane</b> {bane.text} <small>({bane.name}{cleared ? ', rehabilitated' : ''})</small></p>
       ) : <p className={styles.noBane}>No bane</p>}
-      {pace > 0 && <p className={styles.pace}>PACE +{pace} · gravity</p>}
+      {pace > 0 && <p className={styles.pace}>Also: pieces fall faster (gravity +{pace})</p>}
       <Tags tags={offerTags('comrade', id)} />
       {!small && <KindLine kind="comrade" />}
       <div className={styles.cardFoot}><span>{priceLabel(price)}</span><span>Personnel file</span></div>

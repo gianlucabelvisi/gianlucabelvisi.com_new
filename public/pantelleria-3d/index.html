@@ -391,6 +391,46 @@
   #touch .tbtn.gas { background: var(--terra) !important; color: #fff !important; }
   #touch .tbtn.on, #touch .tbtn:active { background: var(--gold) !important; color: var(--ink) !important; }
   #touch .tthr .fill { background: var(--sea) !important; opacity: .85; } #touch .tthr span { color: var(--ink) !important; }
+  #menu.timeonly > section:not(.tsec), #menu.timeonly > .mfoot { display: none !important; }
+  #menu:not(.timeonly) > section.tsec { display: none !important; }
+  .trow .tbtns { display: flex; gap: 6px; } #tNow[aria-pressed="true"] { background: var(--sea); color: #fff; border-color: var(--sea); }
+  body.photo #brand, body.photo #quick, body.photo #qPlaces, body.photo #modes, body.photo #nav, body.photo #coord, body.photo #scale, body.photo #hint, body.photo #hud, body.photo #gauge, body.photo #backMap, body.photo #vehBtn, body.photo #hudMain, body.photo #hudKeys, body.photo #hudMore { display: none !important; }
+  #photoExit { position: fixed; right: var(--gut); top: calc(var(--gut) + var(--safe-t)); z-index: 41; height: 40px; padding: 0 14px; gap: 7px; display: inline-flex; align-items: center; font: 600 13px/1 var(--ui); opacity: .85; } #photoExit[hidden] { display: none; }
+  body.phone #modes { width: calc(100vw - 2 * var(--gut) - var(--safe-l, 0px) - var(--safe-r, 0px)); max-width: 440px; box-sizing: border-box; display: flex !important; justify-content: space-between; }
+  body.phone.vehicle #modes, body.phone.creating #modes { display: none !important; }
+  .trow .tbtns button { white-space: nowrap; }
+  body.phone #modes button { flex: 1 1 0; min-width: 0; padding: 8px 2px 7px; } body.phone #modes button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* loading = flying in from the sky (2026-12-12): a sky with drifting clouds while the island loads; when it's ready the
+     clouds part and the camera comes down onto the island */
+  #loading.welcome:not(.ready) { background: linear-gradient(180deg, #2f5f8c 0%, #6fa3c9 52%, #2b3a48 100%); }
+  .wsky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; transition: opacity 1.6s ease, transform 2.4s cubic-bezier(.3,.6,.2,1); }
+  .wsky i { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .95), rgba(255, 255, 255, .55) 60%, rgba(255, 255, 255, 0)); filter: blur(6px); animation: wdrift 28s linear infinite; }
+  .wsky i:nth-child(1) { width: 58vw; height: 26vw; left: -12vw; top: 8vh; animation-duration: 34s; } .wsky i:nth-child(2) { width: 44vw; height: 20vw; left: 48vw; top: 2vh; animation-duration: 26s; animation-delay: -8s; }
+  .wsky i:nth-child(3) { width: 70vw; height: 30vw; left: 20vw; top: 34vh; animation-duration: 40s; animation-delay: -14s; } .wsky i:nth-child(4) { width: 36vw; height: 16vw; left: -6vw; top: 52vh; animation-duration: 30s; animation-delay: -4s; }
+  .wsky i:nth-child(5) { width: 52vw; height: 22vw; left: 58vw; top: 46vh; animation-duration: 36s; animation-delay: -20s; } .wsky i:nth-child(6) { width: 30vw; height: 14vw; left: 30vw; top: 18vh; animation-duration: 22s; animation-delay: -11s; }
+  .wsky i:nth-child(7) { width: 64vw; height: 28vw; left: 10vw; top: 66vh; animation-duration: 44s; animation-delay: -30s; }
+  @keyframes wdrift { from { transform: translateX(-8vw); } to { transform: translateX(8vw); } }
+  #loading.ready .wsky { opacity: 0; transform: scale(1.8); }
+  #cIntro { margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); max-width: 380px; }
+  #cName.need { box-shadow: 0 0 0 3px var(--terra), var(--shadow); animation: cshake .4s; } @keyframes cshake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+  /* driving / flying UI (2026-12-12): the vehicle card folds away behind one pill next to "Back to the map", everywhere */
+  body.vehicle:not(.walking) #vehBtn { display: inline-flex !important; align-items: center; }
+  body:not(.phone) #vehBtn { right: calc(var(--gut) + 178px); }
+  body.vehicle #hud .hb { display: none !important; } body.vehicle.hbopen #hud .hb { display: flex !important; }
+  body.vehicle #hud .hb { top: calc(var(--gut) + var(--safe-t) + 52px); bottom: auto; right: var(--gut); }
+  body.phone.vehicle #hud .hb { top: calc(var(--gut) + var(--safe-t) + 88px); }
+  body:not(.phone) #hudKeys { right: var(--gut); }
+  /* rally stage cards (2026-12-12) */
+  #rallyCard { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45; width: min(420px, calc(100vw - 32px)); box-sizing: border-box; background: var(--cream); border-radius: 22px; box-shadow: 0 24px 60px rgba(40, 20, 10, .35); padding: 24px 24px 20px; font-family: var(--ui); color: var(--ink); text-align: center; }
+  #rallyCard[hidden] { display: none; } #rallyCard .eyebrow { font: 700 11.5px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--terra); }
+  #rallyCard h2 { font: 600 34px/1.05 var(--display); margin: 6px 0 12px; }
+  #rcStats { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; } #rcStats span { background: var(--cream2); border-radius: 99px; padding: 7px 12px; font: 600 13px/1 var(--ui); }
+  #rcStats span b { font-weight: 700; color: var(--terra); } #rcBody { margin: 6px 0 16px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+  #rallyCard .rcbtns { display: flex; gap: 8px; justify-content: center; } #rallyCard .pill { height: 44px; padding: 0 18px; font: 600 14.5px/1 var(--ui); } #rallyCard .pill.go { background: var(--terra); color: #fff; }
+  #rallyCount { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 44; font: 700 120px/1 var(--display); color: var(--cream); text-shadow: 0 6px 30px rgba(0, 0, 0, .45); pointer-events: none; }
+  #rallyCount.go { color: var(--gold); } #rallyCount[hidden] { display: none; }
+  #hudMain .rtime { font: 700 22px/1 var(--display); font-variant-numeric: tabular-nums; } #hudMain .rgates { display: inline-flex; gap: 4px; } #hudMain .rgates i { width: 8px; height: 8px; border-radius: 50%; background: var(--cream2); box-shadow: inset 0 0 0 1.5px var(--muted); } #hudMain .rgates i.on { background: var(--terra); box-shadow: none; }
+  #hudMain .rdelta { font: 700 13px/1 var(--ui); } #hudMain .rdelta.up { color: #3e7d4f; } #hudMain .rdelta.down { color: var(--terra); }
   /* ---- character creator (2026-12-11) ---- */
   .wtop .wr { display: flex; gap: 8px; align-items: center; } #wMe { height: 38px; padding: 0 14px; gap: 7px; font: 600 13.5px/1 var(--ui); }
   .mme { padding-top: 4px !important; } #mMe { display: inline-flex; gap: 6px; align-items: center; }
@@ -441,10 +481,10 @@
 </div>
 <div id="menu" class="panel" hidden role="dialog" aria-label="Settings">
   <section class="mme"><button id="mMe" class="chip"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="7.5" r="3.6"/><path d="M5 20.5c.6-4 3.4-6.3 7-6.3s6.4 2.3 7 6.3"/></svg> Your islander</button></section>
-  <section><div class="mh">Time of day <b id="qTimeOut">17:00</b></div>
+  <section class="tsec"><div class="mh">Time of day <b id="qTimeOut">17:00</b></div>
     <input id="sunrange" type="range" min="0" max="24" step="0.05" value="17" aria-label="Time of day">
-    <div class="trow"><input id="sundate" type="date" aria-label="Date"><button id="tPlay" class="chip" aria-pressed="false" title="Let the day go by (1 hour every 4 seconds)">▶ Let time pass</button></div></section>
-  <section><div class="mh">Weather</div>
+    <div class="trow"><input id="sundate" type="date" aria-label="Date"><span class="tbtns"><button id="tNow" class="chip" aria-pressed="true" title="Follow the real time on the island">● Live</button><button id="tPlay" class="chip" aria-pressed="false" title="Let the day go by (1 hour every 4 seconds)">▶ Let time pass</button></span></div></section>
+  <section class="tsec"><div class="mh">Weather</div>
     <div class="seg" id="wSeg"><button data-w="clear">Clear</button><button data-w="few">Clouds</button><button data-w="many">Overcast</button><button data-w="storm">Storm</button></div></section>
   <section><div class="mh">Show</div>
     <button id="qLabels" class="sw" aria-pressed="true">Place names <kbd>L</kbd></button>
@@ -463,6 +503,9 @@
 </div>
 <div id="help" class="panel" hidden><div id="helpBody"></div><div style="text-align:right;margin-top:10px"><button class="pbtn" id="helpClose">Got it</button></div></div>
 <div id="photoHint" hidden>Photo mode · Esc, P or a tap brings the controls back</div>
+<div id="rallyCard" hidden role="dialog" aria-label="Rally stage"><div class="eyebrow" id="rcEye">Rally stage</div><h2 id="rcTitle">Rally del Vento</h2><div id="rcStats"></div><p id="rcBody"></p><div class="rcbtns"><button id="rcNo" class="pill">Not now</button><button id="rcGo" class="pill go">Start the stage</button></div></div>
+<div id="rallyCount" hidden></div>
+<button id="photoExit" class="pill" hidden><svg viewBox="0 0 24 24" class="ic"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Leave photo mode</span></button>
 <div id="rotHint" hidden>Turn your phone sideways for more room</div>
 <canvas id="dbgCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3" hidden></canvas>
 <div id="dbgFps" class="panel" hidden style="position:absolute;left:16px;bottom:84px;padding:6px 10px;font:500 12px/1.3 var(--mono);z-index:5"></div>
@@ -481,7 +524,7 @@
 <div id="hud" hidden>
   <div id="hudMain"></div><button id="hudMore" aria-label="More" aria-expanded="false">⋯</button>
   <div id="hudKeys"></div>
-  <div class="hb"><div id="vehSeg" class="vseg"><span>Your vehicle</span><div><button data-car="panda">Panda</button><button data-car="rally">Rally</button><button data-car="vespa">Vespa</button><button data-car="kart">Kart</button></div></div><div id="styleSeg" class="vseg"><span>Driving style</span><div><button data-st="rally">Rally: grip, lift to slide</button><button data-st="arcade">Arcade drift</button></div></div><button id="hudCam">Camera: follow</button><button id="hudSnd">Sound on</button><button id="hudCar">Panda 4x4 (V)</button><button id="hudStyle" hidden>Rally (X)</button><button id="hudRally">Rally stage</button><button id="hudTilt" aria-pressed="false">Tilt to steer</button><button id="hudReset">Respawn</button><button id="hudMe">Your islander</button></div>
+  <div class="hb"><div id="vehSeg" class="vseg"><span>Your vehicle</span><div><button data-car="panda">Spiaggina</button><button data-car="rally">Rally</button><button data-car="vespa">Vespa</button><button data-car="kart">Kart</button></div></div><div id="styleSeg" class="vseg"><span>Driving style</span><div><button data-st="rally">Rally: grip, lift to slide</button><button data-st="arcade">Arcade drift</button></div></div><button id="hudCam">Camera: follow</button><button id="hudSnd">Sound on</button><button id="hudCar">Panda 4x4 (V)</button><button id="hudStyle" hidden>Rally (X)</button><button id="hudRally">Rally stage</button><button id="hudTilt" aria-pressed="false">Tilt to steer</button><button id="hudReset">Respawn</button><button id="hudMe">Your islander</button></div>
 </div>
 <div id="vmsg" hidden></div>
 <div id="hint" hidden></div>
@@ -517,11 +560,12 @@
   <div class="cprev"><canvas id="cCanvas"></canvas><div class="cname"><input id="cName" maxlength="24" placeholder="Your name" autocomplete="off" spellcheck="false"></div>
     <div class="cbtns"><button id="cRand" class="pill"><svg viewBox="0 0 24 24" class="ic"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg><span>Surprise me</span></button></div>
     <p class="chint">Drag to turn</p></div>
-  <div class="cside"><div class="chead"><div><div class="eyebrow">Character</div><h2>Your islander</h2></div><button id="cClose" class="pill" aria-label="Close">✕</button></div>
+  <div class="cside"><div class="chead"><div><div class="eyebrow" id="cEye">Character</div><h2 id="cTitle">Your islander</h2><p id="cIntro" hidden>Everyone on the island is an islander: it is you at the wheel, on the Vespa, at the controls of the plane. Make yours, give it a name and save it to set off.</p></div><button id="cClose" class="pill" aria-label="Close">✕</button></div>
     <div class="ctabs" id="cTabs"></div><div class="cbody" id="cBody"></div>
     <div class="cfoot"><span id="cSync"></span><button id="cCancel" class="pill">Cancel</button><button id="cSave" class="pill go">Save islander</button></div></div>
 </div>
 <div id="loading" class="welcome" role="dialog" aria-label="Welcome">
+  <div class="wsky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="wtop"><span></span><span class="wr"><button id="wMe" class="pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="7.5" r="3.6"/><path d="M5 20.5c.6-4 3.4-6.3 7-6.3s6.4 2.3 7 6.3"/></svg><span>Your islander</span></button><span id="wTime" class="pill ghost"></span></span></div>
   <div class="wbody">
     <div class="eyebrow">Strait of Sicily · 36°47′N 11°59′E</div>
@@ -529,7 +573,7 @@
     <div class="tag">the daughter of the wind</div>
     <p class="lede">A hand-built 3D island: the real terrain, every house and road, the coves and the lighthouses, its sunsets and its starry nights. Choose how you want to explore it.</p>
     <div class="wload"><div class="bar"><div id="loadBar"></div></div><span id="loadMsg">loading the island…</span></div>
-    <div class="wmodes"><button data-go="map" disabled><img alt="" data-thumb="map"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg>Look around</b><span>Over the island like a map: drag, zoom, find places</span></div></button><button data-go="car" disabled><img alt="" data-thumb="car"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg>Drive</b><span>Panda, rally car, Vespa or go-kart on the real roads</span></div></button><button data-go="walk" disabled><img alt="" data-thumb="walk"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg>Walk</b><span>Stroll along the harbour and through the town</span></div></button><button data-go="plane" disabled><img alt="" data-thumb="plane"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg>Fly a plane</b><span>An open-cockpit plane over the coast and the craters</span></div></button><button data-go="heli" disabled><img alt="" data-thumb="heli"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg>Helicopter</b><span>Hover anywhere, land by the lighthouses and coves</span></div></button></div>
+    <div class="wmodes"><button data-go="map" disabled><img alt="" data-thumb="map"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg>Look around</b><span>Over the island like a map: drag, zoom, find places</span></div></button><button data-go="car" disabled><img alt="" data-thumb="car"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg>Drive</b><span>A beach car, rally car, Vespa or go-kart on the real roads</span></div></button><button data-go="walk" disabled><img alt="" data-thumb="walk"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg>Walk</b><span>Stroll along the harbour and through the town</span></div></button><button data-go="plane" disabled><img alt="" data-thumb="plane"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg>Fly a plane</b><span>An open-cockpit plane over the coast and the craters</span></div></button><button data-go="heli" disabled><img alt="" data-thumb="heli"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg>Helicopter</b><span>Hover anywhere, land by the lighthouses and coves</span></div></button></div>
   </div>
 </div>
 <script type="importmap">
@@ -1743,13 +1787,17 @@ function steepAt(x, y) {   // nothing grows on a face steeper than ~43 deg (sea 
   const gx = heightCubic(x + 2, y) - heightCubic(x - 2, y), gy = heightCubic(x, y + 2) - heightCubic(x, y - 2);
   return gx * gx + gy * gy > 16 * 0.93 * 0.93;
 }
+function inPolyBB(P, x, y) {   // inPoly with a cached bounding box (scatter tests thousands of points against every deck / quay)
+  let bb = P._bb; if (!bb) { bb = [1e9, 1e9, -1e9, -1e9]; for (const [px, py] of P) { if (px < bb[0]) bb[0] = px; if (py < bb[1]) bb[1] = py; if (px > bb[2]) bb[2] = px; if (py > bb[3]) bb[3] = py; } P._bb = bb; }
+  return x >= bb[0] && x <= bb[2] && y >= bb[1] && y <= bb[3] && inPoly(P, x, y);
+}
 function scatter(list, x0, y0, step, test, jitter, salt) {
   const n = Math.round(DT / step);
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const r1 = rnd(a + x0, b + y0, salt), r2 = rnd(b + x0, a + y0, salt + 7);
     const x = x0 + (b + 0.5 + (r1 - 0.5) * jitter) * step, y = y0 + (a + 0.5 + (r2 - 0.5) * jitter) * step;
     const k = test(x, y, r1, r2); if (!k) continue;
-    if (blockedAt(x, y) || steepAt(x, y) || noVeg(x, y) || PROM.some((P) => inPoly(P, x, y)) || PLATF2.some((t) => inPoly(t.pts, x, y))) continue;   // nothing grows on the quay or on decks
+    if (blockedAt(x, y) || steepAt(x, y) || noVeg(x, y) || PROM.some((P) => inPolyBB(P, x, y)) || PLATF2.some((t) => inPolyBB(t.pts, x, y))) continue;   // nothing grows on the quay or on decks
     list.push(x, y, k);
   }
 }
@@ -1823,13 +1871,13 @@ LAP('t:homewalls+terrace'); yield; _lt = performance.now();   const kept = [];
 LAP('t:roadside+clip'); yield; _lt = performance.now();   // town: no rural dry-stone walls in it or within ~150 m of it, and never along the harbour (the Lungomare is a promenade)
   const nearTown = (x, y) => TOWNZ && [[0, 0], [150, 0], [-150, 0], [0, 150], [0, -150], [106, 106], [-106, -106], [106, -106], [-106, 106]].some(([a, c]) => inTown(x + a, y + c));
   for (let i = segs.length - 6; i >= 0; i -= 6) { const mx = (segs[i] + segs[i + 2]) / 2, my = (segs[i + 1] + segs[i + 3]) / 2;
-    if (nearTown(mx, my) || PROM.some((P) => inPoly(P, mx, my)) || SITE_CLEAR.some((r) => mx > r[0] && mx < r[2] && my > r[1] && my < r[3])) segs.splice(i, 6); }
+    if (nearTown(mx, my) || PROM.some((P) => inPolyBB(P, mx, my)) || SITE_CLEAR.some((r) => mx > r[0] && mx < r[2] && my > r[1] && my < r[3])) segs.splice(i, 6); }
   for (let i = 0; i < kept.length; i += 6) { const mx = (kept[i] + kept[i + 2]) / 2, my = (kept[i + 1] + kept[i + 3]) / 2;   // surveyed walls stay
     if (!SITE_CLEAR.some((r) => mx > r[0] && mx < r[2] && my > r[1] && my < r[3])) segs.push(...kept.slice(i, i + 6)); }
   // every wall drawn here is also solid for the car (and nothing else is)
   g.userData.walls = new Float32Array(segs);          // for the car: walls are solid
   // buildings owned by this tile, redrawn up close (the far GLB copy is hidden by owner)
-LAP('t:wallfilter'); yield; _lt = performance.now();   { const bm = buildingsMeshFor(tx, ty); if (bm) g.add(bm); }
+LAP('t:wallfilter'); yield; _lt = performance.now();   { const bm = yield* buildingsMeshFor(tx, ty); if (bm) g.add(bm); }
 LAP('t:buildings'); yield; _lt = performance.now();   homeExtras(g, tx, ty);
 LAP('t:homeExtras'); yield; _lt = performance.now();   const capers = [];
   const white = [], stone = [];
@@ -1850,8 +1898,10 @@ LAP('t:wallgeo'); yield; _lt = performance.now();   // trees from the island-wid
   const coast = (x, y) => [[110, 0], [-110, 0], [0, 110], [0, -110], [60, 60], [-60, -60], [60, -60], [-60, 60]].some(([a, c]) => clsAt(x + a, y + c) === 0) ? (heightCubic(x, y) > 9 ? 1.0 : 0.3) : 1;   // cliff tops stay green
   const dens = (x, y) => (vnoise(x / 23, y / 23) * 0.65 + vnoise(x / 7, y / 7) * 0.35) * 0.55 * coast(x, y) * (y < -3000 ? 0.6 + 0.4 * THREE.MathUtils.clamp((y + 4200) / 1200, 0, 1) : 1);   // the south coast is drier: sparser macchia
   scatter(shA, x0, y0, 3.4, (x, y, r) => { const c = clsAt(x, y), d = dens(x, y); return (c === 5 && r < d * 1.1) || (c === 6 && r < 0.25) || (c === 9 && r < d * 0.9) || (c === 7 && r < 0.45 * Math.max(0, vnoise(x / 17, y / 17) - 0.45) * 2.2) || (c === 11 && r < 0.035) || (c === 12 && r < d * 0.3) ? 1 : 0; }, 0.95, 3);   // coast rock: green macchia in patches
+  LAP('t:scatter'); yield; _lt = performance.now();
   scatter(shB, x0, y0, 5.0, (x, y, r) => { const c = clsAt(x, y), d = dens(x + 50, y); return (c === 5 && r < d) || (c === 9 && r < d * 0.5) || (c === 12 && r < d * 0.15) || (c === 4 && r < 0.05) ? 1 : 0; }, 0.95, 4);
   scatter(shC, x0, y0, 6.5, (x, y, r) => { const c = clsAt(x, y), d = dens(x, y + 80); return (c === 5 && r < d * 0.8) || (c === 6 && r < 0.2) ? 1 : 0; }, 0.95, 6);
+  LAP('t:scatter'); yield; _lt = performance.now();
   scatter(olives, x0, y0, 7, (x, y) => clsAt(x, y) === 3 ? 1 : 0, 0.5, 2);
   for (const [gx, gy, gr] of GARDENS) if (gx >= x0 && gx < x0 + DT && gy >= y0 && gy < y0 + DT) citrus.push(gx, gy, Math.min(1.2, Math.max(0.6, gr / 4)));
 LAP('t:scatter'); yield; _lt = performance.now();   const big = new THREE.Group(); g.add(big);
@@ -1864,12 +1914,12 @@ LAP('t:scatter'); yield; _lt = performance.now();   const big = new THREE.Group(
   add(big, VEG.olive, olives, (k, i, x, y) => 0.8 + rnd(x, y, 9) * 0.6);
   add(big, VEG.citrus, citrus, (k) => k);
 LAP('t:instanced'); yield; _lt = performance.now();   // small stuff: only in the inner ring, built lazily
-  g.userData.buildSmall = () => {
+  g.userData.buildSmall = function* () {   // staged (2026-12-12): one scatter per frame slice, it used to cost 50–200 ms at once
     const small = new THREE.Group();
     const vines = [], tufts = [], pears = [];
-    scatter(vines, x0, y0, 2.3, (x, y) => clsAt(x, y) === 2 ? 1 : 0, 0.35, 1);
+    scatter(vines, x0, y0, 2.3, (x, y) => clsAt(x, y) === 2 ? 1 : 0, 0.35, 1); yield;
     scatter(tufts, x0, y0, 2.2, (x, y, r) => { const c = clsAt(x, y); return ((c === 4 || c === 5) && r < 0.6) || (c === 7 && r < 0.05) || (c === 11 && r < 0.1) || (c === 12 && r < 0.55) || (c === 9 && r < 0.45) || (c === 2 && r < 0.12) ? 1 : 0; }, 1, 5);
-    scatter(pears, x0, y0, 9, (x, y, r) => clsAt(x, y) === 1 && r < 0.16 ? 1 : 0, 0.9, 8);
+    yield; scatter(pears, x0, y0, 9, (x, y, r) => clsAt(x, y) === 1 && r < 0.16 ? 1 : 0, 0.9, 8); yield;
     add(small, VEG.vine, vines, () => 0.85);
     add(small, VEG.tuft, tufts, (k, i, x, y) => 0.8 + rnd(x, y, 13) * 0.7);
     if (tufts.length && small.children.length) noInk(small.children[small.children.length - 1]);   // grass tufts: no ink outline (from afar they read as black specks)
@@ -1913,7 +1963,7 @@ LAP('t:instanced'); yield; _lt = performance.now();   // small stuff: only in th
           prism(b, hex(0.2), z - 0.05, z + 0.34, POT, 0, 2); const fc = FL[Math.floor(hrand(d.seed, 50 + k) * FL.length)], hp = hex(0.3); prism(b, hp, z + 0.34, z + 0.72, fc, 0, 2); tCap(b, hp, z + 0.72, fc, 2); } }
       // an agave or a prickly pear off a corner; bougainvillea against a wall
       { const c = pts[Math.floor(hrand(d.seed, 35) * n)], ang = hrand(d.seed, 36) * 6.283, x = c[0] + Math.cos(ang) * 2.6, y = c[1] + Math.sin(ang) * 2.6, r = hrand(d.seed, 37);
-        if (r < 0.5 && free(x, y, 1.5) && !PROM.some((P) => inPoly(P, x, y))) (r < 0.28 ? agaves : pears2).push(x, y, 0.8 + hrand(d.seed, 38) * 0.6); }
+        if (r < 0.5 && free(x, y, 1.5) && !PROM.some((P) => inPolyBB(P, x, y))) (r < 0.28 ? agaves : pears2).push(x, y, 0.8 + hrand(d.seed, 38) * 0.6); }
       if (pe && hrand(d.seed, 39) < 0.22) { const nx = pe.uy, ny = -pe.ux, t = (hrand(d.seed, 41) - 0.5) * (pe.L - 2), x = (pe.a[0] + pe.c[0]) / 2 + pe.ux * t + nx * 0.7, y = (pe.a[1] + pe.c[1]) / 2 + pe.uy * t + ny * 0.7; if (free(x, y, 1.2)) bougs.push(x, y, 0.75 + hrand(d.seed, 42) * 0.4); }
     }
     const m = finishTB(b, MAT.Town); if (m) close.add(m);
@@ -2100,7 +2150,7 @@ function dammuso(b, d, opt = {}) {
     if (rw > 1.6) for (let k = 0; k < nd; k++) for (let q = 0; q < nw; q++) {
       const off = ((k + 0.5) / nd - 0.5) * o.L, offw = ((q + 0.5) / nw - 0.5) * o.W, cx = o.cx + o.ux * off - o.uy * offw, cy = o.cy + o.uy * off + o.ux * offw;
       if (!inPoly(pts, cx, cy)) continue;
-      const onRoof = PLATF2.some((t) => t.roof && inPoly(t.pts, cx, cy));   // a roof people sit on (Sesiventi): low, shallow domes you can step over
+      const onRoof = PLATF2.some((t) => t.roof && inPolyBB(t.pts, cx, cy));   // a roof people sit on (Sesiventi): low, shallow domes you can step over
       const f = fitDome(top, cx, cy, o.ux, o.uy, ra, rw); if (!f) continue;   // 2026-12-11: never overhang the walls (L-shaped, skewed footprints)
       cupola(b, f[0], f[1], o.ux, o.uy, f[2], f[3], zt - 0.02, onRoof ? 0.4 : Math.min(1.5, 0.35 + Math.min(f[2], f[3]) * 0.2), DPAL.lime);
     }
@@ -2232,10 +2282,11 @@ function seatBld(d) {
   return o;
 }
 function terraceUnder(b, d) { const base = inset(ccw(d.pts), -0.35); prism(b, base, d.plinth - 1.0, d.zmin, DPAL.grey, -1.5, 7); tCap(b, base, d.zmin, DPAL.lime, 9); }
-function buildingsMeshFor(tx, ty) {
+function* buildingsMeshFor(tx, ty) {   // pauses every ~6 ms (2026-12-12: a busy tile cost up to 30 ms at once)
   const L = bldOwn.get(tx + ',' + ty); if (!L) return null;
-  const b = TB();
+  const b = TB(); let t0 = performance.now();
   for (const i of L) {
+    if (performance.now() - t0 > 6) { yield; t0 = performance.now(); }
     let d = BLD[i]; if (d.town) continue;
     const role = homeRole(d); if (!role) d = seatBld(d);
     if (d.plinth !== undefined) terraceUnder(b, d);
@@ -2302,7 +2353,7 @@ function wantDetailView(want, budgetMs) {
     }
     if (g) {
       const inner = agl < 250 && d < INNER + DT * 0.5;
-      if (inner && !g.userData.small && performance.now() - t0 < budgetMs) { tm('build small ring', () => { g.userData.small = g.userData.buildSmall(); }); g.add(g.userData.small); }
+      if (inner && !g.userData.small && performance.now() - t0 < budgetMs) tm('build small ring', () => { const gen = g.userData.smallGen || (g.userData.smallGen = g.userData.buildSmall()); for (;;) { const r = gen.next(); if (r.done) { g.userData.small = r.value; g.userData.smallGen = null; g.add(r.value); break; } if (performance.now() - t0 > budgetMs) break; } });
       if (g.userData.small) g.userData.small.visible = inner;
       closeRing(g, agl < 120 && d < CLOSE, t0, budgetMs);
     }
@@ -2353,7 +2404,7 @@ function updateDetail(budgetMs = 6) {
       }
       if (g) {
         const inner = smallOK && d < INNER + DT * 0.5;
-        if (inner && !g.userData.small && performance.now() - t0 < budgetMs) { tm('build small ring', () => { g.userData.small = g.userData.buildSmall(); }); g.add(g.userData.small); }
+        if (inner && !g.userData.small && performance.now() - t0 < budgetMs) tm('build small ring', () => { const gen = g.userData.smallGen || (g.userData.smallGen = g.userData.buildSmall()); for (;;) { const r = gen.next(); if (r.done) { g.userData.small = r.value; g.userData.smallGen = null; g.add(r.value); break; } if (performance.now() - t0 > budgetMs) break; } });
         if (g.userData.small) g.userData.small.visible = inner;
         closeRing(g, dist < 420 && d < CLOSE, t0, budgetMs);
       }
@@ -2758,7 +2809,7 @@ function risacca(b, d) {   // La Risacca: lava-stone vaulted warehouse (arches, 
   RISACCA_ROOM = { q, o, top, sea };   // the dining room itself is drawn by risaccaRoom() (glass you can see through, a room you can walk into)
 }
 function townVeranda(b, d, deco) {   // white canopy on slim posts, green fascia; tables under it (Tikirriki, Alchimia) or empty (Policardo)
-  const pts0 = ccw(d.pts), onQ = PROM.some((P) => inPoly(P, ...pts0[0]) || inPoly(P, (pts0[0][0] + pts0[2][0]) / 2, (pts0[0][1] + pts0[2][1]) / 2));
+  const pts0 = ccw(d.pts), onQ = PROM.some((P) => inPolyBB(P, ...pts0[0]) || inPoly(P, (pts0[0][0] + pts0[2][0]) / 2, (pts0[0][1] + pts0[2][1]) / 2));
   const qz = pts0.map(([x, y]) => onQ ? promZAt(x, y) : Math.max(heightCubic(x, y), 0.6) + 0.12), zlo = Math.min(...qz);
   const pts = pts0, o = obb(pts), z = Math.max(...qz) + 0.04, H = 2.8;   /* deck at the highest corner of the quay under it, its skirt down to the lowest: never sunk, never floating */   /* on the banchina: its level */
   const at = (s, t) => [o.cx + o.ux * s - o.uy * t, o.cy + o.uy * s + o.ux * t];
@@ -4648,7 +4699,7 @@ function buildTown(T) {
     }
     for (let k = 0; k + 1 < V.length; k++) {
       const a = V[k], c = V[k + 1];
-      if (PROM.some((P) => inPoly(P, (a.xo + c.xo) / 2, (a.yo + c.yo) / 2))) continue;   // along the banchina the quay itself is the pavement
+      if (PROM.some((P) => inPolyBB(P, (a.xo + c.xo) / 2, (a.yo + c.yo) / 2))) continue;   // along the banchina the quay itself is the pavement
       const top = [[a.xi, a.yi, a.zt, a.u, 0], [c.xi, c.yi, c.zt, c.u, 0], [c.xo, c.yo, c.zo, c.u, c.w], [a.xo, a.yo, a.zo, a.u, a.w]];
       const flip = (c.xi - a.xi) * (a.yo - a.yi) - (c.yi - a.yi) * (a.xo - a.xi) < 0;   // keep the top facing up on either side of the road
       for (const i of (flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3])) tPush(pv, top[i][0], top[i][1], top[i][2], [0, 0, 1], slab, top[i][3], top[i][4], 0, 18);
@@ -5179,7 +5230,8 @@ function dms(v, pos, neg) { const s = v < 0 ? neg : pos; v = Math.abs(v); const 
 function setCoord(x, y, src) {
   const [lat, lon] = toLatLon(x, y), z = heightAt(x, y), el = $('coord');
   COORD.x = x; COORD.y = y; COORD.txt = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
-  el.innerHTML = `${lat.toFixed(6)}° N  ${lon.toFixed(6)}° E<small>${dms(lat, 'N', 'S')} ${dms(lon, 'E', 'W')} · ${z > 0.3 ? Math.round(z) + ' m' : 'sea'}${src === 'you' ? ' · you' : ''}</small>`;
+  const h = `${lat.toFixed(6)}° N  ${lon.toFixed(6)}° E<small>${dms(lat, 'N', 'S')} ${dms(lon, 'E', 'W')} · ${z > 0.3 ? Math.round(z) + ' m' : 'sea'}${src === 'you' ? ' · you' : ''}</small>`;
+  if (h !== COORD.html) { COORD.html = h; el.innerHTML = h; }
 }
 $('coord').onclick = () => { try { navigator.clipboard.writeText(COORD.txt); const el = $('coord'); el.classList.add('ok'); const sm = el.querySelector('small'); if (sm) sm.textContent = 'copied ' + COORD.txt; setTimeout(() => el.classList.remove('ok'), 1500); } catch (e) {} };
 (window.__anim = window.__anim || []).push(() => {
@@ -5424,7 +5476,7 @@ function drawDebug(now) {
 $('qStreets').onclick = () => { STYLE.streets = !STYLE.streets; setPressed('qStreets', STYLE.streets); try { localStorage.setItem('pan.streets', STYLE.streets ? '1' : '0'); } catch (e) {} kick(); };
 // ---- settings menu, places search, help, photo mode, full screen (2026-11-11) ----
 function closePops(except) { for (const [id, btn] of [['menu', 'qMenu'], ['places', 'qPlaces']]) if (id !== except) { $(id).hidden = true; setPressed(btn, false); } }
-$('qMenu').onclick = () => { const m = $('menu'); closePops('menu'); m.hidden = !m.hidden; setPressed('qMenu', !m.hidden); };
+$('qMenu').onclick = () => { const m = $('menu'), same = !m.hidden && !m.classList.contains('timeonly'); closePops('menu'); m.classList.remove('timeonly'); m.hidden = same; setPressed('qMenu', !m.hidden); };
 $('mSound').onclick = () => { sndSet(!SND.on); setPressed('mSound', SND.on); };
 $('mWeatherOut').textContent = 'Weather: ' + W_LABEL[WEATHER.mode];
 $('mWeather').onclick = () => { const L = ['clear', 'few', 'many', 'storm']; setWeather(L[(L.indexOf(WEATHER.mode) + 1) % L.length]); };
@@ -5435,7 +5487,7 @@ for (const b of document.querySelectorAll('#qSeg button')) b.onclick = () => { i
 segSync();
 $('mAbout').onclick = () => openWelcome(); $('brand').onclick = () => openWelcome();
 $('backMap').onclick = () => setMode('map');
-$('qTime').onclick = () => { if ($('menu').hidden) $('qMenu').click(); };
+$('qTime').onclick = () => { const m = $('menu'), same = !m.hidden && m.classList.contains('timeonly'); closePops('menu'); m.classList.add('timeonly'); m.hidden = same; setPressed('qMenu', false); };   // the clock opens just time + weather (2026-12-12)
 
 // ---- islanders (2026-12-11): the player's storybook character, made in the creator, saved in localStorage and in the
 // blog's Convex (convex/pantelleria.ts; the page passes the deployment URL as ?cx=). It rides the Vespa and the kart now,
@@ -5471,10 +5523,10 @@ import(new URL(MEDIA + 'islander.js', location.href).href).then((m) => { ISL = m
 meLoad();
 // ---- the creator: a full-screen page, live preview on its own little renderer (toon + ink), tabs of options
 const CRE = { open: false, look: null, name: '', tab: 'body', r: null, scene: null, cam: null, mesh: null, yaw: 0.5, drag: null, raf: 0, auto: true };
-const CTABS = [['body', 'Body', [['height'], ['build'], ['skin', 'Skin']]], ['face', 'Face', [['eyes'], ['eyeCol', 'Eye colour'], ['brows', 'Eyebrows'], ['mouth'], ['nose'], ['cheeks'], ['facial', 'Facial hair'], ['glasses']]],
+const CTABS = [['body', 'Body', [['height'], ['build'], ['skin', 'Skin']]], ['face', 'Face', [['eyes'], ['eyeCol', 'Eye colour'], ['brows', 'Eyebrows'], ['mouth'], ['nose'], ['cheeks'], ['facial', 'Facial hair'], ['glasses'], ['ears', 'Earrings']]],
   ['hair', 'Hair', [['hair', 'Style'], ['hairCol', 'Colour']]], ['hat', 'Hat', [['hat', 'Hat'], ['hatCol', 'Colour']]],
   ['clothes', 'Clothes', [['top', 'Top'], ['topCol', 'Top colour'], ['pattern'], ['patCol', 'Pattern colour'], ['bottom', 'Bottoms'], ['botCol', 'Bottoms colour'], ['shoes'], ['shoeCol', 'Shoe colour']]],
-  ['extras', 'Extras', [['extra', 'Carrying'], ['extraCol', 'Colour']]]];
+  ['extras', 'Extras', [['neck', 'Round the neck'], ['neckCol', 'Colour'], ['extra', 'Carrying'], ['extraCol', 'Colour']]]];
 function creatorRender() {
   const body = $('cBody'), T = CTABS.find((t) => t[0] === CRE.tab); body.innerHTML = '';
   $('cTabs').innerHTML = CTABS.map(([id, lab]) => `<button role="tab" data-t="${id}" aria-selected="${id === CRE.tab}">${lab}</button>`).join('');
@@ -5502,7 +5554,7 @@ function creatorFrame() {
   CRE.cam.position.set(0, 1.25, ph ? 5.5 : 6.0); CRE.cam.lookAt(0, ph ? 0.5 : 0.7, 0);
   CRE.r.render(CRE.scene, CRE.cam);
 }
-async function openCreator() {
+async function openCreator(opts = {}) {
   if (!ISL) { try { ISL = await import(new URL(MEDIA + 'islander.js', location.href).href); } catch (e) { vMsg('Could not load the characters'); return; } }
   CRE.look = ISL.cleanLook(ME.look || ISL.randomLook()); CRE.name = ME.name; $('cName').value = ME.name;
   if (!CRE.r) {
@@ -5516,6 +5568,8 @@ async function openCreator() {
     cv.addEventListener('pointerup', () => { CRE.drag = null; });
   }
   $('menu').hidden = true; CRE.open = true; CRE.auto = true; CRE.yaw = 0.45; $('creator').hidden = false; document.body.classList.add('creating');
+  CRE.then = opts.then || null; CRE.req = !!opts.required;
+  $('cEye').textContent = CRE.req ? 'Before you set off' : 'Character'; $('cTitle').textContent = CRE.req ? 'Create your islander' : 'Your islander'; $('cIntro').hidden = !CRE.req; $('cName').classList.remove('need');
   $('cSync').textContent = CXURL ? '' : 'Saved on this device';
   creatorMesh(); creatorRender(); cancelAnimationFrame(CRE.raf); creatorFrame();
 }
@@ -5524,24 +5578,30 @@ $('cRand').onclick = () => { CRE.look = ISL.randomLook(); creatorMesh(); creator
 $('cClose').onclick = $('cCancel').onclick = closeCreator;
 $('cName').addEventListener('keydown', (e) => e.stopPropagation()); $('cName').addEventListener('keyup', (e) => e.stopPropagation());
 $('cSave').onclick = async () => {
+  if (!$('cName').value.trim()) { const n = $('cName'); n.classList.remove('need'); void n.offsetWidth; n.classList.add('need'); n.focus(); $('cSync').textContent = 'Give your islander a name'; return; }
+  const then = CRE.then; CRE.then = null;
   ME.look = { ...CRE.look }; ME.name = $('cName').value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 24); ME.updated = Date.now(); meStore(); meApply();
   if (CXURL) { $('cSync').textContent = 'Saving…'; const ok = await meSync(); $('cSync').textContent = ok ? 'Saved' : 'Saved on this device (offline)'; setTimeout(closeCreator, ok ? 350 : 900); }
   else closeCreator();
   vMsg(ME.name ? `Ciao, ${ME.name}!` : 'Looking good!');
+  if (then) setTimeout(then, CXURL ? 950 : 50);
 };
+// an islander is required before exploring (2026-12-12): the first drive, walk or flight opens the creator, then goes on
+function needIslander(then) { if (ME.look || navigator.webdriver) return false; openCreator({ required: true, then }); return true; }
 addEventListener('keydown', (e) => { if (CRE.open && e.key === 'Escape') { e.stopPropagation(); closeCreator(); } }, true);
 for (const id of ['wMe', 'mMe', 'hudMe']) $(id).onclick = (e) => { e.stopPropagation(); openCreator(); };
 function hbToggle(on) { const o = document.body.classList.toggle('hbopen', on); $('vehBtn').setAttribute('aria-expanded', o ? 'true' : 'false'); }
 $('gauge').onclick = () => hbToggle(); $('vehBtn').onclick = () => hbToggle();
-const VEH_NAME = { panda: 'Panda', rally: 'Rally car', vespa: 'Vespa', kart: 'Kart' };
+const VEH_NAME = { panda: 'Spiaggina', rally: 'Rally car', vespa: 'Vespa', kart: 'Kart' };
 function vehSync() {
   const t = (VEH.mode === 'car' && VEH.car ? VEH.car.type : VEH.carType) || 'panda';
   for (const b of document.querySelectorAll('#vehSeg button')) b.setAttribute('aria-pressed', b.dataset.car === t ? 'true' : 'false');
   for (const b of document.querySelectorAll('#styleSeg button')) b.setAttribute('aria-pressed', b.dataset.st === (VEH.rallyStyle || 'rally') ? 'true' : 'false');
-  document.body.classList.toggle('rallycar', t === 'rally'); $('vehBtnL').textContent = VEH_NAME[t] + (t === 'rally' ? ' · ' + (VEH.rallyStyle === 'arcade' ? 'arcade' : 'rally') : '');
+  document.body.classList.toggle('rallycar', t === 'rally'); { const src = document.querySelector(`#modes button[data-m="${VEH.mode === 'plane' || VEH.mode === 'heli' ? VEH.mode : 'car'}"] svg`), dst = $('vehBtn').querySelector('svg'); if (src && dst && dst.innerHTML !== src.innerHTML) dst.innerHTML = src.innerHTML; }
+  $('vehBtnL').textContent = VEH.mode === 'plane' ? 'Plane' : VEH.mode === 'heli' ? 'Helicopter' : VEH_NAME[t];
 }
 for (const b of document.querySelectorAll('#styleSeg button')) b.onclick = () => setRallyStyle(b.dataset.st);
-for (const b of document.querySelectorAll('#vehSeg button')) b.onclick = () => { if (VEH.mode === 'car' && VEH.car) { makeCar(b.dataset.car, true); VEH.car.group.visible = true; } else VEH.carType = b.dataset.car; vehSync(); };
+for (const b of document.querySelectorAll('#vehSeg button')) b.onclick = () => { if (RALLY.state !== 'idle') { vMsg('No changing cars during a stage'); return; } if (VEH.mode === 'car' && VEH.car) { makeCar(b.dataset.car, true); VEH.car.group.visible = true; } else VEH.carType = b.dataset.car; vehSync(); };
 for (const im of document.querySelectorAll('#loading img[data-thumb]')) im.src = MEDIA + 'thumb_' + im.dataset.thumb + '.webp';
 // first-time hints, one per mode, in plain words; gone after you have used the controls (or after 12 s)
 const HINTS = { map: ['<span><b>Drag</b> to move</span><span><b>Scroll</b> to zoom</span><span><b>Right-drag</b> to tilt and turn</span>', '<span><b>Drag</b> to move</span><span><b>Pinch</b> to zoom</span><span><b>Two fingers</b> to tilt and turn</span>'],
@@ -5561,8 +5621,8 @@ $('mQuality').onclick = () => { const cur = QPREF, nxt = cur === 'auto' ? 'high'
 $('mQualityOut').textContent = 'Detail: ' + QPREF;
 $('mFull').onclick = () => { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen || (() => {})).call(d.documentElement); };
 document.addEventListener('fullscreenchange', () => setPressed('mFull', !!document.fullscreenElement));
-function setPhoto(on) { document.body.classList.toggle('photo', on); closePops(); const h = $('photoHint'); h.hidden = !on; h.style.opacity = 1; if (on) setTimeout(() => { h.style.opacity = 0; }, 2600); kick(); }
-$('mPhoto').onclick = () => setPhoto(true);
+function setPhoto(on) { document.body.classList.toggle('photo', on); $('photoExit').hidden = !on; closePops(); const h = $('photoHint'); h.hidden = !on; h.style.opacity = 1; if (on) setTimeout(() => { h.style.opacity = 0; }, 2600); kick(); }
+$('mPhoto').onclick = () => setPhoto(true); $('photoExit').onclick = (e) => { e.stopPropagation(); setPhoto(false); };
 addEventListener('pointerdown', (e) => { if (document.body.classList.contains('photo') && e.pointerType === 'touch' && VEH.mode === 'map' && e.target === renderer.domElement && e.isPrimary) { PHOTO_TAP = [e.clientX, e.clientY, performance.now()]; } }, true);
 addEventListener('pointerup', (e) => { if (PHOTO_TAP && document.body.classList.contains('photo') && Math.hypot(e.clientX - PHOTO_TAP[0], e.clientY - PHOTO_TAP[1]) < 8 && performance.now() - PHOTO_TAP[2] < 400) setPhoto(false); PHOTO_TAP = null; }, true);
 let PHOTO_TAP = null;
@@ -5579,7 +5639,7 @@ const WELCOME = { open: true };
 document.body.classList.add('welcoming');
 function openWelcome() { const w = $('loading'); if (!w) return; closePops(); if (VEH.mode !== 'map') setMode('map'); w.hidden = false; w.style.opacity = 1; WELCOME.open = true; document.body.classList.add('welcoming');
   setView({ x: -600, y: -300, dist: 21000, heading: getView().heading, tilt: 48 }); setTimeout(() => w.querySelector('.wmodes button')?.focus(), 50); kick(); }
-function closeWelcome() { const w = $('loading'); WELCOME.open = false; if (WEATHER.group) WEATHER.group.visible = true; document.body.classList.remove('welcoming'); setTimeout(() => showHint(VEH.mode), 400); if (!w) return; w.style.opacity = 0; setTimeout(() => { if (!WELCOME.open) w.hidden = true; }, 500); }
+function closeWelcome() { const w = $('loading'); WELCOME.open = false; if (WELCOME.drop) { WELCOME.drop = 0; const v = getView(); setView({ ...v, dist: 21000, tilt: 48 }, navigator.webdriver ? 0 : 900); } if (WEATHER.group) WEATHER.group.visible = true; document.body.classList.remove('welcoming'); setTimeout(() => showHint(VEH.mode), 400); if (!w) return; w.style.opacity = 0; setTimeout(() => { if (!WELCOME.open) w.hidden = true; }, 500); }
 const GO_AT = { car: { x: -4170, y: 5180, dist: 120, heading: 50, tilt: 55 }, walk: { x: -4045, y: 5235, dist: 70, heading: 40, tilt: 60, yaw: 2.2 } };   /* Via Cagliari, looking along the shops */
 function welcomeGo(m) {
   closeWelcome();
@@ -5588,9 +5648,14 @@ function welcomeGo(m) {
   setMode(m, true);
   if (m === 'walk' && GO_AT.walk.yaw !== undefined) WALK.yaw = GO_AT.walk.yaw;
 }
-for (const b of document.querySelectorAll('#loading .wmodes button')) b.onclick = () => welcomeGo(b.dataset.go);
+for (const b of document.querySelectorAll('#loading .wmodes button')) b.onclick = () => { if (b.dataset.go !== 'map' && needIslander(() => welcomeGo(b.dataset.go))) return; welcomeGo(b.dataset.go); };
 addEventListener('keydown', (e) => { if (!WELCOME.open || !window.__ready) return; if (e.key === 'Escape' || e.key === 'Enter' && document.activeElement === document.body) { e.preventDefault(); welcomeGo('map'); } }, true);
-(window.__anim = window.__anim || []).push(() => { if (!WELCOME.open || VEH.mode !== 'map' || !window.__ready) return; if (WEATHER.group && WEATHER.group.visible) WEATHER.group.visible = false; const v = getView(); setView({ ...v, heading: v.heading + 0.06 }); kick(); });
+(window.__anim = window.__anim || []).push(() => { if (!WELCOME.open || VEH.mode !== 'map' || !window.__ready) return; if (WEATHER.group && WEATHER.group.visible) WEATHER.group.visible = false; const v = getView();
+  if (WELCOME.drop) {   // the descent from the sky onto the island (2026-12-12)
+    const k = Math.min(1, (performance.now() - WELCOME.drop) / 4200), e = 1 - Math.pow(1 - k, 3);
+    v.dist = 44000 + (21000 - 44000) * e; v.tilt = 3 + (48 - 3) * e; if (k >= 1) WELCOME.drop = 0;
+  }
+  setView({ ...v, heading: v.heading + 0.06 }); kick(); });
 // places: everything with a name, nearest matches first
 const PLACES = { list: null, sel: 0, shown: [] };
 function placesInit() {
@@ -5614,12 +5679,26 @@ $('qPlaces').onclick = () => { if ($('places').hidden) openPlaces(); else closeP
 $('placeQ').addEventListener('input', () => { PLACES.sel = 0; placesRender(); });
 $('placeQ').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { PLACES.sel = Math.min(PLACES.shown.length - 1, PLACES.sel + 1); placesRender(); e.preventDefault(); } else if (e.key === 'ArrowUp') { PLACES.sel = Math.max(0, PLACES.sel - 1); placesRender(); e.preventDefault(); } else if (e.key === 'Enter') goPlace(PLACES.shown[PLACES.sel]); else if (e.key === 'Escape') closePops(); e.stopPropagation(); });
 $('placeList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) goPlace(PLACES.shown[+b.dataset.i]); });
-$('sunrange').addEventListener('input', (e) => { updateSun(+e.target.value); kick(); });
+// the island's real time (2026-12-12): opens on the current date and time in Italy and keeps up with it, until you set
+// the clock yourself (slider, date, time-lapse); "Live" goes back to it
+function romeNow() {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()), g = (t) => (f.find((p) => p.type === t) || {}).value;
+  return { date: `${g('year')}-${g('month')}-${g('day')}`, hour: (+g('hour') % 24) + +g('minute') / 60 };
+}
+function goLive(on = true) {
+  STYLE.live = on; setPressed('tNow', on);
+  if (!on) return;
+  const n = romeNow(); STYLE.date = n.date; $('sundate').value = n.date; $('sunrange').value = n.hour; if (window.__ready) { updateSun(n.hour); kick(); } else STYLE.hour = n.hour;
+  if (TPLAY.on) { TPLAY.on = false; setPressed('tPlay', false); $('tPlay').textContent = '▶ Let time pass'; }
+}
+setInterval(() => { if (STYLE.live && window.__ready && !navigator.webdriver) goLive(); }, 30000);
+$('tNow').onclick = () => goLive(true);
+$('sunrange').addEventListener('input', (e) => { goLive(false); updateSun(+e.target.value); kick(); });
 $('sundate').value = STYLE.date;
-$('sundate').addEventListener('change', (e) => { if (/^\d{4}-\d\d-\d\d$/.test(e.target.value)) { STYLE.date = e.target.value; updateSun(STYLE.hour); kick(); } });
+$('sundate').addEventListener('change', (e) => { if (/^\d{4}-\d\d-\d\d$/.test(e.target.value)) { goLive(false); STYLE.date = e.target.value; updateSun(STYLE.hour); kick(); } });
 // time-lapse: one hour every 4 s; the sun (and the shadow map) is updated 8 times a second, not every frame
 const TPLAY = { on: false, acc: 0 };
-$('tPlay').onclick = () => { TPLAY.on = !TPLAY.on; setPressed('tPlay', TPLAY.on); $('tPlay').textContent = TPLAY.on ? '❚❚ Pause' : '▶ Let time pass'; kick(); };
+$('tPlay').onclick = () => { TPLAY.on = !TPLAY.on; if (TPLAY.on) goLive(false); setPressed('tPlay', TPLAY.on); $('tPlay').textContent = TPLAY.on ? '❚❚ Pause' : '▶ Let time pass'; kick(); };
 (window.__anim = window.__anim || []).push(() => {
   if (!TPLAY.on) return; const now = performance.now(), dt = Math.min(0.25, (now - (TPLAY.last || now)) / 1000); TPLAY.last = now; TPLAY.acc += dt; kick();
   if (TPLAY.acc < 0.125) return; const h = (STYLE.hour + TPLAY.acc / 4) % 24; TPLAY.acc = 0; updateSun(h); $('sunrange').value = h;
@@ -5857,7 +5936,7 @@ function toyTire(r, w, rim = '#f4f1ea') {   // fat round tyre, a coloured hub wi
 // where the islander sits and what it holds, in each vehicle's model frame (+x forward, +y up, +z = the vehicle's right)
 const SEATS = {
   panda: { k: 1.22, seat: [-0.42, 0.48, -0.33], ankles: [[0.6, 0.32, -0.45], [0.6, 0.32, -0.21]], wrists: [[0.3, 1.04, -0.47], [0.3, 1.04, -0.19]], lean: 0.08, on: 'body', off: 0.55 },
-  rally: { k: 1.22, seat: [-0.44, 0.42, -0.36], ankles: [[0.7, 0.28, -0.48], [0.7, 0.28, -0.24]], wrists: [[0.28, 0.98, -0.5], [0.28, 0.98, -0.22]], lean: 0.12, on: 'body', off: 0.55 },
+  rally: { k: 1.18, seat: [-0.44, 0.42, -0.36], ankles: [[0.7, 0.28, -0.48], [0.7, 0.28, -0.24]], wrists: [[0.28, 0.98, -0.5], [0.28, 0.98, -0.22]], lean: 0.12, on: 'body', off: 0.55 },
   vespa: { seat: [-0.2, 0.93, 0], pose: 'vespa', on: 'body', off: 0.55 },
   kart: { seat: [-0.36, 0.38, 0], ankles: [[0.42, 0.36, -0.13], [0.42, 0.36, 0.13]], wrists: [[0.22, 0.6, -0.14], [0.22, 0.6, 0.14]], lean: 0.25, knee: [0, 1, 0], on: 'body', off: 0.3 },
   plane: { k: 1.25, seat: [0.5, 0.94, 0], ankles: [[1.45, 0.82, -0.15], [1.45, 0.82, 0.15]], wrists: [[1.0, 1.12, 0.06], [0.82, 1.12, -0.3]], lean: 0.05, on: 'group' },
@@ -5882,14 +5961,16 @@ function attachRider(m, kind) {   // (re)seat the player's islander in a vehicle
   m.riderMesh = mesh; styleMeshes(mesh);
 }
 
-function carModel(col) {   // the island's Panda as a toy: tall round cabin with open windows, canvas sunroof rolled back
-  const BODY = col, DARK = '#3a3532', LIGHT = '#fff3c4', RED = '#d9453a', TRIM = '#f4f1ea', SEAT = '#c8643b';
+function carModel(col) {   // the Spiaggina (2026-12-12; was 'Panda'): a round little open beach car, wicker seats, folded hood
+  const BODY = col, DARK = '#3a3532', LIGHT = '#fff3c4', RED = '#d9453a', TRIM = '#f4f1ea', SEAT = '#d9b77a';
   const wheelsAt = [[1.1, 0.72], [1.1, -0.72], [-1.1, 0.72], [-1.1, -0.72]], R = 0.34;
   const body = loftGeo([
-    { x: -1.74, w: 1.28, h: 0.5, y: 0.68, p: 3 },
-    { x: -1.62, w: 1.56, h: 0.72, y: 0.69, p: 3.4 },
-    { x: 1.48, w: 1.58, h: 0.72, y: 0.69, p: 3.4 },
-    { x: 1.74, w: 1.3, h: 0.5, y: 0.65, p: 3 },
+    { x: -1.76, w: 1.1, h: 0.42, y: 0.7, p: 2.4 },
+    { x: -1.6, w: 1.5, h: 0.7, y: 0.7, p: 2.8 },
+    { x: -0.9, w: 1.6, h: 0.76, y: 0.7, p: 3 },
+    { x: 1.0, w: 1.6, h: 0.74, y: 0.68, p: 3 },
+    { x: 1.6, w: 1.46, h: 0.6, y: 0.64, p: 2.6 },
+    { x: 1.78, w: 1.12, h: 0.4, y: 0.62, p: 2.3 },
   ], 44, (x, y, z) => {
     if (y < 0.42) return DARK;
     if (Math.abs(z) > 0.74 && y > 0.5 && y < 0.98 && (Math.abs(x - 0.74) < 0.015 || Math.abs(x + 0.4) < 0.015)) return DARK;   // door lines
@@ -5919,46 +6000,54 @@ function carModel(col) {   // the island's Panda as a toy: tall round cabin with
   const { wheels, pivots } = wheelSet(g, wheelsAt, R, 0.24, TRIM);
   return { group: g, body: bodyG, wheels, pivots, wr: R, blur: addWheelBlur(wheels.map((w) => w.parent), R) };
 }
-function rallyModel() {   // toy rally car: chunky, wide arches, round spot lamps, open side windows under a hardtop, big wing
-  const BODY = '#1f6e8c', DARK = '#2b2725', LIGHT = '#fff6cf', RED = '#d9453a', GOLD = '#f2c879', TRIM = '#f4f1ea';
+function rallyModel() {   // 2026-12-12: a proper (toy) rally car — boxy hatch, flared arches, roof scoop and wing, light pod,
+  // stripes and a number, mud flaps; the windows are open frames so you still see your islander at the wheel
+  const BODY = '#f4f1ea', BLUE = '#1f6e8c', RED = '#d9453a', GOLD = '#f2c879', DARK = '#2b2725', LIGHT = '#fff6cf';
   const wheelsAt = [[1.28, 0.76], [1.28, -0.76], [-1.24, 0.76], [-1.24, -0.76]], R = 0.35;
+  const stripe = (x, y, z) => {   // the livery: a blue band and a red pinstripe over the body, sweeping up over the bonnet
+    const t = y - 0.62 - Math.max(0, x - 0.6) * 0.22;
+    if (Math.abs(t) < 0.07) return BLUE; if (Math.abs(t - 0.11) < 0.025) return RED; return BODY; };
   const body = loftGeo([
-    { x: -2.12, w: 1.5, h: 0.44, y: 0.6, p: 3 },
-    { x: -2.0, w: 1.82, h: 0.62, y: 0.62, p: 3.4 },
-    { x: 1.3, w: 1.84, h: 0.6, y: 0.6, p: 3.4 },
-    { x: 2.08, w: 1.62, h: 0.42, y: 0.52, p: 3 },
-    { x: 2.22, w: 1.3, h: 0.28, y: 0.46, p: 2.6 },
+    { x: -2.08, w: 1.56, h: 0.5, y: 0.62, p: 3.2 },
+    { x: -1.95, w: 1.88, h: 0.66, y: 0.63, p: 3.8 },
+    { x: 1.4, w: 1.88, h: 0.62, y: 0.6, p: 3.8 },
+    { x: 2.06, w: 1.7, h: 0.44, y: 0.52, p: 3.2 },
+    { x: 2.2, w: 1.36, h: 0.3, y: 0.46, p: 2.6 },
   ], 48, (x, y, z) => {
     if (y < 0.36) return DARK;
-    if (y > 0.66 && y < 0.74 && Math.abs(z) > 0.86) return GOLD;                                   // gold stripe
-    if (x > 0.3 && y > 0.88 && Math.abs(z) < 0.16) return TRIM;                                    // bonnet stripe
-    if (Math.abs(z) > 0.85 && y > 0.4 && y < 0.88 && (Math.abs(x - 0.9) < 0.015 || Math.abs(x + 0.5) < 0.015)) return DARK;
+    if (Math.abs(z) > 0.88 && y > 0.4 && y < 0.92 && (Math.abs(x - 0.95) < 0.015 || Math.abs(x + 0.45) < 0.015)) return DARK;
+    if (Math.abs(z) > 0.6) return stripe(x, y, z);
+    if (y > 0.88 && Math.abs(z) < 0.2) return BLUE;      // centre stripe over bonnet and boot
     return BODY;
-  }, 0.06);
-  const pil = (x0, x1, z, t = 0.11) => strut(x0, 0.9, z, x1, 1.86, z * 0.9, t, BODY);
+  }, 0.05);
+  const pil = (x0, x1, z, t) => strut(x0, 0.92, z, x1, 1.9, z * 0.86, t, BODY);
   const bits = [
-    ...[-1, 1].map((s) => strut(0.95, 0.92, s * 0.78, 0.62, 1.5, s * 0.72, 0.08, DARK)), strut(0.62, 1.5, -0.72, 0.62, 1.5, 0.72, 0.08, DARK),   // low windscreen frame
-    rbox(0.6, 0.1, 0.5, 1.5, 0.94, 0, DARK, 0.05),                                                                            // bonnet scoop
-    rbox(0.22, 0.12, 1.5, 0.72, 0.92, 0, DARK, 0.04),                                                                         // dash
+    ...[-1, 1].flatMap((s) => [pil(0.95, 0.5, s * 0.82, 0.11), pil(-0.42, -0.44, s * 0.82, 0.1), pil(-1.8, -1.42, s * 0.82, 0.16)]),
+    loftGeo([{ x: 0.56, w: 1.38, h: 0.08, y: 1.92, p: 3 }, { x: 0.36, w: 1.46, h: 0.13, y: 1.95, p: 3.2 }, { x: -1.36, w: 1.46, h: 0.13, y: 1.95, p: 3.2 }, { x: -1.5, w: 1.38, h: 0.08, y: 1.92, p: 3 }], 28,
+      (x, y, z) => (Math.abs(z) < 0.2 ? BLUE : BODY), 0.1),                                                                  // roof
+    rbox(0.48, 0.12, 0.34, 0.1, 2.06, 0, DARK, 0.05),                                                                        // roof scoop
+    loftGeo([{ x: -0.72, w: 0.4, h: 0.05, y: 2.1, p: 2.6 }, { x: 0.72, w: 0.4, h: 0.05, y: 2.1, p: 2.6 }], 10, () => RED, 0).rotateY(-Math.PI / 2).translate(-1.58, 0, 0),   // roof wing
+    ...[-1, 1].map((s) => rbox(0.14, 0.18, 0.04, -1.55, 2.0, s * 0.5, DARK, 0.015)),
+    rbox(0.62, 0.1, 0.5, 1.5, 0.94, 0, DARK, 0.05),                                                                          // bonnet scoop
+    rbox(1.1, 0.24, 0.12, 2.25, 0.62, 0, DARK, 0.05),                                                                       // light pod
+    ...[-0.39, -0.13, 0.13, 0.39].flatMap((z) => lamp(2.32, 0.62, z, 0.1, LIGHT, '#2b2420')),
+    ...[-1, 1].flatMap((s) => lamp(2.14, 0.47, s * 0.58, 0.08, LIGHT)),
+    rbox(0.22, 0.12, 1.5, 0.72, 0.94, 0, DARK, 0.04),                                                                         // dash
     colorize(new THREE.TorusGeometry(0.15, 0.03, 8, 20).rotateY(Math.PI / 2).rotateZ(0.5).translate(0.36, 1.0, -0.36), '#2b2420'),
     strut(0.6, 0.92, -0.36, 0.4, 1.0, -0.36, 0.04, '#2b2420'),
-    ...[-0.36, 0.36].map((z) => rbox(0.14, 0.44, 0.46, -0.66, 0.98, z, RED, 0.06)),                                        // bucket seats
-    strut(-1.05, 0.9, -0.66, -1.05, 1.72, -0.58, 0.07, '#c9cdd0'), strut(-1.05, 0.9, 0.66, -1.05, 1.72, 0.58, 0.07, '#c9cdd0'), strut(-1.05, 1.72, -0.58, -1.05, 1.72, 0.58, 0.07, '#c9cdd0'),   // roll hoop
-    strut(-1.05, 1.72, -0.5, -1.7, 0.95, -0.5, 0.06, '#c9cdd0'), strut(-1.05, 1.72, 0.5, -1.7, 0.95, 0.5, 0.06, '#c9cdd0'),
-    loftGeo([{ x: -0.78, w: 0.36, h: 0.05, y: 1.18, p: 2.6 }, { x: 0.78, w: 0.36, h: 0.05, y: 1.18, p: 2.6 }], 10, () => RED, 0).rotateY(-Math.PI / 2).translate(-2.0, 0, 0),   // wing
-    ...[-1, 1].map((s) => rbox(0.2, 0.3, 0.04, -2.0, 1.03, s * 0.55, DARK, 0.015)),
-    ...[-1, 1].flatMap((s) => lamp(2.1, 0.58, s * 0.5, 0.13, LIGHT)),
-    ...[-0.18, 0.18].flatMap((z) => lamp(2.26, 0.5, z, 0.1, LIGHT, '#2b2420')),                                             // spot lamps
-    ...[-1, 1].map((s) => disc(0.08, 0.05, -2.13, 0.7, s * 0.55, RED)),
-    rbox(0.18, 0.18, 1.72, -2.14, 0.42, 0, DARK, 0.06), rbox(0.3, 0.06, 1.6, 2.16, 0.27, 0, DARK, 0.02),
-    ...[-1, 1].map((s) => colorize(new THREE.CircleGeometry(0.2, 24).rotateY(s > 0 ? 0 : Math.PI).translate(-0.15, 0.64, s * 0.925), TRIM)),   // number roundels
-    ...[-1, 1].map((s) => colorize(new THREE.CircleGeometry(0.1, 16).rotateY(s > 0 ? 0 : Math.PI).translate(-0.15, 0.64, s * 0.93), RED)),
-    ...archFlares(wheelsAt, 0.44, 0.88, R, DARK, 0.09),
-    ...[-1, 1].map((s) => ball(0.07, 0.95, 1.0, s * 0.9, BODY, 0.6, 0.8, 1)),
-    disc(0.07, 0.22, -2.2, 0.32, -0.45, '#9a9a96', 'x', 10),
+    ...[-0.36, 0.36].map((z) => rbox(0.14, 0.44, 0.46, -0.66, 0.98, z, RED, 0.06)),
+    ...[-1, 1].map((s) => colorize(new THREE.CircleGeometry(0.22, 24).rotateY(s > 0 ? 0 : Math.PI).translate(-0.05, 0.72, s * 0.945), BODY)),   // door roundels
+    ...[-1, 1].flatMap((s) => [colorize(new THREE.TorusGeometry(0.22, 0.02, 6, 24).rotateY(s > 0 ? 0 : Math.PI).translate(-0.05, 0.72, s * 0.947), DARK), rbox(0.04, 0.2, 0.012, -0.05, 0.72, s * 0.95, DARK, 0.004), rbox(0.11, 0.035, 0.012, -0.03, 0.8, s * 0.95, DARK, 0.004)]),   // a "7"
+    ...[-1, 1].flatMap((s) => [rbox(0.03, 0.26, 0.28, 0.82, 0.2, s * 0.76, RED, 0.01), rbox(0.03, 0.26, 0.28, -1.68, 0.2, s * 0.76, RED, 0.01)]),   // mud flaps
+    ...[-1, 1].map((s) => disc(0.08, 0.05, -2.1, 0.74, s * 0.6, RED)),
+    rbox(0.18, 0.2, 1.8, -2.12, 0.42, 0, DARK, 0.06), rbox(0.34, 0.06, 1.66, 2.16, 0.27, 0, DARK, 0.02),
+    rbox(0.04, 0.12, 0.44, -2.15, 0.62, 0, BODY, 0.02),
+    ...archFlares(wheelsAt, 0.46, 0.92, R, BODY, 0.12), ...archFlares(wheelsAt, 0.5, 0.92, R, BLUE, 0.04),
+    ...[-1, 1].map((s) => ball(0.07, 0.98, 1.02, s * 0.93, BODY, 0.6, 0.8, 1)),
+    disc(0.07, 0.24, -2.22, 0.32, -0.45, '#9a9a96', 'x', 10),
   ];
   const g = new THREE.Group(), bodyG = new THREE.Group(); bodyG.position.y = 0.55; const bm = vMesh(mergeGeos([body, ...bits])); bm.position.y = -0.55; bodyG.add(bm); g.add(bodyG);
-  const { wheels, pivots } = wheelSet(g, wheelsAt, R, 0.27, GOLD);
+  const { wheels, pivots } = wheelSet(g, wheelsAt, R, 0.28, GOLD);
   return { group: g, body: bodyG, wheels, pivots, wr: R, blur: addWheelBlur(wheels.map((w) => w.parent), R) };
 }
 function kartModel(BODY = '#d9453a') {   // toy go-kart: round nose, chunky pods and bumpers, a big wheel; the islander sits in the tub
@@ -6101,7 +6190,7 @@ function heliModel() {   // toy helicopter: round yellow tub, open bubble frame,
 }
 
 // car types (V cycles): the Panda is the island's car; the rally car drives arcade-style, drifts easily (Sega Rally feel)
-const CAR_TYPES = { panda: { name: 'Panda 4x4', model: () => carModel('#e9e5dc') }, rally: { name: 'Rally', model: rallyModel }, vespa: { name: 'Vespa 150', model: () => vespaModel() }, kart: { name: 'Go-kart', model: () => kartModel() } };
+const CAR_TYPES = { panda: { name: 'Spiaggina', model: () => carModel('#e9e5dc') }, rally: { name: 'Rally', model: rallyModel }, vespa: { name: 'Vespa 150', model: () => vespaModel() }, kart: { name: 'Go-kart', model: () => kartModel() } };
 const CAR_ORDER = ['panda', 'rally', 'vespa', 'kart'];
 
 // parked vehicles (2026-11-13): the same models you drive, baked into two static meshes — the paintwork (white, tinted
@@ -6268,8 +6357,9 @@ function setRallyStyle(st) {
 }
 try { VEH.rallyStyle = localStorage.getItem('pan.rallyStyle') === 'arcade' ? 'arcade' : 'rally'; } catch (e) { VEH.rallyStyle = 'rally'; }
 function cycleCar() {
+  if (RALLY.state !== 'idle') { vMsg('No changing cars during a stage'); return; }
   const i = CAR_ORDER.indexOf(VEH.carType || 'panda'), t = CAR_ORDER[(i + 1) % CAR_ORDER.length];
-  makeCar(t, true); $('hudStyle').hidden = t !== 'rally'; vMsg(t === 'rally' ? 'Rally car · lift off (or brake) as you turn in to swing the tail; throttle + steering hold the angle' : t === 'vespa' ? 'Vespa 150 · lean into the bends' : 'Panda 4x4');
+  makeCar(t, true); $('hudStyle').hidden = t !== 'rally'; vMsg(t === 'rally' ? 'Rally car · lift off (or brake) as you turn in to swing the tail; throttle + steering hold the angle' : t === 'vespa' ? 'Vespa 150 · lean into the bends' : 'Spiaggina · the little beach car');
 }
 function carSpawnPoint() {   // the road nearest to where you clicked (or, without a click, the middle of the map), pointing the way you look
   const v = PLACE.on && PLACE.pt ? PLACE.pt : getView(), az = viewAz();
@@ -6369,7 +6459,7 @@ function wallHit(x, y, r) {
 // rolling resistance by surface (m/s²): the engine is the same everywhere, the ground decides how fast you go
 const CAR_ROLL = { asphalt: [0.14, 0], cement: [0.22, 0.004], dirt: [0.5, 0.045], 'off road': [1.2, 0.09] };   // base + per m/s (bumps)
 const CAR_GEARS = [0, 7, 13, 20, 28, 99], CAR_GEARS_R = [0, 11, 19, 28, 38, 48, 99];
-function carZ(x, y) { if (PROM.length && PROM.some((P) => inPoly(P, x, y)) && !onRoadEdge(x, y)) return promZAt(x, y); return carZ0(x, y); }
+function carZ(x, y) { if (PROM.length && PROM.some((P) => inPolyBB(P, x, y)) && !onRoadEdge(x, y)) return promZAt(x, y); return carZ0(x, y); }
 function onRoadEdge(x, y) { const q = nearestRoad(x, y, 2); return !!(q && q.r.w >= 1.2 && q.d <= q.r.w / 2 + 0.15); }
 function carZ0(x, y) {   // ground under the car: main roads use their smooth profile, blended out at the verge
   const h = groundTop(x, y);   // what is drawn (site surface, or the higher of bicubic / 5 m mesh)
@@ -6428,7 +6518,7 @@ function stepCar(c, dt) {
     const pd = c.phi ?? c.h, L2 = THREE.MathUtils.clamp(av * 0.7, 6, 22), rq2 = nearestRoad(c.x + Math.cos(pd) * L2, c.y + Math.sin(pd) * L2, 2);
     if (rq2 && rq2.r === rd.r && rq2.d < rq2.r.w / 2 + 6) rTgt = Math.atan2(rq2.py - c.y, rq2.px - c.x);
   }
-  if (rd && rd.d < rd.r.w / 2 + 1.2 && rd.r.tier <= 2 && !hand && av > 3 && c.v > 0) {
+  if (false && rd && rd.d < rd.r.w / 2 + 1.2 && rd.r.tier <= 2 && !hand && av > 3 && c.v > 0) {   // road assist: off (2026-12-12, 'it takes control away')
     let t = rd.ang; if (Math.cos(t - c.h) < 0) t += Math.PI;
     // aim at the road a little ahead (pure pursuit), so gentle bends follow themselves
     const L = THREE.MathUtils.clamp(av * 0.45, 3, 14), rq = nearestRoad(c.x + Math.cos(c.h) * L, c.y + Math.sin(c.h) * L, 2);
@@ -6483,11 +6573,11 @@ function stepCar(c, dt) {
     if (loose && av > 3 && !c.air && c.v > 0) {
       if (c.phi === undefined) c.phi = c.h;
       c.odo = (c.odo || 0) + av * dt;
-      c.h += (Math.sin(c.odo * 1.3) + 0.7 * Math.sin(c.odo * 0.47 + 2)) * 0.07 * loose * Math.min(1, av / 12) * dt * (vespa ? 0.5 : 1);
-      const latA = av * Math.abs(c.v / WB * Math.tan(c.steer)), grip = (vespa ? 7 : 6.2) / loose;
-      const rate = hand && !vespa ? 1.1 : latA > grip ? 2.4 : 6;
+      c.h += (Math.sin(c.odo * 1.3) + 0.7 * Math.sin(c.odo * 0.47 + 2)) * 0.11 * loose * Math.min(1, av / 12) * dt * (vespa ? 0.5 : 1);
+      const latA = av * Math.abs(c.v / WB * Math.tan(c.steer)), grip = (vespa ? 6.5 : 5.6) / loose;
+      const rate = hand && !vespa ? 0.9 : latA > grip ? 2.1 : 5 - Math.min(2, gas * av / 12);   // the tail follows lazily, more on the throttle
       c.phi += Math.atan2(Math.sin(c.h - c.phi), Math.cos(c.h - c.phi)) * Math.min(1, rate * dt);
-      let sl = Math.atan2(Math.sin(c.h - c.phi), Math.cos(c.h - c.phi)); const mx = vespa ? 0.2 : 0.55; if (Math.abs(sl) > mx) { c.phi = c.h - Math.sign(sl) * mx; sl = Math.sign(sl) * mx; }
+      let sl = Math.atan2(Math.sin(c.h - c.phi), Math.cos(c.h - c.phi)); const mx = vespa ? 0.22 : 0.6; if (Math.abs(sl) > mx) { c.phi = c.h - Math.sign(sl) * mx; sl = Math.sign(sl) * mx; }
       c.v -= Math.abs(Math.sin(sl)) * av * 0.12 * dt;
       c.slip = sl; md = c.phi;
     } else { c.phi = c.h; md = c.h; c.slip = 0; }
@@ -6538,7 +6628,7 @@ function stepCar(c, dt) {
     c.phi += dPhi * Math.min(1, catchRate * dt);
     // drift guide (breaks the physics on purpose): while sliding and steering the way the road bends, the line of travel
     // is drawn round the bend, so a lift-off slide carries you through the corner instead of into the outside wall
-    if (c.drift > 0.05 && rTgt !== null && !c.air) {
+    if (ARC && c.drift > 0.05 && rTgt !== null && !c.air) {   // drift guide: arcade style only
       const dg = Math.atan2(Math.sin(rTgt - c.phi), Math.cos(rTgt - c.phi));
       if (dg * sIn >= 0 || ast < 0.2) { const k = THREE.MathUtils.clamp(dg * (ARC ? 3.4 : 2.4), -1.2, ARC ? 1.6 : 1.2) * Math.min(1, c.drift * 1.6) * dt; c.phi += k; c.h += k * 0.6; }
     }
@@ -6550,7 +6640,7 @@ function stepCar(c, dt) {
     c.steer += (THREE.MathUtils.clamp(sIn * 0.5 - c.slip * 0.55 * c.drift, -0.6, 0.6) - c.steer) * Math.min(1, dt * 10);   // wheels: lock + counter-steer in a slide
   }
   // verge walls and house fronts push back gently before you touch them (narrow lanes between lava walls)
-  if (av > 4 && !c.tumble && !c.air) {
+  if (false && av > 4 && !c.tumble && !c.air) {   // off too (2026-12-12): no hidden steering
     const sxw = -Math.sin(c.h), syw = Math.cos(c.h), fxw = Math.cos(c.h), fyw = Math.sin(c.h); let push = 0;
     for (const sd of [1, -1]) for (const f of [0.4, 1.6]) {
       const px = c.x + fxw * f + sxw * sd * 1.2, py = c.y + fyw * f + syw * sd * 1.2;
@@ -6563,7 +6653,7 @@ function stepCar(c, dt) {
   const nx = c.x + Math.cos(md) * SP * dt, ny = c.y + Math.sin(md) * SP * dt;
   const dir = c.v >= 0 ? 1 : -1, fx = nx + Math.cos(c.h) * 1.75 * dir, fy = ny + Math.sin(c.h) * 1.75 * dir;
   const lx = -Math.sin(c.h) * 0.62, ly = Math.cos(c.h) * 0.62;
-  const onQuay = (x, y) => PROM.some((P) => inPoly(P, x, y));
+  const onQuay = (x, y) => PROM.some((P) => inPolyBB(P, x, y));
   const blocked = (x, y) => (heightCubic(x, y) < 0.25 && !onQuay(x, y)) || !!buildingAt(x, y) || !!wallHit(x, y, 0.12);
   let hit = heightCubic(fx, fy) < 0.25 && !onQuay(fx, fy) ? 'sea' : null, wall = null;
   if (!hit) for (const k of [0, 1, -1]) if (buildingAt(fx + lx * k, fy + ly * k)) { hit = 'house'; break; }   // real footprints only
@@ -6647,19 +6737,23 @@ function stepCar(c, dt) {
   // sprung body: squats when you floor it, dives under braking, leans out of corners and slides, bounces on landings
   const axl = (c.v - (c.vPrev ?? c.v)) / dt; c.vPrev = c.v;
   const ayl = rally ? c.v * (c.r || 0) : c.v * c.v / 2.2 * Math.tan(c.steer);
-  const pT = c.air ? 0.04 : THREE.MathUtils.clamp(axl * 0.0075, -0.075, 0.06), rT2 = c.air ? 0 : THREE.MathUtils.clamp(ayl * 0.0062 + (rally ? -(c.slip || 0) * 0.02 : 0), -0.1, 0.1);
+  // dirt (2026-12-12, take 2): the body rides real bumps and ruts laid on the ground (value noise by position: the same
+  // hole is there every time you pass), it pitches, rolls and bobs, and each wheel follows the ground on its own
+  const lz = !c.air && !c.tumble ? (c.surface === 'dirt' ? 1 : c.surface === 'off road' ? 1.6 : c.surface === 'cement' ? 0.2 : 0) : 0;
+  const bk = lz * Math.min(1, av / 5), bumpZ = (vnoise(c.x * 0.55, c.y * 0.55) - 0.5) * 0.12 * bk + (vnoise(c.x * 1.7 + 9, c.y * 1.7) - 0.5) * 0.04 * bk;
+  const bumpP = (vnoise(c.x * 0.45 + 3, c.y * 0.45 - 7) - 0.5) * 0.09 * bk, bumpR = (vnoise(c.x * 0.6 - 5, c.y * 0.6 + 2) - 0.5) * 0.1 * bk;
+  const pT = c.air ? 0.04 : THREE.MathUtils.clamp(axl * 0.0075, -0.075, 0.06) + bumpP, rT2 = c.air ? 0 : THREE.MathUtils.clamp(ayl * 0.0062 + (rally ? -(c.slip || 0) * 0.02 : 0), -0.1, 0.1) + bumpR;
   c.bp = c.bp || 0; c.bpv = c.bpv || 0; c.br = c.br || 0; c.brv = c.brv || 0; c.bz = c.bz || 0; c.bzv = c.bzv || 0;
   c.bpv += (95 * (pT - c.bp) - 11 * c.bpv) * dt; c.bp += c.bpv * dt;
   c.brv += (85 * (rT2 - c.br) - 10 * c.brv) * dt; c.br += c.brv * dt;
-  c.bzv += (140 * ((c.air ? 0.06 : 0) - c.bz) - 13 * c.bzv) * dt; c.bz += c.bzv * dt;
-  { const lz = !c.air && !c.tumble ? (c.surface === 'dirt' ? 1 : c.surface === 'off road' ? 1.5 : c.surface === 'cement' ? 0.25 : 0) : 0;   // ruts and stones
-    if (lz && av > 1) { const k = lz * Math.min(av, 25); c.bzv += (Math.random() - 0.5) * k * 0.05; c.brv += (Math.random() - 0.5) * k * 0.012; c.bpv += (Math.random() - 0.5) * k * 0.008; VEH.shake = Math.max(VEH.shake || 0, k * 0.0014); } }
+  c.bzv += (140 * ((c.air ? 0.06 : bumpZ) - c.bz) - 13 * c.bzv) * dt; c.bz += c.bzv * dt;
+  if (lz && av > 1) { const k = lz * Math.min(av, 25); c.bzv += (Math.random() - 0.5) * k * 0.02; VEH.shake = Math.max(VEH.shake || 0, k * 0.0012); VEH.camBump = (VEH.camBump || 0) + (c.bz * 0.6 - (VEH.camBump || 0)) * Math.min(1, dt * 6); }   // gravel buzz + the camera feels the bumps
   if (c.body) { c.body.rotation.set(c.br, 0, c.bp, 'YZX'); c.body.position.y = (c.bodyY ?? 0.55) + c.bz + (c.hopY || 0); }
   // wheels: steer, spin (spokes; a blur disc at speed), wheelspin when you floor it from low speed, droop in the air
   const spin = rally && !c.air && !c.tumble && gas > 0.85 && av < 9 && drive > 0;
   const WR = c.wr || 0.31, om = (c.air ? (c.omAir ?? c.v / WR) : c.v / WR) + (spin ? 45 : 0); if (!c.air) c.omAir = om;
   c.wheelVis = (c.wheelVis || 0) - THREE.MathUtils.clamp(om, -38, 38) * dt;
-  for (const w of c.wheels) { w.rotation.z = c.wheelVis; w.parent.position.y = WR - (c.air ? 0.07 : 0); }
+  c.wheels.forEach((w, i) => { w.rotation.z = c.wheelVis; const p = w.parent.position; w.parent.position.y = WR - (c.air ? 0.07 : 0) + (lz ? (vnoise((c.x + p.x * Math.cos(c.h)) * 0.9 + i * 3.1, (c.y + p.x * Math.sin(c.h)) * 0.9 - i * 1.7) - 0.5) * 0.09 * bk : 0); });
   for (const p of c.pivots) p.rotation.y = c.steer;
   if (c.blur) c.blur.opacity = THREE.MathUtils.clamp((Math.abs(om) - 14) / 30, 0, 0.75);
   // skid marks + dust: sliding, handbrake, hard braking, wheelspin, and for a moment after a landing
@@ -6873,12 +6967,16 @@ function vehCamera(dt, focus, psi, quat, eye, kind) {
     camera.quaternion.copy(quat).multiply(_vq).multiply(_vq2).multiply(CAM_FIX);
     return;
   }
+  if (VEH.cam === 'follow' && performance.now() - (VEH.lookT || 0) > 2500) {   // looked around? ease back behind after 2.5 s (2026-12-12)
+    const p0 = kind === 'car' ? 0.22 : 0.18, k = Math.min(1, dt * 2.2); VEH.yaw = Math.atan2(Math.sin(VEH.yaw), Math.cos(VEH.yaw)) * (1 - k); VEH.pitch += (p0 - VEH.pitch) * k; }
   const az = VEH.cam === 'free' ? VEH.freeAz : psi + Math.PI + VEH.yaw, el = VEH.pitch, kk = kind === 'car' && VEH.car && VEH.car.type === 'kart', d = VEH.dist[kind] * (kk ? 0.6 : 1);
   _vv.set(focus.x + Math.cos(az) * Math.cos(el) * d, focus.y + Math.sin(el) * d + (kk ? 0.7 : kind === 'car' ? 1.4 : 2.5), focus.z - Math.sin(az) * Math.cos(el) * d);
   const gy = groundAt(_vv.x, -_vv.z) + 1.2; if (_vv.y < gy) _vv.y = gy;
   if (VEH.cam === 'follow' && VEH.snap !== true) camera.position.lerp(_vv, 1 - Math.exp(-dt * (kind === 'car' ? 7 : 4)));
   else camera.position.copy(_vv);
-  if (VEH.shake > 0.01) { camera.position.x += (Math.random() - 0.5) * VEH.shake; camera.position.y += (Math.random() - 0.5) * VEH.shake; VEH.shake *= Math.exp(-dt * 7); }
+  if (VEH.mode === 'car' && VEH.camBump) { camera.position.y += VEH.camBump; VEH.camBump *= 0.98; }
+  if (VEH.shake > 0.005) { const t = performance.now() / 1000;   // smooth rumble (random per-frame jumps read as stutter, 2026-12-12)
+    camera.position.x += (Math.sin(t * 47) + Math.sin(t * 71 + 1.3)) * 0.25 * VEH.shake; camera.position.y += (Math.sin(t * 59 + 0.7) + Math.sin(t * 83 + 2.1)) * 0.25 * VEH.shake; VEH.shake *= Math.exp(-dt * 7); }
   VEH.snap = false;
   _vw.copy(focus); _vw.y += kind === 'car' ? 1.2 : 1.6;
   camera.up.copy(Y_UP); camera.lookAt(_vw);
@@ -6904,7 +7002,7 @@ function updateVehicle(dt) {
   if (VEH.pad.lookX || VEH.pad.lookY) {                     // right stick looks around
     const lx = VEH.pad.lookX * dt * 2.2, ly = VEH.pad.lookY * dt * 1.6;
     if (VEH.cam === 'cockpit') { VEH.fyaw = THREE.MathUtils.clamp(VEH.fyaw - lx, -2.8, 2.8); VEH.fpitch = THREE.MathUtils.clamp(VEH.fpitch - ly, -1.2, 1.2); }
-    else { if (VEH.cam === 'free') VEH.freeAz -= lx; else VEH.yaw -= lx; VEH.pitch = THREE.MathUtils.clamp(VEH.pitch + ly, -0.15, 1.45); }
+    else { VEH.lookT = performance.now(); if (VEH.cam === 'free') VEH.freeAz -= lx; else VEH.yaw -= lx; VEH.pitch = THREE.MathUtils.clamp(VEH.pitch + ly, -0.15, 1.45); }
   }
   o.updateMatrixWorld();
   _eye.applyMatrix4(o.matrixWorld);
@@ -6964,7 +7062,7 @@ function sndUpdate() {
     const loose = v.surface !== 'asphalt' && v.surface !== 'cement';
     ty = v.air ? 0 : loose ? Math.min(0.3, 0.05 + av * 0.012 + slide * 0.2) * Math.min(1, av / 2) : slide * 0.32; tyf = loose ? 480 : 1500 + slide * 700;
     wind = Math.min(0.22, av * av * 0.00016);
-    if (loose && !v.air && av > 1.5) { gr = 0.1 * Math.min(1, av / 10); grr = 18 + av * 1.2; }   // gravel under the tyres, always
+    if (loose && !v.air && av > 1.5) { gr = 0.17 * Math.min(1, av / 10); grr = 18 + av * 1.2; }   // gravel under the tyres, always
     if (v.marking && !v.air && av > 2) { const hard = Math.min(1, 0.35 + slide * 0.8 + (v.brk > 0.7 ? 0.3 : 0)); if (loose) { gr = 0.28 * hard * Math.min(1, av / 8); grr = 22 + av * 1.6; } else { sq = 0.11 * hard * Math.min(1, av / 9); sqf = 900 + av * 14 + slide * 260; } }
   } else if (VEH.mode === 'heli' && VEH.heli) {
     const s = VEH.heli.s, sp = Math.hypot(s.vx, s.vy); rot = 0.5 * s.rpm; lfo = 13.5 * s.rpm + Math.max(0, s.vz) * 0.15; wh = 0.035 * s.rpm; wind = Math.min(0.18, sp * sp * 0.00007);
@@ -7005,11 +7103,41 @@ function rallyStart() {
   Object.assign(RALLY, { state: 'count', t: -3, next: 0 }); RALLY.group.visible = true; VEH.snap = true; SKID.last = [null, null];
   vMsg('Rally stage · town → Campobello · ' + (RALLY.len / 1000).toFixed(1) + ' km · get ready');
 }
-function rallyStop(msg) { RALLY.state = 'idle'; if (RALLY.group) RALLY.group.visible = false; if (msg) vMsg(msg); }
+function rallyHud() {   // timer, gates passed, and the gap to your best at the last gate
+  const bs = (RALLY.bestSplits || {})[VEH.car.type], k = (RALLY.splits || []).length; let delta = '';
+  if (bs && k && bs[k - 1] !== undefined) { const d = RALLY.splits[k - 1] - bs[k - 1]; delta = `<span class="sep"></span><span class="rdelta ${d <= 0 ? 'up' : 'down'}">${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}</span>`; }
+  return `<span class="rtime">${rallyFmt(RALLY.t)}</span><span class="sep"></span><span class="rgates">${RALLY.gates.map((g, i) => `<i class="${i < RALLY.next ? 'on' : ''}"></i>`).join('')}</span>${delta}`;
+}
+function rallyStop(msg) { RALLY.state = 'idle'; if (RALLY.group) RALLY.group.visible = false; $('rallyCard').hidden = true; if (msg) vMsg(msg); }
+try { RALLY.bestSplits = JSON.parse(localStorage.getItem('pan.rallySplits') || '{}'); } catch (e) { RALLY.bestSplits = {}; }
+function rallyBig(t, go) { const el = $('rallyCount'); el.textContent = t; el.classList.toggle('go', !!go); el.hidden = false; el.style.transition = 'none'; el.style.opacity = 1; el.style.transform = 'translate(-50%, -50%) scale(1.25)';
+  requestAnimationFrame(() => { el.style.transition = 'opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1)'; el.style.transform = 'translate(-50%, -50%) scale(1)'; el.style.opacity = go ? 0 : 0.95; });
+  clearTimeout(rallyBig.t); rallyBig.t = setTimeout(() => { el.hidden = true; }, go ? 900 : 950); }
+function rallyCard(kind, r) {   // the stage's start and finish cards (2026-12-12)
+  if (VEH.mode !== 'car') return; rallyBuild();
+  const type = VEH.car.type, best = RALLY.best[type], km = (RALLY.len / 1000).toFixed(1), el = $('rallyCard');
+  const name = CAR_TYPES[type].name;
+  hbToggle(false);
+  if (kind === 'intro') {
+    $('rcEye').textContent = 'Rally stage'; $('rcTitle').textContent = 'Rally del Vento';
+    $('rcStats').innerHTML = `<span>Town → Campobello</span><span>${km} km</span><span>${RALLY.gates.length} gates</span><span>${name}</span>` + (best ? `<span>Best <b>${rallyFmt(best)}</b></span>` : '');
+    $('rcBody').textContent = 'Along the Perimetrale through the gates, as fast as you can. You start on the line; the car is yours until you finish or give up.';
+    $('rcGo').textContent = 'Start the stage'; $('rcNo').textContent = 'Not now';
+    $('rcGo').onclick = () => { el.hidden = true; rallyStart(); }; $('rcNo').onclick = () => { el.hidden = true; };
+  } else {
+    const d = r.old ? r.t - r.old : 0;
+    $('rcEye').textContent = r.rec ? (r.old ? 'New best time' : 'First time on the board') : 'Stage complete'; $('rcTitle').textContent = rallyFmt(r.t);
+    $('rcStats').innerHTML = `<span>${name}</span>` + (r.old ? `<span>${r.rec ? 'Was' : 'Best'} <b>${rallyFmt(r.old)}</b></span><span>${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} s</span>` : '');
+    $('rcBody').textContent = r.rec ? 'Well driven. Can you go quicker?' : 'So close. Another run?';
+    $('rcGo').textContent = 'Run it again'; $('rcNo').textContent = 'Free drive';
+    $('rcGo').onclick = () => { el.hidden = true; rallyStart(); }; $('rcNo').onclick = () => { rallyStop(); };
+  }
+  el.hidden = false;
+}
 function rallyStep(dt) {
   if (RALLY.state === 'idle' || RALLY.state === 'done') return;
   const c = VEH.car; RALLY.t += dt;
-  if (RALLY.state === 'count') { c.v = 0; const n = Math.ceil(-RALLY.t); if (n !== RALLY.shown) { RALLY.shown = n; if (n > 0) vMsg(String(n)); } if (RALLY.t >= 0) { RALLY.state = 'run'; RALLY.t = 0; vMsg('GO!'); } return; }
+  if (RALLY.state === 'count') { c.v = 0; const n = Math.ceil(-RALLY.t); if (n !== RALLY.shown) { RALLY.shown = n; if (n > 0) rallyBig(String(n)); } if (RALLY.t >= 0) { RALLY.state = 'run'; RALLY.t = 0; RALLY.splits = []; rallyBig('Via!', true); } return; }
   const g = RALLY.gates[RALLY.next];
   RALLY.mark.position.copy(b2t(g.x, g.y, groundTop(g.x, g.y) + 5 + Math.sin(performance.now() / 250) * 0.5));
   const along = (c.x - g.x) * Math.cos(g.a) + (c.y - g.y) * Math.sin(g.a), side = Math.abs(-(c.x - g.x) * Math.sin(g.a) + (c.y - g.y) * Math.cos(g.a));
@@ -7017,8 +7145,9 @@ function rallyStep(dt) {
     RALLY.next++;
     if (RALLY.next >= RALLY.gates.length) {
       const key = c.type, old = RALLY.best[key], rec = !old || RALLY.t < old; if (rec) { RALLY.best[key] = +RALLY.t.toFixed(1); try { localStorage.setItem('pan.rally', JSON.stringify(RALLY.best)); } catch (e) {} }
-      RALLY.state = 'done'; RALLY.mark.visible = false; vMsg('Finish! ' + rallyFmt(RALLY.t) + (rec ? (old ? ' — new best (was ' + rallyFmt(old) + ')' : ' — first time on the board') : ' · best ' + rallyFmt(old))); VEH.msgT = performance.now() + 8000;
-    } else { vMsg('Gate ' + RALLY.next + ' / ' + RALLY.gates.length + ' · ' + rallyFmt(RALLY.t)); RALLY.mark.visible = true; }
+      if (rec) { RALLY.bestSplits = RALLY.bestSplits || {}; RALLY.bestSplits[key] = [...(RALLY.splits || []), RALLY.t]; try { localStorage.setItem('pan.rallySplits', JSON.stringify(RALLY.bestSplits)); } catch (e) {} }
+      RALLY.state = 'done'; RALLY.mark.visible = false; rallyCard('done', { t: RALLY.t, old, rec });
+    } else { (RALLY.splits = RALLY.splits || []).push(RALLY.t); RALLY.mark.visible = true; }
   }
 }
 // ---- UI ----
@@ -7029,6 +7158,7 @@ const HELP = {   // the short legend at the bottom; everything else is in Keys a
   plane: '<b>W</b><b style="margin-left:2px">S</b>nose down · up <b>A</b><b style="margin-left:2px">D</b>roll <b>Shift</b><b style="margin-left:2px">Ctrl</b>throttle <b>T</b>runway <b>C</b>camera',
 };
 const CAM_NAME = { follow: 'Follow', free: 'Free orbit', cockpit: 'First person' };
+const HUDM = { set html(h) { if (h !== VEH.lastHud) { VEH.lastHud = h; $('hudMain').innerHTML = h; } } };   // only touch the DOM when the text changes
 function gaugeSet(v, u) { const a = $('gaugeV'), b = $('gaugeU'); if (a.textContent !== String(v)) a.textContent = v; if (b.textContent !== u) b.textContent = u; }
 function updateHud(dt) {
   if (performance.now() > VEH.msgT) $('vmsg').hidden = true;
@@ -7037,18 +7167,18 @@ function updateHud(dt) {
   if (VEH.mode === 'car') {
     const c = VEH.car, gas = Math.max(c.gas, VEH.pad.gas || 0), brk = Math.max(c.brk, VEH.pad.brake || 0);
     gaugeSet(Math.round(Math.abs(c.v) * 3.6), 'km/h · ' + (c.gear === 'R' ? 'reverse' : c.gear === 'N' ? 'neutral' : 'gear ' + c.gear));
-    $('hudMain').innerHTML = (c.surface === 'dirt' ? '<span>on a dirt track</span>' : c.surface === 'off road' ? '<span>off road</span>' : '') + (RALLY.state === 'run' ? `<span class="sep"></span><span class="warn">${rallyFmt(RALLY.t)} · gate ${RALLY.next + 1}/${RALLY.gates.length}</span>` : '') + (c.type === 'rally' && Math.abs(c.slip || 0) > 0.18 && Math.abs(c.v) > 8 ? `<span class="sep"></span><span class="warn">DRIFT ${Math.round(Math.abs(c.slip) * 57.3)}°</span>` : '');
+    { const h = RALLY.state === 'run' ? rallyHud() : (c.surface === 'dirt' ? '<span>on a dirt track</span>' : c.surface === 'off road' ? '<span>off road</span>' : '') + (c.type === 'rally' && Math.abs(c.slip || 0) > 0.18 && Math.abs(c.v) > 8 ? `<span class="sep"></span><span class="warn">DRIFT ${Math.round(Math.abs(c.slip) * 57.3)}°</span>` : ''); if (h !== VEH.lastHud) { VEH.lastHud = h; $('hudMain').innerHTML = h; } }
   } else if (VEH.mode === 'heli') {
     const s = VEH.heli.s, agl = s.z - heliGround(s.x, s.y), hdg = (Math.round(90 - THREE.MathUtils.radToDeg(s.psi)) % 360 + 360) % 360, sp = Math.hypot(s.vx, s.vy);
     $('tThr').firstElementChild.style.height = Math.round(s.col * 100) + '%';
     gaugeSet(Math.round(sp * 3.6), 'km/h · ' + Math.round(agl) + ' m up');
-    $('hudMain').innerHTML = `<span>heading ${String(hdg).padStart(3, '0')}°</span><span class="sep"></span><span>${s.vz > 0.5 ? '▲ ' + s.vz.toFixed(1) : s.vz < -0.5 ? '▼ ' + (-s.vz).toFixed(1) : 'level'} m/s</span>` +
+    HUDM.html = `<span>heading ${String(hdg).padStart(3, '0')}°</span><span class="sep"></span><span>${s.vz > 0.5 ? '▲ ' + s.vz.toFixed(1) : s.vz < -0.5 ? '▼ ' + (-s.vz).toFixed(1) : 'level'} m/s</span>` +
       (s.ground ? '<span class="sep"></span><span>landed</span>' : sp < 2 && Math.abs(s.vz) < 0.5 ? '<span class="sep x"></span><span class="x">hover</span>' : '');
   } else {
     $('tThr').firstElementChild.style.height = Math.round(VEH.plane.s.thr * 100) + '%';
     const s = VEH.plane.s, agl = s.z - groundAt(s.x, s.y), hdg = (Math.round(90 - THREE.MathUtils.radToDeg(s.psi)) % 360 + 360) % 360;
     gaugeSet(Math.round(s.v * 3.6), 'km/h · ' + Math.round(s.z) + ' m');
-    $('hudMain').innerHTML = `<span>heading ${String(hdg).padStart(3, '0')}°</span><span class="sep"></span><span>throttle</span><span class="thr"><i style="width:${Math.round(s.thr * 100)}%"></i></span><span>${Math.round(s.thr * 100)}%</span>` +
+    HUDM.html = `<span>heading ${String(hdg).padStart(3, '0')}°</span><span class="sep"></span><span>throttle</span><span class="thr"><i style="width:${Math.round(s.thr * 100)}%"></i></span><span>${Math.round(s.thr * 100)}%</span>` +
       planeApproach(s) + (s.ground ? '<span class="sep"></span><span>on ground</span>' : agl < 60 ? `<span class="sep"></span><span class="warn">${Math.round(agl)} m AGL</span>` : '') +
       (!s.ground && s.v < 26 ? '<span class="warn"> STALL</span>' : '') + (VEH.pspd !== 1 ? `<span class="sep"></span><span class="warn">speed ×${VEH.pspd}</span>` : '');
   }
@@ -7075,7 +7205,7 @@ function walkBlocked(x, y) {
   for (const t of PLATF2) if (t.roof && inPoly(t.pts, x, y)) return false;   // walkable roofs and their stairs (reached only step by step: see the step-up limit in stepWalk)
   for (const [a, b] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (buildingAt(x + a, y + b)) return true;
   if (wallHit(x, y, 0.2)) return true;
-  if (heightCubic(x, y) < 0.2 && !PROM.some((P) => inPoly(P, x, y)) && !PLATF2.some((t) => inPoly(t.pts, x, y)) && !(PLATF || []).some((t) => inPoly(t.pts, x, y))) return true;   // the sea (quays and decks over it are walkable)
+  if (heightCubic(x, y) < 0.2 && !PROM.some((P) => inPolyBB(P, x, y)) && !PLATF2.some((t) => inPolyBB(t.pts, x, y)) && !(PLATF || []).some((t) => inPoly(t.pts, x, y))) return true;   // the sea (quays and decks over it are walkable)
   return false;
 }
 function spawnWalk(was) {
@@ -7122,6 +7252,7 @@ renderer.domElement.addEventListener('pointermove', (e) => { const L = WALK.look
   const t = e.pointerType === 'touch', k = 0.0042 * (t ? 1.3 : 1) * (t ? -1 : 1); WALK.yaw -= (e.clientX - L.x) * k; WALK.pitch = THREE.MathUtils.clamp(WALK.pitch - (e.clientY - L.y) * k, -1.2, 1.2); L.x = e.clientX; L.y = e.clientY; kick(); });
 for (const ev of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(ev, (e) => { if (WALK.look && WALK.look.id === e.pointerId) WALK.look = null; });
 function setMode(m, direct) {
+  if (m !== 'map' && !WELCOME.open && needIslander(() => setMode(m, direct))) return;
   if (WELCOME.open && window.__ready && m !== 'map') closeWelcome();
   if (m === 'map' && VEH.mode === 'map') { stopPlacing(); return; }
   if (m === VEH.mode) return;
@@ -7131,7 +7262,7 @@ function setMode(m, direct) {
   const was = VEH.mode;
   VEH.mode = m; VEH.keys.clear(); HELD.clear();
   for (const b of document.querySelectorAll('#modes button')) b.setAttribute('aria-pressed', b.dataset.m === m ? 'true' : 'false');
-  document.body.classList.toggle('vehicle', m !== 'map'); document.body.classList.toggle('driving', m === 'car'); if (m !== 'car') hbToggle(false); document.body.classList.toggle('walking', m === 'walk'); showHint(m);
+  document.body.classList.toggle('vehicle', m !== 'map'); document.body.classList.toggle('driving', m === 'car'); hbToggle(false); if (typeof vehSync === 'function') setTimeout(vehSync, 0); document.body.classList.toggle('walking', m === 'walk'); showHint(m);
   $('hud').hidden = m === 'map'; touchUI();
   if (m === 'map') {
     if (SND.ctx) for (const g of [SND.engG, SND.tyG, SND.wiG, SND.roG, SND.whG, SND.sqG, SND.grG]) if (g) g.gain.setTargetAtTime(0, SND.ctx.currentTime, 0.15);
@@ -7178,7 +7309,7 @@ function vehKeyDown(e, k) {   // returns true when handled
   if (k === 'n' && VEH.mode === 'heli') { nextPad(); return true; }
   if (k === 'v' && VEH.mode === 'car') { cycleCar(); return true; }
   if (k === 'x' && VEH.mode === 'car') { setRallyStyle(VEH.rallyStyle === 'arcade' ? 'rally' : 'arcade'); return true; }
-  if (k === 'y' && VEH.mode === 'car') { if (RALLY.state === 'idle' || RALLY.state === 'done') rallyStart(); else rallyStop('Stage abandoned'); return true; }
+  if (k === 'y' && VEH.mode === 'car') { if (RALLY.state === 'idle' || RALLY.state === 'done') rallyCard('intro'); else rallyStop('Stage abandoned'); return true; }
   if ((k === ']' || k === '[') && VEH.mode === 'plane') {
     planeSpeed(k === ']' ? 1 : -1); return true;
   }
@@ -7237,7 +7368,7 @@ function touchUI() {
 }
 {
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
-  { const mq = matchMedia('(max-width: 640px), (pointer: coarse) and (max-height: 520px)'), set = () => document.body.classList.toggle('phone', mq.matches); set(); mq.addEventListener('change', set); }
+  { const mq = matchMedia('(max-width: 640px), (pointer: coarse) and (max-height: 520px)'), set = () => { document.body.classList.toggle('phone', mq.matches); const sp = document.querySelector('#modes button[data-m="map"] span'); if (sp) sp.textContent = mq.matches ? 'Explore' : 'Look around'; }; set(); mq.addEventListener('change', set); }
   $('hudMore').addEventListener('click', () => { const o = $('hud').classList.toggle('open'); $('hudMore').setAttribute('aria-expanded', o); });
   document.getElementById('attrib').addEventListener('click', (e) => { if (document.body.classList.contains('phone') && !e.target.closest('a')) e.currentTarget.classList.toggle('open'); });
   const st = $('tStick'), kn = st.querySelector('.knob'); let sid = null;
@@ -7273,14 +7404,14 @@ addEventListener('blur', () => VEH.keys.clear());
   for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => { setMode(b.dataset.m); b.blur(); });
   $('hudSnd').addEventListener('click', (e) => { sndSet(!SND.on); e.currentTarget.blur(); }); $('hudSnd').textContent = (SND.on ? 'Sound on' : 'Sound off');
   $('hudStyle').addEventListener('click', (e) => { setRallyStyle(VEH.rallyStyle === 'arcade' ? 'rally' : 'arcade'); e.currentTarget.blur(); });
-  $('hudRally').addEventListener('click', (e) => { if (RALLY.state === 'idle' || RALLY.state === 'done') rallyStart(); else rallyStop('Stage abandoned'); e.currentTarget.blur(); });
+  $('hudRally').addEventListener('click', (e) => { if (RALLY.state === 'idle' || RALLY.state === 'done') rallyCard('intro'); else rallyStop('Stage abandoned'); e.currentTarget.blur(); });
   $('hudCam').addEventListener('click', (e) => { setCam(VEH.cam === 'follow' ? 'free' : VEH.cam === 'free' ? 'cockpit' : 'follow'); e.currentTarget.blur(); });
   $('hudReset').addEventListener('click', (e) => { if (VEH.mode === 'car') spawnCar(); else if (VEH.mode === 'heli') spawnHeli('ground'); else spawnPlane('runway'); VEH.snap = true; e.currentTarget.blur(); });
   $('hudCar').addEventListener('click', (e) => { cycleCar(); e.currentTarget.blur(); });
   const el = renderer.domElement, ptrs = new Map(); let pinch0 = 0, twist0 = null;
   const look = (dx, dy) => {
     if (VEH.cam === 'cockpit') { VEH.fyaw = THREE.MathUtils.clamp(VEH.fyaw - dx * 0.005, -2.8, 2.8); VEH.fpitch = THREE.MathUtils.clamp(VEH.fpitch - dy * 0.004, -1.2, 1.2); }
-    else { if (VEH.cam === 'free') VEH.freeAz -= dx * 0.006; else VEH.yaw -= dx * 0.006; VEH.pitch = THREE.MathUtils.clamp(VEH.pitch + dy * 0.004, -0.15, 1.45); }
+    else { VEH.lookT = performance.now(); if (VEH.cam === 'free') VEH.freeAz -= dx * 0.006; else VEH.yaw -= dx * 0.006; VEH.pitch = THREE.MathUtils.clamp(VEH.pitch + dy * 0.004, -0.15, 1.45); }
   };
   el.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch' && !document.body.classList.contains('touch')) { document.body.classList.add('touch'); touchUI(); }
@@ -7564,9 +7695,9 @@ async function boot() {
     step('names');
     buildLabels(); buildRoadLabels();
     setupPost();
-    STYLE.hour = Math.round((sunsetHour() - 1.5) * 4) / 4; $('sunrange').value = STYLE.hour;   // open on the golden hour of today
+    { const n = romeNow(); STYLE.date = n.date; STYLE.hour = n.hour; STYLE.live = true; $('sundate').value = n.date; $('sunrange').value = n.hour; setPressed('tNow', true); }   // open on the island's real date and time
     updateSun(STYLE.hour);
-    setView(readHash() || { x: -600, y: -300, dist: 21000, heading: 20, tilt: 48 });
+    { const h = readHash(); setView(h || { x: -600, y: -300, dist: h ? 21000 : 44000, heading: 20, tilt: h ? 48 : 3 }); if (!h) WELCOME.drop = performance.now(); }
     styleMeshes(scene);
     step('ready');
     vehSync();

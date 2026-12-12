@@ -96,7 +96,6 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
   const [tallying, setTallying] = useState(false)
   const [ledger, setLedger] = useState(false)
   /** for rendering: is the freeze fast-forwarding, and how much of the score is still being counted */
-  const [fastShown, setFastShown] = useState(false)
   const [heldShown, setHeldShown] = useState(0)
   const tally = useRef<{ ev: Extract<GameEvent, { type: 'score' }>; i: number; nextAt: number; fast: boolean; holdUntil: number | null; trail: ScoreStep[] } | null>(null)
   const held = useRef(0)
@@ -143,15 +142,13 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
         fx.current.cheer = 7; fx.current.stamp = 4
         if (ev.taxed) { sfx('deny'); setPopups(p => [...p.slice(-3), { id: now, text: 'TAXED', big: false }]); break }
         sfx(ev.lines >= 4 ? 'tetris' : 'clear', ev.lines)
-        // freeze the world and count this clear up step by step (Balatro-style)
+        // count this clear up step by step (Balatro-style) beside the board, while play goes on.
+        // A new clear while the last one is still counting replaces it (the old total is already in the score)
         held.current = ev.score
         setHeldShown(ev.score)
-        setFastShown(false)
         setTallying(true)
-        // let the line burst play for a moment before the score stage covers the board
         setView(null)
-        tally.current = { ev, i: 0, nextAt: now + 340, fast: false, holdUntil: null, trail: [] }
-        g.freeze(600)
+        tally.current = { ev, i: 0, nextAt: now + 120, fast: false, holdUntil: null, trail: [] }
         break
       }
       case 'action': tourFire.current(ev.a); break
@@ -215,13 +212,12 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
           drawBoard(ctx, g, cs, motion)
         }
       }
-      // the tally: the world is frozen while a clear's score is built step by step, then the slam
+      // the tally: a clear's score is built step by step beside the board (the game never stops for it)
       const t = tally.current
       if (t) {
-        g.freeze(150)
         if (t.holdUntil !== null) {
           if (now >= t.holdUntil) {
-            tally.current = null; held.current = 0; setHeldShown(0); setTallying(false); g.thaw()
+            tally.current = null; held.current = 0; setHeldShown(0); setTallying(false)
             if (pendingQuota.current) { pendingQuota.current = false; sfx('pass'); setBanner('QUOTA MET · KEEP GOING, OVERPRODUCTION PAYS'); setTimeout(() => setBanner(null), 2600) }
           }
         } else if (now >= t.nextAt) {
@@ -236,9 +232,8 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
             }
             if (st.bane) sfx('deny'); else if (st.kind === 'mul') sfx('mult'); else sfx('step', t.i)
             t.i++
-            // comrades get a beat each so you can read them; the clear's own lines go quicker
-            // slow enough to read: every comrade gets almost a second, multipliers a bit more
-            t.nextAt = now + (t.fast ? 60 : st.kind === 'mul' ? 1250 : st.uid ? 950 : st.kind === 'base' ? 750 : 550)
+            // readable but brisk, since the game keeps running: comrades and multipliers get the longest beats
+            t.nextAt = now + (st.kind === 'mul' ? 800 : st.uid ? 650 : st.kind === 'base' ? 450 : 320)
           } else {
             const ev = t.ev
             setView({ name: ev.name, chips: ev.chips, mult: ev.mult, step: null, trail: t.trail, total: ev.score, perfect: ev.perfect, k: now })
@@ -246,7 +241,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
             sfx('coin')
             const big = ev.lines >= 4 || ev.perfect || ev.score >= g.rules.target * 0.3
             if (big) setShake(s => s + 1)
-            t.holdUntil = now + (t.fast ? 250 : 1500)
+            t.holdUntil = now + 1600
           }
         }
       }
@@ -300,7 +295,6 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault()
       if (e.repeat) return
       // during the score freeze any key speeds it up
-      if (tally.current) { tally.current.fast = true; setFastShown(true); return }
       const now = performance.now()
       switch (k) {
         case 'ArrowLeft': case 'a': case 'A': g.act('left'); keys.current = { dir: -1, since: now, lastRep: now }; sfx('move'); break
@@ -329,7 +323,6 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'touch' && !touchMode) setTouchMode(true)
     if ((e.target as HTMLElement).closest('button')) return
-    if (tally.current) { tally.current.fast = true; setFastShown(true); return }
     if (e.pointerType === 'mouse') return
     swipe.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t0: performance.now(), moved: false }
   }
@@ -392,19 +385,8 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
           {me?.avatar ? <Worker role={me.avatar.item} avatar={me.avatar} pose={poseFor('flag')} t={tick} size={40} className={styles.wkTR} /> : <Worker role="flag" pose={poseFor('flag')} t={tick} hat="kerchief" shirt="r" size={40} className={styles.wkTR} />}
         </div>
         <div className={styles.box} data-tour="score">
-          <Worker role="brick" pose={poseFor('brick')} t={tick} hat="c" shirt="#3d6fd9" size={28} className={styles.wkTL} />
-          <div className={styles.clearName}>{last?.taxed ? `${last.name.toUpperCase()} · TAXED` : view ? view.name.toUpperCase() : '\u00a0'}</div>
-          <div className={styles.cm}>
-            <div key={`c${view?.k}`} className={`${styles.cmC} ${view?.step && (view.step.kind === 'chips' || view.step.kind === 'base') ? styles.bump : ''}`}>{view ? fmt(view.chips) : 0}</div>
-            <div className={styles.cmX}>×</div>
-            <div key={`m${view?.k}`} className={`${styles.cmM} ${view?.step && (view.step.kind === 'add' || view.step.kind === 'base') ? styles.bump : ''} ${view?.step?.kind === 'mul' ? styles.hot : ''}`}>{view ? +view.mult.toFixed(2) : 0}</div>
-          </div>
-          <div className={styles.stepLine}>
-            {view ? (view.total !== null ? <><span>Production</span><b>+{fmt(view.total)}</b></> : view.step ? <><span>{view.step.label}</span><b>{stepValue(view.step)}</b></> : null) : <span>Clear lines to produce</span>}
-          </div>
-          <div className={styles.trace}>
-            {view ? view.trail.slice(-6).map((s, i) => <div key={i} className={s.bane ? styles.red : ''}><span>{s.label}</span><span>{stepValue(s)}</span></div>) : null}
-          </div>
+          {last?.taxed && !view ? <div className={styles.clearName}>{last.name.toUpperCase()} · TAXED</div> : null}
+          {view ? <ScoreStage view={view} brigade={run.brigade} variant="panel" /> : !last?.taxed && <p className={styles.ssIdle}>Clear lines to produce.<br />Each clear is scored here.</p>}
         </div>
         <div className={styles.stats}>
           <div className={`${styles.stat} ${late ? styles.statWarn : ''}`} data-tour="clock"><span className={styles.kicker}>Clock</span><b>{clockTxt}</b><Worker role="hammer" pose={poseFor('hammer')} t={tick} hat="c" shirt="#5bbf6a" size={26} className={styles.wkBR} /></div>
@@ -425,7 +407,6 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
       </aside>
 
       <div className={styles.stageArea} ref={area} data-tour="board">
-        {tallying && view && <ScoreStage view={view} brigade={run.brigade} fast={fastShown} />}
         <div key={`sh${shake}`} className={`${styles.stage} ${shake ? styles.shake : ''}`}>
           {use3d ? <div ref={holder3d} className={styles.holder3d} /> : <canvas ref={canvas} />}
           {g.state === 'countdown' && <div className={styles.countdown}>{Math.max(1, Math.ceil(g.countdown / 800))}</div>}
@@ -444,6 +425,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
         </div>
       </div>
       <div className={styles.bar}>
+        {view && <div className={styles.stripWrap}><ScoreStage view={view} brigade={run.brigade} variant="strip" /></div>}
         {run.brigade.length > 0 && (
           <div className={styles.rail} data-tour="rail" aria-label="Brigade, in firing order">
             <span className={styles.railLabel}>Fires<br />→</span>

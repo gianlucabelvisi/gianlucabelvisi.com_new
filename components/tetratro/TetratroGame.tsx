@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  buildRules, continueEndless, currentInspector, finishQuota, makeShop, newRun, quotaName, skipQuota, startQuota, totalPace,
+  buildRules, continueEndless, currentInspector, finishQuota, makeShop, newRun, quotaName, skipQuota, startQuota, starterChoices, totalPace,
   type QuotaReport, type RunState, type Shop as ShopState,
 } from '../../lib/tetratro/run'
-import { MINISTRIES, TOOL_BY, activeRules, baseGravity, quotaTarget, type TicketDef } from '../../lib/tetratro/content'
+import { MINISTRIES, NOBODY_BONUS, TOOL_BY, activeRules, baseGravity, quotaTarget, type TicketDef } from '../../lib/tetratro/content'
+import { ComradeCard } from './Cards'
 import type { RoundResult } from '../../lib/tetratro/engine'
 import { playMusic, setMuted, sfx, stopMusic } from '../../lib/tetratro/audio'
 import { boardPref, clearRun, loadMuted, loadName, loadRun, recordRun, saveMuted, saveName, saveRun, setBoardPref, type SavedRun } from '../../lib/tetratro/storage'
@@ -17,7 +18,7 @@ import { Handbook, resetTips, setTutorial, tutorialOn } from './Onboarding'
 import { Tour, unseen, useTour, type TourStep } from './Tour'
 import styles from './Tetratro.module.css'
 
-type Screen = 'title' | 'order' | 'round' | 'payday' | 'shop' | 'over' | 'victory'
+type Screen = 'title' | 'pick' | 'order' | 'round' | 'payday' | 'shop' | 'over' | 'victory'
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 /** A one- or two-step guided look at a screen; steps already seen are dropped */
@@ -72,13 +73,22 @@ export default function TetratroGame() {
     return () => stopMusic()
   }, [boot])
 
-  useEffect(() => { if (screen === 'title' || screen === 'payday' || screen === 'over' || screen === 'victory' || screen === 'order') playMusic('shop') }, [screen])
+  useEffect(() => { if (screen === 'title' || screen === 'pick' || screen === 'payday' || screen === 'over' || screen === 'victory' || screen === 'order') playMusic('shop') }, [screen])
 
   const toggleMute = () => { const m = !muted; setMutedState(m); setMuted(m); saveMuted(m) }
 
+  // a new run: pick a Ministry, then hire your first comrade (or nobody), then the first work order
+  const [picking, setPicking] = useState<{ ministry: string; choices: string[] } | null>(null)
   const begin = (ministry: string) => {
     sfx('buy')
-    const r = newRun(ministry)
+    setPicking({ ministry, choices: starterChoices() })
+    setScreen('pick')
+  }
+  const hire = (starter: string | null) => {
+    if (!picking) return
+    sfx(starter ? 'buy' : 'coin')
+    const r = newRun(picking.ministry, starter)
+    setPicking(null)
     setRun(r); setShop(null); setReport(null); setTicket(null); setNote(null); setAbandoned(false)
     saveRun({ run: r, shop: null, screen: 'order', inRound: false })
     setScreen('order')
@@ -185,6 +195,23 @@ export default function TetratroGame() {
         </div>
       )}
 
+      {screen === 'pick' && picking && (
+        <div className={styles.pick}>
+          <div className={styles.kicker}>{MINISTRIES.find(m => m.id === picking.ministry)?.name} · your first hire</div>
+          <h2>Hire your first comrade</h2>
+          <p className={styles.pickLegend}>
+            Comrades work for you on every clear. Each one has a <b className={styles.boonWord}>▲ Boon</b>, what they do for you,
+            and a <b className={styles.baneWord}>▼ Bane</b>, the catch you live with.
+          </p>
+          <div className={styles.cardRow}>
+            {picking.choices.map(id => (
+              <ComradeCard key={id} id={id} action={<button className={styles.buyBtn} onClick={() => hire(id)}>Hire</button>} />
+            ))}
+          </div>
+          <button className={styles.btnGhost} onClick={() => hire(null)}>Start with nobody (+{NOBODY_BONUS}к)</button>
+        </div>
+      )}
+
       {screen === 'order' && run && (() => {
         const rules = buildRules(run)
         const insp = currentInspector(run)
@@ -256,6 +283,7 @@ export default function TetratroGame() {
             {report.drops.length > 0 && <p className={styles.note}>Tool drop: {report.drops.map(t => TOOL_BY[t].name).join(', ')}.</p>}
             {report.shattered.length > 0 && <p className={styles.dim}>Glass shattered on: {report.shattered.join(', ')}.</p>}
             {report.planCleared && <p className={styles.dim}>New Plan, clean board. {run.amnesty} Amnesty left.</p>}
+            {!report.planCleared && report.relief && <p className={styles.note}>{report.relief === 'wiped' ? 'Auto-amnesty: you finished the shift topped out, so the next one starts on a clean board.' : 'Auto-amnesty: your stack was nearly at the ceiling, so its top rows were cleared for the next shift.'}</p>}
             <button className={styles.btnBig} onClick={toCommissary}>{report.won ? 'Report to the Ministry' : 'To the Commissary'}</button>
           </div>
           <ScreenTour steps={[{ at: 'paylines', wait: 'tap', mark: 'p-pay', text: 'Payday: reward, overproduction bonus, interest.' }]} />

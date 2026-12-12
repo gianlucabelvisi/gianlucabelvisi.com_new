@@ -46,14 +46,17 @@ type Tab = 'look' | 'outfit' | 'italia' | 'native'
 export function AvatarMaker({ spec, onChange, lang }: { spec: AvatarSpec; onChange: (s: AvatarSpec) => void; lang: Lang }) {
   const t = UI[lang]
   const [tab, setTab] = useState<Tab>('look')
+  const body = useRef<HTMLDivElement>(null)
+  // a fixed-height panel that scrolls inside: a new tab starts at its top without moving anything else
+  useEffect(() => { if (body.current) body.current.scrollTop = 0 }, [tab])
   const set = (patch: Partial<AvatarSpec>) => { sfx('select'); onChange({ ...spec, ...patch }) }
   const native = LANGS.find(l => l.id === lang)!
 
-  const swatches = (label: string, list: string[], key: 'skin' | 'hairColor' | 'outfitColor') => (
-    <div className={styles.makerGroup}>
+  const swatches = (label: string, list: string[], key: 'skin' | 'hairColor' | 'outfitColor', off = false) => (
+    <div className={styles.makerGroup} data-off={off || undefined}>
       <p className={styles.kicker}>{label}</p>
       <div className={styles.swatches}>
-        {list.map(c => <button key={c} type="button" className={styles.swatch} style={{ background: c }} aria-pressed={spec[key] === c} aria-label={c} onClick={() => set({ [key]: c })} />)}
+        {list.map(c => <button key={c} type="button" className={styles.swatch} style={{ background: c }} disabled={off} aria-pressed={!off && spec[key] === c} aria-label={c} onClick={() => set({ [key]: c })} />)}
       </div>
     </div>
   )
@@ -78,9 +81,9 @@ export function AvatarMaker({ spec, onChange, lang }: { spec: AvatarSpec; onChan
               {a.it}<small>{a.tr[lang]}</small>
             </button>
           ))}
-          {spec[slot.id] !== 'none' && items.some(a => a.id === spec[slot.id]) && (
-            <button type="button" className={`${styles.chip} ${styles.chipNone}`} onClick={() => set({ [slot.id]: 'none' } as Partial<Record<Slot, string>>)}>{t.nothing}</button>
-          )}
+          {/* always there, so choosing something doesn't push the rows around */}
+          <button type="button" className={`${styles.chip} ${styles.chipNone}`} aria-pressed={!items.some(a => a.id === spec[slot.id])}
+            onClick={() => set({ [slot.id]: 'none' } as Partial<Record<Slot, string>>)}>{t.nothing}</button>
         </div>
       </div>
     )
@@ -94,9 +97,9 @@ export function AvatarMaker({ spec, onChange, lang }: { spec: AvatarSpec; onChan
         ))}
         <button type="button" className={`${styles.tab} ${styles.tabIcon}`} onClick={() => { sfx('unlock'); onChange(randomAvatar(lang)) }} aria-label={t.random} title={t.random}><FiShuffle /></button>
       </div>
-      <div className={styles.makerBody}>
+      <div className={styles.makerBody} ref={body}>
         {tab === 'look' && <>{swatches(t.skin, SKINS, 'skin')}{chips(t.hair, HAIRS, 'hair')}{swatches(t.hairColor, HAIR_COLORS, 'hairColor')}{chips(t.eyes, EYES, 'eyes')}{chips(t.mouth, MOUTHS, 'mouth')}</>}
-        {tab === 'outfit' && <>{chips(t.pattern, OUTFITS.filter(o => ['all', 'it', lang].includes(OUTFIT_CULTURE[o.id])), 'outfit')}{spec.outfit === 'plain' && swatches(t.colour, OUTFIT_COLORS, 'outfitColor')}</>}
+        {tab === 'outfit' && <>{chips(t.pattern, OUTFITS.filter(o => ['all', 'it', lang].includes(OUTFIT_CULTURE[o.id])), 'outfit')}{swatches(t.colour, OUTFIT_COLORS, 'outfitColor', spec.outfit !== 'plain')}</>}
         {tab === 'italia' && culture('it')}
         {tab === 'native' && culture(lang)}
       </div>

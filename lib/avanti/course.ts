@@ -2,7 +2,7 @@
  * Avanti: a level-by-level Italian grammar course (route /avanti).
  * Course content is in ./chapters.ts: Italian text stays Italian, every explanation is a {en, ru, es, fr} set,
  * and the learner picks once, on the welcome screen, which of those languages the course speaks (saved with
- * their profile, changeable in Settings). Units group the 67 chapters by theme and each is a place in Italy:
+ * their profile, changeable in Settings). Units group the chapters by theme and each is a place in Italy:
  * the map's scenery travels from Rome to Puglia (components/avanti/Scenery.tsx).
  * Inside a chapter the lesson is split into cards (one per paragraph, cut at each heading) with quick checks
  * between them, then each exercise set is its own step.
@@ -35,29 +35,52 @@ export type Block =
 /** A multiple-choice question: `s` has one ___ gap; `o[0]` is the right answer (options are shuffled on screen) */
 export interface Question { s: string; o: string[]; why?: Txt }
 export interface ExerciseSet { it: string; tr: Txt; q: Question[] }
-export interface Chapter { n: number; it: string; tr: Txt; rules: Block[]; sets: ExerciseSet[] }
+/**
+ * A chapter. `id` is permanent (progress is saved under it): the first book's chapters keep their old numbers
+ * ('1'…'67'), the ones added from the second book are 'n1'…'n20'. `n` is only the position in the course (1, 2, 3…),
+ * given by SYLLABUS below, so chapters can be reordered or added without touching anyone's progress.
+ */
+export interface Chapter { id: string; n: number; it: string; tr: Txt; rules: Block[]; sets: ExerciseSet[] }
 
-/** A unit is a theme and a place: its scenery, its colour and its sky (top / bottom of the gradient) */
+/** A unit is a theme and a place: its scenery panel and its colour. `from`/`to` are positions, worked out from `ids`. */
 export interface Unit {
-  id: number; from: number; to: number; it: string; tr: Record<Lang, string>
-  place: string; scene: string; color: string; shade: string; sky: [string, string]
+  id: number; ids: string[]; from: number; to: number; it: string; tr: Record<Lang, string>
+  place: string; scene: string; color: string; shade: string
 }
 
-export const UNITS: Unit[] = [
-  { id: 1, from: 1, to: 3, it: 'Articoli e nomi', tr: { en: 'Articles and nouns', ru: 'Артикли и существительные', es: 'Artículos y sustantivos', fr: 'Articles et noms' }, place: 'Roma', scene: 'roma', color: '#f2784b', shade: '#b4431d', sky: ['#3b2f4f', '#5a3b46'] },
-  { id: 2, from: 4, to: 6, it: 'Essere e avere', tr: { en: 'Essere and avere', ru: 'Essere и avere', es: 'Essere y avere', fr: 'Essere et avere' }, place: 'Firenze', scene: 'firenze', color: '#f4c84a', shade: '#b48a12', sky: ['#5a3b46', '#4f4458'] },
-  { id: 3, from: 7, to: 13, it: 'Il presente', tr: { en: 'The present', ru: 'Настоящее время', es: 'El presente', fr: 'Le présent' }, place: 'Venezia', scene: 'venezia', color: '#4fc28a', shade: '#23845a', sky: ['#4f4458', '#2f4a63'] },
-  { id: 4, from: 14, to: 17, it: 'Le preposizioni', tr: { en: 'Prepositions', ru: 'Предлоги', es: 'Las preposiciones', fr: 'Les prépositions' }, place: 'Pisa', scene: 'pisa', color: '#53b4ec', shade: '#1f78ad', sky: ['#2f4a63', '#2b5470'] },
-  { id: 5, from: 18, to: 24, it: 'Il passato prossimo', tr: { en: 'The passato prossimo', ru: 'Passato prossimo', es: 'El passato prossimo', fr: 'Le passato prossimo' }, place: 'Napoli', scene: 'napoli', color: '#a88cff', shade: '#6648c4', sky: ['#2b5470', '#2d4d6b'] },
-  { id: 6, from: 25, to: 29, it: 'Il futuro', tr: { en: 'The future', ru: 'Будущее время', es: 'El futuro', fr: 'Le futur' }, place: 'Milano', scene: 'milano', color: '#ff86b3', shade: '#c24776', sky: ['#2d4d6b', '#3b4a6b'] },
-  { id: 7, from: 30, to: 34, it: 'Aggettivi e possessivi', tr: { en: 'Adjectives and possessives', ru: 'Прилагательные и притяжательные', es: 'Adjetivos y posesivos', fr: 'Adjectifs et possessifs' }, place: 'Sicilia', scene: 'sicilia', color: '#ffa24d', shade: '#bc6213', sky: ['#3b4a6b', '#5c4560'] },
-  { id: 8, from: 35, to: 43, it: "L'imperfetto", tr: { en: 'Imperfetto and trapassato', ru: 'Imperfetto и trapassato', es: 'Imperfetto y trapassato', fr: 'Imperfetto et trapassato' }, place: 'Cinque Terre', scene: 'cinqueterre', color: '#3fcab6', shade: '#1a8778', sky: ['#5c4560', '#6b4552'] },
-  { id: 9, from: 44, to: 46, it: 'Pronomi, ci e ne', tr: { en: 'Pronouns, ci and ne', ru: 'Местоимения, ci и ne', es: 'Pronombres, ci y ne', fr: 'Pronoms, ci et ne' }, place: 'Dolomiti', scene: 'dolomiti', color: '#e9dd52', shade: '#a2960f', sky: ['#6b4552', '#57405c'] },
-  { id: 10, from: 47, to: 51, it: 'I verbi riflessivi', tr: { en: 'Reflexive verbs', ru: 'Возвратные глаголы', es: 'Los verbos reflexivos', fr: 'Les verbes pronominaux' }, place: 'Toscana', scene: 'toscana', color: '#ff917c', shade: '#c0503c', sky: ['#57405c', '#3d3a5e'] },
-  { id: 11, from: 52, to: 54, it: 'I pronomi indiretti', tr: { en: 'Indirect pronouns', ru: 'Косвенные местоимения', es: 'Los pronombres indirectos', fr: 'Les pronoms indirects' }, place: 'Costiera Amalfitana', scene: 'amalfi', color: '#afd052', shade: '#6c8c17', sky: ['#3d3a5e', '#2a2f54'] },
-  { id: 12, from: 55, to: 59, it: "L'imperativo", tr: { en: 'The imperative', ru: 'Повелительное наклонение', es: 'El imperativo', fr: "L'impératif" }, place: 'Torino', scene: 'torino', color: '#7099ff', shade: '#3557c2', sky: ['#2a2f54', '#1d2346'] },
-  { id: 13, from: 60, to: 67, it: 'Il condizionale', tr: { en: 'The conditional', ru: 'Условное наклонение', es: 'El condicional', fr: 'Le conditionnel' }, place: 'Puglia', scene: 'puglia', color: '#ffa6d2', shade: '#c25d90', sky: ['#1d2346', '#141936'] },
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i))
+type UnitDef = Omit<Unit, 'id' | 'from' | 'to'>
+
+/**
+ * The course, easiest first: the two books merged (the grammar of "Una grammatica italiana per tutti" and the
+ * topics of Bueno & Grushevskaya's self-study course), one city per unit, travelling up and down Italy.
+ */
+const SYLLABUS: UnitDef[] = [
+  { ids: ['n1', 'n2', 'n3', '4', 'n4', 'n5'], it: 'Primi passi', tr: { en: 'First steps', ru: 'Первые шаги', es: 'Primeros pasos', fr: 'Premiers pas' }, place: 'Roma', scene: 'roma', color: '#f2784b', shade: '#b4431d' },
+  { ids: ['1', '2', '3', '30', 'n11'], it: 'Articoli, nomi e aggettivi', tr: { en: 'Articles, nouns and adjectives', ru: 'Артикли, существительные и прилагательные', es: 'Artículos, sustantivos y adjetivos', fr: 'Articles, noms et adjectifs' }, place: 'Firenze', scene: 'firenze', color: '#f4c84a', shade: '#b48a12' },
+  { ids: ['5', '7', 'n6', '8', '11'], it: 'Il presente', tr: { en: 'The present', ru: 'Настоящее время', es: 'El presente', fr: 'Le présent' }, place: 'Venezia', scene: 'venezia', color: '#4fc28a', shade: '#23845a' },
+  { ids: ['32', '33', 'n7', '12', 'n9'], it: 'Famiglia, giorni e ore', tr: { en: 'Family, days and times', ru: 'Семья, дни и время', es: 'Familia, días y horas', fr: 'Famille, jours et heures' }, place: 'Bologna', scene: 'bologna', color: '#ff7a59', shade: '#b8452a' },
+  { ids: range(14, 17), it: 'Le preposizioni', tr: { en: 'Prepositions', ru: 'Предлоги', es: 'Las preposiciones', fr: 'Les prépositions' }, place: 'Pisa', scene: 'pisa', color: '#53b4ec', shade: '#1f78ad' },
+  { ids: ['9', '10', '13', 'n8', '31', 'n10'], it: 'Volere, potere, dovere', tr: { en: 'Want, can, must', ru: 'Хотеть, мочь, быть должным', es: 'Querer, poder, deber', fr: 'Vouloir, pouvoir, devoir' }, place: 'Verona', scene: 'verona', color: '#e06c9f', shade: '#a33467' },
+  { ids: ['47', '48', 'n12', 'n13', '6', '34'], it: 'Riflessivi e azioni in corso', tr: { en: 'Reflexives and actions in progress', ru: 'Возвратные глаголы и действия в процессе', es: 'Reflexivos y acciones en curso', fr: 'Pronominaux et actions en cours' }, place: 'Lago di Como', scene: 'como', color: '#5cc3d6', shade: '#237f92' },
+  { ids: [...range(18, 24), '49'], it: 'Il passato prossimo', tr: { en: 'The passato prossimo', ru: 'Passato prossimo', es: 'El passato prossimo', fr: 'Le passato prossimo' }, place: 'Napoli', scene: 'napoli', color: '#a88cff', shade: '#6648c4' },
+  { ids: ['44', '45', '46', '52', 'n14', '53', '54'], it: 'I pronomi', tr: { en: 'Pronouns', ru: 'Местоимения', es: 'Los pronombres', fr: 'Les pronoms' }, place: 'Milano', scene: 'milano', color: '#ff86b3', shade: '#c24776' },
+  { ids: ['n15', 'n16', 'n17'], it: 'Fare paragoni', tr: { en: 'Making comparisons', ru: 'Сравнения', es: 'Comparar', fr: 'Faire des comparaisons' }, place: 'Sicilia', scene: 'sicilia', color: '#ffa24d', shade: '#bc6213' },
+  { ids: [...range(35, 40), 'n18'], it: "L'imperfetto", tr: { en: 'The imperfetto', ru: 'Imperfetto', es: 'El imperfetto', fr: "L'imperfetto" }, place: 'Cinque Terre', scene: 'cinqueterre', color: '#3fcab6', shade: '#1a8778' },
+  { ids: ['41', '42', '43', '50'], it: 'Imperfetto e trapassato', tr: { en: 'Imperfetto and trapassato', ru: 'Imperfetto и trapassato', es: 'Imperfetto y trapassato', fr: 'Imperfetto et trapassato' }, place: 'Dolomiti', scene: 'dolomiti', color: '#e9dd52', shade: '#a2960f' },
+  { ids: range(25, 29), it: 'Il futuro', tr: { en: 'The future', ru: 'Будущее время', es: 'El futuro', fr: 'Le futur' }, place: 'Toscana', scene: 'toscana', color: '#ff917c', shade: '#c0503c' },
+  { ids: ['51', 'n19', 'n20'], it: 'Si impersonale e relativi', tr: { en: 'Impersonal si and relative pronouns', ru: 'Безличное si и относительные местоимения', es: 'Si impersonal y relativos', fr: 'Si impersonnel et relatifs' }, place: 'Costiera Amalfitana', scene: 'amalfi', color: '#afd052', shade: '#6c8c17' },
+  { ids: range(55, 59), it: "L'imperativo", tr: { en: 'The imperative', ru: 'Повелительное наклонение', es: 'El imperativo', fr: "L'impératif" }, place: 'Torino', scene: 'torino', color: '#7099ff', shade: '#3557c2' },
+  { ids: range(60, 67), it: 'Il condizionale', tr: { en: 'The conditional', ru: 'Условное наклонение', es: 'El condicional', fr: 'Le conditionnel' }, place: 'Puglia', scene: 'puglia', color: '#ffa6d2', shade: '#c25d90' },
 ]
+
+/** Every chapter id in course order */
+export const ORDER: string[] = SYLLABUS.flatMap(u => u.ids)
+/** Position (1-based) of each chapter id */
+export const POS: Record<string, number> = Object.fromEntries(ORDER.map((id, i) => [id, i + 1]))
+export const COURSE_LENGTH = ORDER.length
+
+export const UNITS: Unit[] = SYLLABUS.map((u, i) => ({ ...u, id: i + 1, from: POS[u.ids[0]], to: POS[u.ids[u.ids.length - 1]] }))
 export const unitOf = (n: number) => UNITS.find(u => n >= u.from && n <= u.to) ?? UNITS[0]
 
 /** One card of the lesson: a heading (optional) and the blocks under it */
@@ -101,7 +124,7 @@ type UiKey =
   | 'tagline' | 'chooseLang' | 'chooseLangSub' | 'next' | 'back' | 'whoAreYou' | 'nameLabel' | 'namePh' | 'makeAvatar' | 'random' | 'letsGo'
   | 'look' | 'outfit' | 'italia' | 'native' | 'skin' | 'hair' | 'hairColor' | 'eyes' | 'mouth' | 'pattern' | 'colour' | 'nothing' | 'drag'
   | 'chapter' | 'lesson' | 'exercise' | 'start' | 'continue' | 'check' | 'quickCheck' | 'tapHint' | 'right' | 'lessonDone' | 'setDone'
-  | 'firstTry' | 'xp' | 'streak' | 'locked' | 'jump' | 'unlock' | 'cancel' | 'settings' | 'language' | 'showTr' | 'music' | 'sounds'
+  | 'firstTry' | 'xp' | 'streak' | 'locked' | 'jump' | 'unlock' | 'cancel' | 'settings' | 'language' | 'showTr' | 'music' | 'sounds' | 'onMap'
   | 'reset' | 'resetSure' | 'yes' | 'close' | 'quit' | 'quitSure' | 'quitYes' | 'stay' | 'review' | 'nextStep' | 'toMap' | 'retry'
   | 'of' | 'steps' | 'menu' | 'begin' | 'resume' | 'machine' | 'cards' | 'inARow' | 'profile' | 'editAvatar' | 'save' | 'langNote' | 'end'
   | 'sync' | 'yourCode' | 'codeHelp' | 'copy' | 'copied' | 'useCode' | 'codePh' | 'codeBad' | 'codeNotFound' | 'haveCode' | 'synced' | 'offline' | 'syncing' | 'codeOk' | 'useIt'
@@ -116,7 +139,7 @@ export const UI: Record<Lang, Record<UiKey, string>> = {
     chapter: 'Chapter', lesson: 'Lesson', exercise: 'Exercise', start: 'Start', continue: 'Continue', check: 'Check', quickCheck: 'Quick check',
     tapHint: 'Tap any Italian line to see the translation', right: 'Right answer', lessonDone: 'Lesson complete', setDone: 'Exercise complete',
     firstTry: 'first try', xp: 'XP', streak: 'day streak', locked: 'This chapter is still locked', jump: 'Finish the chapters before it, or open this one now.',
-    unlock: 'Open chapter', cancel: 'Cancel', settings: 'Settings', language: 'Explanation language', showTr: 'Always show translations', music: 'Music', sounds: 'Sound effects',
+    unlock: 'Open chapter', cancel: 'Cancel', settings: 'Settings', language: 'Explanation language', showTr: 'Always show translations', music: 'Music', sounds: 'Sound effects', onMap: 'Show me on the map to other players',
     reset: 'Reset progress', resetSure: 'Really reset all progress? Your name and character stay.', yes: 'Yes, reset', close: 'Close', quit: 'Quit',
     quitSure: 'Leave this step? Answers here won’t be saved.', quitYes: 'Leave', stay: 'Keep going', review: 'Play again', nextStep: 'Next step', toMap: 'Back to the map',
     retry: 'Once more', of: 'of', steps: 'steps', menu: 'Menu', begin: 'Start the journey', resume: 'Continue', machine: 'Pick a word', cards: 'cards', inARow: 'in a row',
@@ -131,7 +154,7 @@ export const UI: Record<Lang, Record<UiKey, string>> = {
     chapter: 'Глава', lesson: 'Урок', exercise: 'Упражнение', start: 'Начать', continue: 'Дальше', check: 'Проверить', quickCheck: 'Быстрая проверка',
     tapHint: 'Нажмите на итальянскую строку, чтобы увидеть перевод', right: 'Правильный ответ', lessonDone: 'Урок пройден', setDone: 'Упражнение выполнено',
     firstTry: 'с первой попытки', xp: 'XP', streak: 'дней подряд', locked: 'Эта глава пока закрыта', jump: 'Пройдите предыдущие главы или откройте эту сразу.',
-    unlock: 'Открыть главу', cancel: 'Отмена', settings: 'Настройки', language: 'Язык объяснений', showTr: 'Всегда показывать перевод', music: 'Музыка', sounds: 'Звуки',
+    unlock: 'Открыть главу', cancel: 'Отмена', settings: 'Настройки', language: 'Язык объяснений', showTr: 'Всегда показывать перевод', music: 'Музыка', sounds: 'Звуки', onMap: 'Показывать меня на карте другим игрокам',
     reset: 'Сбросить прогресс', resetSure: 'Точно сбросить весь прогресс? Имя и персонаж останутся.', yes: 'Да, сбросить', close: 'Закрыть', quit: 'Выйти',
     quitSure: 'Выйти из этого шага? Ответы не сохранятся.', quitYes: 'Выйти', stay: 'Продолжить', review: 'Ещё раз', nextStep: 'Следующий шаг', toMap: 'К карте',
     retry: 'Ещё раз', of: 'из', steps: 'шагов', menu: 'Меню', begin: 'Начать путешествие', resume: 'Продолжить', machine: 'Выберите слово', cards: 'карточек', inARow: 'подряд',
@@ -146,7 +169,7 @@ export const UI: Record<Lang, Record<UiKey, string>> = {
     chapter: 'Capítulo', lesson: 'Lección', exercise: 'Ejercicio', start: 'Empezar', continue: 'Continuar', check: 'Comprobar', quickCheck: 'Repaso rápido',
     tapHint: 'Toca cualquier línea en italiano para ver la traducción', right: 'Respuesta correcta', lessonDone: 'Lección completada', setDone: 'Ejercicio completado',
     firstTry: 'a la primera', xp: 'XP', streak: 'días seguidos', locked: 'Este capítulo aún está cerrado', jump: 'Termina los capítulos anteriores o ábrelo ahora.',
-    unlock: 'Abrir capítulo', cancel: 'Cancelar', settings: 'Ajustes', language: 'Idioma de las explicaciones', showTr: 'Mostrar siempre la traducción', music: 'Música', sounds: 'Efectos de sonido',
+    unlock: 'Abrir capítulo', cancel: 'Cancelar', settings: 'Ajustes', language: 'Idioma de las explicaciones', showTr: 'Mostrar siempre la traducción', music: 'Música', sounds: 'Efectos de sonido', onMap: 'Mostrarme en el mapa a otros jugadores',
     reset: 'Borrar progreso', resetSure: '¿Seguro que quieres borrar todo el progreso? Tu nombre y tu personaje se quedan.', yes: 'Sí, borrar', close: 'Cerrar', quit: 'Salir',
     quitSure: '¿Salir de este paso? Las respuestas no se guardarán.', quitYes: 'Salir', stay: 'Seguir', review: 'Otra vez', nextStep: 'Siguiente paso', toMap: 'Volver al mapa',
     retry: 'Una vez más', of: 'de', steps: 'pasos', menu: 'Menú', begin: 'Empezar el viaje', resume: 'Continuar', machine: 'Elige una palabra', cards: 'tarjetas', inARow: 'seguidas',
@@ -161,7 +184,7 @@ export const UI: Record<Lang, Record<UiKey, string>> = {
     chapter: 'Chapitre', lesson: 'Leçon', exercise: 'Exercice', start: 'Commencer', continue: 'Continuer', check: 'Vérifier', quickCheck: 'Petit test',
     tapHint: 'Touchez une ligne en italien pour voir la traduction', right: 'Bonne réponse', lessonDone: 'Leçon terminée', setDone: 'Exercice terminé',
     firstTry: 'du premier coup', xp: 'XP', streak: 'jours de suite', locked: 'Ce chapitre est encore fermé', jump: 'Terminez les chapitres précédents ou ouvrez-le maintenant.',
-    unlock: 'Ouvrir le chapitre', cancel: 'Annuler', settings: 'Réglages', language: 'Langue des explications', showTr: 'Toujours afficher la traduction', music: 'Musique', sounds: 'Effets sonores',
+    unlock: 'Ouvrir le chapitre', cancel: 'Annuler', settings: 'Réglages', language: 'Langue des explications', showTr: 'Toujours afficher la traduction', music: 'Musique', sounds: 'Effets sonores', onMap: 'Me montrer sur la carte aux autres joueurs',
     reset: 'Réinitialiser', resetSure: 'Vraiment tout réinitialiser ? Votre prénom et votre personnage restent.', yes: 'Oui, réinitialiser', close: 'Fermer', quit: 'Quitter',
     quitSure: 'Quitter cette étape ? Les réponses ne seront pas enregistrées.', quitYes: 'Quitter', stay: 'Continuer', review: 'Rejouer', nextStep: 'Étape suivante', toMap: 'Retour à la carte',
     retry: 'Encore une fois', of: 'sur', steps: 'étapes', menu: 'Menu', begin: 'Commencer le voyage', resume: 'Continuer', machine: 'Choisissez un mot', cards: 'cartes', inARow: "d'affilée",

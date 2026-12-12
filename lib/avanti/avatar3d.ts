@@ -728,3 +728,49 @@ export function avatarPortrait(spec: AvatarSpec, px = 128): string {
   portraits.set(key, url)
   return url
 }
+
+/* ------------------------------------------------------------------ little figures for the map */
+
+export type FigurePose = 'idle' | 'talk'
+const figures = new Map<string, string>()
+let figureRenderer: THREE.WebGLRenderer | null = null
+
+/**
+ * A whole small character as a still image (PNG data URL, transparent), for the other learners standing about on
+ * the map: 'idle' with arms down, 'talk' with the right hand up in front, the Italian way of making a point.
+ * They face three-quarters to the right; the map mirrors them with CSS to face left. One WebGL context is shared
+ * by every figure and results are cached, so a crowd costs a few renders once.
+ */
+export function avatarFigure(spec: AvatarSpec, pose: FigurePose = 'idle', w = 120, h = 165): string {
+  const key = `${JSON.stringify(spec)}|${pose}|${w}x${h}`
+  const hit = figures.get(key)
+  if (hit) return hit
+  if (!figureRenderer) {
+    figureRenderer = new THREE.WebGLRenderer({ canvas: document.createElement('canvas'), antialias: true, alpha: true, preserveDrawingBuffer: true })
+    figureRenderer.outputColorSpace = THREE.SRGBColorSpace
+  }
+  const renderer = figureRenderer
+  renderer.setPixelRatio(1)
+  renderer.setSize(w, h, false)
+  renderer.setClearColor(0x000000, 0)
+  const scene = new THREE.Scene()
+  scene.add(new THREE.HemisphereLight('#fff6e6', '#55607a', 1.35))
+  const sun = new THREE.DirectionalLight('#ffffff', 2.1); sun.position.set(3, 6, 5); scene.add(sun)
+  const rig = buildCharacter(spec)
+  // no tile underfoot on the map: they stand on the grass (the map draws a soft shadow)
+  for (const c of rig.root.children) if (c !== rig.body) c.visible = false
+  rig.root.rotation.y = 0.55
+  rig.armL.rotation.z = -0.35
+  if (pose === 'talk') { rig.armR.rotation.x = -1.35; rig.armR.rotation.z = 0.25; rig.head.rotation.z = -0.08 }
+  else { rig.armR.rotation.z = 0.35; if (rig.held) rig.armR.rotation.x = -0.9 }
+  rig.armR.updateMatrix()
+  if (rig.held) rig.held.quaternion.copy(rig.armR.quaternion).invert()
+  scene.add(rig.root)
+  const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 50)
+  cam.position.set(0, 2.1, 9.6); cam.lookAt(0, 1.8, 0)
+  renderer.render(scene, cam)
+  const url = renderer.domElement.toDataURL('image/png')
+  disposeTree(rig.root)
+  figures.set(key, url)
+  return url
+}

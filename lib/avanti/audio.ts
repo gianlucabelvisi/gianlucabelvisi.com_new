@@ -22,7 +22,8 @@ let timer: ReturnType<typeof setInterval> | null = null
 let nextTime = 0
 let step = 0
 
-const SCENE_LEVEL: Record<Scene, number> = { map: 0.9, lesson: 0.45, menu: 0.75 }
+// lessons and exercises: barely there, so the tune keeps you company without pulling attention from the reading
+const SCENE_LEVEL: Record<Scene, number> = { map: 0.9, lesson: 0.1, menu: 0.6 }
 const MUSIC_GAIN = 0.32
 
 function ac(): AudioContext | null {

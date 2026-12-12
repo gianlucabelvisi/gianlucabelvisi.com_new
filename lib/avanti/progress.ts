@@ -1,13 +1,13 @@
 import type { Chapter, Lang } from './course'
-import { isLang, starsFor } from './course'
+import { ORDER, POS, isLang, starsFor } from './course'
 import { cleanAvatar, type AvatarSpec } from './avatar'
 
 /**
  * Avanti's save: one object in localStorage ('avanti-progress'), mirrored to Convex (convex/avanti.ts) under an
  * anonymous player code when a backend is configured (lib/avanti/sync.ts).
  * The profile (name, character, language, switches) is set once on the welcome screens; `ready` says that's done.
- * ch[n].sets[i] is the best first-try score (0..1) of exercise set i of chapter n. Keys are strings because the
- * object round-trips through JSON and Convex records.
+ * ch[id].sets[i] is the best first-try score (0..1) of exercise set i of the chapter with that id (lib/avanti/course.ts:
+ * ids are permanent, positions are not, so reordering the course never moves anyone's progress).
  *
  * Two copies (two devices, or this browser and the server) are combined with mergeProgress: progress only ever
  * grows (best scores, union of what's done), and the profile fields come from whichever copy changed them last
@@ -25,27 +25,30 @@ export interface Progress {
   showTr: boolean
   music: boolean
   sfx: boolean
+  /** Show this learner's character on everyone's map (convex/avanti.ts `crowd`) */
+  onMap: boolean
   xp: number
   /** XP earned per local day, 'YYYY-MM-DD' */
   days: Record<string, number>
   ch: Record<string, ChapterProgress>
-  /** Chapters opened ahead of order with "Open chapter" */
-  opened: number[]
+  /** Chapters opened ahead of order with "Open chapter" (ids; old saves have the first book's numbers) */
+  opened: string[]
   /** When the profile or a setting last changed (ms); decides which copy's profile wins a merge */
   updatedAt: number
 }
 
 const KEY = 'avanti-progress'
-const MAX_CH = 67
 
 export const emptyProgress = (): Progress => ({
-  v: 2, ready: false, name: '', avatar: cleanAvatar(undefined), lang: 'en', showTr: false, music: true, sfx: true,
+  v: 2, ready: false, name: '', avatar: cleanAvatar(undefined), lang: 'en', showTr: false, music: true, sfx: true, onMap: true,
   xp: 0, days: {}, ch: {}, opened: [], updatedAt: 0,
 })
 
 const num = (x: unknown, lo: number, hi: number, dflt = 0) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : dflt)
 const bool = (x: unknown, dflt: boolean) => (typeof x === 'boolean' ? x : dflt)
 const sumDays = (d: Record<string, number>) => Object.values(d).reduce((a, b) => a + b, 0)
+/** Unique chapter ids in course order */
+const byPos = (ids: string[]) => [...new Set(ids)].sort((a, b) => POS[a] - POS[b])
 
 /** Anything (old saves, the server, a hand-edited localStorage) → a valid Progress with exactly the known fields */
 export function sanitizeProgress(raw: unknown): Progress {
@@ -60,8 +63,7 @@ export function sanitizeProgress(raw: unknown): Progress {
   const ch: Record<string, ChapterProgress> = {}
   if (p.ch && typeof p.ch === 'object') {
     for (const [k, val] of Object.entries(p.ch as Record<string, unknown>)) {
-      const n = Number(k)
-      if (!Number.isInteger(n) || n < 1 || n > MAX_CH || !val || typeof val !== 'object') continue
+      if (!(k in POS) || !val || typeof val !== 'object') continue
       const c = val as { lesson?: unknown; sets?: unknown }
       const sets: Record<string, number> = {}
       if (c.sets && typeof c.sets === 'object') {
@@ -69,10 +71,10 @@ export function sanitizeProgress(raw: unknown): Progress {
       }
       const cp: ChapterProgress = { sets }
       if (c.lesson === true) cp.lesson = true
-      ch[String(n)] = cp
+      ch[k] = cp
     }
   }
-  const opened = Array.isArray(p.opened) ? [...new Set(p.opened.filter((x): x is number => Number.isInteger(x) && x >= 1 && x <= MAX_CH))].sort((a, b) => a - b) : []
+  const opened = Array.isArray(p.opened) ? byPos(p.opened.map(x => String(x)).filter(id => id in POS)) : []
   const name = typeof p.name === 'string' ? p.name.slice(0, 18) : ''
   return {
     v: 2,
@@ -83,6 +85,7 @@ export function sanitizeProgress(raw: unknown): Progress {
     showTr: bool(p.showTr, false),
     music: bool(p.music, true),
     sfx: bool(p.sfx, true),
+    onMap: bool(p.onMap, true),
     xp: Object.keys(days).length ? sumDays(days) : Math.round(num(p.xp, 0, 1e7)),
     days,
     ch,
@@ -114,10 +117,11 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     showTr: newer.showTr,
     music: newer.music,
     sfx: newer.sfx,
+    onMap: newer.onMap,
     xp: Math.max(sumDays(days), Object.keys(days).length ? 0 : Math.max(a.xp, b.xp)),
     days,
     ch,
-    opened: [...new Set([...a.opened, ...b.opened])].sort((x, y) => x - y),
+    opened: byPos([...a.opened, ...b.opened]),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   }
 }
@@ -147,7 +151,7 @@ export function saveProgress(p: Progress) {
 
 /** Keeps who you are, forgets what you did */
 export const resetProgress = (p: Progress): Progress =>
-  touch({ ...emptyProgress(), ready: p.ready, name: p.name, avatar: p.avatar, lang: p.lang, music: p.music, sfx: p.sfx, showTr: p.showTr, updatedAt: p.updatedAt })
+  touch({ ...emptyProgress(), ready: p.ready, name: p.name, avatar: p.avatar, lang: p.lang, music: p.music, sfx: p.sfx, onMap: p.onMap, showTr: p.showTr, updatedAt: p.updatedAt })
 
 export function dayKey(d = new Date()) {
   const m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0')
@@ -164,35 +168,54 @@ export function streak(p: Progress): number {
 }
 
 export const chapterDone = (p: Progress, c: Chapter) => {
-  const cp = p.ch[c.n]
+  const cp = p.ch[c.id]
   return !!cp?.lesson && c.sets.every((_, i) => cp.sets[i] != null)
 }
 
 /** 0 until every set is done, then the average of the sets' stars, rounded down */
 export function chapterStars(p: Progress, c: Chapter): number {
   if (!chapterDone(p, c)) return 0
-  const s = c.sets.map((_, i) => starsFor(p.ch[c.n].sets[i]))
+  const s = c.sets.map((_, i) => starsFor(p.ch[c.id].sets[i]))
   return Math.max(1, Math.floor(s.reduce((a, b) => a + b, 0) / s.length))
 }
 
 /** Steps finished in a chapter (lesson + sets) */
-export const stepsDone = (p: Progress, c: Chapter) => (p.ch[c.n]?.lesson ? 1 : 0) + c.sets.filter((_, i) => p.ch[c.n]?.sets[i] != null).length
+export const stepsDone = (p: Progress, c: Chapter) => (p.ch[c.id]?.lesson ? 1 : 0) + c.sets.filter((_, i) => p.ch[c.id]?.sets[i] != null).length
 
-/** A chapter opens once the previous chapter's lesson is read, or when the learner opens it ahead */
-export const isUnlocked = (p: Progress, n: number) => n === 1 || p.opened.includes(n) || !!p.ch[n - 1]?.lesson
+/** Position of the furthest chapter whose lesson has been read (0 for none) */
+export const frontier = (p: Progress) => Object.entries(p.ch).reduce((m, [id, cp]) => (cp.lesson ? Math.max(m, POS[id] ?? 0) : m), 0)
+
+/**
+ * A chapter is open when it's the first, when the lesson before it is read, when the learner opened it ahead, or when
+ * it sits anywhere before the furthest lesson read: chapters added to the course behind someone's progress are open to them.
+ */
+export const isUnlocked = (p: Progress, id: string) => {
+  const pos = POS[id] ?? 0
+  return pos === 1 || pos <= frontier(p) + 1 || p.opened.includes(id) || !!p.ch[id]
+}
+
+/**
+ * The chapter to continue: the first unfinished chapter that comes right after a finished one (so a chapter added
+ * further back, in a stretch the learner has already covered, waits as an open tile instead of pulling them back to
+ * the start); for a new learner, the first chapter.
+ */
+export function currentChapter(p: Progress, done: (id: string) => boolean): string {
+  const next = ORDER.find((id, i) => i > 0 && !done(id) && done(ORDER[i - 1]))
+  return next ?? ORDER.find(id => !done(id)) ?? ORDER[ORDER.length - 1]
+}
 
 export function addXp(p: Progress, xp: number): Progress {
   const k = dayKey()
   return { ...p, xp: p.xp + xp, days: { ...p.days, [k]: (p.days[k] ?? 0) + xp } }
 }
 
-export function finishLesson(p: Progress, n: number): Progress {
-  const cp = p.ch[n] ?? { sets: {} }
-  return { ...p, ch: { ...p.ch, [n]: { ...cp, lesson: true } } }
+export function finishLesson(p: Progress, id: string): Progress {
+  const cp = p.ch[id] ?? { sets: {} }
+  return { ...p, ch: { ...p.ch, [id]: { ...cp, lesson: true } } }
 }
 
-export function finishSet(p: Progress, n: number, i: number, score: number): Progress {
-  const cp = p.ch[n] ?? { sets: {} }
+export function finishSet(p: Progress, id: string, i: number, score: number): Progress {
+  const cp = p.ch[id] ?? { sets: {} }
   const best = Math.max(score, cp.sets[i] ?? 0)
-  return { ...p, ch: { ...p.ch, [n]: { ...cp, sets: { ...cp.sets, [i]: best } } } }
+  return { ...p, ch: { ...p.ch, [id]: { ...cp, sets: { ...cp.sets, [i]: best } } } }
 }

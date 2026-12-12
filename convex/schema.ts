@@ -64,6 +64,10 @@ export default defineSchema({
   avantiPlayers: defineTable({
     player: v.string(),
     progress: avantiProgress,
+    /** The chapter the learner is on (its id; a number in older rows), as their device last reported it: where their character stands */
+    at: v.optional(v.union(v.number(), v.string())),
+    /** Last save (ms): the most recently active players get the places on the map */
+    seen: v.optional(v.number()),
   }).index('by_player', ['player']),
   rankfilePlayers: defineTable({
     player: v.string(),

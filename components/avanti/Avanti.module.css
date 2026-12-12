@@ -82,20 +82,57 @@
 .heroBar i, .bar i { display: block; height: 100%; border-radius: inherit; background: var(--basil); transition: width 0.35s; min-width: 12px; }
 
 /* ---------- the journey ---------- */
-.path { display: grid; min-width: 0; border-radius: 18px 18px 0 0; overflow: hidden; container-type: inline-size; background: #a0cd6e; }
+.path { position: relative; display: grid; min-width: 0; border-radius: 18px 18px 0 0; overflow: hidden; container-type: inline-size; background: #a0cd6e; }
 .unit { position: relative; display: grid; align-content: start; gap: 22px; padding: 0 0 80px; isolation: isolate; min-height: min(150cqw, 1100px); }
 .unit:first-child { padding-top: 28px; }
-/* a signboard across the road: cream card, the unit's colour as a thick top band */
+/*
+ * Each city's sign: a marble plaque like the street signs of Rome (concave corners, a fine engraved frame, the name in
+ * spaced capitals) held across the road by a swallow-tailed ribbon in the unit's colour. The shadow is on the wrapper
+ * because the plaque's corners are cut with a mask, which would cut a box-shadow too.
+ */
 .unitBanner {
-  position: relative; z-index: 3; justify-self: center; text-align: center; display: grid; gap: 2px; width: calc(100% - 20px);
-  padding: 12px 18px 12px; border-radius: 16px; background: #fbf3e4; color: #24203a;
-  border-top: 8px solid var(--unit); box-shadow: 0 6px 0 color-mix(in srgb, var(--unitShade) 75%, #000), 0 16px 26px -10px #0008;
+  --c: color-mix(in srgb, var(--unitShade) 80%, #3a2a1a);
+  position: relative; z-index: 3; justify-self: stretch; display: grid; place-items: center; padding: 0 6px; color: #2a2233;
+  filter: drop-shadow(0 5px 0 color-mix(in srgb, var(--unitShade) 55%, #1a120c)) drop-shadow(0 14px 16px #0006);
 }
-.unitPlace { font: 700 1.8rem/1 var(--display); color: var(--unitShade); }
-.unitBanner h2 { font: 600 1.05rem var(--display); }
-.unitSub { font-size: 0.8rem; color: #6b6478; font-weight: 700; }
+.ribbon {
+  position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%;
+  background: linear-gradient(var(--unit), color-mix(in srgb, var(--unit) 70%, var(--unitShade)));
+  box-shadow: inset 0 3px 0 #fff4, inset 0 -3px 0 #0002, inset 0 7px 0 -4px #fff3;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 50%, 100% 100%, 0 100%, 20px 50%);
+}
+.plaque {
+  --r: 15px;
+  position: relative; display: grid; justify-items: center; gap: 3px; text-align: center; min-width: min(80%, 360px); max-width: 100%;
+  padding: 13px 30px 13px;
+  background: radial-gradient(120% 90% at 25% 15%, #fffcf4, #f1e8d6 60%, #e6dac3), #f2eadb;
+  -webkit-mask: var(--corners); mask: var(--corners);
+  --corners: radial-gradient(circle var(--r) at 0 0, #0000 98%, #000) top left / 51% 51% no-repeat,
+    radial-gradient(circle var(--r) at 100% 0, #0000 98%, #000) top right / 51% 51% no-repeat,
+    radial-gradient(circle var(--r) at 0 100%, #0000 98%, #000) bottom left / 51% 51% no-repeat,
+    radial-gradient(circle var(--r) at 100% 100%, #0000 98%, #000) bottom right / 51% 51% no-repeat;
+}
+/* the engraved frame: four corner arcs and four straight lines */
+.plaque::before {
+  content: ''; position: absolute; inset: 6px; pointer-events: none; opacity: 0.75;
+  background:
+    radial-gradient(circle at 0 0, #0000 11px, var(--c) 11.5px 13px, #0000 13.5px) top left / 16px 16px no-repeat,
+    radial-gradient(circle at 100% 0, #0000 11px, var(--c) 11.5px 13px, #0000 13.5px) top right / 16px 16px no-repeat,
+    radial-gradient(circle at 0 100%, #0000 11px, var(--c) 11.5px 13px, #0000 13.5px) bottom left / 16px 16px no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 11px, var(--c) 11.5px 13px, #0000 13.5px) bottom right / 16px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) top left 12px / calc(100% - 24px) 1.5px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left 12px / calc(100% - 24px) 1.5px no-repeat,
+    linear-gradient(var(--c), var(--c)) top 12px left / 1.5px calc(100% - 24px) no-repeat,
+    linear-gradient(var(--c), var(--c)) top 12px right / 1.5px calc(100% - 24px) no-repeat;
+}
+.unitNum { font: 800 0.66rem var(--ui); letter-spacing: 0.28em; text-transform: uppercase; color: #8b7d68; }
+.unitPlace { font: 600 1.85rem/1.05 var(--display); text-transform: uppercase; letter-spacing: 0.14em; color: var(--c); padding-left: 0.14em; }
+/* a hair of tricolore under the name */
+.flourish { width: 58px; height: 3px; border-radius: 2px; margin: 2px 0 3px; background: linear-gradient(90deg, #1f8a4c 33.3%, #fff 33.3% 66.6%, #c8312f 66.6%); box-shadow: 0 0 0 1px #0001; }
+.unitBanner h2 { font: italic 500 1.05rem var(--display); }
+.unitSub { font-size: 0.76rem; color: #6b6478; font-weight: 700; }
 /* every banner after the first straddles the seam with the unit above (later units paint on top), hiding the join */
-.unit + .unit > .unitBanner { margin-top: -58px; }
+.unit + .unit > .unitBanner { margin-top: -66px; }
 
 .scenery { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #a0cd6e; }
 /* the painted panel; the meadow fades top and bottom make neighbouring units meet in plain grass */
@@ -207,6 +244,7 @@
 .langCard b { font-size: 1.2rem; }
 .langCard span { color: var(--dim); font-size: 0.9rem; font-weight: 600; }
 .langCard[aria-pressed='true'] { border-color: var(--sun); background: color-mix(in srgb, var(--sun) 14%, var(--panel)); transform: translateY(-2px); }
+.welcome:has(.welcomeYou) { place-items: start center; }
 .welcomeYou { width: min(980px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; align-items: start; }
 @media (max-width: 800px) { .welcomeYou { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
 .welcomeStage {
@@ -222,8 +260,13 @@
 .tab { flex: none; min-height: 40px; padding: 8px 14px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--panel); font-weight: 800; font-size: 0.9rem; white-space: nowrap; }
 .tab[aria-selected='true'] { background: var(--text); color: #10162a !important; border-color: var(--text); }
 .tabIcon { margin-left: auto; padding: 8px 12px; display: grid; place-items: center; font-size: 1.1rem; }
-.makerBody { display: grid; gap: 14px; padding: 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); max-height: 46vh; overflow-y: auto; }
-@media (max-width: 800px) { .makerBody { max-height: none; } }
+/* fixed height whatever the tab holds, scrolling inside, so switching tabs or picking an option never moves the page */
+.makerBody {
+  display: grid; align-content: start; gap: 14px; padding: 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
+  height: clamp(280px, 46vh, 430px); overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain;
+}
+@media (max-width: 800px) { .makerBody { height: 300px; } }
+.makerGroup[data-off] { opacity: 0.35; }
 .makerGroup { display: grid; gap: 8px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--panel2); }
@@ -275,7 +318,7 @@
 .chip small { font-weight: 600; font-size: 0.72rem; color: var(--dim); }
 .chip[aria-pressed='true'] { background: var(--sun); border-color: var(--sun); color: #10162a !important; }
 .chip[aria-pressed='true'] small { color: #10162a; opacity: 0.7; }
-.chipNone { border-style: dashed; color: var(--dim) !important; }
+.chipNone { border-style: dashed; color: var(--dim); }
 .machineOut { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .machineOut div { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
 .machineOut small { display: block; color: var(--dim); font-size: 0.72rem; font-weight: 800; }
@@ -330,3 +373,63 @@
 .resultBtns { display: grid; gap: 10px; margin-top: 6px; }
 
 @media (prefers-reduced-motion: reduce) { .game *, .game *::before, .game *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- other learners on the map (Crowd.tsx) ---------- */
+/* a layer over the unit; each figure stands with its feet on its spot, lower on screen = in front */
+.piazza { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.figure {
+  position: absolute; translate: -50% -100%; display: grid; justify-items: center; width: 46px; padding: 0; border: 0; background: none;
+  pointer-events: auto; cursor: pointer;
+}
+.figure img {
+  display: block; width: 56px; height: 77px; margin: 0 -5px; filter: drop-shadow(0 3px 2px #0005);
+  animation: av-idle var(--bob) ease-in-out var(--delay) infinite; transform-origin: 50% 100%;
+}
+.figure::after { content: ''; position: absolute; bottom: 1px; width: 30px; height: 8px; border-radius: 50%; background: #0003; z-index: -1; }
+@keyframes av-idle { 50% { translate: 0 -2px; rotate: 1.5deg; } }
+.figure[data-me] img { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 3px 2px #0005); }
+.figureName {
+  position: absolute; top: -26px; white-space: nowrap; padding: 3px 8px; border-radius: 8px; background: #24203a; color: #fbf3e4;
+  font: 800 0.72rem var(--ui); opacity: 0; translate: 0 4px; transition: opacity 0.15s, translate 0.15s; pointer-events: none; z-index: 2;
+}
+.figure:hover .figureName, .figure:focus-visible .figureName, .figure[data-open] .figureName { opacity: 1; translate: 0 0; }
+.figure:hover .figureSay, .figure[data-open] .figureSay { opacity: 0; }
+/* what they say: a small speech bubble over the speaker's head */
+.figureSay {
+  position: absolute; bottom: calc(100% + 4px); white-space: nowrap; padding: 4px 9px; border-radius: 10px; background: #fff; color: #24203a;
+  font: 800 0.74rem var(--ui); box-shadow: 0 2px 0 #0002; animation: av-say 0.25s ease-out; pointer-events: none;
+}
+.figureSay::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-top-color: #fff; border-bottom: 0; }
+@keyframes av-say { from { opacity: 0; transform: translateY(4px) scale(0.9); } }
+@media (prefers-reduced-motion: reduce) { .figure img, .figureSay { animation: none; } }
+
+/* you, walking to the next chapter (Crowd.tsx Traveller): feet on the point, a brisk step */
+.traveller { position: absolute; z-index: 6; translate: -50% -100%; pointer-events: none; }
+.traveller img { display: block; width: 56px; height: 77px; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 3px 2px #0005); animation: av-step 0.32s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes av-step { from { translate: 0 0; rotate: -4deg; } to { translate: 0 -5px; rotate: 4deg; } }
+@media (prefers-reduced-motion: reduce) { .traveller img { animation: none; } }
+
+/* ---------- title screen (Title.tsx) ---------- */
+.title { position: relative; min-height: 100%; display: grid; place-items: center; overflow: hidden; background: #a0cd6e; padding: 70px 16px 40px; }
+/* the journey drifting upwards behind everything */
+.titleReel {
+  position: absolute; left: 50%; top: 0; width: min(1100px, 100%); translate: -50% 0; display: grid; animation: av-reel 150s linear infinite;
+  -webkit-mask: linear-gradient(90deg, #0000, #000 12%, #000 88%, #0000); mask: linear-gradient(90deg, #0000, #000 12%, #000 88%, #0000);
+}
+@media (max-width: 700px) { .titleReel { -webkit-mask: none; mask: none; } }
+.titleReel img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; }
+@keyframes av-reel { to { transform: translateY(-50%); } }
+@media (prefers-reduced-motion: reduce) { .titleReel { animation: none; } }
+.titleShade { position: absolute; inset: 0; background: radial-gradient(70% 55% at 50% 42%, #0000, #0e152b55 70%, #0e152bbb), linear-gradient(#0000 55%, #0e152b99); }
+.titleMenu, .titleMusic { position: absolute; top: 14px; z-index: 2; background: #0e152b88; color: #fff; backdrop-filter: blur(6px); }
+.titleMenu { left: 14px; } .titleMusic { right: 14px; }
+.titleInner { position: relative; z-index: 1; width: min(560px, 100%); display: grid; justify-items: center; gap: 18px; }
+.titleInner .unitBanner { width: 100%; }
+.titlePlaque { padding: 18px 40px 16px; --r: 18px; }
+.titleLogo { font: 700 clamp(3rem, 15vw, 4.6rem)/0.95 var(--display); color: #24203a; letter-spacing: -0.01em; }
+.titleLogo em { color: var(--tomato, #e2573b); font-style: normal; }
+.titleTag { font: italic 500 1.02rem var(--display); color: #4d4558; }
+.titleYou { display: grid; justify-items: center; gap: 2px; }
+.titleStage { width: 190px; height: 210px; }
+.titleHello { font: 700 1.15rem var(--display); color: #fff; text-shadow: 0 2px 8px #000a; margin-top: -10px; }
+.titleBtn { min-width: 220px; font-size: 1.15rem; padding: 16px 28px; }

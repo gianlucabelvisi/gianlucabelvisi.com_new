@@ -16,9 +16,12 @@ export const avantiProgress = v.object({
   showTr: v.boolean(),
   music: v.boolean(),
   sfx: v.boolean(),
+  /** Optional: saves from before the map showed other players don't have it */
+  onMap: v.optional(v.boolean()),
   xp: v.number(),
   days: v.record(v.string(), v.number()),
   ch: v.record(v.string(), v.object({ lesson: v.optional(v.boolean()), sets: v.record(v.string(), v.number()) })),
-  opened: v.array(v.number()),
+  /** Chapter ids; saves from before the second book are the first book's numbers */
+  opened: v.array(v.union(v.number(), v.string())),
   updatedAt: v.number(),
 })

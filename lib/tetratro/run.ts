@@ -4,7 +4,7 @@
  */
 import { BASE, type Paint, type Shape } from './pieces'
 import {
-  BANES, CLEARS, COMRADES, COMRADE_BY, INSPECTORS, MINISTRIES, INSPECTOR_BY, LAUNCHES, POSTERS, POSTER_BY, QUOTA_NAMES,
+  BANES, CLEARS, COMRADES, COMRADE_BY, INSPECTORS, NOBODY_BONUS, STARTER_POOL, INSPECTOR_BY, LAUNCHES, POSTERS, POSTER_BY, QUOTA_NAMES,
   RANK_PRICE, SECRETS, TICKETS, TOOLS, TOOL_BY, VOUCHERS, baseGravity, hasBane, overPay, paceOf, quotaTarget, shiftSeconds, sortBrigade,
   type ComradeInst, type PaydayCtx, type Rank,
 } from './content'
@@ -53,11 +53,11 @@ function inspectorFor(plan: number): string {
   return pick(INSPECTORS.filter(i => !i.finale && i.from <= plan)).id
 }
 
-export function newRun(ministry: string): RunState {
+/** A new run. `starter` is the comrade you picked (null: nobody, for a few extra kopeki) */
+export function newRun(ministry: string, starter: string | null = null): RunState {
   const levels = Object.fromEntries(Object.keys(CLEARS).map(k => [k, 1])) as Record<ClearId, number>
-  const starter = MINISTRIES.find(m => m.id === ministry)?.starter
   return {
-    ministry, plan: 1, quota: 0, money: 4, brigade: starter ? [{ uid: 'c0', id: starter, state: {} }] : [], slots: 5, levels,
+    ministry, plan: 1, quota: 0, money: 4 + (starter ? 0 : NOBODY_BONUS), brigade: starter ? [{ uid: 'c0', id: starter, state: {} }] : [], slots: 5, levels,
     weightDelta: {}, upgrades: {}, paints: {}, tools: [], amnesty: 1, extraRows: 0, board: null,
     vouchers: [], inspectors: Array.from({ length: 8 }, (_, i) => inspectorFor(i + 1)),
     doublePay: false, calmShift: false, lastUsed: null, discovered: [], posters: [],
@@ -124,11 +124,27 @@ export function startQuota(run: RunState): { run: RunState; note: string | null 
 }
 
 export interface PaydayLine { label: string; amount: number }
-export interface QuotaReport { passed: boolean; reason: RoundResult['reason']; lines: PaydayLine[]; total: number; drops: ToolId[]; shattered: Shape[]; planCleared: boolean; won: boolean }
+export interface QuotaReport { passed: boolean; reason: RoundResult['reason']; lines: PaydayLine[]; total: number; drops: ToolId[]; shattered: Shape[]; planCleared: boolean; won: boolean
+  /** the board carried into the next shift was eased: 'wiped' after a top-out, 'eased' when it was nearly full */
+  relief?: 'wiped' | 'eased' }
 
 export function finishQuota(run: RunState, res: RoundResult): { run: RunState; report: QuotaReport } {
   const next = clone(run)
   next.board = res.board
+  // auto-amnesty: never start a shift already topped out. After a top-out the board is wiped;
+  // a nearly full board is cleared from the top until at least 6 rows are free
+  let relief: QuotaReport['relief']
+  if (res.passed && next.board) {
+    if (res.reason === 'topout') { next.board = null; relief = 'wiped' }
+    else {
+      const b = next.board.map(r => [...r])
+      const free = () => { const top = b.findIndex(r => r.some(Boolean)); return top < 0 ? b.length : top }
+      if (free() < 6) {
+        while (free() < 6) { const top = free(); b[top] = b[top].map(() => null) }
+        next.board = b; relief = 'eased'
+      }
+    }
+  }
   next.amnesty = res.amnesty
   next.tools = [...res.tools]
   next.totalProduction += res.score
@@ -138,7 +154,7 @@ export function finishQuota(run: RunState, res: RoundResult): { run: RunState; r
   res.stats.shattered.forEach(s => { delete next.upgrades[s] })
   for (const inst of next.brigade) COMRADE_BY[inst.id].quotaEnd?.({ passed: res.passed, over: res.over }, inst)
 
-  const report: QuotaReport = { passed: res.passed, reason: res.reason, lines: [], total: 0, drops: [], shattered: res.stats.shattered, planCleared: false, won: false }
+  const report: QuotaReport = { passed: res.passed, reason: res.reason, lines: [], total: 0, drops: [], shattered: res.stats.shattered, planCleared: false, won: false, relief }
   if (!res.passed) {
     next.over = true
     return { run: next, report }
@@ -371,3 +387,8 @@ export function sortRun(run: RunState): RunState { const n = clone(run); n.briga
 
 /** What a round needs to know about the run beyond the rules */
 export const roundExtras = (run: RunState) => ({ posters: run.posters?.length ?? 0, quotasMet: run.quotasMet, pace: totalPace(run) })
+
+/** Three different Apprentices to choose the first comrade from */
+export function starterChoices(): string[] {
+  return [...STARTER_POOL].sort(() => Math.random() - 0.5).slice(0, 3)
+}

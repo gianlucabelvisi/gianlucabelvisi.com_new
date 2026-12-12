@@ -36,13 +36,14 @@ export interface TallyView {
  * The score freeze: the world stops for a moment and the clear's score is built in the middle of the board,
  * Balatro-style. Base Bricks × Zeal, then every card in order (its face, what it added), then the slam.
  */
-export function ScoreStage({ view, brigade, fast }: { view: TallyView; brigade: ComradeInst[]; fast: boolean }) {
+export function ScoreStage({ view, brigade, variant = 'panel' }: { view: TallyView; brigade: ComradeInst[]; variant?: 'panel' | 'strip' }) {
   const st = view.step
   const inst = st?.uid ? brigade.find(b => b.uid === st.uid) : undefined
   const d = inst ? COMRADE_BY[inst.id] : undefined
   const cls = !st ? '' : st.bane ? styles.ssBane : st.kind === 'mul' ? styles.ssMul : st.kind === 'add' ? styles.ssAdd : st.kind === 'chips' ? styles.ssChips : ''
+  const strip = variant === 'strip'
   return (
-    <div className={styles.scoreStage} aria-live="polite">
+    <div className={`${styles.scoreStage} ${strip ? styles.ssStrip : styles.ssPanel}`} aria-live="polite">
       <div className={styles.ssName}>{view.name}</div>
       <div className={styles.ssEq}>
         <b key={`c${view.k}`} className={`${styles.ssC} ${st && (st.kind === 'chips' || st.kind === 'base') ? styles.ssPop : ''}`}>{fmt(view.chips)}</b>
@@ -52,10 +53,10 @@ export function ScoreStage({ view, brigade, fast }: { view: TallyView; brigade: 
       {view.total === null ? (
         st && (
           <div key={view.k} className={`${styles.ssCard} ${cls}`}>
-            {d && inst ? <Worker role={d.role} outfit={d.outfit} pose={st.bane ? 'sad' : 'up'} t={view.k} size={40} /> : <span className={styles.ssIcon}>{st.group === 'combo' ? '⛓' : st.group === 'upgrades' ? '▣' : st.group === 'bonus' ? '★' : '▤'}</span>}
+            {d && inst ? <Worker role={d.role} outfit={d.outfit} pose={st.bane ? 'sad' : 'up'} t={view.k} size={strip ? 28 : 36} /> : <span className={styles.ssIcon}>{st.group === 'combo' ? '⛓' : st.group === 'upgrades' ? '▣' : st.group === 'bonus' ? '★' : '▤'}</span>}
             <span className={styles.ssWho}>
               <b>{d ? d.name.replace(/^The /, '') : st.label}</b>
-              <small>{d ? (st.bane ? `▼ ${BANES[d.bane]?.name ?? 'Bane'}` : `▲ ${st.label === d.name.replace(/^The /, '') ? FX_INFO[comradeFx(d.id)].name : st.label}`) : st.kind === 'base' ? 'base score' : st.kind === 'note' ? '' : ({ clear: 'line clear', combo: 'combo', upgrades: 'Poster upgrade', bonus: 'bonus' } as Record<string, string>)[st.group ?? ''] ?? 'bonus'}</small>
+              {!strip && <small>{d ? (st.bane ? `▼ ${BANES[d.bane]?.name ?? 'Bane'}` : `▲ ${FX_INFO[comradeFx(d.id)].name}`) : st.kind === 'base' ? 'base score' : st.kind === 'note' ? '' : ({ clear: 'line clear', combo: 'combo', upgrades: 'Poster upgrade', bonus: 'bonus' } as Record<string, string>)[st.group ?? ''] ?? 'bonus'}</small>}
             </span>
             {st.kind !== 'note' && <em>{stepValue(st)}</em>}
           </div>
@@ -63,10 +64,11 @@ export function ScoreStage({ view, brigade, fast }: { view: TallyView; brigade: 
       ) : (
         <div key={`t${view.k}`} className={styles.ssTotal}>= {fmt(view.total)}{view.perfect && <small>Perfect clear</small>}</div>
       )}
-      <ol className={styles.ssTrail}>
-        {view.trail.slice(-4).map((s, i) => <li key={i} className={s.bane ? styles.red : ''}><span>{s.label}</span><span>{stepValue(s)}</span></li>)}
-      </ol>
-      {!fast && view.total === null && <p className={styles.ssSkip}>tap or press any key to speed up</p>}
+      {!strip && (
+        <ol className={styles.ssTrail}>
+          {view.trail.slice(-5).map((s, i) => <li key={i} className={s.bane ? styles.red : ''}><span>{s.label}</span><span>{stepValue(s)}</span></li>)}
+        </ol>
+      )}
     </div>
   )
 }
