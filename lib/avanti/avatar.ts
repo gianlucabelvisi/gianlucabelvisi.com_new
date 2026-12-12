@@ -124,15 +124,15 @@ export const DEFAULT_AVATAR: AvatarSpec = {
   outfit: 'plain', outfitColor: OUTFIT_COLORS[1], hat: 'it-paglietta', face: 'none', neck: 'none', held: 'it-espresso',
 }
 
-const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
-/** A random look: always one Italian piece and one from the learner's language */
-export function randomAvatar(lang: Lang): AvatarSpec {
+/** A random character in the learner's culture; pass `rnd` (0 ≤ x < 1) for a repeatable one, as the map's locals do */
+export function randomAvatar(lang: Lang, rnd: () => number = Math.random): AvatarSpec {
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)]
   const mine = (c: Culture, s: Slot) => ACCESSORIES.filter(a => a.culture === c && a.slot === s && !a.id.startsWith('none'))
   const slots: Slot[] = ['hat', 'face', 'neck', 'held']
   const itSlot = pick(slots), natSlot = pick(slots.filter(s => s !== itSlot && mine(lang, s).length))
   const spec: AvatarSpec = {
     skin: pick(SKINS), hair: pick(HAIRS).id, hairColor: pick(HAIR_COLORS), eyes: pick(EYES).id, mouth: pick(MOUTHS).id,
-    outfit: Math.random() < 0.5 ? 'plain' : pick(OUTFITS.filter(o => ['all', 'it', lang].includes(OUTFIT_CULTURE[o.id]))).id,
+    outfit: rnd() < 0.5 ? 'plain' : pick(OUTFITS.filter(o => ['all', 'it', lang].includes(OUTFIT_CULTURE[o.id]))).id,
     outfitColor: pick(OUTFIT_COLORS), hat: 'none', face: 'none', neck: 'none', held: 'none',
   }
   spec[itSlot] = pick(mine('it', itSlot)).id

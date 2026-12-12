@@ -14,7 +14,7 @@ const TetratroGame = dynamic(() => import('../components/tetratro/TetratroGame')
 
 /**
  * Tetratro: a Tetris roguelike set in the People's Republic of Tetrograd, inspired by Balatro.
- * Full screen like the other projects, at every size (over the site header),
+ * Full screen like the other projects, at every size (no site header here, see pages/_app.tsx),
  * where the game's ☰ button opens the blog menu (components/BlogMenu.tsx).
  * The engine lives in lib/tetratro/, the screens in components/tetratro/, scores in convex/tetratro.ts.
  */

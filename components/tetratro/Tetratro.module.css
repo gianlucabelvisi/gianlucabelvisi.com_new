@@ -662,3 +662,8 @@
 .pickLegend .boonWord { color: #5bbf6a; }
 .pickLegend .baneWord { color: #ff6a5f; }
 .bane small { opacity: 0.7; font-size: 0.85em; }
+
+/* ---------- work-in-progress notice ---------- */
+.devNotice { max-width: 440px; border-top: 4px solid var(--red); }
+.devNotice h2 { margin: 0; font-size: 1.5rem; }
+.devNotice p { margin: 0; font-size: 0.92rem; line-height: 1.45; }

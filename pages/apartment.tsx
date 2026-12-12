@@ -6,8 +6,8 @@ import styles from '../styles/Apartment.module.css'
 /**
  * 3D walkthrough of the Copenhagen apartment.
  * The viewer is a self-contained three.js page in public/walkthrough/ (built from the
- * Blender model); this route frames it under the site header.
- * Full screen at every size (over the site header); its quick bar's Blog button opens the blog menu (components/BlogMenu.tsx).
+ * Blender model); this route shows it full screen.
+ * Full screen at every size (pages/_app.tsx leaves out the site header here); its quick bar's ☰ Menu button opens the blog menu (components/BlogMenu.tsx).
  */
 export default function Apartment() {
   // a shared layout link (/apartment#s=...) is handed on to the viewer, which opens that layout

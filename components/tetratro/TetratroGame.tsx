@@ -7,7 +7,7 @@ import { MINISTRIES, NOBODY_BONUS, TOOL_BY, activeRules, baseGravity, quotaTarge
 import { ComradeCard } from './Cards'
 import type { RoundResult } from '../../lib/tetratro/engine'
 import { playMusic, setMuted, sfx, stopMusic } from '../../lib/tetratro/audio'
-import { boardPref, clearRun, loadMuted, loadName, loadRun, recordRun, saveMuted, saveName, saveRun, setBoardPref, type SavedRun } from '../../lib/tetratro/storage'
+import { boardPref, clearRun, loadMuted, loadName, loadRun, markNoticeSeen, noticeSeen, recordRun, saveMuted, saveName, saveRun, setBoardPref, type SavedRun } from '../../lib/tetratro/storage'
 import { DEFAULT_AVATAR, loadAvatar, saveAvatar, type AvatarSpec } from '../../lib/tetratro/avatar'
 import AvatarMaker from './AvatarMaker'
 import RoundView from './RoundView'
@@ -52,6 +52,7 @@ export default function TetratroGame() {
   // you: a name and an avatar in the brigade's pixel style
   const [me, setMe] = useState<{ name: string; avatar: AvatarSpec | null }>(() => ({ name: loadName(), avatar: loadAvatar() }))
   const [maker, setMaker] = useState(false)
+  const [notice, setNotice] = useState(() => !noticeSeen())
   const [upload, setUpload] = useState<{ name: string; avatar: AvatarSpec } | null>(null)
   const saveMe = (name: string, avatar: AvatarSpec) => {
     saveName(name); saveAvatar(avatar)
@@ -327,6 +328,19 @@ export default function TetratroGame() {
             <h3 className={styles.sectionTitle}>Honour Board</h3>
             <Leaderboard limit={10} />
             <button className={styles.btnBig} onClick={() => { setRun(null); setScreen('title') }}>New run</button>
+          </div>
+        </div>
+      )}
+      {notice && (
+        <div className={styles.modalBack}>
+          <div className={`${styles.modal} ${styles.devNotice}`} role="dialog" aria-modal="true" aria-labelledby="tt-dev-title">
+            <div className={styles.kicker}>Notice from the Ministry · Объявление</div>
+            <h2 id="tt-dev-title">Under construction</h2>
+            <p>Tetratro is still in development. It runs, but we haven&apos;t found the fun yet: rules, numbers and comrades change from week to week, and saved runs may be wiped.</p>
+            <p>Play it as a prototype. If something feels off, it probably is.</p>
+            <div className={styles.modalFoot}>
+              <button className={styles.btnBig} autoFocus onClick={() => { markNoticeSeen(); setNotice(false) }}>Understood, comrade</button>
+            </div>
           </div>
         </div>
       )}

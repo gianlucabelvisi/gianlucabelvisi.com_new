@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AvatarSpec } from '../../lib/avanti/avatar'
 import { avatarFigure } from '../../lib/avanti/avatar3d'
-import { GROUND_COLS, GROUND_ROWS, standable } from '../../lib/avanti/ground'
+import { GROUND_COLS, GROUND_ROWS, onRoad, standable } from '../../lib/avanti/ground'
+import { sfx } from '../../lib/avanti/audio'
 import styles from './Avanti.module.css'
 
 /**
@@ -13,7 +14,7 @@ import styles from './Avanti.module.css'
  * <Piazza> sits inside a unit's <section> (absolutely positioned over it) and measures the section's chapter tiles,
  * which carry data-node (the chapter's position), data-tile and data-label, plus the sign (data-sign).
  */
-export interface Person { id: string; name: string; avatar: AvatarSpec; me?: boolean; /** keeps its spot but is invisible (you, while walking) */ ghost?: boolean }
+export interface Person { id: string; name: string; avatar: AvatarSpec; me?: boolean; /** one of the map's made-up locals (lib/avanti/locals.ts) */ local?: boolean; /** keeps its spot but is invisible (you, while walking) */ ghost?: boolean }
 /** Lines someone must say right now (person id → text): goodbyes and welcomes when you travel */
 export type Script = Record<string, string>
 
@@ -25,7 +26,7 @@ const ALONE = ['♪', '♪ ♫', 'Mmm…', 'Allora…', '☕']
 /** Panel size in image pixels and the ground grid's cell */
 const IMG_W = 900, IMG_H = 1600, CELL = IMG_W / GROUND_COLS
 /** Figure box around its feet (CSS px), and how far from its tile a figure may wander */
-const FIG_W = 46, FIG_H = 80, NEAR = 50, FAR = 200
+const FIG_W = 58, FIG_H = 82, NEAR = 50, FAR = 200
 
 /** A small stable number from a string, so each figure keeps its own rhythm and spot between renders */
 const hash = (s: string) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h }
@@ -122,7 +123,7 @@ function Figure({ p, at, talking, faceLeft, open, onOpen, say, lift = 0 }: {
       {say && <span className={styles.figureSay} style={lift ? { marginBottom: lift * 24 } : undefined}>{say}</span>}
       {/* eslint-disable-next-line @next/next/no-img-element -- generated data URLs */}
       {idle && <img src={talking ? talk : idle} alt="" draggable={false} style={faceLeft ? { transform: 'scaleX(-1)' } : undefined} />}
-      <span className={styles.figureName}>{p.name}{p.me ? ' · tu' : ''}</span>
+      <span className={styles.figureName}>{p.name}{p.me ? ' · tu' : p.local ? ' · del posto' : ''}</span>
     </button>
   )
 }
@@ -222,12 +223,13 @@ export function Piazza({ scene, groups, script }: { scene: string; groups: { n: 
 /**
  * You, walking from one chapter to the next after finishing one. Lives in the map's path (position: relative) and is
  * given where you stood (`from`, path coordinates); it finds where you'll stand from your invisible figure at the new
- * chapter, walks there past the bottom of the old chapter's label, scrolls the map along, then calls onArrive.
+ * chapter and walks there along the painted road, around the tiles and signs (see route()); any label you pass slides
+ * out of your way and back. At walking pace, with footsteps, while the map scrolls to keep you in the middle of the
+ * screen. Then it calls onArrive.
  */
-export function Traveller({ who, from, fromN, onArrive }: { who: Person; from: Spot; fromN: number; onArrive: () => void }) {
+export function Traveller({ who, from, onArrive }: { who: Person; from: Spot; onArrive: () => void }) {
   const el = useRef<HTMLDivElement>(null)
   const [img] = useMemo(() => { try { return [avatarFigure(who.avatar, 'idle')] } catch { return [''] } }, [who.avatar])
-  const [faceLeft, setFaceLeft] = useState(false)
   const done = useRef(onArrive)
   useEffect(() => { done.current = onArrive }, [onArrive])
   useLayoutEffect(() => {
@@ -236,30 +238,168 @@ export function Traveller({ who, from, fromN, onArrive }: { who: Person; from: S
     if (!me || !path || !ghost) { done.current(); return }
     const box = path.getBoundingClientRect(), g = ghost.getBoundingClientRect()
     const to = { x: (g.left + g.right) / 2 - box.left, y: g.bottom - box.top }
-    // by way of the road just under the chapter being left, so you don't cut across the tiles
-    const label = path.querySelector(`[data-node="${fromN}"] [data-label]`)?.getBoundingClientRect()
-    const via = label ? { x: (label.left + label.right) / 2 - box.left, y: label.bottom - box.top + 26 } : null
-    const pts = via && via.y < to.y ? [from, via, to] : [from, to]
+    const pts = route(path, from, to)
     const lens = pts.slice(1).map((q, i) => Math.hypot(q.x - pts[i].x, q.y - pts[i].y))
-    const total = lens.reduce((a, b) => a + b, 0) || 1
-    const ms = Math.min(6000, Math.max(1400, total / 0.14))
-    let at = 0
-    const frames = pts.map((q, i) => { if (i) at += lens[i - 1] / total; return { left: `${q.x}px`, top: `${q.y}px`, offset: Math.min(1, at) } })
-    setFaceLeft(to.x < from.x)
-    // follow along: bring where you're going into view as you set off
-    ghost.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    const anim = me.animate(frames, { duration: ms, easing: 'ease-in-out', fill: 'forwards' })
-    anim.onfinish = () => done.current()
-    return () => anim.cancel()
+    const total = lens.reduce((x, y) => x + y, 0) || 1
+    const ms = Math.min(12000, Math.max(2600, (total / 85) * 1000))
+    // the map's scroller: the nearest ancestor that scrolls
+    let scroller: HTMLElement | null = path.parentElement
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    const img = me.querySelector('img')
+    // the labels you pass step aside for you, and slide back once you've gone by
+    const labels = [...path.querySelectorAll<HTMLElement>('[data-label]')].map(el => {
+      const r = el.getBoundingClientRect()
+      return { el, l: r.left - box.left, t: r.top - box.top, r: r.right - box.left, b: r.bottom - box.top }
+    })
+    const nudge = (x: number, y: number) => {
+      for (const lb of labels) {
+        // the figure: 56 wide, 78 tall above its feet, with a little room around it
+        const ox = Math.min(x + 40, lb.r) - Math.max(x - 40, lb.l), oy = Math.min(y + 8, lb.b) - Math.max(y - 86, lb.t)
+        const push = ox > 0 && oy > 0 ? Math.sign((lb.l + lb.r) / 2 - x || 1) * (ox + 6) : 0
+        lb.el.style.translate = push ? `${Math.round(push)}px 0` : ''
+      }
+    }
+    let raf = 0, step = 0, nextStep = 0
+    const t0 = performance.now()
+    const frame = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms)
+      // ease in and out over the whole walk
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
+      let d = e * total, i = 0
+      while (i < lens.length - 1 && d > lens[i]) { d -= lens[i]; i++ }
+      const a = pts[i], b = pts[i + 1], f = lens[i] ? Math.min(1, d / lens[i]) : 1
+      const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f
+      me.style.left = `${x}px`; me.style.top = `${y}px`
+      nudge(x, y)
+      if (img) img.style.transform = b.x < a.x - 2 ? 'scaleX(-1)' : ''
+      // the camera follows, gently
+      if (scroller) {
+        const sb = scroller.getBoundingClientRect(), r = me.getBoundingClientRect()
+        const off = (r.top + r.bottom) / 2 - (sb.top + sb.height / 2)
+        scroller.scrollTop += off * 0.12
+      }
+      // footsteps, left and right, while moving
+      if (k < 0.97 && now >= nextStep) { sfx('step', step++); nextStep = now + 330 }
+      if (k < 1) raf = requestAnimationFrame(frame)
+      else { nudge(-999, -999); done.current() }
+    }
+    raf = requestAnimationFrame(frame)
+    return () => { cancelAnimationFrame(raf); for (const lb of labels) lb.el.style.translate = '' }
     // the walk is planned once, when it starts
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return (
     <div ref={el} className={styles.traveller} style={{ left: from.x, top: from.y }} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- a generated data URL */}
-      {img && <img src={img} alt="" style={faceLeft ? { transform: 'scaleX(-1)' } : undefined} />}
+      {img && <img src={img} alt="" />}
     </div>
   )
+}
+
+/**
+ * A walking route from `a` to `b` (feet positions in `path` coordinates) that keeps to the painted road
+ * (lib/avanti/ground.ts onRoad, through each unit's panel as it's drawn, object-fit: cover) and never puts the figure
+ * over a chapter tile, the bubble above it or a city sign. Leaving the road costs more, so it's only done to get on
+ * and off it; chapter labels cost a little extra (they step aside as you pass). A grid search, then straightened
+ * where a straight stretch stays on the road.
+ */
+function route(path: HTMLElement, a: Spot, b: Spot): Spot[] {
+  const box = path.getBoundingClientRect(), W = box.width
+  const rel = (el: Element, up = 0): Rect => { const r = el.getBoundingClientRect(); return { l: r.left - box.left, t: r.top - box.top - up, r: r.right - box.left, b: r.bottom - box.top } }
+  const walls: Rect[] = [], soft: Rect[] = []
+  path.querySelectorAll('[data-tile]').forEach(el => walls.push(rel(el, 46)))
+  path.querySelectorAll('[data-sign]').forEach(el => walls.push(rel(el)))
+  path.querySelectorAll('[data-label]').forEach(el => soft.push(rel(el)))
+  // each unit's panel, to read the road under a point
+  const panels = [...path.querySelectorAll<HTMLElement>('[data-scene]')].map(el => {
+    const r = rel(el), w = r.r - r.l, h = r.b - r.t, s = Math.max(w / IMG_W, h / IMG_H)
+    return { scene: el.dataset.scene!, r, s, ox: r.l + (w - IMG_W * s) / 2, oy: r.t + (h - IMG_H * s) / 2 }
+  })
+  const road = (x: number, y: number) => {
+    const p = panels.find(q => y >= q.r.t && y < q.r.b)
+    if (!p) return false
+    return onRoad(p.scene, Math.floor((x - p.ox) / p.s / CELL), Math.floor((y - p.oy) / p.s / CELL))
+  }
+  // the figure is about 56 wide and 78 tall above its feet: feet are blocked wherever that box would touch a wall
+  const touches = (rs: Rect[], x: number, y: number) => rs.some(w => x > w.l - 26 && x < w.r + 26 && y > w.t + 2 && y < w.b + 76)
+  const free = (x: number, y: number) => x > 24 && x < W - 24 && !touches(walls, x, y)
+  const cost = (x: number, y: number) => (road(x, y) ? 1 : 7) + (touches(soft, x, y) ? 3 : 0)
+
+  const C = 12
+  const top = Math.min(a.y, b.y) - 260, bottom = Math.max(a.y, b.y) + 260
+  const cols = Math.ceil(W / C), rows = Math.ceil((bottom - top) / C)
+  const cell = (p: Spot) => [Math.max(0, Math.min(cols - 1, Math.round(p.x / C))), Math.max(0, Math.min(rows - 1, Math.round((p.y - top) / C)))]
+  const at = (c: number, r: number): Spot => ({ x: c * C, y: top + r * C })
+  const [sc, sr] = cell(a), [ec, er] = cell(b)
+  const n = cols * rows
+  // per cell: Infinity if blocked, else the cost of stepping onto it (worked out once)
+  const step = new Float32Array(n)
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = c * C, y = top + r * C
+    step[r * cols + c] = (c === sc && r === sr) || (c === ec && r === er) ? 1 : free(x, y) ? cost(x, y) : Infinity
+  }
+  // Dijkstra / A* with a simple binary heap, eight directions
+  const g = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1)
+  const heap: [number, number][] = []
+  const push = (f: number, k: number) => {
+    heap.push([f, k])
+    for (let i = heap.length - 1; i > 0;) { const j = (i - 1) >> 1; if (heap[j][0] <= heap[i][0]) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j }
+  }
+  const pop = () => {
+    const top0 = heap[0], last = heap.pop()!
+    if (heap.length) {
+      heap[0] = last
+      for (let i = 0; ;) {
+        const l = 2 * i + 1, r = l + 1
+        let m = i
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r
+        if (m === i) break
+        ;[heap[i], heap[m]] = [heap[m], heap[i]]; i = m
+      }
+    }
+    return top0
+  }
+  const start = sr * cols + sc, end = er * cols + ec
+  g[start] = 0
+  push(0, start)
+  while (heap.length) {
+    const [, k] = pop()
+    if (k === end) break
+    const c = k % cols, r = (k - c) / cols
+    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+      if (!dc && !dr) continue
+      const nc = c + dc, nr = r + dr
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue
+      const nk = nr * cols + nc, w = step[nk]
+      if (w === Infinity) continue
+      const ng = g[k] + w * Math.hypot(dc, dr)
+      if (ng < g[nk]) { g[nk] = ng; prev[nk] = k; push(ng + Math.hypot(ec - nc, er - nr), nk) }
+    }
+  }
+  if (prev[end] < 0 && end !== start) return [a, b]
+  const cells: Spot[] = []
+  for (let k = end; k >= 0; k = prev[k]) { cells.unshift(at(k % cols, Math.floor(k / cols))); if (k === start) break }
+  cells[0] = a; cells[cells.length - 1] = b
+  // straighten: from each point, jump to the furthest point in clear sight, keeping to the road (except just
+  // after setting off and just before arriving, where you step off it to your spot)
+  const near = (p: Spot) => Math.hypot(p.x - a.x, p.y - a.y) < 40 || Math.hypot(p.x - b.x, p.y - b.y) < 40
+  const clear = (p: Spot, q: Spot) => {
+    const m = Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 5)
+    for (let i = 1; i < m; i++) {
+      const x = p.x + ((q.x - p.x) * i) / m, y = p.y + ((q.y - p.y) * i) / m
+      if (!free(x, y) || touches(soft, x, y) || (!road(x, y) && !near({ x, y }))) return false
+    }
+    return true
+  }
+  const out = [cells[0]]
+  let i = 0
+  while (i < cells.length - 1) {
+    let j = cells.length - 1
+    while (j > i + 1 && !clear(cells[i], cells[j])) j--
+    out.push(cells[j]); i = j
+  }
+  return out
 }
 
 /** Where your figure stands right now, in the coordinates of `container` (null if it isn't on the map) */

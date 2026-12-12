@@ -11,6 +11,7 @@ import Header from "../components/Header";
 import SiteFooter from "../components/SiteFooter";
 import RouteProgress from "../components/RouteProgress";
 import { isDarkOnlyRoute } from "../lib/routes";
+import { projectForPath } from "../lib/projects";
 import { installViewTransitions } from "../lib/viewTransitions";
 import { ConvexProvider } from "convex/react";
 import { convex } from "../lib/convex";
@@ -29,6 +30,10 @@ export default function App({ Component, pageProps }: AppProps) {
 
   // Browse pages (home, archive, tags, search) are always dark; posts respect the toggle
   const forceTheme = isDarkOnlyRoute(router.pathname) ? 'dark' : undefined;
+
+  // Projects (games, maps, walkthroughs) take the whole screen: no site header or footer there. Their own ☰ button
+  // opens the blog menu (components/BlogMenu.tsx), which is the way back.
+  const fullScreen = !!projectForPath(router.pathname);
 
   // Page transitions: card image grows into the post hero, the sheet slides up (lib/viewTransitions.ts)
   React.useEffect(() => installViewTransitions(), []);
@@ -67,9 +72,9 @@ export default function App({ Component, pageProps }: AppProps) {
           --font-ui-face: ${uiFont.style.fontFamily};
         }
       `}</style>
-      <a href="#main-content" className="skip-link">Skip to content</a>
+      {!fullScreen && <a href="#main-content" className="skip-link">Skip to content</a>}
       <RouteProgress />
-      <Header />
+      {!fullScreen && <Header />}
       <main id="main-content">
         {/* Convex powers the live counters (views, reactions, polls). Without a backend URL the page renders without it. */}
         {convex ? (
@@ -80,7 +85,7 @@ export default function App({ Component, pageProps }: AppProps) {
           <Component {...pageProps} />
         )}
       </main>
-      <SiteFooter />
+      {!fullScreen && <SiteFooter />}
     </ThemeProvider>
   );
 }

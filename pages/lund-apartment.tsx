@@ -6,8 +6,8 @@ import styles from '../styles/Apartment.module.css'
 /**
  * 3D walkthrough of my old flat in Lund (Rådmansgatan 1A).
  * The viewer is a self-contained three.js page in public/lund-walkthrough/, built from the broker's plan,
- * the listing photos and OpenStreetMap via lund-src/; this route frames it under the site header.
- * Full screen at every size (over the site header); its quick bar's Blog button opens the blog menu (components/BlogMenu.tsx).
+ * the listing photos and OpenStreetMap via lund-src/; this route shows it full screen.
+ * Full screen at every size (pages/_app.tsx leaves out the site header here); its quick bar's ☰ Menu button opens the blog menu (components/BlogMenu.tsx).
  */
 export default function LundApartment() {
   const frame = useRef<HTMLIFrameElement>(null)

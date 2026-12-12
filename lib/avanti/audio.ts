@@ -8,7 +8,7 @@
  */
 
 export type Scene = 'map' | 'lesson' | 'menu'
-export type Sfx = 'tap' | 'select' | 'open' | 'page' | 'ok' | 'bad' | 'star' | 'complete' | 'unlock'
+export type Sfx = 'tap' | 'select' | 'open' | 'page' | 'ok' | 'bad' | 'star' | 'complete' | 'unlock' | 'step'
 
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
@@ -221,6 +221,19 @@ export function sfx(name: Sfx, combo = 0) {
       f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.18)
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22)
       s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + 0.25)
+      break
+    }
+    case 'step': {
+      // a footstep on a gravel road: a short scuff of filtered noise and a soft heel thump; `combo` alternates the feet
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain()
+      s.buffer = noise(c); s.playbackRate.value = 0.8 + Math.random() * 0.3
+      f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.value = combo % 2 ? 1300 : 1050
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
+      s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 0.5); s.stop(t + 0.1)
+      const o = c.createOscillator(), h = c.createGain()
+      o.type = 'sine'; o.frequency.setValueAtTime(combo % 2 ? 110 : 95, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.07)
+      h.gain.setValueAtTime(0.0001, t); h.gain.linearRampToValueAtTime(0.14, t + 0.005); h.gain.exponentialRampToValueAtTime(0.0001, t + 0.08)
+      o.connect(h); h.connect(out); o.start(t); o.stop(t + 0.1)
       break
     }
     case 'ok': {

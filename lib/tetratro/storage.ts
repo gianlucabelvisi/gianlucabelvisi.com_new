@@ -6,6 +6,9 @@ const KEY_PLAYER = 'tetratro:player'
 const KEY_BEST = 'tetratro:best'
 const KEY_MUTE = 'tetratro:muted'
 const KEY_NAME = 'tetratro:name'
+const KEY_NOTICE = 'tetratro:devNotice'
+/** Bump to show the work-in-progress notice again to everyone. */
+const NOTICE_VERSION = 1
 
 function store(): Storage | null {
   if (typeof window === 'undefined') return null
@@ -38,6 +41,8 @@ export function recordRun(run: RunState): LocalBest {
 }
 export const loadMuted = () => read<boolean>(KEY_MUTE) ?? false
 export const saveMuted = (m: boolean) => write(KEY_MUTE, m)
+export const noticeSeen = () => (read<number>(KEY_NOTICE) ?? 0) >= NOTICE_VERSION
+export const markNoticeSeen = () => write(KEY_NOTICE, NOTICE_VERSION)
 export const loadName = () => read<string>(KEY_NAME) ?? ''
 export const saveName = (n: string) => write(KEY_NAME, n)
 

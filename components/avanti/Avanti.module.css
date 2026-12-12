@@ -3,10 +3,8 @@
    tiles you can't miss against the scenery. Fonts from pages/avanti.tsx: --av-ui (Manrope) for the interface,
    the site's --font-display (Fraunces) for Italian titles. */
 
-.page { position: fixed; inset: 4rem 0 0 0; background: #121a30; overflow: hidden; }
-@media (max-width: 900px), (orientation: landscape) and (max-height: 520px) {
-  .page { inset: 0; z-index: 300; padding-top: env(safe-area-inset-top, 0px); }
-}
+/* full screen on every device: the site header isn't rendered on project pages (pages/_app.tsx) */
+.page { position: fixed; inset: 0; z-index: 300; padding-top: env(safe-area-inset-top, 0px); background: #121a30; overflow: hidden; }
 
 .game {
   --bg: #121a30; --panel: #1b2540; --panel2: #263354; --line: #33426a; --text: #fbf3e4; --dim: #aeb7cf;
@@ -166,6 +164,7 @@
 .nodeRing { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); pointer-events: none; }
 .nodeRing rect { fill: none; stroke: #fbf3e4; stroke-width: 4; stroke-linecap: round; }
 .nodeLabel {
+  transition: translate 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
   display: grid; justify-items: center; margin-top: 14px; padding: 5px 12px 7px; border-radius: 12px;
   background: #fbf3e4ee; color: #24203a; box-shadow: 0 3px 0 #0002, 0 10px 18px -8px #0007;
 }
@@ -291,8 +290,8 @@
 .line { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 3px 0; font: inherit; line-height: inherit; cursor: pointer; }
 .lineIt { background-image: linear-gradient(90deg, color-mix(in srgb, var(--unit) 60%, transparent) 50%, transparent 0); background-size: 6px 1.5px; background-repeat: repeat-x; background-position: 0 100%; padding-bottom: 3px; }
 .line:hover .lineIt { background-image: linear-gradient(var(--unit), var(--unit)); background-size: 100% 1.5px; }
-.lineTr { display: block; color: var(--dim); font-size: 0.93em; margin-top: 4px; padding-left: 12px; position: relative; animation: av-fade 0.18s; }
-.lineTr::before { content: '↳'; position: absolute; left: -2px; color: var(--unit); }
+.lineTr { display: block; color: var(--dim); font-size: 0.93em; margin-top: 4px; padding-left: 1.35em; position: relative; animation: av-fade 0.18s; }
+.lineTr::before { content: '↳'; position: absolute; left: 0.1em; color: var(--unit); }
 .lessonTitle .lineIt { background-image: none; }
 .lessonTitle .lineTr { padding-left: 0; }
 .lessonTitle .lineTr::before { content: none; }
@@ -433,3 +432,18 @@
 .titleStage { width: 190px; height: 210px; }
 .titleHello { font: 700 1.15rem var(--display); color: #fff; text-shadow: 0 2px 8px #000a; margin-top: -10px; }
 .titleBtn { min-width: 220px; font-size: 1.15rem; padding: 16px 28px; }
+
+/* ---------- a finished chapter (Confetti.tsx): the tile pops, the region's confetti bursts out and falls ---------- */
+.node[data-party] { animation: av-pop 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) 0.3s both; }
+@keyframes av-pop { 0% { scale: 1; } 35% { scale: 1.3; rotate: -6deg; } 70% { scale: 0.95; rotate: 3deg; } 100% { scale: 1; rotate: 0deg; } }
+.confetti { position: absolute; left: 50%; top: 39px; width: 0; height: 0; z-index: 5; pointer-events: none; }
+.confetti i { position: absolute; left: 0; top: 0; font-style: normal; animation: av-burst 2.4s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
+.confettiIcon { font-size: calc(1.15rem * var(--size)); line-height: 1; translate: -50% -50%; }
+.confettiPaper { width: calc(8px * var(--size)); height: calc(12px * var(--size)); border-radius: 2px; box-shadow: 0 0 0 1px #0001; }
+@keyframes av-burst {
+  0% { transform: translate(0, 0) rotate(0) scale(0.3); opacity: 0; }
+  12% { opacity: 1; }
+  45% { transform: translate(var(--x), var(--y)) rotate(calc(var(--spin) * 0.5)) scale(1); opacity: 1; }
+  100% { transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 140px)) rotate(var(--spin)) scale(0.9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .node[data-party], .confetti i { animation: none; opacity: 0; } }

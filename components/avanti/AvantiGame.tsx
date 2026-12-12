@@ -17,6 +17,8 @@ import { Avatar3D, AvatarMaker, Portrait, Welcome, type AdoptResult } from './Av
 import { Scenery } from './Scenery'
 import { Piazza, Traveller, mySpot, type Person, type Script } from './Crowd'
 import { Title } from './Title'
+import { Confetti } from './Confetti'
+import { LOCALS } from '../../lib/avanti/locals'
 import styles from './Avanti.module.css'
 
 const byN = (n: number) => CHAPTERS[n - 1]
@@ -146,9 +148,11 @@ function lessonItems(c: Chapter): Item[] {
 
 interface Result { kind: 'lesson' | 'set'; first: number; total: number; xp: number }
 
-function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, onNext, hasNext }: {
+function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, onNext, hasNext, nextLabel }: {
   chapter: Chapter; step: Step; lang: Lang; always: boolean; avatar: AvatarSpec; name: string
   onQuit: () => void; onFinish: (r: Result) => void; onNext: () => void; hasNext: boolean
+  /** The next button's label when it leads on to the map (the chapter is finished) */
+  nextLabel?: string
 }) {
   const t = UI[lang]
   const initial = useMemo<Item[]>(() => step.kind === 'lesson'
@@ -236,7 +240,7 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
             <div><b>+{result.xp}</b><span>{t.xp}</span></div>
           </div>
           <div className={styles.resultBtns}>
-            {hasNext && <button type="button" className={styles.btn} onClick={() => { sfx('open'); onNext() }} autoFocus>{t.nextStep}</button>}
+            {hasNext && <button type="button" className={styles.btn} onClick={() => { sfx('open'); onNext() }} autoFocus>{nextLabel ?? t.nextStep}</button>}
             <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => { sfx('tap'); onQuit() }}>{t.toMap}</button>
           </div>
         </div>
@@ -424,7 +428,13 @@ export default function AvantiGame() {
   // ---- moving on: when the chapter you're on changes, your character walks there on the map. 'avanti-at' remembers
   // where the map last showed you; coming back to the map somewhere further on starts a trip: goodbyes at the old
   // chapter, the walk, welcomes at the new one.
-  const [trip, setTrip] = useState<{ from: number; to: number; stage: 'bye' | 'walk' | 'hello'; start?: { x: number; y: number } } | null>(null)
+  // A finished chapter adds a celebration first ('party': the tile pops and the region's confetti flies) and, when the
+  // learner pressed "next", ends by going straight into the new chapter.
+  const [trip, setTrip] = useState<{ from: number; to: number; stage: 'party' | 'bye' | 'walk' | 'hello'; start?: { x: number; y: number }; enter?: boolean } | null>(null)
+  /** Set when leaving a lesson: the chapter just finished, and whether to carry on into the next one after the walk */
+  const finished = useRef<{ n: number; enter: boolean } | null>(null)
+  /** Opens a chapter at its first step not done yet; kept current below, for the end of a trip */
+  const enterNext = useRef<(n: number) => void>(() => {})
   const pathRef = useRef<HTMLDivElement>(null)
   const shownAt = () => { try { return localStorage.getItem('avanti-at') } catch { return null } }
   const markAt = (id: string) => { try { localStorage.setItem('avanti-at', id) } catch { /* the walk just won't be shown */ } }
@@ -432,14 +442,25 @@ export default function AvantiGame() {
   const onMapNow = onMap && !title
   useEffect(() => {
     if (!onMapNow || trip) return
-    const from = tripFrom()
+    const done = finished.current
+    finished.current = null
+    const from = tripFrom() ?? (done ? done.n : null)
     if (from == null) { markAt(byN(current).id); return }
-    const timer = setTimeout(() => setTrip({ from, to: current, stage: 'bye' }), 50)
+    const party = !!done && done.n === from
+    const timer = setTimeout(() => setTrip({ from, to: current, stage: party ? 'party' : 'bye', enter: done?.enter && from !== current }), 50)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tripFrom reads `current` and storage
   }, [onMapNow, current, trip])
   useEffect(() => {
     if (!trip) return
+    if (trip.stage === 'party') {
+      document.querySelector(`[data-node="${trip.from}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      const t1 = setTimeout(() => sfx('complete'), 500)
+      const t2 = setTimeout(() => {
+        if (trip.from === trip.to) { markAt(byN(trip.to).id); setTrip(null) } else setTrip(t => t && { ...t, stage: 'bye' })
+      }, 2900)
+      return () => { clearTimeout(t1); clearTimeout(t2) }
+    }
     if (trip.stage === 'bye') {
       document.querySelector(`[data-node="${trip.from}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       const timer = setTimeout(() => {
@@ -450,7 +471,11 @@ export default function AvantiGame() {
     }
     if (trip.stage === 'hello') {
       sfx('star')
-      const timer = setTimeout(() => { markAt(byN(trip.to).id); setTrip(null) }, 2800)
+      const timer = setTimeout(() => {
+        markAt(byN(trip.to).id); setTrip(null)
+        // carry on: into the new chapter, at its first step not done yet
+        if (trip.enter) enterNext.current(trip.to)
+      }, 2800)
       return () => clearTimeout(timer)
     }
   }, [trip])
@@ -461,12 +486,13 @@ export default function AvantiGame() {
     const m = new Map<number, Person[]>()
     const add = (n: number, who: Person) => m.set(n, [...(m.get(n) ?? []), who])
     for (const o of others) { const c = BY_ID.get(o.at); if (c) add(c.n, o) }
-    if (p.ready) add(trip?.stage === 'bye' ? trip.from : current, { id: 'me', name: p.name, avatar: p.avatar, me: true, ghost: trip?.stage === 'walk' })
+    for (const l of LOCALS) { const c = BY_ID.get(l.at); if (c) add(c.n, { id: l.id, name: l.name, avatar: l.avatar, local: true }) }
+    if (p.ready) add(trip?.stage === 'bye' || trip?.stage === 'party' ? trip.from : current, { id: 'me', name: p.name, avatar: p.avatar, me: true, ghost: trip?.stage === 'walk' })
     return m
   }, [others, current, p.ready, p.name, p.avatar, trip])
   /** What everyone says during a trip: goodbyes where you leave, welcomes where you arrive */
   const script = useMemo<Script | undefined>(() => {
-    if (!trip || trip.stage === 'walk') return undefined
+    if (!trip || trip.stage === 'walk' || trip.stage === 'party') return undefined
     const here = (crowd.get(trip.stage === 'bye' ? trip.from : trip.to) ?? []).filter(x => !x.me)
     const lines = trip.stage === 'bye' ? ['Ciao!', 'A presto!', 'Buon viaggio!', 'Ciao ciao!'] : [`Ciao, ${p.name}!`, 'Eccoti!', 'Che piacere!', 'Finalmente!']
     const out: Script = { me: trip.stage === 'bye' ? (here.length ? 'Ciao a tutti!' : 'Avanti!') : here.length ? 'Eccomi!' : 'Ci sono!' }
@@ -491,6 +517,7 @@ export default function AvantiGame() {
     return chapterSteps(c).find(s => (s.kind === 'lesson' ? !cp?.lesson : cp?.sets[s.i] == null)) ?? null
   }
   const play = (n: number, step: Step) => { setSheet(null); setScreen({ name: 'play', n, step, key: ++keySeq }) }
+  useEffect(() => { enterNext.current = n => play(n, nextStep(n) ?? { kind: 'lesson' }) })
   const openNode = (n: number) => { const open = isUnlocked(p, byN(n).id); sfx(open ? 'open' : 'tap'); setSheet(open ? { kind: 'chapter', n } : { kind: 'locked', n }) }
   const menu = () => window.postMessage({ type: 'project:menu' }, window.location.origin)
   const after = (n: number, step: Step): { n: number; step: Step } | null => {
@@ -522,10 +549,16 @@ export default function AvantiGame() {
     content = (
       <Player
         key={screen.key} chapter={c} step={step} lang={lang} always={p.showTr} avatar={p.avatar} name={p.name}
-        onQuit={() => { scrolled.current = false; setScreen({ name: 'map' }) }}
+        onQuit={() => { if (chapterDone(p, c)) finished.current = { n: c.n, enter: false }; scrolled.current = false; setScreen({ name: 'map' }) }}
         onFinish={r => update(old => addXp(step.kind === 'lesson' ? finishLesson(old, c.id) : finishSet(old, c.id, step.i, r.first / r.total), r.xp))}
         hasNext={!!nx}
-        onNext={() => nx && play(nx.n, nx.step)}
+        nextLabel={nx && nx.n !== c.n ? 'Avanti!' : undefined}
+        onNext={() => {
+          if (!nx) return
+          if (nx.n === c.n) { play(nx.n, nx.step); return }
+          // the chapter is done: back to the map for the celebration, the walk, the welcome, then on into the next one
+          finished.current = { n: c.n, enter: true }; scrolled.current = false; setScreen({ name: 'map' })
+        }}
       />
     )
   } else if (screen.name === 'avatar' && draft) {
@@ -587,7 +620,7 @@ export default function AvantiGame() {
               const chs = CHAPTERS.filter(c => c.n >= u.from && c.n <= u.to)
               const done = chs.filter(c => chapterDone(p, c)).length
               return (
-                <section key={u.id} className={styles.unit} style={{ ['--unit' as string]: u.color, ['--unitShade' as string]: u.shade }}>
+                <section key={u.id} data-scene={u.scene} className={styles.unit} style={{ ['--unit' as string]: u.color, ['--unitShade' as string]: u.shade }}>
                   <Scenery unit={u} />
                   <div className={styles.unitBanner} data-sign>
                     <span className={styles.ribbon} aria-hidden="true" />
@@ -606,8 +639,9 @@ export default function AvantiGame() {
                       const isCur = c.n === current
                       return (
                         <li key={c.n} data-node={c.n} ref={isCur ? currentRef : undefined} className={styles.nodeWrap} style={{ ['--x' as string]: `${OFFSETS[k % 8]}` }}>
+                          {trip?.stage === 'party' && trip.from === c.n && <Confetti scene={u.scene} />}
                           {isCur && <span className={styles.bubble}>{doneSteps ? 'Avanti!' : 'Inizia!'}</span>}
-                          <button type="button" className={styles.node} data-tile data-state={state} data-current={isCur || undefined} onClick={() => openNode(c.n)} aria-label={`${t.chapter} ${c.n}: ${c.it}`}>
+                          <button type="button" className={styles.node} data-tile data-state={state} data-current={isCur || undefined} data-party={(trip?.stage === 'party' && trip.from === c.n) || undefined} onClick={() => openNode(c.n)} aria-label={`${t.chapter} ${c.n}: ${c.it}`}>
                             <span className={styles.nodeFace}>{open ? (stars ? <FiCheck /> : c.n) : <FiLock />}</span>
                             {started && !stars && <svg className={styles.nodeRing} viewBox="0 0 80 80" aria-hidden="true"><rect x="3" y="3" width="74" height="74" rx="22" pathLength="1" strokeDasharray={`${stepsDone(p, c) / (1 + c.sets.length)} 1`} /></svg>}
                           </button>
@@ -624,7 +658,7 @@ export default function AvantiGame() {
                 </section>
               )
             })}
-            {trip?.stage === 'walk' && trip.start && <Traveller who={{ id: 'me', name: p.name, avatar: p.avatar, me: true }} from={trip.start} fromN={trip.from} onArrive={arrive} />}
+            {trip?.stage === 'walk' && trip.start && <Traveller who={{ id: 'me', name: p.name, avatar: p.avatar, me: true }} from={trip.start} onArrive={arrive} />}
             <p className={styles.pathEnd}>{t.end}</p>
           </div>
         </main>

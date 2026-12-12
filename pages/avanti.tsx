@@ -15,7 +15,7 @@ const AvantiGame = dynamic(() => import('../components/avanti/AvantiGame'), { ss
  * 13 units, 67 chapters; each chapter is a lesson (cards you can tap for a translation, with quick checks)
  * and a few multiple-choice exercise sets. Explanations in English, Russian, Spanish or French (lib/avanti/course.ts),
  * a 3D character (lib/avanti/avatar3d.ts), synthesised tarantella and effects (lib/avanti/audio.ts), scenery per unit (Scenery.tsx).
- * Full screen like the other projects; on phones the ☰ button opens the blog menu (components/BlogMenu.tsx).
+ * Full screen like the other projects (no site header here, see pages/_app.tsx); the ☰ button opens the blog menu (components/BlogMenu.tsx).
  */
 export default function Avanti() {
   return (

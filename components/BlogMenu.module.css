@@ -1,8 +1,10 @@
-/* Blog menu over the full-screen project pages (Pantelleria, the apartments, Tetratro, Rank & File) */
+/* Blog menu over the full-screen project pages (components/BlogMenu.tsx).
+   Phones: a sheet from the bottom. Computers (and tablets): a drawer from the left, where the ☰ button sits. */
 .sheet {
   position: fixed;
   inset: 0;
   z-index: 400;
+  font-family: var(--font-ui);
 }
 
 .backdrop {
@@ -10,7 +12,7 @@
   inset: 0;
   border: 0;
   padding: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(0, 0, 0, 0.45);
   animation: fadeIn 0.18s ease both;
 }
 
@@ -19,27 +21,55 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 0.9rem 0.9rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
-  background: rgba(19, 19, 19, 0.92);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  background: rgba(19, 17, 15, 0.94);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px 16px 0 0;
-  color: #f2efe9;
+  border-top: 1px solid var(--ink-line);
+  border-radius: 18px 18px 0 0;
+  color: var(--on-ink);
   animation: slideUp 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-/* phone held sideways: a narrower card, so the map still shows round it */
-@media (orientation: landscape) {
-  .card {
-    left: 50%;
-    right: auto;
-    width: min(520px, 100%);
-    transform: translateX(-50%);
-    animation: fadeIn 0.18s ease both;
-  }
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
+.wordmark {
+  font-family: var(--font-display);
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--on-ink);
+  text-decoration: none;
+}
+
+.wordmark span { color: var(--color-primary); }
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  cursor: pointer;
+}
+
+.close svg { width: 1.2rem; height: 1.2rem; }
+
+/* phones: the four sections as icons in a row */
 .grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -52,23 +82,68 @@
   align-items: center;
   gap: 0.3rem;
   padding: 0.6rem 0.2rem;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: inherit;
   text-decoration: none;
-  font-size: 0.72rem;
-  font-weight: 500;
 }
 
-.item svg {
-  width: 1.35rem;
-  height: 1.35rem;
-}
+.item svg { width: 1.35rem; height: 1.35rem; flex: none; }
+.itemText { display: grid; justify-items: center; }
+.itemText b { font-size: 0.74rem; font-weight: 600; }
+.itemText small { display: none; }
 
-.item:active,
+.item:hover,
 .item:focus-visible {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
   outline: none;
 }
+
+.kicker {
+  margin: 0 0 0.5rem;
+  font: var(--kicker);
+  letter-spacing: var(--kicker-tracking);
+  text-transform: uppercase;
+  color: var(--on-ink-faint);
+}
+
+/* phones: the other projects in a row to swipe */
+.more { min-width: 0; }
+.projects {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 9.5rem;
+  gap: 0.6rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -1rem;
+  padding: 0 1rem 0.2rem;
+  scroll-snap-type: x mandatory;
+}
+
+.project {
+  display: grid;
+  gap: 0.4rem;
+  color: inherit;
+  text-decoration: none;
+  scroll-snap-align: start;
+}
+
+.cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--ink-line);
+}
+
+.projectText { display: grid; gap: 0.1rem; }
+.projectText small { font: var(--kicker); letter-spacing: var(--kicker-tracking); text-transform: uppercase; color: var(--color-primary-light); font-size: 0.6rem; }
+.projectText b { font-family: var(--font-display); font-weight: 600; font-size: 0.98rem; line-height: 1.15; }
+
+.project:hover .cover,
+.project:focus-visible .cover { border-color: var(--color-primary); }
+.project:focus-visible { outline: none; }
 
 .back {
   display: flex;
@@ -76,27 +151,68 @@
   justify-content: center;
   gap: 0.5rem;
   width: 100%;
-  margin-top: 0.6rem;
-  padding: 0.8rem;
+  padding: 0.85rem;
   border: 0;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  color: inherit;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.92rem;
+  font-weight: 700;
   cursor: pointer;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.back svg { width: 1.1rem; height: 1.1rem; }
+
+/* ---- computers and tablets: a drawer from the left ---- */
+@media (min-width: 760px) {
+  .card {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    width: 380px;
+    max-height: none;
+    align-content: start;
+    gap: 1.4rem;
+    padding: 1.4rem 1.4rem 1.6rem;
+    border-top: 0;
+    border-right: 1px solid var(--ink-line);
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+    /* the projects scroll in the middle; the way back stays at the bottom */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: slideIn 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .wordmark { font-size: 1.8rem; }
+
+  /* the sections as a list, each with a line about it */
+  .grid { grid-template-columns: 1fr; gap: 0.15rem; }
+  .item { flex-direction: row; gap: 0.9rem; padding: 0.7rem 0.8rem; }
+  .item svg { width: 1.25rem; height: 1.25rem; color: var(--color-primary-light); }
+  .itemText { justify-items: start; gap: 0.05rem; }
+  .itemText b { font-size: 1rem; }
+  .itemText small { display: block; font-size: 0.8rem; color: var(--on-ink-soft); }
+
+  /* the other projects as a two-column grid of covers */
+  .projects {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-columns: auto;
+    gap: 0.9rem 0.8rem;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+
+  .more { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin-right: -0.6rem; padding-right: 0.6rem; }
+  .back { flex: none; }
 }
 
-@keyframes slideUp {
-  from { transform: translateY(100%); }
-  to { transform: none; }
-}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes slideIn { from { transform: translateX(-100%); } to { transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .backdrop, .card { animation: none; }

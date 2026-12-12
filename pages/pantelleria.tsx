@@ -6,8 +6,8 @@ import styles from '../styles/Apartment.module.css'
 /**
  * 3D map of Pantelleria (cel-shaded, Google-Maps-style navigation).
  * The viewer is a self-contained three.js page in public/pantelleria-3d/, built from real data
- * (TINITALY DEM, OpenStreetMap, Sentinel-2) via pantelleria-src/; this route frames it under the site header.
- * Full screen at every size (over the site header); its ☰ button opens the blog menu (components/BlogMenu.tsx).
+ * (TINITALY DEM, OpenStreetMap, Sentinel-2) via pantelleria-src/; this route shows it full screen.
+ * Full screen at every size (pages/_app.tsx leaves out the site header here); its ☰ button opens the blog menu (components/BlogMenu.tsx).
  */
 /** the blog's Convex deployment, passed to the viewer so it can save each visitor's islander (convex/pantelleria.ts) */
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
