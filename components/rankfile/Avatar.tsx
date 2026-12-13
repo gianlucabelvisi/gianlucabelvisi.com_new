@@ -11,7 +11,7 @@ import Crest from './Crest'
  * or removing an entry would change people's avatars.
  */
 
-const INK = '#17123a'
+const INK = '#402039'
 
 export const AV_PIECES = ['Pawn', 'Knight', 'Bishop', 'Rook', 'Queen', 'King']
 export const AV_BODIES: { name: string; fill: string; shade: string; face: string }[] = [
@@ -39,8 +39,8 @@ export const AV_EYES = ['Dots', 'Big', 'Happy', 'Wink', 'Sleepy', 'Fierce', 'Hea
 export const AV_BROWS = ['None', 'Soft', 'Raised', 'Angry', 'Worried', 'Unibrow', 'Bushy']
 export const AV_MOUTHS = ['Smile', 'Grin', 'Oh', 'Smirk', 'Flat', 'Tongue', 'Laugh', 'Frown', 'Kiss', 'Fangs', 'Wobbly', 'Cat', 'Buck teeth', 'Grimace']
 export const AV_FACE = ['Nothing', 'Moustache', 'Handlebar', 'Beard', 'Goatee', 'Freckles', 'Big blush', 'Scar', 'Plaster', 'War paint', 'Beauty spot']
-export const AV_EYEWEAR = ['None', 'Glasses', 'Shades', 'Monocle', 'Eye patch', 'Star shades', 'Heart shades', 'Goggles', '3D glasses']
-export const AV_NECK = ['None', 'Bow tie', 'Scarf', 'Necktie', 'Bandana', 'Medal', 'Pearls', 'Gold chain', 'Cape']
+export const AV_EYEWEAR = ['None', 'Glasses', 'Shades', 'Monocle', 'Eye patch', 'Star shades', 'Heart shades', 'Goggles', '3D glasses', 'Aviators', 'Rose lenses', 'Emerald lenses', 'Moon lenses', 'Amber lenses', 'Violet lenses']
+export const AV_NECK = ['None', 'Bow tie', 'Scarf', 'Necktie', 'Bandana', 'Medal', 'Pearls', 'Gold chain', 'Cape', 'Sun scarf', 'Cherry scarf', 'Mint scarf', 'Plum scarf', 'Snow scarf', 'Night scarf']
 export const AV_PATTERNS = ['Plain', 'Stripes', 'Dots', 'Chequer', 'Star', 'Heart', 'Bolt']
 export const AV_TRIMS: { name: string; fill: string; shade: string }[] = [
   { name: 'Gold', fill: '#ffc93c', shade: '#c48a00' },
@@ -68,7 +68,7 @@ export function randomAvatar(): AvatarSpec {
 export const DEFAULT_AVATAR: AvatarSpec = { p: 0, c: 0, e: 0, m: 0, x: 0, b: 0, w: 0, f: 0, g: 0, n: 0, t: 0, r: 0, k: 0 }
 
 const at = <T,>(list: T[], i: number) => list[((i % list.length) + list.length) % list.length]
-const O = { stroke: INK, strokeWidth: 3.5, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const }
+const O = { stroke: INK, strokeWidth: 1.6, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const }
 const line = (ink: string, w = 3.5) => ({ stroke: ink, strokeWidth: w, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const })
 const BODY = 'M35 101 C35 86 40 78 48 73 L72 73 C80 78 85 86 85 101 Z'
 
@@ -217,8 +217,18 @@ function Face({ kind, ink, shade }: { kind: number; ink: string; shade: string }
   }
 }
 
+export const LENSES = ['#302747','#ff719c','#36cda4','#77ccff','#ffae34','#9961dd']
+export const SCARVES = ['#ffbd24','#d32c45','#25bf97','#922c80','#fff6da','#362d60']
+
 function Eyewear({ kind, trim }: { kind: number; trim: { fill: string; shade: string } }) {
   const l = line(INK, 3)
+  if (kind >= 9) return <g stroke={trim.fill} strokeWidth="2">
+    <path d="M33 51 H87" />
+    {[48,72].map(x => <g key={x}>
+      <rect x={x-10} y="48" width="20" height="15" rx="7" fill={LENSES[kind-9]} fillOpacity=".85" />
+      <path d={`M${x-6} 54 l4 -3`} stroke="white" />
+    </g>)}
+  </g>
   switch (kind) {
     case 1: return <g {...l}><circle cx="49" cy="55" r="9" /><circle cx="71" cy="55" r="9" /><path d="M58 55 H62 M40 53 L33 50 M80 53 L87 50" /></g>
     case 2: return <g stroke={INK} strokeWidth="3" strokeLinejoin="round"><rect x="38" y="48" width="20" height="13" rx="5" fill={INK} /><rect x="62" y="48" width="20" height="13" rx="5" fill={INK} /><path d="M58 53 H62" /><path d="M42 51 L48 51 M66 51 L72 51" stroke="#fff" strokeWidth="2" strokeLinecap="round" /></g>
@@ -238,7 +248,8 @@ function Neck({ kind, trim, back }: { kind: number; trim: { fill: string; shade:
   if (back) return kind === 8 ? <path d="M42 74 L22 112 L98 112 L78 74 Z" fill="#e23a4e" {...O} /> : null
   switch (kind) {
     case 1: return <g {...s}><path d="M60 82 L46 75 L46 89 Z" fill="#ff4d8d" /><path d="M60 82 L74 75 L74 89 Z" fill="#ff4d8d" /><circle cx="60" cy="82" r="4" fill="#c4245f" /></g>
-    case 2: return <g {...s} strokeWidth={3}><path d="M40 76 Q60 86 80 76 L82 84 Q60 94 38 84 Z" fill="#33b7f5" /><path d="M70 85 L74 100 L80 98 L77 84" fill="#33b7f5" /></g>
+    case 9: case 10: case 11: case 12: case 13: case 14:
+    case 2: return <g {...s} strokeWidth={3}><path d="M40 76 Q60 86 80 76 L82 84 Q60 94 38 84 Z" fill={SCARVES[kind-9] ?? "#33b7f5"} /><path d="M70 85 L74 100 L80 98 L77 84" fill={SCARVES[kind-9] ?? "#33b7f5"} /></g>
     case 3: return <g {...s}><path d="M56 76 L64 76 L62 81 L58 81 Z" fill="#e23a4e" /><path d="M58 81 L62 81 L65 98 L60 103 L55 98 Z" fill="#e23a4e" /><path d="M57 88 L63 85 M56.5 94 L64 91" stroke="#ffc93c" strokeWidth="1.5" /></g>
     case 4: return <g {...s}><path d="M41 75 Q60 83 79 75 L60 96 Z" fill="#ff7a1a" /><circle cx="54" cy="82" r="1.4" fill="#fff1dc" stroke="none" /><circle cx="64" cy="83" r="1.4" fill="#fff1dc" stroke="none" /><circle cx="60" cy="89" r="1.4" fill="#fff1dc" stroke="none" /></g>
     case 5: return <g {...s}><path d="M52 75 L57 90 M68 75 L63 90" stroke="#33b7f5" strokeWidth="4" /><circle cx="60" cy="93" r="7" fill={trim.fill} /><path d={star(60, 93, 4)} fill={trim.shade} stroke="none" /></g>
@@ -297,9 +308,9 @@ export default function Avatar({ spec, size = 96, prestige = 0, className, title
         <circle cx="60" cy="60" r="58" fill={bg} />
         <g clipPath="url(#rf-av-clip)">
           <Backdrop kind={ix(a.k, AV_BG_PATTERNS)} color={bg} />
-          {parts}
+          <g style={{filter:'drop-shadow(0 3px 1.6px #39182966)'}}>{parts}</g>
         </g>
-        <circle cx="60" cy="60" r="57" fill="none" stroke={INK} strokeWidth="3" />
+        <circle cx="60" cy="60" r="56" fill="none" stroke="#fff1d2" strokeWidth="5" />
       </svg>
       {prestige > 0 && (
         <span style={{ position: 'absolute', right: -size * 0.08, bottom: -size * 0.06 }}>
@@ -308,4 +319,23 @@ export default function Avatar({ spec, size = 96, prestige = 0, className, title
       )}
     </span>
   )
+}
+
+// Decals reuse the exact same marks as the small player badges.
+export function Decals({ a }: { a: AvatarSpec }) {
+  const { face: ink, shade } = at(AV_BODIES, a.c)
+  const trim = at(AV_TRIMS, a.r)
+  return <>
+    <svg xmlns="http://www.w3.org/2000/svg" width="640" height="440" viewBox="28 35 64 44">
+      {a.f !== 8 && <Face kind={a.f} ink={ink} shade={shade} />}
+      {![0,1,6].includes(a.e) && <Eyes kind={a.e} ink={ink} />}
+      {a.w !== 1 && <Brows kind={a.w} ink={ink} />}
+      <g transform="translate(60 67) scale(.74 .68) translate(-60 -67)"><Mouth kind={a.m} ink={ink} /></g>
+      {a.g !== 1 && <Eyewear kind={a.g} trim={trim} />}
+    </svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="30 74 60 30">
+      {a.t !== 5 && <Pattern kind={a.t} shade={shade} />}
+      {a.n !== 2 && a.n < 9 && <Neck kind={a.n} trim={trim} />}
+    </svg>
+  </>
 }

@@ -1,3 +1,6 @@
+import { trailStop, useCourseJourney, type Journey } from './CourseTrail'
+import Logo from './Logo'
+import Figurine from './Figurine'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { blitzRound, dailyLesson, makeLesson, newSeed, weakSquaresLesson, type Exercise } from '../../lib/rankfile/exercises'
 import { LEVELS, PRACTICE_ID, UNITS, levelById, unlocked, type LevelDef } from '../../lib/rankfile/levels'
@@ -25,9 +28,6 @@ import Results, { type GameKind, type RankInfo } from './Results'
 import Stats from './Stats'
 import Social, { type SocialTab } from './Social'
 import Settings from './Settings'
-import Backdrop from './Backdrop'
-import { themeOf, unitLook, type ThemeId } from '../../lib/rankfile/themes'
-import { setBoardPalette } from '../../lib/rankfile/board3d'
 import Icon, { type IconName } from './Icons'
 import Crest, { roman, tierFor } from './Crest'
 import Avatar from './Avatar'
@@ -47,20 +47,12 @@ interface Game {
 type Screen =
   | { name: 'title' }
   | { name: 'avatar' }
-  | { name: 'home' }
+  | { name: 'home'; journey?: Journey }
   | { name: 'lesson'; game: Game; key: number }
-  | { name: 'results'; game: Game; outcome: LessonOutcome; streakGrew: boolean; key: number; rank?: RankInfo | null | 'pending'; newBest?: boolean }
+  | { name: 'results'; advanced: boolean; game: Game; outcome: LessonOutcome; streakGrew: boolean; key: number; rank?: RankInfo | null | 'pending'; newBest?: boolean }
   | { name: 'stats' }
   | { name: 'social'; tab: SocialTab }
   | { name: 'landing'; code: string; challenge: Challenge | null | 'loading' }
-
-/** The 3D board's palette follows the theme (set before any board of this render is built) */
-let boardTheme: ThemeId | null = null
-function applyBoardTheme(id: ThemeId) {
-  if (boardTheme === id) return
-  boardTheme = id
-  setBoardPalette(themeOf(id).board)
-}
 
 /** Keys that remount a lesson or results screen */
 let keySeq = 0
@@ -72,12 +64,6 @@ const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const PRACTICE_COLOR = 'var(--rf-sun)'
 const DAILY_COLOR = 'var(--rf-gold)'
 const BLITZ_COLOR = 'var(--rf-pink)'
-/** The silhouettes in the background of each unit on the path */
-const UNIT_GHOSTS: IconName[][] = [
-  ['rook', 'pawn', 'bishop'], ['knight', 'queen', 'pawn'], ['bishop', 'knight', 'rook'], ['hand', 'pawn', 'knight'],
-  ['queen', 'rook', 'king'], ['book', 'bishop', 'crown'], ['eyeOff', 'knight', 'king'],
-]
-
 /** Progress ring for the daily goal */
 function GoalRing({ value, goal }: { value: number; goal: number }) {
   const p = Math.min(1, value / goal)
@@ -90,10 +76,36 @@ function GoalRing({ value, goal }: { value: number; goal: number }) {
   )
 }
 
+/** One landscape behind the whole course, following the unit at the viewport centre. */
+function CourseScenery({ initial }: { initial: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [unit, setUnit] = useState(initial)
+  useEffect(() => {
+    const root = ref.current?.parentElement
+    if (!root) return
+    const maps = Array.from(root.querySelectorAll('.' + styles.worldMap))
+    const update = () => {
+      const middle = root.getBoundingClientRect().top + root.clientHeight / 2
+      const index = maps.findIndex(map => map.getBoundingClientRect().bottom >= middle)
+      setUnit(index < 0 ? maps.length : index + 1)
+    }
+    update()
+    root.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      root.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+  return <div ref={ref} className={styles.scenery} aria-hidden="true">
+    {UNITS.map(u => <div key={u.n} data-visible={unit === u.n} style={{ backgroundImage: `url(/rankfile/${u.n}.webp)` }} />)}
+  </div>
+}
+
 /** The level's card: what it trains, the lesson text (open the first time), and Start */
-function LevelCard({ level, stars, locked, seconds, themeId, onStart, onClose }: { level: LevelDef; stars: number; locked: boolean; seconds: number; themeId: ThemeId; onStart: () => void; onClose: () => void }) {
+function LevelCard({ level, stars, locked, seconds, onStart, onClose }: { level: LevelDef; stars: number; locked: boolean; seconds: number; onStart: () => void; onClose: () => void }) {
   const [open, setOpen] = useState(() => !seenTips().includes(level.id))
-  const unit = { ...UNITS[level.unit - 1], ...unitLook(themeId, level.unit) }
+  const unit = UNITS[level.unit - 1]
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && !locked) onStart() }
     window.addEventListener('keydown', onKey)
@@ -134,7 +146,7 @@ function LevelCard({ level, stars, locked, seconds, themeId, onStart, onClose }:
 }
 
 /** What a game kind looks like in the lesson screen */
-function lessonLook(game: Game, profile: Profile, themeId: ThemeId) {
+function lessonLook(game: Game, profile: Profile) {
   const level = levelById(game.levelId)
   const run = profile.prestige
   switch (game.kind) {
@@ -145,7 +157,7 @@ function lessonLook(game: Game, profile: Profile, themeId: ThemeId) {
       badge: game.challenge?.from ? `vs ${game.challenge.from.name}` : 'Challenge', fast: 4500,
     }
     default: return {
-      title: level ? level.title : 'Practice', color: level ? unitLook(themeId, level.unit).color : PRACTICE_COLOR, mode: 'lesson' as LessonMode,
+      title: level ? level.title : 'Practice', color: level ? UNITS[level.unit - 1].color : PRACTICE_COLOR, mode: 'lesson' as LessonMode,
       seconds: secondsFor(run), badge: undefined, fast: (level?.fast ?? 4500) * (secondsFor(run) / 10),
     }
   }
@@ -171,10 +183,6 @@ export default function RankFileGame() {
   useEffect(() => { profileRef.current = profile }, [profile])
   const settingsRef = useRef(settings)
   useEffect(() => { settingsRef.current = settings }, [settings])
-  // the whole look follows the theme; boards built from here on take its colours
-  const theme = themeOf(settings.bg)
-  applyBoardTheme(theme.id)
-
   /* ---------------- sound, music, vibration */
   useEffect(() => {
     setMusicEnabled(settings.music)
@@ -322,6 +330,13 @@ export default function RankFileGame() {
   }
   const openIds = useMemo(() => LEVELS.filter(l => unlocked(l.n, starsOf)).map(l => l.id), [starsOf])
   const current = LEVELS.find(l => unlocked(l.n, starsOf) && starsOf(l.id) === 0)
+  const journey = screen.name === 'home' ? screen.journey : undefined
+  const arrive = useCallback(() => {
+    if (journey?.open && !card && !settingsOpen) setCard(journey.open)
+    setScreen(s => s.name === 'home' ? { name: 'home' } : s)
+  }, [journey, card, settingsOpen])
+  const course = useCourseJourney(screen.name === 'home', journey, current?.n, arrive)
+
   const today = dayKey()
   const dailyDone = profile.best.lastDaily === today
 
@@ -381,7 +396,8 @@ export default function RankFileGame() {
     const scored = game.kind === 'daily' || game.kind === 'blitz' || game.kind === 'challenge'
     const online = hasBackend()
     setScreen({
-      name: 'results', game, outcome, key, streakGrew: currentStreak(next, today) > before,
+      name: 'results', advanced: game.kind === 'path' && outcome.passed && current?.id === game.levelId,
+      game, outcome, key, streakGrew: currentStreak(next, today) > before,
       rank: scored ? (online ? 'pending' : null) : undefined,
       newBest: game.kind === 'blitz' && prevBlitz > 0 && outcome.score > prevBlitz,
     })
@@ -475,21 +491,18 @@ export default function RankFileGame() {
       )}
     </>
   )
-  // the scenery: full strength on the title and challenge screens, under a veil where there's text to read
-  const dim = !(screen.name === 'title' || screen.name === 'landing' || screen.name === 'avatar')
   const wrap = (body: React.ReactNode) => (
-    <div className={styles.themeRoot} style={theme.vars as React.CSSProperties}>
-      <Backdrop id={settings.bg} dim={dim} still={screen.name === 'lesson'} />
-      <div className={styles.game} data-theme={theme.id} data-scheme={theme.scheme}>{body}{overlays}</div>
-    </div>
+    <div className={styles.game} data-screen={screen.name}>{body}{overlays}</div>
   )
 
   /* ---------------- screens */
   if (screen.name === 'lesson') {
-    const look = lessonLook(screen.game, profile, settings.bg)
+    const look = lessonLook(screen.game, profile)
     return wrap(
       <Lesson
         key={screen.key}
+        avatar={profile.avatar}
+        world={levelById(screen.game.levelId)?.unit ?? current?.unit ?? UNITS.length}
         title={look.title}
         exercises={screen.game.exercises}
         fast={look.fast}
@@ -512,6 +525,12 @@ export default function RankFileGame() {
     const level = game.kind === 'path' ? levelById(game.levelId) : undefined
     const nextLevel = level && LEVELS.find(l => l.n === level.n + 1)
     const ch = game.challenge
+    const returnToPath = (open?: string) => {
+      if (screen.advanced && level) {
+        setScreen({ name: 'home', journey: { from: level.n, to: nextLevel?.n ?? level.n, open } })
+      } else if (open) setCard(open)
+      else setScreen(game.kind === 'path' || game.kind === 'practice' ? { name: 'home' } : { name: 'title' })
+    }
     return wrap(
       <>
         <Results
@@ -528,14 +547,14 @@ export default function RankFileGame() {
           rank={screen.rank}
           newBest={screen.newBest}
           rival={ch?.from ? { name: ch.from.name, avatar: cleanAvatar(ch.from.avatar), prestige: ch.from.prestige, score: ch.fromScore } : undefined}
-          onHome={() => setScreen(game.kind === 'path' || game.kind === 'practice' ? { name: 'home' } : { name: 'title' })}
+          onHome={() => returnToPath()}
           onRetry={game.kind === 'path' ? () => start(game.levelId) : game.kind === 'practice' ? () => start(PRACTICE_ID) : game.kind === 'blitz' ? startBlitz : undefined}
-          onNext={nextLevel ? () => setCard(nextLevel.id) : undefined}
+          onNext={nextLevel ? () => returnToPath(nextLevel.id) : undefined}
           onShare={() => shareResult(game, outcome)}
           onChallenge={(game.kind === 'path' || game.kind === 'blitz') && game.seed ? () => sendChallenge(game, outcome) : undefined}
           onBoard={game.kind === 'daily' || game.kind === 'blitz' ? () => setScreen({ name: 'social', tab: game.kind as SocialTab }) : undefined}
         />
-        {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} seconds={seconds} themeId={settings.bg} onStart={() => start(card)} onClose={() => setCard(null)} />}
+        {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} seconds={seconds} onStart={() => start(card)} onClose={() => setCard(null)} />}
       </>,
     )
   }
@@ -550,14 +569,14 @@ export default function RankFileGame() {
   const go = (s: Screen) => () => { sfx('tap'); setScreen(s) }
   const topbar = (
     <header className={styles.topbar}>
-      <button className={styles.logo} onClick={go({ name: 'title' })} aria-label="Rank & File: title screen"><b className={styles.logoLong}>Rank<span>&amp;</span>File</b><b className={styles.logoShort}>R<span>&amp;</span>F</b></button>
+      <button className={styles.logo} onClick={go({ name: 'title' })} aria-label="Rank & File: title screen"><Logo compact /></button>
       <button className={styles.crestBtn} onClick={go({ name: 'avatar' })} aria-label={`${profile.name || 'Your player'}${run ? `, prestige ${roman(run)} ${tierFor(run).name}` : ''}: edit`} title={profile.name}>
         <Avatar spec={profile.avatar} size={38} prestige={run} />
       </button>
       <span className={styles.spacer} />
       <span className={styles.chip} title={`${streak} day streak`} data-on={streak > 0 && dayStat(profile, today).n > 0 ? '1' : undefined}><Icon name="flame" /> {streak}</span>
       <span className={`${styles.chip} ${styles.chipGoal}`} title={`${todayXp} of ${profile.goal} XP today`}><GoalRing value={todayXp} goal={profile.goal} /> {todayXp}<small>/{profile.goal}</small></span>
-      <button className={styles.iconBtn} onClick={go(screen.name === 'social' ? { name: 'home' } : { name: 'social', tab: 'league' })} aria-label="Friends and leaderboards"><Icon name="users" /></button>
+      <button className={styles.iconBtn} onClick={go(screen.name === 'social' ? { name: 'home' } : { name: 'social', tab: 'world' })} aria-label="Friends and leaderboards"><Icon name="users" /></button>
       <button className={styles.iconBtn} onClick={go(screen.name === 'stats' ? { name: 'home' } : { name: 'stats' })} aria-label="Stats"><Icon name="chart" /></button>
       <button className={styles.iconBtn} onClick={() => { sfx('tap'); setSettingsOpen(true) }} aria-label="Settings"><Icon name="gear" /></button>
       <button className={`${styles.iconBtn} ${styles.menuBtn}`} aria-label="Blog menu" onClick={menu}><Icon name="menu" /></button>
@@ -613,7 +632,7 @@ export default function RankFileGame() {
         onEdit={go({ name: 'avatar' })}
         onDaily={openDaily}
         onBlitz={startBlitz}
-        onSocial={go({ name: 'social', tab: 'league' })}
+        onSocial={go({ name: 'social', tab: 'world' })}
       />,
     )
   }
@@ -644,7 +663,6 @@ export default function RankFileGame() {
           profile={profile}
           code={code}
           sync={sync}
-          themeId={settings.bg}
           onBack={() => setScreen({ name: 'home' })}
           onDrill={() => start(PRACTICE_ID, weakSquaresLesson(profile))}
           onGoal={g => commit({ ...profile, goal: g, updated: Date.now() })}
@@ -679,10 +697,11 @@ export default function RankFileGame() {
   return wrap(
     <>
       {topbar}
-      <div className={`${styles.home} ${styles.enter}`}>
+      <CourseScenery initial={current?.unit ?? 1} />
+      <div className={styles.home}>
         <aside className={styles.side}>
           <div className={styles.hero}>
-            <div className={styles.heroStage}><BoardView key={theme.id} idle onReady={(b: Board3D) => b.setPosition(START_FEN)} /></div>
+            <div className={styles.heroStage}><BoardView idle onReady={(b: Board3D) => b.setPosition(START_FEN)} /></div>
             <div className={styles.heroText}>
               {run > 0 ? (
                 <div className={styles.heroRun}>
@@ -694,8 +713,9 @@ export default function RankFileGame() {
                 </div>
               ) : (
                 <>
-                  <p className={styles.kicker}>Chess notation, like a language</p>
-                  <h1>Learn to read the board in ten seconds flat.</h1>
+                  <p className={styles.kicker}>{current ? `Unit ${current.unit} · ${UNITS[current.unit - 1].title}` : 'Course complete'}</p>
+                  <h1>{current?.title ?? 'All lessons complete'}</h1>
+                  {current && <p className={styles.dim}>{current.goal}</p>}
                 </>
               )}
             </div>
@@ -719,7 +739,7 @@ export default function RankFileGame() {
             </p>
             <div className={styles.row}>
               {current
-                ? <button className={styles.btn} style={{ ['--unit' as string]: unitLook(settings.bg, current.unit).color, ['--unitShade' as string]: unitLook(settings.bg, current.unit).shade }} onClick={() => setCard(current.id)}>Continue: {current.title}</button>
+                ? <button className={styles.btn} style={{ ['--unit' as string]: UNITS[current.unit - 1].color, ['--unitShade' as string]: UNITS[current.unit - 1].shade }} onClick={() => setCard(current.id)}>Continue: {current.title}</button>
                 : null}
               <button className={current ? styles.btnGhost : styles.btn} onClick={() => start(PRACTICE_ID)}>Practice</button>
             </div>
@@ -731,44 +751,52 @@ export default function RankFileGame() {
           <Modes dailyNo={dailyNumber(today)} dailyDone={dailyDone} blitzBest={profile.best.blitz} onDaily={openDaily} onBlitz={startBlitz} onSocial={go({ name: 'social', tab: 'friends' })} />
         </aside>
 
-        <main className={styles.path}>
-          {UNITS.map(u => (
-            <section key={u.n} className={styles.unit} style={{ ['--unit' as string]: unitLook(settings.bg, u.n).color, ['--unitShade' as string]: unitLook(settings.bg, u.n).shade }}>
-              <div className={styles.unitDeco} aria-hidden="true">
-                <div className={styles.checker} />
-                {(UNIT_GHOSTS[u.n - 1] ?? UNIT_GHOSTS[0]).map((g, k) => <Icon key={k} name={g} size={[190, 140, 90][k]} className={styles.ghost} />)}
-              </div>
-              <div className={styles.unitBanner}>
-                <p className={styles.kicker}>Unit {u.n}</p>
-                <h2>{u.title}</h2>
-                <p>{u.blurb}</p>
-              </div>
-              <ol className={styles.nodes}>
-                {LEVELS.filter(l => l.unit === u.n).map((l, k) => {
-                  const st = levelStat(profile, runKey(l.id, run))
-                  const open = openIds.includes(l.id)
-                  const isCurrent = current?.id === l.id
-                  return (
-                    <li key={l.id} className={styles.nodeWrap} style={{ ['--x' as string]: `${[0, 1, 1.4, 1, 0, -1, -1.4, -1][k % 8] * 56}px` }}>
-                      {isCurrent && <span className={styles.startBubble}>{st.plays ? 'Again!' : 'Start'}</span>}
-                      <button
-                        className={styles.node}
-                        data-state={!open ? 'locked' : st.stars === 3 ? 'gold' : st.stars > 0 ? 'done' : 'open'}
-                        data-current={isCurrent ? '1' : undefined}
-                        onClick={() => { sfx('tap'); setCard(l.id) }}
-                        aria-label={`Level ${l.n}: ${l.title}${open ? '' : ' (locked)'}`}
-                      >
-                        <Icon name={open ? (l.icon as IconName) : 'lock'} />
-                      </button>
-                      <span className={styles.nodeTitle}>{l.title}</span>
-                      <span className={styles.nodeGoal}>{l.goal}</span>
-                      {st.stars > 0 && <span className={styles.levelStars}>{[1, 2, 3].map(s => <Icon key={s} name="star" className={s <= st.stars ? styles.starOn : styles.starOff} />)}</span>}
-                    </li>
-                  )
-                })}
-              </ol>
-            </section>
-          ))}
+        <main ref={course} className={styles.path}>
+          {UNITS.map(u => {
+            const levels = LEVELS.filter(l => l.unit === u.n)
+            const complete = levels.filter(l => starsOf(l.id) > 0).length
+            return (
+              <section key={u.n} className={styles.worldMap} data-arriving={journey && levels.some(l => l.n === journey.to) || undefined}>
+                <div className={styles.mapBanner}>
+                  <span>Unit {u.n}</span>
+                  <h2>{u.title}</h2>
+                  <strong>{complete} of {levels.length} complete</strong>
+                </div>
+                <ol className={styles.trail}>
+                  {levels.map((l, index) => {
+                    const { x, distance, curve } = trailStop(u.n, index)
+                    const stars = starsOf(l.id)
+                    const open = openIds.includes(l.id)
+                    const active = current?.id === l.id
+                    return (
+                      <li key={l.id} data-level={l.n} style={{ height: distance || 0 }}>
+                        {curve && <svg data-road="" className={styles.route} aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+                          <path d={curve} vectorEffect="non-scaling-stroke" />
+                        </svg>}
+                        <button className={styles.stop} data-side={x > 50 ? 'left' : 'right'}
+                          style={{ [x > 50 ? 'right' : 'left']: `calc(${x > 50 ? 100 - x : x}% - var(--radius))` }}
+                          data-state={active ? 'active' : !open ? 'locked' : 'won'}
+                          onClick={() => { sfx('tap'); setCard(l.id) }}
+                          aria-label={`Level ${l.n}: ${l.title} · ${!open ? 'locked' : active ? 'play' : stars+' stars'}`}>
+                          <span className={styles.coin}>
+                            {(active || (finished && l.n === LEVELS.length)) && profile.avatar
+                              ? <span className={styles.traveller}><Figurine spec={profile.avatar} /></span>
+                              : <Icon name={open ? l.icon as IconName : 'lock'} />}
+                            {stars > 0 && <span className={styles.levelStars}>{[1,2,3].map(n => <Icon key={n} name="star" className={n <= stars ? styles.starOn : styles.starOff} />)}</span>}
+                          </span>
+                          <span className={styles.sign}>
+                            <b>{l.n}　{l.title}</b>
+                            {active && <strong>Play ▶</strong>}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ol>
+                {UNITS[u.n] && <div className={styles.gate}><Icon name={complete === levels.length ? 'rook' : 'lock'} /> Unit {u.n+1} · {UNITS[u.n].title}</div>}
+              </section>
+            )
+          })}
           {finished ? (
             <div className={styles.prestigeCard} style={{ ['--tier' as string]: tierFor(run + 1).color, ['--tierShade' as string]: tierFor(run + 1).shade }}>
               <div className={styles.promo}>
@@ -787,7 +815,7 @@ export default function RankFileGame() {
           )}
         </main>
       </div>
-      {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} seconds={seconds} themeId={settings.bg} onStart={() => start(card)} onClose={() => setCard(null)} />}
+      {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} seconds={seconds} onStart={() => start(card)} onClose={() => setCard(null)} />}
       {promoting === 'ask' && (
         <div className={styles.modalWrap} onClick={() => setPromoting(null)}>
           <div className={styles.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Prestige">

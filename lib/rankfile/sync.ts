@@ -66,3 +66,5 @@ export const fetchScores = (mode: ScoreMode, key: string, player: string, friend
 export const createChallenge = (player: string, levelId: string, seed: string, s: ScoreData) =>
   safe('createChallenge', async () => (await convex!.mutation(api.rankfileSocial.createChallenge, { player, levelId, seed, ...s })).code)
 export const fetchChallenge = (code: string) => safe('challenge', () => convex!.query(api.rankfileSocial.challenge, { code }))
+
+export const fetchWorld = (cursor: string | null) => safe('world', () => convex!.query(api.rankfileSocial.world, { cursor }))

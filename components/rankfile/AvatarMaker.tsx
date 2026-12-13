@@ -1,3 +1,4 @@
+import Figurine from './Figurine'
 import { useState } from 'react'
 import { cleanName, MAX_NAME, type AvatarSpec } from '../../lib/rankfile/profile'
 import { badName } from '../../lib/rankfile/names'
@@ -6,7 +7,7 @@ import Avatar, {
   AV_BG_PATTERNS, AV_BGS, AV_BODIES, AV_BROWS, AV_EYES, AV_EYEWEAR, AV_FACE, AV_MOUTHS, AV_NECK, AV_PATTERNS, AV_PIECES, AV_TRIMS,
   DEFAULT_AVATAR, randomAvatar,
 } from './Avatar'
-import Icon from './Icons'
+import Icon, { type IconName } from './Icons'
 import styles from './RankFile.module.css'
 
 const NAME_A = ['Sir', 'Lady', 'Captain', 'Doctor', 'Little', 'Grand', 'Sneaky', 'Brave', 'Quiet', 'Lucky', 'Rapid', 'Sleepy']
@@ -15,7 +16,7 @@ const randomName = () => `${NAME_A[Math.floor(Math.random() * NAME_A.length)]} $
 
 type Key = keyof AvatarSpec
 type Tab = 'body' | 'face' | 'style' | 'scene'
-const TABS: [Tab, string][] = [['body', 'Body'], ['face', 'Face'], ['style', 'Style'], ['scene', 'Backdrop']]
+const TABS: [Tab, string][] = [['body', 'Body'], ['face', 'Face'], ['style', 'Extras'], ['scene', 'Backdrop']]
 
 /**
  * Build your player: pick a piece, colours, eyes, mouth and an extra. Every option is shown as the avatar
@@ -30,19 +31,20 @@ export default function AvatarMaker({ initial, initialName, prestige, first, onS
   onSave: (a: AvatarSpec, name: string) => void
   onCancel: () => void
 }) {
-  const [a, setA] = useState<AvatarSpec>({ ...DEFAULT_AVATAR, ...(initial ?? {}) })
+  const [a, setA] = useState<AvatarSpec>({ ...DEFAULT_AVATAR, ...(initial ?? { p:3, c:8, g:1, n:9, m:6, w:1 }) })
   const [name, setName] = useState(initialName)
-  const [bump, setBump] = useState(0)
   const [tab, setTab] = useState<Tab>('body')
-  const set = (k: Key, v: number) => { sfx('tap'); setA(x => ({ ...x, [k]: v })); setBump(b => b + 1) }
+  const set = (k: Key, v: number) => { sfx('tap'); setA(x => ({ ...x, [k]: v })) }
 
   const row = (k: Key, label: string, names: string[]) => (
     <section className={styles.makerRow}>
-      <h3>{label}</h3>
+      <h3>{label} · {names[a[k]]}</h3>
       <div className={styles.makerOptions} role="radiogroup" aria-label={label}>
         {names.map((n, i) => (
-          <button key={n} role="radio" aria-checked={a[k] === i} aria-label={n} title={n} className={styles.makerOption} data-on={a[k] === i ? '1' : undefined} onClick={() => set(k, i)}>
-            <Avatar spec={{ ...a, [k]: i }} size={58} title={n} />
+          <button key={n} role="radio" aria-checked={a[k] === i} aria-label={n} title={n} className={styles.makerOption} data-kind={k} data-on={a[k] === i ? '1' : undefined} onClick={() => set(k, i)}>
+             {k === 'p' ? <Icon name={n.toLowerCase() as IconName} size={36} />
+              : k === 't' ? <span className={styles.sample} data-pattern={i}>{['','','','','★','♥','ϟ'][i]}</span>
+              : <Avatar spec={{ ...a, [k]: i }} size={58} title={n} />}
           </button>
         ))}
       </div>
@@ -50,7 +52,7 @@ export default function AvatarMaker({ initial, initialName, prestige, first, onS
   )
   const swatches = (k: Key, label: string, colors: { name: string; fill: string }[]) => (
     <section className={styles.makerRow}>
-      <h3>{label}</h3>
+      <h3>{label} · {colors[a[k]]?.name}</h3>
       <div className={styles.makerOptions} role="radiogroup" aria-label={label}>
         {colors.map((c, i) => (
           <button key={c.name} role="radio" aria-checked={a[k] === i} aria-label={c.name} title={c.name} className={styles.swatch} data-on={a[k] === i ? '1' : undefined}
@@ -70,15 +72,18 @@ export default function AvatarMaker({ initial, initialName, prestige, first, onS
       </div>
       <div className={styles.makerBody}>
         <div className={styles.makerPreview}>
-          <div key={bump} className={styles.makerBounce}><Avatar spec={a} size={190} prestige={prestige} /></div>
+          <div className={styles.makerBounce}>
+            {tab === 'scene' ? <Avatar spec={a} size={190} prestige={prestige} /> : <Figurine spec={a} interactive />}
+          </div>
+          {tab !== 'scene' && <small className={styles.turnHint}>↔ Drag to rotate</small>}
           <label className={styles.makerName}>
             <span className={styles.kicker}>Your name</span>
             <span className={styles.codeRow}>
-              <input className={styles.input} value={name} maxLength={MAX_NAME} onChange={e => setName(e.target.value)} placeholder="e.g. Sir Pawnsworth" />
+              <input className={styles.input} aria-label="Player name" value={name} maxLength={MAX_NAME} onChange={e => setName(e.target.value)} placeholder="e.g. Sir Pawnsworth" />
               <button className={styles.iconBtn} type="button" onClick={() => { sfx('tap'); setName(randomName()) }} aria-label="Random name" title="Random name"><Icon name="shuffle" /></button>
             </span>
           </label>
-          <button className={styles.btnGhost} onClick={() => { sfx('tap'); setA(randomAvatar()); setBump(b => b + 1) }}><Icon name="shuffle" /> Surprise me</button>
+          <button className={styles.btnGhost} onClick={() => { sfx('tap'); setA(randomAvatar()) }}><Icon name="shuffle" /> Shuffle</button>
           <button className={styles.btn} disabled={!clean || rude} onClick={() => onSave(a, clean)}>{first ? 'That’s me!' : 'Save'}</button>
           {!clean && <p className={styles.dim}>Give your player a name to continue.</p>}
           {rude && <p className={styles.danger}>Friends and strangers see this name on the leaderboards: please pick another.</p>}

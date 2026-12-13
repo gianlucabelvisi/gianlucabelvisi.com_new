@@ -1,3 +1,4 @@
+import Figurine from './Figurine'
 import { useEffect, useState } from 'react'
 import { LEVELS, type LevelDef } from '../../lib/rankfile/levels'
 import type { LessonOutcome } from './Lesson'
@@ -101,6 +102,9 @@ export default function Results({ outcome, kind, level, label, me, streak, strea
   return (
     <div className={styles.results}>
       <div className={styles.resultsCard}>
+        {me?.avatar && !rival && <div className={styles.reaction} data-win={passed}>
+          <Figurine spec={{ ...me.avatar, e: passed ? 2 : 4, m: passed ? 6 : 7 }} />
+        </div>}
         <p className={styles.kicker}>{label ?? (level ? `Level ${level.n} · ${level.title}` : 'Practice')}</p>
         {scored ? (
           <>

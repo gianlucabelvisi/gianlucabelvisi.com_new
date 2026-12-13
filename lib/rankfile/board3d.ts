@@ -5,6 +5,7 @@
  * rank-1 side. Playing Black spins the whole board group half a turn instead of moving the camera,
  * so picking and highlighting work the same way from both sides. No coordinates are drawn: that's the game.
  */
+import { surface } from './materials'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
@@ -20,35 +21,29 @@ export interface MoveToPlay {
   rook?: { from: string; to: string }
 }
 
+const TILE_HEIGHT = 0.14
+const TILE_Y = -TILE_HEIGHT / 2
+
 export const PALETTE = {
-  light: '#ffcf8a',
-  dark: '#7b55f0',
-  frame: '#251b4d',
-  frameTop: '#33266a',
+  light: '#fff8e6',
+  dark: '#c4a0da',
+  frame: '#ffe1af',
   whiteEdge: '#fff1dc',
-  blackEdge: '#ff4d8d',
-  glow: '#ff3d81',
-  hover: '#2fd2ff',
-  ok: '#3fe08a',
-  bad: '#ff4545',
-  hint: '#3fe08a',
+  blackEdge: '#ffaac1',
+  glow: '#ffad18',
+  hover: '#76c3bf',
+  ok: '#86bf88',
+  bad: '#df7469',
+  hint: '#97cc9e',
   move: '#ffe14d',
   whitePiece: '#fff6ea',
-  blackPiece: '#2b1f4f',
+  blackPiece: '#55324f',
   /** lights: rim from behind, hemisphere sky and ground, and the cartoon outline */
-  rim: '#ff5ca8',
-  sky: '#cfe0ff',
-  ground: '#4a2a7a',
-  outline: '#0f0a24',
+  rim: '#ffe0ba',
+  sky: '#fffaed',
+  ground: '#ebd5b9',
+  outline: '#452238',
 }
-export type BoardPalette = typeof PALETTE
-const DEFAULT_PALETTE: BoardPalette = { ...PALETTE }
-/** The theme's board colours (lib/rankfile/themes.ts); boards built afterwards use them */
-export function setBoardPalette(p: Partial<BoardPalette>) {
-  Object.assign(PALETTE, DEFAULT_PALETTE, p)
-  OUTLINE.color.set(PALETTE.outline)
-}
-
 const FILES = 'abcdefgh'
 const sqX = (sq: string) => FILES.indexOf(sq[0]) - 3.5
 const sqZ = (sq: string) => 3.5 - (Number(sq[1]) - 1)
@@ -60,7 +55,7 @@ interface Particle { mesh: THREE.Mesh; v: THREE.Vector3; life: number; spin: THR
 
 /* ------------------------------------------------------------------ pieces */
 
-function lathe(points: [number, number][], segments = 32) {
+function lathe(points: [number, number][], segments = 20) {
   return new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments)
 }
 
@@ -162,16 +157,16 @@ function pieceGroup(type: PieceType, mat: THREE.Material): THREE.Group {
 /** "WHITE" / "BLACK" lettering for the edge strips, with small kings between the words */
 function labelTexture(side: Side): THREE.CanvasTexture {
   const c = document.createElement('canvas')
-  c.width = 2048; c.height = 102
+  c.width = 2048; c.height = 156
   const g = c.getContext('2d')!
-  g.fillStyle = side === 'w' ? '#2b1f4f' : '#ffffff'
-  g.font = '900 70px Nunito, "Arial Rounded MT Bold", system-ui, sans-serif'
+  g.fillStyle = '#422038'
+  g.font = '900 109px Nunito, "Arial Rounded MT Bold", system-ui, sans-serif'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   const word = side === 'w' ? 'W H I T E' : 'B L A C K'
   const king = side === 'w' ? '\u2654' : '\u265A'
-  ;[256, 1024, 1792].forEach((x, i) => g.fillText(i === 1 ? word : king, x, 54))
-  ;[640, 1408].forEach(x => g.fillText('\u00B7', x, 54))
+  ;[480, 1024, 1568].forEach((x, i) => g.fillText(i === 1 ? word : king, x, 81))
+  ;[200, 1848].forEach(x => g.fillText('\u00B7', x, 81))
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
@@ -190,10 +185,10 @@ export class Board3D {
   private marks = new Map<string, Mark>()
   private pieces = new Map<string, THREE.Object3D>()
   private templates = new Map<string, THREE.Group>()
-  private mats: Record<Side, THREE.MeshPhysicalMaterial>
+  private mats: Record<Side, THREE.MeshStandardMaterial>
   private tweens: Tween[] = []
   private particles: Particle[] = []
-  private particleGeo = new THREE.BoxGeometry(0.07, 0.07, 0.07)
+  private particleGeo = new THREE.BoxGeometry(0.13, 0.18, 0.025)
   private ring: THREE.Mesh
   private glowSquare: string | null = null
   private hoverSquare: string | null = null
@@ -205,6 +200,7 @@ export class Board3D {
   private last = performance.now()
   private t0 = performance.now()
   private pov: Side = 'w'
+  private readonly idleArc = .28
   private idle: boolean
   private disposed = false
   private shakeUntil = 0
@@ -229,12 +225,13 @@ export class Board3D {
     this.renderer.domElement.style.touchAction = 'manipulation'
     host.appendChild(this.renderer.domElement)
 
-    this.mats = {
-      w: new THREE.MeshPhysicalMaterial({ color: PALETTE.whitePiece, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.25 }),
-      b: new THREE.MeshPhysicalMaterial({ color: PALETTE.blackPiece, roughness: 0.28, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.15, sheen: 0.6, sheenColor: new THREE.Color('#ff7ab6') }),
-    }
+    const paper = surface('paper')
+    const piece = (color: string) => new THREE.MeshStandardMaterial({
+      color, map: paper, roughness: 1, flatShading: true,
+    })
+    this.mats = { w: piece(PALETTE.whitePiece), b: piece(PALETTE.blackPiece) }
 
-    // lights: a warm key with shadows, a sky fill, and a pink rim from behind
+    // Warm light across the cut edges of the pieces.
     this.scene.add(new THREE.HemisphereLight(PALETTE.sky, PALETTE.ground, 1.1))
     const key = new THREE.DirectionalLight('#fff1dd', 2.4)
     key.position.set(-4, 10, 6)
@@ -247,41 +244,51 @@ export class Board3D {
     const rim = new THREE.DirectionalLight(PALETTE.rim, 1.3)
     rim.position.set(5, 4, -8)
     this.scene.add(rim)
-    const fill = new THREE.DirectionalLight('#5ad8ff', 0.6)
+    const fill = new THREE.DirectionalLight('#fce5cc', 0.6)
     fill.position.set(6, 3, 6)
     this.scene.add(fill)
 
-    // the board: a chunky frame, a coloured lip on each player's side, and 64 rounded tiles
-    const frame = new THREE.Mesh(new RoundedBoxGeometry(9.1, 0.55, 9.1, 4, 0.22), new THREE.MeshStandardMaterial({ color: PALETTE.frame, roughness: 0.5 }))
-    frame.position.y = -0.46
-    frame.receiveShadow = true
-    this.world.add(frame)
-    const inner = new THREE.Mesh(new RoundedBoxGeometry(8.3, 0.2, 8.3, 2, 0.06), new THREE.MeshStandardMaterial({ color: PALETTE.frameTop, roughness: 0.6 }))
-    inner.position.y = -0.2
-    inner.receiveShadow = true
-    this.world.add(inner)
-    // a name strip on each player's edge, written to be read from that side: it turns with the board,
-    // so the strip nearest you always says which army is yours
-    for (const [side, z] of [['w', 4.33], ['b', -4.33]] as const) {
-      const strip = new THREE.Mesh(
-        new RoundedBoxGeometry(8.3, 0.1, 0.42, 2, 0.05),
-        new THREE.MeshStandardMaterial({ color: side === 'w' ? PALETTE.whiteEdge : PALETTE.blackEdge, roughness: 0.45, emissive: side === 'w' ? '#000000' : PALETTE.blackEdge, emissiveIntensity: side === 'w' ? 0 : 0.2 }),
-      )
-      strip.position.set(0, -0.17, z)
-      this.world.add(strip)
-      const label = new THREE.Mesh(new THREE.PlaneGeometry(8, 0.4), new THREE.MeshBasicMaterial({ map: labelTexture(side), transparent: true, toneMapped: false }))
-      label.rotation.x = -Math.PI / 2
-      if (side === 'b') label.rotation.z = Math.PI
-      label.position.set(0, -0.115, z)
-      this.world.add(label)
+    const wood = surface('maple')
+    const slab = (width: number, height: number, depth: number, y: number, color: string, radius: number) => {
+      const part = new THREE.Mesh(new RoundedBoxGeometry(width, height, depth, 4, radius),
+        new THREE.MeshStandardMaterial({ color, map: wood, roughness: .95 }))
+      part.position.y = y
+      part.receiveShadow = true
+      this.world.add(part)
+      return part
     }
-    const tileGeo = new RoundedBoxGeometry(0.97, 0.3, 0.97, 2, 0.07)
+    // A turned base, contrasting veneer and a shallow recess for the playing surface.
+    slab(9.12, .26, 9.46, -.69, '#99603f', .11)
+    slab(9.19, .09, 9.54, -.55, '#ffc274', .04)
+    slab(9.24, .52, 9.6, -.29, PALETTE.frame, .17)
+    slab(8.17, .14, 8.17, -.081, '#76492f', .05)
+    // The label is attached to a bevel, readable from both camera elevations.
+    for (const side of ['w', 'b'] as const) {
+      const direction = side === 'w' ? 1 : -1
+      const rail = slab(8.84, .32, .75, -.072, side === 'w' ? PALETTE.whiteEdge : PALETTE.blackEdge, .085)
+      rail.rotation.x = direction * .14
+      rail.position.z = direction * 4.42
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(8, .61),
+        new THREE.MeshBasicMaterial({ map: labelTexture(side), transparent: true, toneMapped: false }))
+      label.rotation.x = rail.rotation.x - Math.PI / 2
+      if (side === 'b') label.rotation.z = Math.PI
+      label.position.copy(rail.position)
+      label.position.add(new THREE.Vector3(0,.164,0).applyQuaternion(rail.quaternion))
+      this.world.add(label)
+      for (const x of [-4.3,4.3]) {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.028,24),
+          new THREE.MeshStandardMaterial({color: '#d29340',metalness:.4}))
+        pin.position.set(x,-.027,direction*3.82)
+        this.world.add(pin)
+      }
+    }
+    const tileGeo = new RoundedBoxGeometry(.998, TILE_HEIGHT, .998, 2, .014)
     for (let f = 0; f < 8; f++) {
       for (let r = 0; r < 8; r++) {
         const sq = FILES[f] + (r + 1)
         const color = new THREE.Color((f + r) % 2 === 0 ? PALETTE.dark : PALETTE.light)
-        const tile = new THREE.Mesh(tileGeo, new THREE.MeshStandardMaterial({ color: color.clone(), roughness: 0.55, emissive: '#000000' }))
-        tile.position.set(f - 3.5, -0.15, 3.5 - r)
+        const tile = new THREE.Mesh(tileGeo, new THREE.MeshStandardMaterial({ color: color.clone(), map: paper, roughness: 0.8, emissive: '#000000' }))
+        tile.position.set(f - 3.5, TILE_Y, 3.5 - r)
         tile.receiveShadow = true
         tile.userData.square = sq
         this.world.add(tile)
@@ -331,7 +338,13 @@ export class Board3D {
   private fit() {
     const dir = new THREE.Vector3(0, this.slant, 1).normalize()
     const target = new THREE.Vector3(0, -0.3, 0.25 / this.slant)
-    const corners = [-4.5, 4.5].flatMap(x => [-4.5, 4.5].flatMap(z => [-0.7, 0.4].map(y => new THREE.Vector3(x, y, z))))
+    const corners = [-4.62, 4.62].flatMap(x => [-4.85, 4.85].flatMap(z => [-.83, .4].map(y => new THREE.Vector3(x, y, z))))
+    // Bound the entire preview sweep once so the camera never zooms as it turns.
+    if (this.idle) {
+      const c = Math.cos(this.idleArc), s = Math.sin(this.idleArc)
+      const x = 4.62 * c + 4.85 * s, z = 4.85 * c + 4.62 * s
+      for (const point of corners) point.set(Math.sign(point.x) * x, point.y > 0 ? 1.35 : point.y, Math.sign(point.z) * z)
+    }
     let d = 14
     for (let i = 0; i < 4; i++) {
       this.camera.position.copy(target).addScaledVector(dir, d)
@@ -422,13 +435,14 @@ export class Board3D {
     if (prev && prev !== sq) {
       const t = this.tiles.get(prev)!
       const y0 = t.position.y
-      this.tween(200, p => { t.position.y = y0 + (-0.15 - y0) * p })
+      this.tween(200, p => { t.position.y = y0 + (TILE_Y - y0) * p })
     }
     this.ring.visible = !!sq
     if (sq) {
       const t = this.tiles.get(sq)!
       this.ring.position.set(t.position.x, 0.1, t.position.z)
-      this.tween(260, p => { t.position.y = -0.15 + 0.22 * easeOut(p); this.ring.scale.setScalar(0.4 + 0.6 * easeOut(p)) })
+      const y0 = t.position.y
+      this.tween(260, p => { t.position.y = y0 + (TILE_Y + TILE_HEIGHT - y0) * easeOut(p); this.ring.scale.setScalar(0.4 + 0.6 * easeOut(p)) })
     }
     this.paint()
   }
@@ -592,10 +606,11 @@ export class Board3D {
 
   /** Confetti from a square */
   burst(sq: string, color: string = PALETTE.ok, n = 30) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const mat = this.confetti(color)
-    const extra = [PALETTE.glow, PALETTE.move, PALETTE.hover].map(c => this.confetti(c))
+    const extra = [PALETTE.glow, PALETTE.move, PALETTE.hover, '#ffbd34', '#b45296'].map(c => this.confetti(c))
     for (let i = 0; i < n; i++) {
-      const mesh = new THREE.Mesh(this.particleGeo, i % 3 === 0 ? extra[i % extra.length] : mat)
+      const mesh = new THREE.Mesh(this.particleGeo, i % 3 === 0 ? extra[(i / 3) % extra.length] : mat)
       mesh.position.set(sqX(sq), 0.3, sqZ(sq))
       const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 2.5
       this.world.add(mesh)
@@ -643,7 +658,7 @@ export class Board3D {
     }
     if (this.arrow.visible) { this.arrow.position.y = 1.55 + 0.1 * Math.sin(t * 4); this.arrow.rotation.y = t * 1.5 }
     if (this.pickRing.visible) this.pickRing.scale.setScalar(1 + 0.06 * Math.sin(t * 8))
-    if (this.idle) this.world.rotation.y = (this.pov === 'w' ? 0 : Math.PI) + Math.sin(t * 0.35) * 0.28
+    if (this.idle) this.world.rotation.y = (this.pov === 'w' ? 0 : Math.PI) + Math.sin(t * 0.35) * this.idleArc
     this.world.position.x = now < this.shakeUntil ? Math.sin(now * 0.08) * 0.12 * ((this.shakeUntil - now) / 380) : 0
     this.renderer.render(this.scene, this.camera)
   }
@@ -665,7 +680,12 @@ export class Board3D {
     collect(this.scene)
     this.templates.forEach(collect)
     geos.forEach(g => g.dispose())
-    mats.forEach(m => m.dispose())
+    const textures = new Set<THREE.Texture>()
+    mats.forEach(m => {
+      if ('map' in m && m.map instanceof THREE.Texture) textures.add(m.map)
+      m.dispose()
+    })
+    textures.forEach(t => t.dispose())
     this.particleGeo.dispose()
     this.confettiMats.forEach(m => m.dispose())
     this.renderer.dispose()

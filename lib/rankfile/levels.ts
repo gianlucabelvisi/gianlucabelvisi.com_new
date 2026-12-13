@@ -57,13 +57,13 @@ export const LIVES = 3
 export const SECONDS = 10
 
 export const UNITS: UnitDef[] = [
-  { n: 1, title: 'The board', blurb: 'Sixty-four squares, sixty-four names.', color: '#ff4d8d', shade: '#c4245f' },
-  { n: 2, title: 'Meet the pieces', blurb: 'Six pieces, five letters, and a pawn with none.', color: '#b57bff', shade: '#7d45d6' },
-  { n: 3, title: 'Pieces on the move', blurb: 'A letter for the piece, a square for where it lands.', color: '#33b7f5', shade: '#1683b8' },
-  { n: 4, title: 'Play it', blurb: 'Read the move, then make it with your own hands.', color: '#ff8a3d', shade: '#c25a0e' },
-  { n: 5, title: 'The fine print', blurb: 'Castling, promotion, ambiguity and checks.', color: '#ffb020', shade: '#c47f00' },
-  { n: 6, title: 'Real chess', blurb: 'Famous openings and traps, move by move.', color: '#8fd14f', shade: '#5c9a22' },
-  { n: 7, title: 'Blindfold', blurb: 'The board in your head: the last step to fluency.', color: '#2ee6d0', shade: '#109c8b' },
+  { n: 1, title: 'The board', blurb: 'Sixty-four squares, sixty-four names.', color: '#dba9ce', shade: '#a36392' },
+  { n: 2, title: 'Meet the pieces', blurb: 'Six pieces, five letters, and a pawn with none.', color: '#baa6cf', shade: '#80649d' },
+  { n: 3, title: 'Pieces on the move', blurb: 'A letter for the piece, a square for where it lands.', color: '#9bbba4', shade: '#538263' },
+  { n: 4, title: 'Play it', blurb: 'Read the move, then make it with your own hands.', color: '#e5ab82', shade: '#a06242' },
+  { n: 5, title: 'The fine print', blurb: 'Castling, promotion, ambiguity and checks.', color: '#edc371', shade: '#bc8133' },
+  { n: 6, title: 'Real chess', blurb: 'Famous openings and traps, move by move.', color: '#db9190', shade: '#a85356' },
+  { n: 7, title: 'Blindfold', blurb: 'The board in your head: the last step to fluency.', color: '#a1b4d2', shade: '#596e92' },
 ]
 
 const MOVES_ALL: Spec[] = [

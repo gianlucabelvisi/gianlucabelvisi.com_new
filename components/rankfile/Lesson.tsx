@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Board3D } from '../../lib/rankfile/board3d'
 import { isSquare, mark, TAP_KINDS, type Exercise } from '../../lib/rankfile/exercises'
 import { LIVES, SECONDS } from '../../lib/rankfile/levels'
 import { sfx } from '../../lib/rankfile/audio'
 import { buzz } from '../../lib/rankfile/haptics'
+import type { AvatarSpec } from '../../lib/rankfile/profile'
+import { DEFAULT_AVATAR } from './Avatar'
+import Figurine from './Figurine'
 import BoardView from './BoardView'
 import Keypad from './Keypad'
 import Icon, { pieceIcon } from './Icons'
@@ -54,7 +57,9 @@ const BLITZ_MS = 60_000
  * One game: LESSON_LENGTH prompts with three hearts (lesson), every prompt with no hearts (scored),
  * or as many as fit in a minute (blitz). The board is driven imperatively (Board3D); the rest is React state.
  */
-export default function Lesson({ title, exercises, fast, color, seconds = SECONDS, xpMult = 1, mode = 'lesson', badge, onDone, onQuit }: {
+export default function Lesson({ avatar, world, title, exercises, fast, color, seconds = SECONDS, xpMult = 1, mode = 'lesson', badge, onDone, onQuit }: {
+  avatar: AvatarSpec | null
+  world: number
   title: string
   exercises: Exercise[]
   /** average ms under which a flawless lesson earns three stars */
@@ -271,7 +276,7 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
       } else b?.burst(ex.square)
       if (ex.kind === 'follow' && ex.path) ex.path.slice(0, -1).forEach(sq => b?.mark(sq, 'trail'))
       if (ex.kind !== 'name-move' && ex.kind !== 'play-move') { b?.glow(null); b?.mark(ex.square, 'ok') }
-      advanceTimer.current = setTimeout(next, blitz ? 380 : ex.kind === 'play-move' ? 1000 : note ? 1700 : 700)
+      advanceTimer.current = setTimeout(next, blitz ? 380 : note ? 1900 : 1500)
     } else {
       comboRef.current = 0
       setCombo(0)
@@ -389,13 +394,20 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
   /* ---------------- view */
   const progress = blitz ? blitzLeft / BLITZ_MS : (i + (phase === 'feedback' ? 1 : 0)) / exercises.length
   const secs = Math.ceil(left / 1000)
+  const reaction = !feedback ? undefined : feedback.ok ? 'cheer' : 'slump'
+  const player = useMemo(() => {
+    const base = avatar ?? DEFAULT_AVATAR
+    if (reaction === 'cheer') return { ...base, e: 2, w: 2, m: 6 }
+    if (reaction === 'slump') return { ...base, e: 4, w: 4, m: 7 }
+    return base
+  }, [avatar, reaction])
   const who = ex?.mover === 'b' ? 'Black' : 'White'
   const pieceChip = (letter: string, color: 'w' | 'b') => (
     <span className={`${styles.pieceChip} ${color === 'b' ? styles.pieceChipDark : ''}`}><Icon name={pieceIcon(letter)} /></span>
   )
 
   return (
-    <div className={styles.lesson} style={{ ['--unit' as string]: color }}>
+    <div className={styles.lesson} style={{ ['--unit' as string]: color, ['--scene' as string]: `url(/rankfile/${world}.webp)` }}>
       <div className={styles.lessonTop}>
         <button className={styles.iconBtn} aria-label="Quit" onClick={() => setConfirmQuit(true)}><Icon name="close" /></button>
         <div className={`${styles.progress} ${blitz ? styles.progressBlitz : ''}`} role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={title}
@@ -408,7 +420,7 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
           </div>
         ) : (
           <div className={styles.scoreChip} aria-label={`${score} points`}>
-            {blitz && <span className={styles.blitzClock}><Icon name="timer" /> {Math.ceil(blitzLeft / 1000)}</span>}
+            {blitz && <span className={styles.blitzClock} role="timer" data-low={blitzLeft <= 10000 || undefined}><Icon name="timer" /> {Math.ceil(blitzLeft / 1000)}</span>}
             <b key={score}>{score.toLocaleString('en-GB')}</b><small>pts</small>
           </div>
         )}
@@ -428,14 +440,19 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
         </div>
 
         <div className={styles.panel}>
-          {!blitz && <div className={styles.panelTop}>
-            <div className={styles.timer} data-low={secs <= 3 && phase === 'answer' && !blitz ? '1' : undefined}>
-              <div className={styles.timerBar}><div style={{ transform: `scaleX(${phase === 'watch' || phase === 'setup' ? 1 : left / LIMIT})` }} /></div>
-              <span className={styles.timerNum}>{phase === 'answer' ? secs : phase === 'feedback' ? '' : '…'}</span>
-            </div>
-          </div>}
-
           <div className={styles.prompt}>
+            <div className={styles.panelTop}>
+              {ex && <span className={styles.viewpoint} data-side={ex.pov}>
+                <Icon name={ex.pov === 'w' ? 'king' : 'kingDark'} /> {ex.pov === 'w' ? 'White' : 'Black'}’s view
+              </span>}
+              <span className={styles.companion} data-reaction={reaction}>
+                <Figurine spec={player} reaction={reaction} />
+              </span>
+              {!blitz && <span className={styles.clockRing} role="timer" data-low={secs <= 3 && phase === 'answer' || undefined}
+                style={{ ['--remaining' as string]: `${phase === 'setup' || phase === 'watch' ? 100 : left / LIMIT * 100}%` }}>
+                <b>{phase === 'answer' ? secs+'s' : phase === 'feedback' ? (feedback?.ok ? '✓' : feedback?.typed === null ? '0s' : '×') : '…'}</b>
+              </span>}
+            </div>
             {ex?.kind === 'name-square' && <><p className={styles.kicker}>Which square is glowing?</p><h2>Type its name</h2></>}
             {ex?.kind === 'find-square' && <><p className={styles.kicker}>Tap this square</p><h2 className={styles.bigSquare}>{ex.square}</h2></>}
             {ex?.kind === 'name-piece' && <><p className={styles.kicker}>Which piece is under the arrow?</p><h2>Press its letter</h2></>}
@@ -488,30 +505,26 @@ export default function Lesson({ title, exercises, fast, color, seconds = SECOND
 
           {ex && !tapMode && (
             <div className={`${styles.answer} ${feedback ? (feedback.ok ? styles.answerOk : styles.answerBad) : ''}`} aria-live="polite">
-              {input || (phase === 'feedback' && feedback?.typed === null ? <Icon name="clock" /> : <span className={styles.placeholder}>{squareMode ? 'e4' : pieceMode ? 'N' : 'Nf3'}</span>)}
+              {feedback?.typed === null ? <Icon name="clock" /> : input || (<span className={styles.placeholder}>{squareMode ? 'e4' : pieceMode ? 'N' : 'Nf3'}</span>)}
               {phase === 'answer' && <span className={styles.caret} />}
             </div>
           )}
 
-          {ex && !tapMode && <Keypad mode={squareMode ? 'square' : pieceMode ? 'piece' : 'move'} onKey={press} disabled={phase !== 'answer'} canSubmit={!!input} />}
-          {tapMode && !feedback && ex?.kind !== 'play-move' && phase !== 'watch' && <p className={styles.tapHint}><Icon name="hand" /> Press on the board, slide to adjust, let go to choose.</p>}
-          {feedback && (
-            // a sheet over the bottom of the panel: it covers the keys instead of pushing the board around
-            <div className={`${styles.feedback} ${feedback.ok ? styles.feedbackOk : styles.feedbackBad}`} onClick={next} role="status">
-              <span className={styles.feedbackIcon}><Icon name={feedback.ok ? 'check' : feedback.typed === null ? 'clock' : 'cross'} /></span>
-              <div className={styles.feedbackText}>
-                {feedback.ok ? (
-                  <><b>{['Nice!', 'Correct!', 'Spot on!', 'Yes!', 'Sharp!'][i % 5]} <span className={styles.feedbackXp}>{mode === 'lesson' ? `+${feedback.xp} XP` : `+${feedback.pts}`}</span></b>{feedback.note && <p>{feedback.note}</p>}</>
-                ) : (
-                  <>
-                    <b>{feedback.typed === null ? 'Time’s up' : 'Not quite'}</b>
-                    <p>{explain(feedback)}</p>
-                  </>
-                )}
+          <div className={styles.keyArea} data-feedback={feedback ? 'shown' : undefined}>
+            {ex && !tapMode && <Keypad mode={squareMode ? 'square' : pieceMode ? 'piece' : 'move'} onKey={press} disabled={phase !== 'answer'} canSubmit={!!input} />}
+            {tapMode && ex?.kind !== 'play-move' && phase !== 'watch' && <p className={styles.tapHint}><Icon name="hand" /> Press on the board, slide to adjust, let go to choose.</p>}
+            {feedback && (
+              <div className={`${styles.feedback} ${feedback.ok ? styles.feedbackGood : styles.feedbackBad}`} onClick={next}>
+                <span className={styles.feedbackIcon}><Icon name={feedback.ok ? 'check' : feedback.typed === null ? 'clock' : 'cross'} /></span>
+                <div className={styles.feedbackText} role="status">
+                  <b>{feedback.ok ? (combo >= 3 ? `${combo} in a row!` : 'Correct!') : feedback.typed === null ? 'Time’s up' : 'Not quite'}</b>
+                  <p>{feedback.ok ? <><code>{feedback.ex.answer}</code> +{mode === 'lesson' ? feedback.xp + ' XP' : feedback.pts + ' pts'}</> : explain(feedback)}</p>
+                  {feedback.ok && feedback.note && <p>{feedback.note}</p>}
+                </div>
+                {!blitz && <button className={styles.feedbackNext} onClick={e => { e.stopPropagation(); next() }}>Continue</button>}
               </div>
-              {!feedback.ok && !blitz && <button className={styles.feedbackNext} onClick={e => { e.stopPropagation(); next() }}>Continue</button>}
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 

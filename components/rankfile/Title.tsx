@@ -21,7 +21,7 @@ export function Modes({ dailyNo, dailyDone, blitzBest, onDaily, onBlitz, onSocia
         <Icon name="timer" /><b>Blitz</b><small>{blitzBest ? `best ${blitzBest.toLocaleString('en-GB')}` : '60 seconds'}</small>
       </button>
       <button className={`${styles.mode} ${styles.modeFriends}`} onClick={onSocial}>
-        <Icon name="users" /><b>Friends</b><small>league &amp; invites</small>
+        <Icon name="users" /><b>Friends</b><small>world &amp; league</small>
       </button>
     </div>
   )
@@ -52,7 +52,7 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, da
 }) {
   const isNew = !avatar || !name
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (isNew) onEdit(); else onPlay() } }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (isNew) onEdit(); else onPlay() } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [isNew, onEdit, onPlay])
@@ -90,7 +90,7 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, da
         <div className={styles.titleButtons}>
           {isNew
             ? <button className={`${styles.btn} ${styles.titlePlay}`} onClick={onEdit}>Create your player</button>
-            : <button className={`${styles.btn} ${styles.titlePlay}`} onClick={onPlay}>Play</button>}
+            : <button className={`${styles.btn} ${styles.titlePlay}`} onClick={onPlay}>▶　Play</button>}
           {!isNew && (
             <>
               <Modes dailyNo={dailyNo} dailyDone={dailyDone} blitzBest={blitzBest} onDaily={onDaily} onBlitz={onBlitz} onSocial={onSocial} />

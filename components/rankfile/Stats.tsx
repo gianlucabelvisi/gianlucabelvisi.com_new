@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
-import { LEVELS } from '../../lib/rankfile/levels'
+import { LEVELS, UNITS } from '../../lib/rankfile/levels'
 import { currentStreak, dayKey, dayStat, GOALS, levelStat, longestStreak, runKey, secondsFor, shiftDay, squareName, type Profile } from '../../lib/rankfile/profile'
 import Crest, { roman, TIERS, tierFor } from './Crest'
 import { prettyCode } from '../../lib/rankfile/storage'
 import type { SyncStatus } from '../../lib/rankfile/sync'
 import Icon, { type IconName } from './Icons'
 import Achievements from './Achievements'
-import { unitLook, type ThemeId } from '../../lib/rankfile/themes'
 import styles from './RankFile.module.css'
 
 /** The next round number at or above v (1, 2, 2.5, 5 × a power of ten), so axis ticks read cleanly */
@@ -78,9 +77,8 @@ function DayChart({ days, values, kind, color, fmt, max, title }: {
   )
 }
 
-export default function Stats({ profile, code, sync, themeId = 'paper', onBack, onDrill, onGoal, onUseCode }: {
+export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, onUseCode }: {
   profile: Profile
-  themeId?: ThemeId
   code: string
   sync: SyncStatus
   onBack: () => void
@@ -244,7 +242,7 @@ export default function Stats({ profile, code, sync, themeId = 'paper', onBack, 
         <ul className={styles.levelList}>
           {LEVELS.map(l => {
             const s = levelStat(profile, runKey(l.id, profile.prestige))
-            const u = unitLook(themeId, l.unit)
+            const u = UNITS[l.unit - 1]
             return (
               <li key={l.id} style={{ ['--unit' as string]: u.color }}>
                 <span className={styles.levelDot}><Icon name={l.icon as IconName} /></span>

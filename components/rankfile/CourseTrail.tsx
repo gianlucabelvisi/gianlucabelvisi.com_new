@@ -1,0 +1,80 @@
+import { useEffect, useRef } from 'react'
+import styles from './RankFile.module.css'
+
+// Road centres, in percent of the playable column. Each bend has its own
+// horizontal control points and distance to the next stop in CSS pixels.
+type Stop = [x: number, out: number, into: number, distance: number]
+const roads: Stop[][] = [
+  [[62, 84, 34, 144], [24, 13, 35, 134], [54, 72, 90, 150], [68, 51, 24, 141], [37, 0, 0, 0]],
+  [[61, 43, 26, 156], [31, 36, 65, 174], [48, 0, 0, 0]],
+  [[34, 39, 78, 159], [66, 54, 16, 151], [31, 46, 60, 136], [43, 0, 0, 0]],
+  [[47, 21, 28, 158], [39, 61, 84, 175], [67, 0, 0, 0]],
+  // Observatory, library, throne room
+  [[63, 54, 19, 151], [29, 38, 82, 176], [65, 0, 0, 0]],
+  [[65, 58, 29, 160], [37, 46, 75, 181], [54, 0, 0, 0]],
+  [[45, 28, 31, 159], [55, 74, 71, 137], [61, 52, 33, 164], [35, 0, 0, 0]],
+]
+
+export function trailStop(unit: number, index: number) {
+  const road = roads[unit - 1]
+  const [x, out, into, distance] = road[index]
+  const next = road[index + 1]
+  return {
+    x, distance,
+    curve: next ? `M${x} 0 C${out} 32 ${into} 68 ${next[0]} 100` : undefined,
+  }
+}
+
+export type Journey = { from: number; to: number; open?: string }
+
+// Sample the same path that is printed on the map, including its responsive scaling.
+function steps(start: HTMLElement, end: HTMLElement, path: SVGPathElement | null) {
+  const a = start.getBoundingClientRect(), b = end.getBoundingClientRect()
+  const dx = a.left + a.width / 2 - b.left - b.width / 2
+  const dy = a.top + a.height / 2 - b.top - b.height / 2
+  const matrix = path?.getScreenCTM()
+  const length = path?.getTotalLength() ?? 0
+  const hops = start === end ? 2 : path ? 3 : 5
+  const frames: Keyframe[] = []
+  for (let i = 0; i <= hops * 16; i++) {
+    const t = i / (hops * 16)
+    const phase = i % 16 / 16
+    const lift = 4 * phase * (1 - phase)
+    const p = path && matrix ? path.getPointAtLength(length * t).matrixTransform(matrix) : null
+    const x = p ? p.x - b.left - b.width / 2 : dx * (1 - t) + 32 * Math.sin(Math.PI * t)
+    const y = p ? p.y - b.top - b.height / 2 : dy * (1 - t)
+    const tilt = Math.sin(t * hops * Math.PI) * 8
+    frames.push({ transform: `translate(${x}px,${y - 32 * lift}px) rotate(${tilt}deg)` })
+  }
+  return { frames, duration: hops * 285 }
+}
+
+export function useCourseJourney(home: boolean, journey: Journey | undefined, current: number | undefined, arrive: () => void) {
+  const root = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const map = root.current
+    if (!home || !map) return
+    const find = (n: number) => map.querySelector<HTMLElement>(`[data-level="${n}"] .${styles.coin}`)
+    if (!journey) {
+      if (current && current > 2) find(current)?.scrollIntoView({ block: 'center' })
+      return
+    }
+    const start = find(journey.from), end = find(journey.to)
+    const crossing = start?.closest('section') !== end?.closest('section')
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const focus = crossing && !reduced ? start : end
+    focus?.scrollIntoView({ block: 'center', behavior: 'instant' })
+    const player = end?.querySelector<HTMLElement>('.' + styles.traveller)
+    if (!start || !end || !player || reduced || !player.animate) {
+      arrive()
+      return
+    }
+    const path = start.closest('li')?.querySelector<SVGPathElement>('svg[data-road] path') ?? null
+    const { frames, duration } = steps(start, end, path)
+    const motion = player.animate(frames, { duration, delay: 210, fill: 'backwards' })
+    if (crossing) end.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    motion.onfinish = arrive
+    return () => { motion.onfinish = null; motion.cancel() }
+  }, [home, journey, current, arrive])
+  return root
+}

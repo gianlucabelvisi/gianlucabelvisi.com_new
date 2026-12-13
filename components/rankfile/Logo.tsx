@@ -11,10 +11,11 @@ const ROWS: { rank: number; cells: (string | null)[] }[] = [
   { rank: 7, cells: ['knight', 'F', 'I', 'L', 'E'] },
 ]
 
-export default function Logo({ size = 'clamp(52px, 15vw, 96px)' }: { size?: string }) {
+export default function Logo({ size = 'clamp(52px, 15vw, 96px)', compact = false }: { size?: string; compact?: boolean }) {
+  const Tag = compact ? 'span' : 'h1'
   let i = 0
   return (
-    <h1 className={styles.wordmark} style={{ ['--tile' as string]: size }} aria-label="Rank and File">
+    <Tag className={styles.wordmark} style={{ ['--tile' as string]: size }} aria-label="Rank and File">
       {ROWS.map(({ rank, cells }) => cells.map((c, f) => {
         if (c === null) return <span key={`${rank}${f}`} aria-hidden="true" />
         const light = (f + rank) % 2 === 0 // a8 is a light square, as on a real board
@@ -27,6 +28,6 @@ export default function Logo({ size = 'clamp(52px, 15vw, 96px)' }: { size?: stri
           </span>
         )
       }))}
-    </h1>
+    </Tag>
   )
 }

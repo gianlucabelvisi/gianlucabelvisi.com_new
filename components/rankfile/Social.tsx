@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Board, Ranked } from '../../lib/rankfile/sync'
-import { fetchFriends, fetchLeague, fetchScores, hasBackend, removeFriend, type BoardRow, type League } from '../../lib/rankfile/sync'
+import { addFriend, fetchWorld, fetchFriends, fetchLeague, fetchScores, hasBackend, removeFriend, type BoardRow, type League } from '../../lib/rankfile/sync'
 import { inviteLink, share, dailyNumber } from '../../lib/rankfile/share'
 import { roman } from './Crest'
 import Avatar from './Avatar'
@@ -8,8 +8,9 @@ import { cleanAvatar } from '../../lib/rankfile/profile'
 import Icon, { type IconName } from './Icons'
 import styles from './RankFile.module.css'
 
-export type SocialTab = 'league' | 'friends' | 'daily' | 'blitz'
+export type SocialTab = 'world' | 'league' | 'friends' | 'daily' | 'blitz'
 const TABS: { id: SocialTab; label: string; icon: IconName }[] = [
+  { id: 'world', label: 'World', icon: 'globe' },
   { id: 'league', label: 'League', icon: 'trophy' },
   { id: 'friends', label: 'Friends', icon: 'users' },
   { id: 'daily', label: 'Daily', icon: 'calendar' },
@@ -30,6 +31,43 @@ function Row({ rank, card, me, children }: { rank: number; card: Ranked['card'];
       </span>
       {children}
     </li>
+  )
+}
+
+function World({ publicId }: { publicId: string | null }) {
+  const [cards, setCards] = useState<Ranked['card'][]>([])
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [state, setState] = useState<'loading' | 'more' | 'done' | 'error'>('loading')
+  useEffect(() => {
+    if (state !== 'loading') return
+    let cancelled = false
+    void fetchWorld(cursor).then(result => {
+      if (cancelled) return
+      if (!result) return setState('error')
+      setCards(prev => {
+        const seen = new Set(prev.map(c => c.publicId))
+        return [...prev, ...result.cards.filter(c => !seen.has(c.publicId))]
+      })
+      setCursor(result.cursor)
+      setState(result.cursor ? 'more' : 'done')
+    })
+    return () => { cancelled = true }
+  }, [cursor, state])
+  return (
+    <section className={styles.card}>
+      <div className={styles.boardHead}><h3>World leaderboard</h3><span className={styles.dim}>All players · lifetime XP</span></div>
+      <ol className={styles.board2}>
+        {cards.map((card, i) => (
+          <Row key={card.publicId} rank={i + 1} card={card} me={card.publicId === publicId}>
+            <span className={styles.rankScore}>{card.xp.toLocaleString('en-GB')}<small>XP</small></span>
+          </Row>
+        ))}
+      </ol>
+      {state === 'done' && !cards.length && <p>No public players yet.</p>}
+      {state === 'loading' && <p role="status">Loading…</p>}
+      {state === 'error' && <p role="alert">Couldn’t load the standings.</p>}
+      {(state === 'more' || state === 'error') && <button className={styles.btnGhost} onClick={() => setState('loading')}>{state === 'more' ? 'Show more players' : 'Retry'}</button>}
+    </section>
   )
 }
 
@@ -59,6 +97,9 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
   const [board, setBoard] = useState<Board | null | 'loading'>('loading')
   const [shared, setShared] = useState<string | null>(null)
   const online = hasBackend()
+  const [code, setCode] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [notice, setNotice] = useState('')
 
   const loadFriends = useCallback(() => fetchFriends(player, week).then(setFriends), [player, week])
   // each fetch resolves into its own state; 'loading' is set by whatever changed the tab or filter
@@ -113,7 +154,7 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
         {TABS.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} data-on={tab === t.id ? '1' : undefined} onClick={() => pickTab(t.id)}><Icon name={t.icon} /> {t.label}</button>)}
       </div>
 
-      {!online ? offline : tab === 'league' ? (
+      {!online ? offline : tab === 'world' ? <World publicId={publicId} /> : tab === 'league' ? (
         <section className={styles.card}>
           <div className={styles.boardHead}>
             <h3>This week’s league</h3>
@@ -143,6 +184,24 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
                 <button className={`${styles.btn} ${styles.btnSmall}`} style={{ ['--unit' as string]: 'var(--rf-sky)', ['--unitShade' as string]: 'var(--rf-skyShade)' }} onClick={invite}><Icon name="share" /> Share</button>
               </div>
             ) : <p className={styles.dim}>Your invite link appears once your progress has synced.</p>}
+            {publicId && <p>Your friend code · <code>{publicId}</code></p>}
+            <form className={styles.codeRow} onSubmit={async e => {
+              e.preventDefault()
+              if (adding || !/^[A-Z0-9]{8}$/.test(code)) return
+              setAdding(true)
+              const result = await addFriend(player, code)
+              if (result?.ok) {
+                setNotice(`You and ${result.card?.name ?? 'this player'} are friends.`)
+                setCode('')
+                await loadFriends()
+              } else setNotice(result?.reason ?? 'Couldn’t connect. Try again.')
+              setAdding(false)
+            }}>
+              <input aria-label="Friend code" className={styles.input} placeholder="8-character friend code" value={code}
+                onChange={e => setCode(e.target.value.trim().toUpperCase())} />
+              <button className={styles.btnGhost} disabled={adding || !/^[A-Z0-9]{8}$/.test(code)}>Add friend</button>
+            </form>
+            <span role="status">{notice}</span>
             {shared && <p className={styles.goalHit}>{shared}</p>}
           </section>
           <section className={styles.card}>

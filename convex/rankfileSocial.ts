@@ -274,3 +274,16 @@ export const challenge = query({
 })
 
 export type { CardOut }
+
+/** Lifetime standings. Only expose the public card, never a restore code. */
+export const world = query({
+  args: { cursor: v.union(v.null(), v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const { page, continueCursor, isDone } = await ctx.db.query('rankfileCards')
+      .withIndex('by_listed_xp', q => q.eq('listed', true))
+      // A landing-page visit can create a blank card before a player signs up.
+      .filter(q => q.or(q.neq(q.field('avatar'), null), q.gt(q.field('xp'), 0), q.neq(q.field('name'), '')))
+      .order('desc').paginate({ cursor, numItems: 40 })
+    return { cards: page.map(c => toCard(c)), cursor: isDone ? null : continueCursor }
+  },
+})
