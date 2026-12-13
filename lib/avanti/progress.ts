@@ -186,13 +186,10 @@ export const stepsDone = (p: Progress, c: Chapter) => (p.ch[c.id]?.lesson ? 1 : 
 export const frontier = (p: Progress) => Object.entries(p.ch).reduce((m, [id, cp]) => (cp.lesson ? Math.max(m, POS[id] ?? 0) : m), 0)
 
 /**
- * A chapter is open when it's the first, when the lesson before it is read, when the learner opened it ahead, or when
- * it sits anywhere before the furthest lesson read: chapters added to the course behind someone's progress are open to them.
+ * Every chapter is open: the course suggests an order (the map's "Avanti!" and the walk), but a learner can start
+ * anywhere, any time. Kept as a function so the map and the sheets keep asking, should locks ever come back.
  */
-export const isUnlocked = (p: Progress, id: string) => {
-  const pos = POS[id] ?? 0
-  return pos === 1 || pos <= frontier(p) + 1 || p.opened.includes(id) || !!p.ch[id]
-}
+export const isUnlocked = (_p: Progress, _id: string) => true
 
 /**
  * The chapter to continue: the first unfinished chapter that comes right after a finished one (so a chapter added

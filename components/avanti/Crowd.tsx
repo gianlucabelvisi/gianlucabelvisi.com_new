@@ -223,71 +223,32 @@ export function Piazza({ scene, groups, script }: { scene: string; groups: { n: 
 /**
  * You, walking from one chapter to the next after finishing one. Lives in the map's path (position: relative) and is
  * given where you stood (`from`, path coordinates); it finds where you'll stand from your invisible figure at the new
- * chapter and walks there along the painted road, around the tiles and signs (see route()); any label you pass slides
- * out of your way and back. At walking pace, with footsteps, while the map scrolls to keep you in the middle of the
+ * chapter (waiting a moment for it to be placed) and walks there along the painted road, around the tiles and signs (see route()); any label you pass slides
+ * out of your way and back. At a brisk pace, with footsteps, while the map scrolls to keep you in the middle of the
  * screen. Then it calls onArrive.
  */
-export function Traveller({ who, from, onArrive }: { who: Person; from: Spot; onArrive: () => void }) {
+export function Traveller({ who, from, toN, onArrive }: { who: Person; from: Spot; toN: number; onArrive: () => void }) {
   const el = useRef<HTMLDivElement>(null)
   const [img] = useMemo(() => { try { return [avatarFigure(who.avatar, 'idle')] } catch { return [''] } }, [who.avatar])
   const done = useRef(onArrive)
   useEffect(() => { done.current = onArrive }, [onArrive])
   useLayoutEffect(() => {
     const me = el.current, path = me?.parentElement
-    const ghost = path?.querySelector('[data-person="me"]')
-    if (!me || !path || !ghost) { done.current(); return }
-    const box = path.getBoundingClientRect(), g = ghost.getBoundingClientRect()
-    const to = { x: (g.left + g.right) / 2 - box.left, y: g.bottom - box.top }
-    const pts = route(path, from, to)
-    const lens = pts.slice(1).map((q, i) => Math.hypot(q.x - pts[i].x, q.y - pts[i].y))
-    const total = lens.reduce((x, y) => x + y, 0) || 1
-    const ms = Math.min(12000, Math.max(2600, (total / 85) * 1000))
-    // the map's scroller: the nearest ancestor that scrolls
-    let scroller: HTMLElement | null = path.parentElement
-    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
-    const img = me.querySelector('img')
-    // the labels you pass step aside for you, and slide back once you've gone by
-    const labels = [...path.querySelectorAll<HTMLElement>('[data-label]')].map(el => {
-      const r = el.getBoundingClientRect()
-      return { el, l: r.left - box.left, t: r.top - box.top, r: r.right - box.left, b: r.bottom - box.top }
-    })
-    const nudge = (x: number, y: number) => {
-      for (const lb of labels) {
-        // the figure: 56 wide, 78 tall above its feet, with a little room around it
-        const ox = Math.min(x + 40, lb.r) - Math.max(x - 40, lb.l), oy = Math.min(y + 8, lb.b) - Math.max(y - 86, lb.t)
-        const push = ox > 0 && oy > 0 ? Math.sign((lb.l + lb.r) / 2 - x || 1) * (ox + 6) : 0
-        lb.el.style.translate = push ? `${Math.round(push)}px 0` : ''
-      }
+    if (!me || !path) { done.current(); return }
+    let raf = 0, tries = 0, cleanup = () => {}
+    // your spot at the new chapter is worked out by its <Piazza> a frame or two after the trip starts: wait for it
+    // (up to about a second), then fall back to just beside the new chapter's tile, so you always walk, never jump
+    const begin = () => {
+      const ghost = path.querySelector('[data-person="me"]')
+      if (!ghost && tries++ < 60) { raf = requestAnimationFrame(begin); return }
+      cleanup = walk(me, path, ghost, from, toN, done)
     }
-    let raf = 0, step = 0, nextStep = 0
-    const t0 = performance.now()
-    const frame = (now: number) => {
-      const k = Math.min(1, (now - t0) / ms)
-      // ease in and out over the whole walk
-      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
-      let d = e * total, i = 0
-      while (i < lens.length - 1 && d > lens[i]) { d -= lens[i]; i++ }
-      const a = pts[i], b = pts[i + 1], f = lens[i] ? Math.min(1, d / lens[i]) : 1
-      const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f
-      me.style.left = `${x}px`; me.style.top = `${y}px`
-      nudge(x, y)
-      if (img) img.style.transform = b.x < a.x - 2 ? 'scaleX(-1)' : ''
-      // the camera follows, gently
-      if (scroller) {
-        const sb = scroller.getBoundingClientRect(), r = me.getBoundingClientRect()
-        const off = (r.top + r.bottom) / 2 - (sb.top + sb.height / 2)
-        scroller.scrollTop += off * 0.12
-      }
-      // footsteps, left and right, while moving
-      if (k < 0.97 && now >= nextStep) { sfx('step', step++); nextStep = now + 330 }
-      if (k < 1) raf = requestAnimationFrame(frame)
-      else { nudge(-999, -999); done.current() }
-    }
-    raf = requestAnimationFrame(frame)
-    return () => { cancelAnimationFrame(raf); for (const lb of labels) lb.el.style.translate = '' }
+    raf = requestAnimationFrame(begin)
+    return () => { cancelAnimationFrame(raf); cleanup() }
     // the walk is planned once, when it starts
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
   return (
     <div ref={el} className={styles.traveller} style={{ left: from.x, top: from.y }} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- a generated data URL */}
@@ -400,6 +361,61 @@ function route(path: HTMLElement, a: Spot, b: Spot): Spot[] {
     out.push(cells[j]); i = j
   }
   return out
+}
+
+/** The walk itself: plan the route, then move `me` along it frame by frame. Returns how to stop it. */
+function walk(me: HTMLDivElement, path: HTMLElement, ghost: Element | null, from: Spot, toN: number, done: { current: () => void }): () => void {
+  const box = path.getBoundingClientRect()
+  const g = ghost?.getBoundingClientRect() ?? path.querySelector(`[data-node="${toN}"] [data-tile]`)?.getBoundingClientRect()
+  if (!g) { done.current(); return () => {} }
+  const to = ghost ? { x: (g.left + g.right) / 2 - box.left, y: g.bottom - box.top } : { x: g.right - box.left + 34, y: g.bottom - box.top }
+  const pts = route(path, from, to)
+  const lens = pts.slice(1).map((q, i) => Math.hypot(q.x - pts[i].x, q.y - pts[i].y))
+  const total = lens.reduce((x, y) => x + y, 0) || 1
+  const ms = Math.min(4500, Math.max(1000, (total / 170) * 1000))
+  // the map's scroller: the nearest ancestor that scrolls
+  let scroller: HTMLElement | null = path.parentElement
+  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+  const img = me.querySelector('img')
+  // the labels you pass step aside for you, and slide back once you've gone by
+  const labels = [...path.querySelectorAll<HTMLElement>('[data-label]')].map(el => {
+    const r = el.getBoundingClientRect()
+    return { el, l: r.left - box.left, t: r.top - box.top, r: r.right - box.left, b: r.bottom - box.top }
+  })
+  const nudge = (x: number, y: number) => {
+    for (const lb of labels) {
+      // the figure: 56 wide, 78 tall above its feet, with a little room around it
+      const ox = Math.min(x + 40, lb.r) - Math.max(x - 40, lb.l), oy = Math.min(y + 8, lb.b) - Math.max(y - 86, lb.t)
+      const push = ox > 0 && oy > 0 ? Math.sign((lb.l + lb.r) / 2 - x || 1) * (ox + 6) : 0
+      lb.el.style.translate = push ? `${Math.round(push)}px 0` : ''
+    }
+  }
+  let raf = 0, step = 0, nextStep = 0
+  const t0 = performance.now()
+  const frame = (now: number) => {
+    const k = Math.min(1, (now - t0) / ms)
+    // ease in and out over the whole walk
+    const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
+    let d = e * total, i = 0
+    while (i < lens.length - 1 && d > lens[i]) { d -= lens[i]; i++ }
+    const a = pts[i], b = pts[i + 1], f = lens[i] ? Math.min(1, d / lens[i]) : 1
+    const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f
+    me.style.left = `${x}px`; me.style.top = `${y}px`
+    nudge(x, y)
+    if (img) img.style.transform = b.x < a.x - 2 ? 'scaleX(-1)' : ''
+    // the camera follows, gently
+    if (scroller) {
+      const sb = scroller.getBoundingClientRect(), r = me.getBoundingClientRect()
+      const off = (r.top + r.bottom) / 2 - (sb.top + sb.height / 2)
+      scroller.scrollTop += off * 0.12
+    }
+    // footsteps, left and right, while moving
+    if (k < 0.97 && now >= nextStep) { sfx('step', step++); nextStep = now + 230 }
+    if (k < 1) raf = requestAnimationFrame(frame)
+    else { nudge(-999, -999); done.current() }
+  }
+  raf = requestAnimationFrame(frame)
+  return () => { cancelAnimationFrame(raf); for (const lb of labels) lb.el.style.translate = '' }
 }
 
 /** Where your figure stands right now, in the coordinates of `container` (null if it isn't on the map) */

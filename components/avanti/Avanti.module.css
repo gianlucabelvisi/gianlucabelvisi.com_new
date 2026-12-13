@@ -132,9 +132,10 @@
 /* every banner after the first straddles the seam with the unit above (later units paint on top), hiding the join */
 .unit + .unit > .unitBanner { margin-top: -66px; }
 
-.scenery { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #a0cd6e; }
+.scenery { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #a0cd6e center / cover no-repeat; }
 /* the painted panel; the meadow fades top and bottom make neighbouring units meet in plain grass */
-.panel { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+.panel { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; opacity: 0; transition: opacity 0.35s; }
+.panel[data-ready] { opacity: 1; }
 .scenery::before, .scenery::after { content: ''; position: absolute; left: 0; right: 0; height: 84px; z-index: 1; }
 .scenery::before { top: 0; background: linear-gradient(#a0cd6e 50%, #a0cd6e00); }
 .scenery::after { bottom: 0; background: linear-gradient(#a0cd6e00, #a0cd6e 50%); }
@@ -404,7 +405,7 @@
 
 /* you, walking to the next chapter (Crowd.tsx Traveller): feet on the point, a brisk step */
 .traveller { position: absolute; z-index: 6; translate: -50% -100%; pointer-events: none; }
-.traveller img { display: block; width: 56px; height: 77px; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 3px 2px #0005); animation: av-step 0.32s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.traveller img { display: block; width: 56px; height: 77px; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 3px 2px #0005); animation: av-step 0.23s ease-in-out infinite alternate; transform-origin: 50% 100%; }
 @keyframes av-step { from { translate: 0 0; rotate: -4deg; } to { translate: 0 -5px; rotate: 4deg; } }
 @media (prefers-reduced-motion: reduce) { .traveller img { animation: none; } }
 
@@ -434,10 +435,10 @@
 .titleBtn { min-width: 220px; font-size: 1.15rem; padding: 16px 28px; }
 
 /* ---------- a finished chapter (Confetti.tsx): the tile pops, the region's confetti bursts out and falls ---------- */
-.node[data-party] { animation: av-pop 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) 0.3s both; }
+.node[data-party] { animation: av-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) 0.1s both; }
 @keyframes av-pop { 0% { scale: 1; } 35% { scale: 1.3; rotate: -6deg; } 70% { scale: 0.95; rotate: 3deg; } 100% { scale: 1; rotate: 0deg; } }
 .confetti { position: absolute; left: 50%; top: 39px; width: 0; height: 0; z-index: 5; pointer-events: none; }
-.confetti i { position: absolute; left: 0; top: 0; font-style: normal; animation: av-burst 2.4s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
+.confetti i { position: absolute; left: 0; top: 0; font-style: normal; animation: av-burst 1.6s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
 .confettiIcon { font-size: calc(1.15rem * var(--size)); line-height: 1; translate: -50% -50%; }
 .confettiPaper { width: calc(8px * var(--size)); height: calc(12px * var(--size)); border-radius: 2px; box-shadow: 0 0 0 1px #0001; }
 @keyframes av-burst {

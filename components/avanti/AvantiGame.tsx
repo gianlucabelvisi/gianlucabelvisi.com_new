@@ -438,14 +438,15 @@ export default function AvantiGame() {
   const pathRef = useRef<HTMLDivElement>(null)
   const shownAt = () => { try { return localStorage.getItem('avanti-at') } catch { return null } }
   const markAt = (id: string) => { try { localStorage.setItem('avanti-at', id) } catch { /* the walk just won't be shown */ } }
-  const tripFrom = (): number | null => { const c = BY_ID.get(shownAt() ?? ''); return c && c.n < current ? c.n : null }
+  const tripFrom = (): number | null => { const c = BY_ID.get(shownAt() ?? ''); return c && c.n !== current ? c.n : null }
   const onMapNow = onMap && !title
   useEffect(() => {
     if (!onMapNow || trip) return
     const done = finished.current
     finished.current = null
-    const from = tripFrom() ?? (done ? done.n : null)
-    if (from == null) { markAt(byN(current).id); return }
+    // you were at the chapter you just played; otherwise wherever the map last showed you
+    const from = done ? done.n : tripFrom()
+    if (from == null || (from === current && !done)) { markAt(byN(current).id); return }
     const party = !!done && done.n === from
     const timer = setTimeout(() => setTrip({ from, to: current, stage: party ? 'party' : 'bye', enter: done?.enter && from !== current }), 50)
     return () => clearTimeout(timer)
@@ -455,18 +456,24 @@ export default function AvantiGame() {
     if (!trip) return
     if (trip.stage === 'party') {
       document.querySelector(`[data-node="${trip.from}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      const t1 = setTimeout(() => sfx('complete'), 500)
+      const t1 = setTimeout(() => sfx('complete'), 250)
       const t2 = setTimeout(() => {
         if (trip.from === trip.to) { markAt(byN(trip.to).id); setTrip(null) } else setTrip(t => t && { ...t, stage: 'bye' })
-      }, 2900)
+      }, 1600)
       return () => { clearTimeout(t1); clearTimeout(t2) }
     }
     if (trip.stage === 'bye') {
       document.querySelector(`[data-node="${trip.from}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      // set off from where your figure stands (or, if it isn't drawn yet, from just under the chapter's tile)
       const timer = setTimeout(() => {
-        const start = pathRef.current ? mySpot(pathRef.current) : null
+        const path = pathRef.current
+        let start = path ? mySpot(path) : null
+        if (!start && path) {
+          const p0 = path.getBoundingClientRect(), tile = path.querySelector(`[data-node="${trip.from}"] [data-tile]`)?.getBoundingClientRect()
+          if (tile) start = { x: tile.right - p0.left + 34, y: tile.bottom - p0.top }
+        }
         setTrip(t => t && (start ? { ...t, stage: 'walk', start } : { ...t, stage: 'hello' }))
-      }, 2600)
+      }, 1300)
       return () => clearTimeout(timer)
     }
     if (trip.stage === 'hello') {
@@ -475,7 +482,7 @@ export default function AvantiGame() {
         markAt(byN(trip.to).id); setTrip(null)
         // carry on: into the new chapter, at its first step not done yet
         if (trip.enter) enterNext.current(trip.to)
-      }, 2800)
+      }, 1500)
       return () => clearTimeout(timer)
     }
   }, [trip])
@@ -658,7 +665,7 @@ export default function AvantiGame() {
                 </section>
               )
             })}
-            {trip?.stage === 'walk' && trip.start && <Traveller who={{ id: 'me', name: p.name, avatar: p.avatar, me: true }} from={trip.start} onArrive={arrive} />}
+            {trip?.stage === 'walk' && trip.start && <Traveller who={{ id: 'me', name: p.name, avatar: p.avatar, me: true }} from={trip.start} toN={trip.to} onArrive={arrive} />}
             <p className={styles.pathEnd}>{t.end}</p>
           </div>
         </main>
