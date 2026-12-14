@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Board, Ranked } from '../../lib/rankfile/sync'
 import { addFriend, fetchWorld, fetchFriends, fetchLeague, fetchScores, hasBackend, removeFriend, type BoardRow, type League } from '../../lib/rankfile/sync'
 import { inviteLink, share, dailyNumber } from '../../lib/rankfile/share'
 import { roman } from './Crest'
-import Avatar from './Avatar'
+import PlayerPortrait from './PlayerPortrait'
 import { cleanAvatar } from '../../lib/rankfile/profile'
 import Icon, { type IconName } from './Icons'
 import styles from './RankFile.module.css'
@@ -21,10 +21,11 @@ const fmtMs = (ms: number) => `${(ms / 1000).toFixed(1)}s`
 
 /** One line of a board: place, avatar, name, and whatever the board counts */
 function Row({ rank, card, me, children }: { rank: number; card: Ranked['card']; me: boolean; children: React.ReactNode }) {
+  const avatar = useMemo(() => cleanAvatar(card.avatar), [card.avatar])
   return (
     <li className={styles.rankRow} data-me={me ? '1' : undefined} data-top={rank <= 3 ? String(rank) : undefined}>
       <b>{rank}</b>
-      <Avatar spec={cleanAvatar(card.avatar)} size={44} prestige={card.prestige} />
+      <PlayerPortrait spec={avatar} size={44} prestige={card.prestige} lazy />
       <span className={styles.rankName}>
         <span>{card.name}{me ? ' (you)' : ''}</span>
         <small>{card.prestige ? `Prestige ${roman(card.prestige)} · ` : ''}{card.streak} day streak</small>

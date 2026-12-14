@@ -1,9 +1,11 @@
+import Victory from './Victory'
 import Figurine from './Figurine'
+import { bossFor } from './bosses'
 import { useEffect, useState } from 'react'
 import { LEVELS, type LevelDef } from '../../lib/rankfile/levels'
 import type { LessonOutcome } from './Lesson'
 import Icon from './Icons'
-import Avatar from './Avatar'
+import PlayerPortrait from './PlayerPortrait'
 import type { AvatarSpec } from '../../lib/rankfile/profile'
 import { sfx } from '../../lib/rankfile/audio'
 import styles from './RankFile.module.css'
@@ -21,7 +23,10 @@ export type GameKind = 'path' | 'practice' | 'daily' | 'blitz' | 'challenge'
 export interface RankInfo { rank: number; total: number; counted: boolean; best: number }
 export interface Rival { name: string; avatar: AvatarSpec | null; prestige: number; score: number }
 
-export default function Results({ outcome, kind, level, label, me, streak, streakGrew, goal, todayXp, rank, rival, newBest, onHome, onRetry, onNext, onShare, onChallenge, onBoard }: {
+export default function Results({ nextLevel, guests, onPromote, outcome, kind, level, label, me, streak, streakGrew, goal, todayXp, rank, rival, newBest, onHome, onRetry, onNext, onShare, onChallenge, onBoard }: {
+  nextLevel?: LevelDef
+  guests: (AvatarSpec | null)[]
+  onPromote?: () => void
   outcome: LessonOutcome
   kind: GameKind
   level?: LevelDef
@@ -48,6 +53,7 @@ export default function Results({ outcome, kind, level, label, me, streak, strea
   onBoard?: () => void
 }) {
   const { answers, passed, xp, stars, bonus } = outcome
+  const boss = kind === 'path' ? bossFor(level) : undefined
   const right = answers.filter(a => a.ok).length
   const total = answers.reduce((s, a) => s + a.ms, 0)
   const avg = total / Math.max(1, answers.length)
@@ -58,7 +64,7 @@ export default function Results({ outcome, kind, level, label, me, streak, strea
     const t = [300, 650, 1000].map((d, k) => setTimeout(() => setShown(k + 1), d))
     return () => t.forEach(clearTimeout)
   }, [])
-  const next = level && LEVELS.find(l => l.n === level.n + 1)
+  const next = nextLevel
   const goalHit = todayXp >= goal && todayXp - xp < goal
   const scored = outcome.mode !== 'lesson'
   const [note, setNote] = useState<string | null>(null)
@@ -74,13 +80,17 @@ export default function Results({ outcome, kind, level, label, me, streak, strea
   const hasNext = !scored && passed && !!onNext && !!next
   const shareBtn = onShare && (passed || scored) && <button key="share" className={styles.socialBtn} onClick={run(onShare)} disabled={busy}><Icon name="share" /> Share result</button>
   const challengeBtn = onChallenge && passed && <button key="ch" className={styles.socialBtn} data-c="pink" onClick={run(onChallenge)} disabled={busy}><Icon name="swords" /> Challenge a friend</button>
-  const retryLabel = passed ? 'Play again' : 'Try again'
+  const retryLabel = boss ? 'Rematch' : passed ? 'Play again' : 'Try again'
   const homeBtn = <button key="home" className={styles.btnGhost} onClick={onHome}>{scored ? 'Home' : 'Back to the path'}</button>
   const boardBtn = onBoard && <button key="board" className={styles.btnGhost} onClick={onBoard}><Icon name="trophy" /> Leaderboard</button>
   let primary: React.ReactNode
   let secondary: React.ReactNode[] = []
   let social: React.ReactNode[] = []
-  if (hasNext) {
+  if (onPromote) {
+    primary = <button className={styles.btnPrestige} onClick={onPromote}>Explore prestige</button>
+    secondary = [homeBtn, onRetry && <button key="retry" className={styles.btnGhost} onClick={onRetry}>Rematch</button>]
+    social = [shareBtn, challengeBtn]
+  } else if (hasNext) {
     primary = <button className={`${styles.btn} ${styles.btnWide}`} onClick={onNext}>Next: {next!.title}</button>
     secondary = [onRetry && <button key="retry" className={styles.btnGhost} onClick={onRetry}>{retryLabel}</button>, homeBtn]
     social = [shareBtn, challengeBtn]
@@ -101,8 +111,9 @@ export default function Results({ outcome, kind, level, label, me, streak, strea
 
   return (
     <div className={styles.results}>
-      <div className={styles.resultsCard}>
-        {me?.avatar && !rival && <div className={styles.reaction} data-win={passed}>
+      <div className={styles.resultsCard} data-victory={boss && passed || undefined}>
+        {boss && <div className={styles.bossRibbon}><Icon name="crown" /> {passed ? `${boss.name} defeated` : `${boss.name} wins`}</div>}
+        {boss && passed ? <Victory guests={guests} player={me?.avatar ?? null} royal={level?.id==='master'} /> : me?.avatar && !rival && <div className={styles.reaction} data-win={passed}>
           <Figurine spec={{ ...me.avatar, e: passed ? 2 : 4, m: passed ? 6 : 7 }} />
         </div>}
         <p className={styles.kicker}>{label ?? (level ? `Level ${level.n} · ${level.title}` : 'Practice')}</p>
@@ -128,20 +139,21 @@ export default function Results({ outcome, kind, level, label, me, streak, strea
             )}
             {rival && (
               <div className={styles.vs}>
-                <div data-win={won ? '1' : undefined}>{me && <Avatar spec={me.avatar} size={56} prestige={me.prestige} />}<span>You</span><b>{outcome.score.toLocaleString('en-GB')}</b></div>
+                <div data-win={won ? '1' : undefined}>{me && <PlayerPortrait spec={me.avatar} size={56} prestige={me.prestige} />}<span>You</span><b>{outcome.score.toLocaleString('en-GB')}</b></div>
                 <i>vs</i>
-                <div data-win={!won && outcome.score !== rival.score ? '1' : undefined}><Avatar spec={rival.avatar} size={56} prestige={rival.prestige} /><span>{rival.name}</span><b>{rival.score.toLocaleString('en-GB')}</b></div>
+                <div data-win={!won && outcome.score !== rival.score ? '1' : undefined}><PlayerPortrait spec={rival.avatar} size={56} prestige={rival.prestige} /><span>{rival.name}</span><b>{rival.score.toLocaleString('en-GB')}</b></div>
               </div>
             )}
           </>
-        ) : <h1 className={styles.resultsTitle}>{passed ? (stars === 3 ? 'Flawless!' : 'Lesson complete!') : 'Out of hearts'}</h1>}
+        ) : <h1 className={styles.resultsTitle}>{boss && passed ? (level?.n === LEVELS.length ? 'The throne is yours!' : `Unit ${level?.unit} conquered!`) : passed ? (stars === 3 ? 'Flawless!' : 'Lesson complete!') : outcome.expired ? 'Time’s up' : 'Out of hearts'}</h1>}
         {level && !scored && (
           <div className={styles.bigStars} aria-label={`${stars} of 3 stars`}>
             {[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= stars && shown >= k ? styles.starOn : styles.starOff} />)}
           </div>
         )}
-        {!passed && <p className={styles.dim}>Three mistakes end a lesson. The XP you earned still counts.</p>}
-        {passed && level && stars < 3 && (
+        {!passed && <p className={styles.dim}>{outcome.expired ? 'The duel clock ran out.' : 'Three mistakes end a lesson.'} The XP you earned still counts.</p>}
+        {passed && boss && stars < 3 && <p className={styles.starHint}>Three stars for a perfect duel in {clock(Math.round(outcome.fast * answers.length))} or less.</p>}
+        {passed && !boss && level && stars < 3 && (
           <p className={styles.starHint}>
             {misses.length === 0
               ? <>Third star: no mistakes <b>and</b> an average under <b>{secs(outcome.fast)}s</b>. You were {secs(avg - outcome.fast)}s off.</>

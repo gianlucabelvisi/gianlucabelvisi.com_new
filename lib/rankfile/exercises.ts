@@ -4,7 +4,7 @@
  * official notation (SAN), with the right disambiguation, check and mate signs.
  */
 import { Chess, type Move } from 'chess.js'
-import { LESSON_LENGTH, LEVELS, levelById, PRACTICE_ID, type LevelDef, type MoveSet, type Pov, type Spec } from './levels'
+import { BOSS_LENGTH, LEGACY_LEVELS, duels, isBoss, LESSON_LENGTH, LEVELS, levelById, PRACTICE_ID, type LevelDef, type MoveSet, type Pov, type Spec } from './levels'
 import { OPENINGS, TRAPS, type Line } from './lines'
 import { squareIndex, squareName, type Profile } from './profile'
 
@@ -47,6 +47,9 @@ export interface Exercise {
   flashMs?: number
   /** follow: every square the piece visits, for the review */
   path?: string[]
+  recall?: 'previous' | 'two'
+  lead?: Exercise
+  score?: string
 }
 
 const FILES = 'abcdefgh'
@@ -464,7 +467,7 @@ function numbered(sans: string[]): string[] {
   return sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}.${san}` : san))
 }
 
-function mindEyeExercise(pov: Side): Exercise {
+function mindEyeExercise(pov: Side, length?:number): Exercise {
   for (let tries = 0; tries < 40; tries++) {
     const line = pick(OPENINGS)
     const sans = line.moves.split(' ')
@@ -472,7 +475,7 @@ function mindEyeExercise(pov: Side): Exercise {
     const played: Move[] = []
     for (const san of sans.slice(0, 9)) played.push(g.move(san))
     // stop after a move that is worth asking about: a piece move or a pawn capture, not a plain push
-    const good = played.map((m, i) => ({ m, i })).filter(({ m, i }) => i >= 3 && (m.piece !== 'p' || m.captured) && !m.isKingsideCastle() && !m.isQueensideCastle())
+    const good = played.map((m, i) => ({ m, i })).filter(({ m, i }) => i >= 3 && (!length || i+1===length) && (m.piece !== 'p' || m.captured) && !m.isKingsideCastle() && !m.isQueensideCastle())
     if (!good.length) continue
     // favour pieces that had already moved (you have to track them) and captures; plain developing moves less
     const weighted = good.flatMap(g => {
@@ -486,7 +489,7 @@ function mindEyeExercise(pov: Side): Exercise {
       piece: { letter: LETTER[m.piece as PieceCode], color: m.color, named: m.san },
     }
   }
-  return followExercise(pov, 3)
+  return length ? mindEyeExercise(pov) : followExercise(pov, 3)
 }
 
 /** Openings to play, one move at a time, both sides */
@@ -516,10 +519,293 @@ function moveExercise(set: Exclude<MoveSet, 'openings' | 'traps'>, pov: Pov): Ex
   return { kind: 'name-move', pov: side, fen: found.fen, square: m.to, move: m, answer: found.move.san, strictCheck: set === 'check', mover }
 }
 
-/** The prompts of one lesson. `profile` steers practice towards weak squares; a `seed` makes it repeatable. */
+// Original challenge seeds are at most seven base-36 digits. Keep their ten-prompt replay.
+function line(moves: string, play = 0, label?: string, fen?: string): Exercise[] {
+  const g = new Chess(fen)
+  const history: string[] = []
+  return moves.split(' ').map((san, i) => {
+    const before = g.fen()
+    const m = g.move(san)
+    const score = numbered(history).join(' ')
+    history.push(m.san)
+    return {
+      kind: i < play ? 'play-move' : 'name-move',
+      pov: 'w',
+      mover: m.color,
+      fen: before,
+      square: m.to,
+      move: shown(m),
+      answer: m.san,
+      strictCheck: true,
+      label,
+      score,
+    }
+  })
+}
+
+function specialDrill(i: number): Exercise {
+  if (i < 2) return line(i ? 'O-O-O' : 'O-O', 1, undefined, '4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1')[0]
+  if (i === 2) {
+    const f = pick(['a', 'b', 'c', 'f', 'g', 'h'])
+    return line(
+      f + '8=Q',
+      1,
+      undefined,
+      fenOf(
+        [
+          { t: 'p', c: 'w', sq: f + '7' },
+          { t: 'k', c: 'w', sq: 'e1' },
+          { t: 'k', c: 'b', sq: 'e6' },
+        ],
+        'w',
+      ),
+    )[0]
+  }
+  const file = 1 + rnd(6),
+    a = FILES[file],
+    b = FILES[file + pick([-1, 1])]
+  const [push, take] = line(
+    b + '5 ' + a + 'x' + b + '6',
+    2,
+    undefined,
+    fenOf(
+      [
+        { t: 'p', c: 'w', sq: a + '5' },
+        { t: 'p', c: 'b', sq: b + '7' },
+        { t: 'k', c: 'w', sq: 'e1' },
+        { t: 'k', c: 'b', sq: 'e8' },
+      ],
+      'b',
+    ),
+  )
+  return { ...take, score: '', lead: push }
+}
+
+function discover(blocked: boolean, move = 'Bc4') {
+  return line(move, 0, undefined, '4k3/8/8/' + (blocked ? '4p3' : '8') + '/8/8/4B3/K3R3 w - - 0 1')[0]
+}
+
+export function walkthrough(id: string) {
+  switch (id) {
+    case 'castle':
+      return [specialDrill(0), specialDrill(1), specialDrill(2)]
+    case 'en-passant':
+      return [specialDrill(3)]
+    case 'discovery':
+      return [discover(false), discover(true)]
+    default:
+      return []
+  }
+}
+
+function track(two: boolean, pov: Side): Exercise {
+  if (!two) {
+    const q = followExercise(pov, 3)
+    const square = q.path![2]
+    return { ...q, recall: 'previous', square, answer: square }
+  }
+  const route = (rank: number) => {
+    const path = [pick(['b', 'g']) + rank]
+    for (let k = 0; k < 3; k++) {
+      const options = reach('n', path[k]).filter((s) => Number(s[1]) <= 4 === (rank === 1))
+      path.push(pick(options.filter((s) => !path.includes(s))) ?? pick(options))
+    }
+    return path
+  }
+  const w = route(1),
+    b = route(8),
+    color = povOf('mix')
+  const path = color === 'w' ? w : b,
+    square = path[3]
+  return {
+    kind: 'follow',
+    pov,
+    recall: 'two',
+    path,
+    square,
+    answer: square,
+    strictCheck: false,
+    fen: fenOf(
+      [
+        { t: 'n', c: 'w', sq: w[0] },
+        { t: 'n', c: 'b', sq: b[0] },
+      ],
+      'w',
+    ),
+    steps: w.slice(1).flatMap((sq, k) => ['White N' + sq, 'Black N' + b[k + 1]]),
+    piece: { letter: 'N', color, named: color === 'w' ? 'White knight' : 'Black knight' },
+  }
+}
+
+function identify(id: string, i: number, pov: Side): Exercise {
+  const t = (id === 'twins' ? 'rnbp'[i % 4] : 'pnbrqk'[i % 6]) as PieceCode
+  const c: Side = id === 'twins' && i < 2 ? 'w' : povOf('mix')
+  const sq = squareName(rnd(48) + 8)
+  const pair =
+    i < 2 ? ['a1', i ? 'a8' : 'h1'] : [sq, i % 2 ? sq[0] + (9 - Number(sq[1])) : FILES[7 - FILES.indexOf(sq[0])] + sq[1]]
+  const target = id === 'twins' ? pick(pair) : sq
+  const pieces: Placed[] = (id === 'twins' ? pair : [sq]).map((s) => ({ sq: s, t, c }))
+  for (const kind of shuffle<PieceCode>(['k', 'q', 'r', 'b', 'n', 'p']).slice(0, id === 'meet' ? 2 : 5)) {
+    const pos = squareName(rnd(48) + 8)
+    if (!pieces.some((p) => p.sq === pos)) pieces.push({ sq: pos, t: kind, c: kind === t ? other(c) : povOf('mix') })
+  }
+  const letter = LETTER[t]
+  return {
+    kind: id === 'meet' ? 'name-piece' : 'find-piece',
+    pov,
+    fen: fenOf(pieces, 'w'),
+    square: target,
+    answer: id === 'meet' ? letter : target,
+    strictCheck: false,
+    piece: { color: c, letter, named: id === 'twins' ? (t === 'p' ? '' : letter) + target : letter },
+  }
+}
+
+function writing(id: string, i: number, side: Side): Exercise {
+  if (id === 'pawns') return moveExercise('pawns', side)
+  const pawn = id === 'pawn-takes',
+    capture = pawn || id === 'captures'
+  const t = (
+    pawn ? 'p' : id === 'pieces' ? 'n' : id === 'minor' ? 'nb'[i % 2] : id === 'major' ? 'rqk'[i % 3] : pick(OFFICERS)
+  ) as PieceCode
+  const found = search(
+    () => ({ pieces: scatter([...(t === 'k' ? [] : [{ t, c: side }]), ...filler(other(side), capture ? 5 : 1)]) }),
+    (moves) => pick(moves.filter((m) => m.piece === t && !!m.captured === capture && !m.promotion && !/[+#]/.test(m.san))),
+    side,
+  )!
+  const m = found.move
+  return {
+    kind: 'name-move',
+    fen: found.fen,
+    pov: side,
+    mover: side,
+    move: shown(m),
+    square: m.to,
+    answer: m.san,
+    strictCheck: false,
+  }
+}
+
+function course(id: string, count: number): Exercise[] {
+  const recent: string[] = []
+  const opening = () => pick(OPENINGS.filter((l) => l.moves.split(' ').length >= count))
+  if (id === 'openings' || id === 'play-openings') {
+    const l = opening()
+    return line(l.moves, id === 'openings' ? 0 : count, l.name).slice(0, count)
+  }
+  if (id === 'snares') {
+    const l = pick(TRAPS.filter((t) => t.moves.endsWith('#') && t.moves.split(' ').length >= count))
+    return line(l.moves, 0, l.name).slice(-count)
+  }
+  if (id === 'traps') return [...line(TRAPS[0].moves, 4, TRAPS[0].name), ...line(TRAPS[6].moves, 6, TRAPS[6].name)]
+  if (id === 'master') {
+    const moves = line('e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 Re1 Nd6 Nxe5 Nxe5 Rxe5+', 9).slice(-8)
+    return [
+      ...course('speed', 3),
+      ...course('army', 2),
+      ...moves,
+      flashExercise('w', 2500),
+      flashExercise('b', 2500),
+      track(false, 'w'),
+      track(true, 'w'),
+      track(true, 'b'),
+      mindEyeExercise('w', 7),
+      mindEyeExercise('b', 9),
+    ]
+  }
+  if (id === 'precision')
+    return shuffle(
+      ['special', 'which', 'check', 'discovery'].flatMap((part) =>
+        course(part, part === 'which' ? 3 : 4).map((q) => ({ ...q, strictCheck: true })),
+      ),
+    )
+  const questions = Array.from({ length: count }, (_, i): Exercise => {
+    const side: Side = i % 2 ? 'b' : 'w'
+    const sets = ['pieces', 'minor', 'major', 'pawns', 'captures', 'pawn-takes']
+    switch (id) {
+      case 'white':
+      case 'black':
+      case 'flip':
+      case 'point':
+      case 'point-black':
+      case 'point-flip':
+      case 'speed':
+        return squareExercise(
+          id.startsWith('point') || (id === 'speed' && i % 4 >= 2) ? 'find-square' : 'name-square',
+          id === 'white' || id === 'point' ? 'w' : id.includes('black') ? 'b' : side,
+          recent,
+        )
+      case 'meet':
+      case 'spot':
+      case 'twins':
+        return identify(id, i, side)
+      case 'army': {
+        const view = i % 4 < 2 ? 'w' : 'b'
+        if (i % 4 !== 3) return pieceExercise(i % 2 ? 'find-piece' : 'name-piece', view)
+        for (let attempt = 0; attempt < 30; attempt++) {
+          const q = pieceExercise('find-piece', i % 8 === 3 ? 'b' : 'w')
+          if (q.piece!.named.length > 1) return q
+        }
+        return identify('twins', i, view)
+      }
+      case 'perspective':
+      case 'both':
+        return writing(sets[i % 6], i, id === 'perspective' || i % 12 >= 6 ? 'b' : 'w')
+      case 'play':
+      case 'play-both':
+      case 'play-special':
+        return id === 'play-special' && i < 4
+          ? specialDrill(i)
+          : playExercise((['quiet', 'pawns', 'captures'] as const)[i % 3], id === 'play' ? 'w' : side)
+      case 'castle':
+        return specialDrill(i % 3)
+      case 'en-passant':
+        return specialDrill(3)
+      case 'special':
+        return { ...specialDrill(i % 4), kind: 'name-move', strictCheck: false }
+      case 'which':
+        return { ...moveExercise('disambig', 'mix'), strictCheck: true }
+      case 'discovery':
+        return discover(i % 2 === 0, pick(['Bc4', 'Bb5', 'Bd3', 'Bf3', 'Bg4', 'Bh5']))
+      case 'check':
+        return i % 3 === 0
+          ? line(TRAPS[pick([0, 1, 2, 3, 6])].moves).at(-1)!
+          : i % 3 === 1
+            ? moveExercise('check', 'mix')
+            : { ...writing('minor', i, side), strictCheck: true }
+      case 'flash':
+        return flashExercise(side, 3000)
+      case 'follow':
+      case 'tracks':
+        return track(id === 'tracks', side)
+      case 'mind':
+        return mindEyeExercise(side, Math.min(9, 4 + i))
+      default:
+        return writing(id, i, 'w')
+    }
+  })
+  return ['flip', 'point-flip', 'twins', 'mind', 'play-both', 'army'].includes(id) ? questions : shuffle(questions)
+}
+
+const prefix = 'course38'
+export const lessonSeed = (id: string) => (levelById(id) ? prefix : '') + newSeed()
+export function lessonLength(id: string, seed?: string) {
+  if (seed && !seed.startsWith(prefix) && LEGACY_LEVELS.some((l) => l.id === id))
+    return seed.startsWith('duelgame') ? BOSS_LENGTH : LESSON_LENGTH
+  const level = levelById(id)
+  return level && isBoss(level) ? duels[level.unit - 1][0] : LESSON_LENGTH
+}
 export function makeLesson(levelId: string, profile?: Profile, unlockedIds?: string[], seed?: string): Exercise[] {
-  if (seed !== undefined) return seeded(`${levelId}:${seed}`, () => makeLesson(levelId, profile, unlockedIds))
-  const level = levelById(levelId)
+  const count = lessonLength(levelId, seed)
+  const build = () =>
+    levelById(levelId) && (!seed || seed.startsWith(prefix) || !LEGACY_LEVELS.some((l) => l.id === levelId))
+      ? course(levelId, count)
+      : buildLesson(levelId, profile, unlockedIds, count)
+  return seed === undefined ? build() : seeded(levelId + ':' + seed, build)
+}
+
+function buildLesson(levelId: string, profile: Profile | undefined, unlockedIds: string[] | undefined, count: number): Exercise[] {
+  const level = LEGACY_LEVELS.find(l=>l.id===levelId)
   let mix: Spec[]
   let weights: number[] | undefined
   if (levelId === PRACTICE_ID || !level) {
@@ -531,16 +817,16 @@ export function makeLesson(levelId: string, profile?: Profile, unlockedIds?: str
     if (profile) weights = squareWeakness(profile)
   } else mix = level.mix
 
-  if (mix.some(s => s.kind === 'play-move' && s.set === 'openings')) return playLineSteps(LESSON_LENGTH)
+  if (mix.some(s => s.kind === 'play-move' && s.set === 'openings')) return playLineSteps(count)
   const lineSet = mix.find(s => s.kind === 'name-move' && (s.set === 'openings' || s.set === 'traps'))
   if (lineSet && lineSet.kind === 'name-move') {
-    return lineSteps(lineSet.set === 'openings' ? OPENINGS : TRAPS, LESSON_LENGTH).map(s => {
+    return lineSteps(lineSet.set === 'openings' ? OPENINGS : TRAPS, count).map(s => {
       const m = shown(s.move)
       return { kind: 'name-move', pov: s.pov, fen: s.fen, square: m.to, move: m, answer: s.move.san, strictCheck: false, label: s.label, mover: s.move.color }
     })
   }
 
-  return shuffle(fromMix(mix, LESSON_LENGTH, weights))
+  return shuffle(fromMix(mix, count, weights))
 }
 
 /** `count` prompts drawn from a mix: every kind at least once (if there's room), the rest by chance */
@@ -652,12 +938,13 @@ export function mark(ex: Exercise, input: string): Verdict {
   const bare = (s: string) => s.replace(/[+#]/g, '')
   if (sameMove(typed, answer)) return { ok: true }
   if (!sameMove(bare(typed), bare(answer))) {
+    if (/^[a-h]x/.test(answer) && typed.startsWith('x')) return {ok:false,note:'Start with the file the pawn left: '+answer[0]}
     if (answer[0] === 'B' && typed[0] === 'b' && bare(typed).slice(1) === bare(answer).slice(1)) return { ok: false, note: 'Bishops are a capital B: a small b is the b-pawn' }
     if (bare(typed).replace('x', '') === bare(answer).replace('x', '')) return { ok: false, note: 'A capture needs its x' }
     return { ok: false }
   }
   // the move is right, only the check sign differs
-  if (ex.strictCheck) return { ok: false, note: answer.endsWith('#') ? 'It’s mate: end with #' : 'It gives check: end with +' }
+  if (ex.strictCheck) return { ok: false, note: answer.endsWith('#') ? 'It’s mate: end with #' : answer.endsWith('+') ? 'It gives check: end with +' : 'The king is safe. Leave off the check sign.' }
   const sign = answer.endsWith('#') ? '#' : answer.endsWith('+') ? '+' : ''
   if (!sign) return { ok: true, note: 'No check here, so no +' }
   return { ok: true, note: sign === '#' ? `It’s mate, written ${answer}` : `It gives check, written ${answer}` }

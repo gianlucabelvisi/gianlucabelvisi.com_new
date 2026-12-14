@@ -91,8 +91,10 @@ export default defineSchema({
     weekXp: v.number(),
     /** false: the player asked not to appear on public leaderboards (friends still see them) */
     listed: v.boolean(),
+    mapUnit: v.optional(v.number()),
+    mapLevel: v.optional(v.number()),
     updated: v.number(),
-  }).index('by_public', ['publicId']).index('by_week', ['week', 'weekXp']).index('by_listed_xp', ['listed', 'xp']),
+  }).index('by_public', ['publicId']).index('by_week', ['week', 'weekXp']).index('by_listed_xp', ['listed', 'xp']).index('by_map', ['listed', 'mapUnit', 'updated']),
   rankfileFriends: defineTable({
     a: v.string(),
     b: v.string(),

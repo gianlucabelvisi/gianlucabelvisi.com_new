@@ -43,7 +43,7 @@ export default function Settings({ settings, code, onChange, onClose, onReset, o
         <div className={styles.cardHead}><h2>Settings</h2><button className={styles.iconBtn} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         <div>
           <Line icon="crown" title="3D pieces" desc="Switch between flat symbols and sculpted pieces">
-            <Toggle on={settings.pieces3D} onChange={v => set({ pieces3D: v })} label="3D pieces" />
+            <Toggle on={settings.pieces3D} onChange={v => set({ pieces3D: v, pieceStyleChosen: true })} label="3D pieces" />
           </Line>
           <Line icon={settings.music ? 'music' : 'musicOff'} title="Music" desc="A calm tune in the background">
             <Toggle on={settings.music} onChange={v => set({ music: v })} label="Music" />
@@ -58,7 +58,7 @@ export default function Settings({ settings, code, onChange, onClose, onReset, o
               <Toggle on={settings.haptics} onChange={v => set({ haptics: v })} label="Vibration" />
             </Line>
           )}
-          <Line icon="globe" title="Public leaderboards" desc="Show your name, avatar and XP publicly. When off, only friends can see you on leaderboards.">
+          <Line icon="globe" title="Public leaderboards" desc="Show your name, avatar and XP on leaderboards and your current level on the map. Turn off to leave the map and appear only to friends on leaderboards.">
             <Toggle on={settings.listed} onChange={v => set({ listed: v })} label="Public leaderboards" />
           </Line>
           <Line icon="cloud" title="Device code" desc={`${prettyCode(code)}: type it on another device (Progress page) to continue there`} />

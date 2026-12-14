@@ -1,8 +1,11 @@
+import Victory from './Victory'
 import { trailStop, useCourseJourney, type Journey } from './CourseTrail'
 import Logo from './Logo'
 import Figurine from './Figurine'
+import { bossFor } from './bosses'
+import { mapVisitors } from '../../lib/rankfile/mapVisitors'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { blitzRound, dailyLesson, makeLesson, newSeed, weakSquaresLesson, type Exercise } from '../../lib/rankfile/exercises'
+import { blitzRound, dailyLesson, lessonLength, lessonSeed, makeLesson, newSeed, weakSquaresLesson, type Exercise } from '../../lib/rankfile/exercises'
 import { LEVELS, PRACTICE_ID, UNITS, levelById, unlocked, type LevelDef } from '../../lib/rankfile/levels'
 import {
   applyLesson, cleanAvatar, currentStreak, dayKey, dayStat, emptyProfile, isoWeek, levelStat, mergeProfiles, runKey, sameProfile, secondsFor, shiftDay,
@@ -10,11 +13,11 @@ import {
   type LessonResult, type Profile,
 } from '../../lib/rankfile/profile'
 import {
-  loadProfile, loadPublicId, loadSettings, markTipSeen, newCode, parseCode, playerCode, saveProfile, savePublicId, saveSettings, seenTips, setPlayerCode,
+  loadProfile, loadPublicId, loadSettings, newCode, parseCode, playerCode, saveProfile, savePublicId, saveSettings, setPlayerCode,
   type Settings as SettingsData,
 } from '../../lib/rankfile/storage'
 import {
-  addFriend, createChallenge, fetchChallenge, hasBackend, hello, pullProfile, pushProfile, submitScore,
+  addFriend, createChallenge, fetchChallenge, fetchMapPlayers, type MapPlayer, hasBackend, hello, pullProfile, pushProfile, submitScore,
   type Challenge, type SyncStatus,
 } from '../../lib/rankfile/sync'
 import { duckMusic, setMusicEnabled, setMusicVolume, setMuted, setSfxVolume, setTrack, sfx, stopMusic, unlockAudio, type Track } from '../../lib/rankfile/audio'
@@ -30,7 +33,7 @@ import Social, { type SocialTab } from './Social'
 import Settings from './Settings'
 import Icon, { type IconName } from './Icons'
 import Crest, { roman, tierFor } from './Crest'
-import Avatar from './Avatar'
+import PlayerPortrait from './PlayerPortrait'
 import AvatarMaker from './AvatarMaker'
 import Title, { Modes } from './Title'
 import styles from './RankFile.module.css'
@@ -98,16 +101,15 @@ function CourseScenery({ initial }: { initial: number }) {
     }
   }, [])
   return <div ref={ref} className={styles.scenery} aria-hidden="true">
-    {UNITS.map(u => <div key={u.n} data-visible={unit === u.n} style={{ backgroundImage: `url(/rankfile/${u.n}.webp)` }} />)}
+    {UNITS.map(u => <div key={u.n} data-world={u.n} data-visible={unit === u.n} style={{ backgroundImage: `url(/rankfile/${u.n}.webp)` }} />)}
   </div>
 }
 
-/** The level's card: what it trains, the lesson text (open the first time), and Start */
-function LevelCard({ level, stars, locked, seconds, onStart, onClose }: { level: LevelDef; stars: number; locked: boolean; seconds: number; onStart: () => void; onClose: () => void }) {
-  const [open, setOpen] = useState(() => !seenTips().includes(level.id))
+function LevelCard({ level, stars, locked, onStart, onClose }: { level: LevelDef; stars: number; locked: boolean; onStart: () => void; onClose: () => void }) {
+  const boss = bossFor(level)
   const unit = UNITS[level.unit - 1]
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && !locked) onStart() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && !locked && !(e.target instanceof HTMLButtonElement)) onStart() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [locked, onClose, onStart])
@@ -120,26 +122,26 @@ function LevelCard({ level, stars, locked, seconds, onStart, onClose }: { level:
             <p className={styles.kicker}>Unit {unit.n} · Level {level.n}</p>
             <h2>{level.title}</h2>
           </div>
-          <span className={styles.levelStars}>{[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= stars ? styles.starOn : styles.starOff} />)}</span>
+          <button className={styles.iconBtn} aria-label="Close" onClick={onClose} autoFocus={locked}><Icon name="close" /></button>
         </div>
-        {open ? (
-          <div className={styles.tip}>
-            <h3>{level.tip.title}</h3>
-            {level.tip.body.map((p, k) => <p key={k}>{p}</p>)}
-            {level.tip.examples && (
-              <div className={styles.examples}>
-                {level.tip.examples.map(([what, type]) => <div key={what}><span>{what}</span><code>{type}</code></div>)}
-              </div>
-            )}
-          </div>
+        {boss && <div className={styles.bossIntro}>
+          <Figurine spec={boss.avatar} />
+          <div><small><Icon name="crown" /> Unit boss · {lessonLength(level.id)} rounds · {Math.floor(boss.seconds/60)}:{String(boss.seconds%60).padStart(2,'0')} total</small><h3>{boss.name}</h3><p>“{boss.line}”</p></div>
+        </div>}
+        <div className={styles.tip}>
+          <h3>{level.tip.title}</h3>
+          {level.tip.body.map((p, k) => <p key={k}>{p}</p>)}
+          {level.tip.examples && (
+            <div className={styles.examples}>
+              {level.tip.examples.map(([what, type]) => <div key={what}><span>{what}</span><code>{type}</code></div>)}
+            </div>
+          )}
+        </div>
+        {locked ? (
+          <p className={styles.dim}>Finish level {level.n - 1} to unlock this one.</p>
         ) : (
-          <button className={styles.linkBtn} onClick={() => setOpen(true)}>Read the lesson again</button>
+          <button className={styles.btn} onClick={onStart} autoFocus>{boss ? (stars ? 'Rematch' : 'Start duel') : stars ? 'Replay lesson' : 'Start lesson'}</button>
         )}
-        <p className={styles.dim}>10 prompts · {seconds} seconds each · 3 hearts. Three stars: no mistakes, averaging under {((level.fast * seconds) / 10000).toFixed(1)}s.</p>
-        <div className={styles.row}>
-          {locked ? <p className={styles.dim}>Finish level {level.n - 1} to unlock this one.</p> : <button className={styles.btn} onClick={onStart} autoFocus>Start lesson</button>}
-          <button className={styles.btnGhost} onClick={onClose}>Close</button>
-        </div>
       </div>
     </div>
   )
@@ -158,7 +160,7 @@ function lessonLook(game: Game, profile: Profile) {
     }
     default: return {
       title: level ? level.title : 'Practice', color: level ? UNITS[level.unit - 1].color : PRACTICE_COLOR, mode: 'lesson' as LessonMode,
-      seconds: secondsFor(run), badge: undefined, fast: (level?.fast ?? 4500) * (secondsFor(run) / 10),
+      seconds: secondsFor(run), badge: undefined, fast: level && bossFor(level) ? level.fast : (level?.fast ?? 4500) * (secondsFor(run) / 10),
     }
   }
 }
@@ -331,11 +333,50 @@ export default function RankFileGame() {
   const openIds = useMemo(() => LEVELS.filter(l => unlocked(l.n, starsOf)).map(l => l.id), [starsOf])
   const current = LEVELS.find(l => unlocked(l.n, starsOf) && starsOf(l.id) === 0)
   const journey = screen.name === 'home' ? screen.journey : undefined
-  const arrive = useCallback(() => {
+  const celebrating = journey && bossFor(LEVELS[journey.from-1])
+  const [mapPlayers, setMapPlayers] = useState<MapPlayer[]>([])
+  const visitors = useMemo(() => mapVisitors(mapPlayers, publicId), [mapPlayers, publicId])
+  const [greeting, setGreeting] = useState<string | null>(null)
+  const home = screen.name === 'home'
+  useEffect(() => {
+    if (!home || !publicId || !hasBackend()) return
+    let cancelled = false
+    const refresh = async () => {
+      const people = await fetchMapPlayers(publicId)
+      if (!cancelled) setMapPlayers(people ?? [])
+    }
+    void refresh()
+    const timer = window.setInterval(refresh, 60000)
+    return () => { cancelled = true; window.clearInterval(timer) }
+  }, [home, publicId])
+  const finishJourney = useCallback(() => {
     if (journey?.open && !card && !settingsOpen) setCard(journey.open)
     setScreen(s => s.name === 'home' ? { name: 'home' } : s)
   }, [journey, card, settingsOpen])
-  const course = useCourseJourney(screen.name === 'home', journey, current?.n, arrive)
+  const guests = useRef(visitors)
+  useEffect(() => { guests.current = visitors }, [visitors])
+  const arrive = useCallback(() => {
+    const here = guests.current.filter(v => v.level === journey?.to)
+    if (journey && bossFor(LEVELS[journey.from-1])) {
+      setGreeting(journey.from===LEVELS.length?'Long live the Grandmaster!':'Victory! The kingdom cheers!')
+      return
+    }
+    if (!here.length) { finishJourney(); return }
+    if (here[0].bot) {
+      const greetings = ['Welcome, traveller!', 'Nice moves!', 'Ready for another?', 'Onward!', 'You made it!']
+      setGreeting(`${here[0].name} · ${greetings[(here[0].level - 1) % greetings.length]}`)
+      return
+    }
+    const who = here.length === 1 ? here[0].name : here.length === 2 ? here.map(v => v.name).join(' and ') : `${here[0].name} and ${here.length - 1} others`
+    setGreeting(`${who} ${here.length === 1 ? 'waves' : 'wave'} hello!`)
+  }, [journey, finishJourney])
+  useEffect(() => {
+    if (!greeting) return
+    if (!journey) return
+    const timer = window.setTimeout(() => { setGreeting(null); finishJourney() }, 1900)
+    return () => window.clearTimeout(timer)
+  }, [greeting, journey, finishJourney])
+  const course = useCourseJourney(home, journey, current?.n, arrive)
 
   const today = dayKey()
   const dailyDone = profile.best.lastDaily === today
@@ -346,9 +387,8 @@ export default function RankFileGame() {
     setScreen({ name: 'lesson', game, key: nextKey() })
   }
   const start = (levelId: string, exercises?: Exercise[]) => {
-    if (levelId !== PRACTICE_ID) markTipSeen(levelId)
     if (levelId === PRACTICE_ID) { play({ kind: 'practice', levelId, exercises: exercises ?? makeLesson(levelId, profile, openIds) }); return }
-    const seed = newSeed()
+    const seed = lessonSeed(levelId)
     play({ kind: 'path', levelId, seed, exercises: makeLesson(levelId, undefined, undefined, seed) })
   }
   const startDaily = () => play({ kind: 'daily', levelId: 'daily', seed: today, exercises: dailyLesson(today) })
@@ -385,6 +425,7 @@ export default function RankFileGame() {
       lastDaily: game.kind === 'daily' ? today : '',
     })
     const facts: GameFacts = {
+      levelId: game.kind === 'path' ? game.levelId : undefined,
       mode: game.kind === 'path' ? 'lesson' : game.kind,
       passed: outcome.passed, mistakes, answers: outcome.answers.length,
       avgMs: result.ms / Math.max(1, result.tot), hour: new Date().getHours(),
@@ -501,6 +542,8 @@ export default function RankFileGame() {
     return wrap(
       <Lesson
         pieces3D={settings.pieces3D}
+        askPieceStyle={screen.game.kind === 'path' && !settings.pieceStyleChosen}
+        onPieceStyle={pieces3D => changeSettings({ ...settings, pieces3D, pieceStyleChosen: true })}
         key={screen.key}
         avatar={profile.avatar}
         world={levelById(screen.game.levelId)?.unit ?? current?.unit ?? UNITS.length}
@@ -512,6 +555,8 @@ export default function RankFileGame() {
         color={look.color}
         mode={look.mode}
         badge={look.badge}
+        courseId={screen.game.kind === 'path' ? screen.game.levelId : undefined}
+        boss={screen.game.kind === 'path' ? bossFor(levelById(screen.game.levelId)) : undefined}
         onDone={o => done(screen.game, o)}
         onQuit={() => setScreen(screen.game.kind === 'path' || screen.game.kind === 'practice' ? { name: 'home' } : { name: 'title' })}
       />,
@@ -524,10 +569,11 @@ export default function RankFileGame() {
   if (screen.name === 'results') {
     const { game, outcome } = screen
     const level = game.kind === 'path' ? levelById(game.levelId) : undefined
-    const nextLevel = level && LEVELS.find(l => l.n === level.n + 1)
+    const nextLevel = level && (screen.advanced ? current : LEVELS.find(l => l.n === level.n + 1))
     const ch = game.challenge
     const returnToPath = (open?: string) => {
       if (screen.advanced && level) {
+        setGreeting(null)
         setScreen({ name: 'home', journey: { from: level.n, to: nextLevel?.n ?? level.n, open } })
       } else if (open) setCard(open)
       else setScreen(game.kind === 'path' || game.kind === 'practice' ? { name: 'home' } : { name: 'title' })
@@ -536,6 +582,9 @@ export default function RankFileGame() {
       <>
         <Results
           key={screen.key}
+          nextLevel={nextLevel}
+          guests={visitors.filter(v => LEVELS[v.level-1]?.unit === level?.unit).map(v=>v.avatar)}
+          onPromote={level?.id==='master' && outcome.passed && finished ? () => { setScreen({name:'home'}); setPromoting('ask') } : undefined}
           outcome={outcome}
           kind={game.kind}
           level={level}
@@ -555,7 +604,7 @@ export default function RankFileGame() {
           onChallenge={(game.kind === 'path' || game.kind === 'blitz') && game.seed ? () => sendChallenge(game, outcome) : undefined}
           onBoard={game.kind === 'daily' || game.kind === 'blitz' ? () => setScreen({ name: 'social', tab: game.kind as SocialTab }) : undefined}
         />
-        {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} seconds={seconds} onStart={() => start(card)} onClose={() => setCard(null)} />}
+        {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} onStart={() => start(card)} onClose={() => setCard(null)} />}
       </>,
     )
   }
@@ -572,7 +621,7 @@ export default function RankFileGame() {
     <header className={styles.topbar}>
       <button className={styles.logo} onClick={go({ name: 'title' })} aria-label="Rank & File: title screen"><Logo compact /></button>
       <button className={styles.crestBtn} onClick={go({ name: 'avatar' })} aria-label={`${profile.name || 'Your player'}${run ? `, prestige ${roman(run)} ${tierFor(run).name}` : ''}: edit`} title={profile.name}>
-        <Avatar spec={profile.avatar} size={38} prestige={run} />
+        {profile.avatar ? <Figurine spec={profile.avatar} /> : <Icon name="pawn" />}
       </button>
       <span className={styles.spacer} />
       <span className={styles.chip} title={`${streak} day streak`} data-on={streak > 0 && dayStat(profile, today).n > 0 ? '1' : undefined}><Icon name="flame" /> {streak}</span>
@@ -600,10 +649,10 @@ export default function RankFileGame() {
           ) : (
             <>
               <p className={styles.kicker}>You’ve been challenged</p>
-              <Avatar spec={cleanAvatar(ch.from?.avatar ?? null)} size={110} prestige={ch.from?.prestige ?? 0} />
+              <PlayerPortrait spec={cleanAvatar(ch.from?.avatar ?? null)} size={110} prestige={ch.from?.prestige ?? 0} />
               <h1>{ch.from?.name ?? 'A friend'} scored {ch.fromScore.toLocaleString('en-GB')}</h1>
               <p className={styles.dim}>
-                {ch.levelId === 'blitz' ? 'One minute of Blitz' : `Ten prompts of “${level?.title ?? 'a lesson'}”`}: the same prompts they had, ten seconds each.
+                {ch.levelId === 'blitz' ? 'One minute of Blitz' : `${lessonLength(ch.levelId, ch.seed)} prompts of “${level?.title ?? 'a lesson'}”`}: the same prompts they had, ten seconds each.
                 Right answers score 100, plus up to 100 for speed.{ch.from && ch.from.publicId !== publicId ? ' You’ll become friends, so you can race again.' : ''}
               </p>
               <button className={styles.btn} style={{ ['--unit' as string]: 'var(--rf-pink)', ['--unitShade' as string]: 'var(--rf-pinkShade)' }} onClick={() => startChallenge(ch)}>Accept the challenge</button>
@@ -757,7 +806,7 @@ export default function RankFileGame() {
             const levels = LEVELS.filter(l => l.unit === u.n)
             const complete = levels.filter(l => starsOf(l.id) > 0).length
             return (
-              <section key={u.n} className={styles.worldMap} data-arriving={journey && levels.some(l => l.n === journey.to) || undefined}>
+              <section key={u.n} data-parade={celebrating && levels.some(l=>l.n===journey?.from || l.n===journey?.to) || undefined} className={styles.worldMap} data-arriving={journey && levels.some(l => l.n === journey.to) || undefined}>
                 <div className={styles.mapBanner}>
                   <span>Unit {u.n}</span>
                   <h2>{u.title}</h2>
@@ -769,6 +818,8 @@ export default function RankFileGame() {
                     const stars = starsOf(l.id)
                     const open = openIds.includes(l.id)
                     const active = current?.id === l.id
+                    const boss = bossFor(l)
+                    const nearby = visitors.filter(v => v.level === l.n)
                     return (
                       <li key={l.id} data-level={l.n} style={{ height: distance || 0 }}>
                         {curve && <svg data-road="" className={styles.route} aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -776,11 +827,23 @@ export default function RankFileGame() {
                           <path className={styles.roadBed} d={curve} vectorEffect="non-scaling-stroke" />
                           <path d={curve} vectorEffect="non-scaling-stroke" />
                         </svg>}
-                        <button className={styles.stop} data-side={x > 50 ? 'left' : 'right'}
+                        {boss && <span className={styles.guard} style={{left:x+'%'}} title={boss.name}>
+                          <PlayerPortrait spec={boss.avatar} size={76} prestige={0} lazy />
+                        </span>}
+                        {nearby.length > 0 && <div className={styles.neighbours} style={{ left: `clamp(82px, ${x}%, calc(100% - 82px))` }}>
+                          {nearby.map(v => (
+                            <span key={v.publicId} role="img" aria-label={v.bot ? `${v.name}, game companion` : v.name} title={v.bot ? `${v.name} · Game companion` : v.name}>
+                              <PlayerPortrait spec={v.avatar} size={v.bot ? 40 : 34} prestige={0} lazy />
+                              {v.bot && <small>{v.name}</small>}
+                            </span>
+                          ))}
+                        </div>}
+                        {greeting && journey?.to === l.n && <div className={styles.greeting} role="status">{greeting}</div>}
+                        <button className={styles.stop} data-boss={boss ? true : undefined} data-side={x > 50 ? 'left' : 'right'}
                           style={{ [x > 50 ? 'right' : 'left']: `calc(${x > 50 ? 100 - x : x}% - var(--radius))` }}
                           data-state={active ? 'active' : !open ? 'locked' : 'won'}
                           onClick={() => { sfx('tap'); setCard(l.id) }}
-                          aria-label={`Level ${l.n}: ${l.title} · ${!open ? 'locked' : active ? 'play' : stars+' stars'}`}>
+                          aria-label={`${boss ? `Boss ${boss.name} · ` : ''}Level ${l.n}: ${l.title} · ${!open ? 'locked' : active ? 'play' : stars+' stars'}`}>
                           <span className={styles.coin}>
                             {(active || (finished && l.n === LEVELS.length)) && profile.avatar
                               ? <span className={styles.traveller}><Figurine spec={profile.avatar} /></span>
@@ -788,8 +851,9 @@ export default function RankFileGame() {
                             {stars > 0 && <span className={styles.levelStars}>{[1,2,3].map(n => <Icon key={n} name="star" className={n <= stars ? styles.starOn : styles.starOff} />)}</span>}
                           </span>
                           <span className={styles.sign}>
+                            {boss && <small><Icon name="crown" /> Boss</small>}
                             <b>{l.n}　{l.title}</b>
-                            {active && <strong>Play ▶</strong>}
+                            {active && <strong>{boss ? 'Duel' : 'Play'} ▶</strong>}
                           </span>
                         </button>
                       </li>
@@ -813,12 +877,12 @@ export default function RankFileGame() {
             </div>
           ) : (
             <p className={styles.pathEnd}>
-              <Icon name="crown" /> Finish every level to prestige: a promoted avatar and a {secondsFor(run + 1)}-second clock.
+              <Icon name="crown" /> Finish every level to earn a promoted avatar and less time per prompt on your next run.
             </p>
           )}
         </main>
       </div>
-      {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} seconds={seconds} onStart={() => start(card)} onClose={() => setCard(null)} />}
+      {card && <LevelCard level={levelById(card)!} stars={starsOf(card)} locked={!openIds.includes(card)} onStart={() => start(card)} onClose={() => setCard(null)} />}
       {promoting === 'ask' && (
         <div className={styles.modalWrap} onClick={() => setPromoting(null)}>
           <div className={styles.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Prestige">
@@ -839,7 +903,8 @@ export default function RankFileGame() {
       {promoting === 'done' && (
         <div className={styles.modalWrap} onClick={() => setPromoting(null)}>
           <div className={`${styles.modal} ${styles.promoted}`} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Promoted">
-            <div className={styles.promotedCrest}><Crest prestige={run} size={150} /></div>
+            <Victory royal player={profile.avatar} guests={visitors.slice(-4).map(v=>v.avatar)} />
+            <div className={styles.promotedCrest}><Crest prestige={run} size={88} /></div>
             <p className={styles.kicker}>Prestige {roman(run)}</p>
             <h2>Promoted to {tierFor(run).name}!</h2>
             <p className={styles.dim}>The path starts again, now with {seconds} seconds a prompt. Good luck.</p>

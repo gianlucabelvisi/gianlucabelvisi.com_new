@@ -508,13 +508,14 @@ export class Board3D {
     const from = this.world.rotation.y
     const to = side === 'w' ? 0 : Math.PI
     this.pov = side
-    if (!animate || Math.abs(from - to) < 1e-3) { this.world.rotation.y = to; return }
+    if (!animate || Math.abs(from - to) < 1e-3) { this.world.rotation.y = to; return false }
     // spin the short way, with a little hop so the turn reads as deliberate
     this.tween(700, p => {
       const e = ease(p)
       this.world.rotation.y = from + (to - from) * e
       this.world.position.y = Math.sin(p * Math.PI) * 0.35
     })
+    return true
   }
 
   /** Pieces from the first field of a FEN */
@@ -533,8 +534,24 @@ export class Board3D {
     })
   }
 
+  /** Keep animated roots in place, including a lifted or moving piece. */
+  setPieces3D(enabled: boolean) {
+    if (!!this.opts.pieces3D === enabled) return
+    this.opts.pieces3D = enabled
+    this.mats.b.color.set(enabled ? '#56362c' : PALETTE.blackPiece)
+    for (const mat of Object.values(this.mats)) {
+      mat.flatShading = !enabled
+      mat.needsUpdate = true
+    }
+    for (const root of this.pieces.values()) {
+      root.clear()
+      root.add(this.make(root.userData.type, root.userData.color))
+      root.rotation.y = enabled ? 0 : -this.world.rotation.y
+    }
+  }
+
   private make(type: PieceType, color: Side): THREE.Object3D {
-    const key = type + color
+    const key = (this.opts.pieces3D ? '3d' : '2d') + type + color
     let t = this.templates.get(key)
     if (!t) {
       const build = this.opts.pieces3D ? sculptedPiece : pieceGroup
@@ -545,7 +562,8 @@ export class Board3D {
   }
 
   private place(sq: string, type: PieceType, color: Side) {
-    const o = this.make(type, color)
+    const o = new THREE.Group()
+    o.add(this.make(type, color))
     o.position.set(sqX(sq), 0, sqZ(sq))
     o.userData = { type, color }
     this.world.add(o)

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Board3D } from '../../lib/rankfile/board3d'
-import { isSquare, mark, TAP_KINDS, type Exercise } from '../../lib/rankfile/exercises'
+import { isSquare, walkthrough, mark, TAP_KINDS, type Exercise } from '../../lib/rankfile/exercises'
 import { LIVES, SECONDS } from '../../lib/rankfile/levels'
 import { sfx } from '../../lib/rankfile/audio'
 import { buzz } from '../../lib/rankfile/haptics'
 import type { AvatarSpec } from '../../lib/rankfile/profile'
 import { DEFAULT_AVATAR } from './Avatar'
 import Figurine from './Figurine'
+import type { Boss } from './bosses'
 import BoardView from './BoardView'
 import Keypad from './Keypad'
 import Icon, { pieceIcon } from './Icons'
@@ -27,6 +28,7 @@ export interface Answer {
 export type LessonMode = 'lesson' | 'scored' | 'blitz'
 
 export interface LessonOutcome {
+  expired?: boolean
   mode: LessonMode
   passed: boolean
   answers: Answer[]
@@ -57,8 +59,10 @@ const BLITZ_MS = 60_000
  * One game: LESSON_LENGTH prompts with three hearts (lesson), every prompt with no hearts (scored),
  * or as many as fit in a minute (blitz). The board is driven imperatively (Board3D); the rest is React state.
  */
-export default function Lesson({ pieces3D, avatar, world, title, exercises, fast, color, seconds = SECONDS, xpMult = 1, mode = 'lesson', badge, onDone, onQuit }: {
-  pieces3D?: boolean
+export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPieceStyle, avatar, world, title, exercises, fast, color, seconds = SECONDS, xpMult = 1, mode = 'lesson', badge, onDone, onQuit }: {
+  pieces3D: boolean
+  askPieceStyle: boolean
+  onPieceStyle: (pieces3D: boolean) => void
   avatar: AvatarSpec | null
   world: number
   title: string
@@ -71,6 +75,8 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
   color: string
   mode?: LessonMode
   /** a label in the top bar, e.g. "Daily #12" */
+  courseId?: string
+  boss?: Boss
   badge?: string
   onDone: (o: LessonOutcome) => void
   onQuit: () => void
@@ -78,11 +84,20 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
   const LIMIT = seconds * 1000
   const blitz = mode === 'blitz'
   const board = useRef<Board3D | null>(null)
+  const [rounds, setRounds] = useState<boolean[]>([])
   const [i, setI] = useState(0)
   const [phase, setPhase] = useState<Phase>('setup')
   const [input, setInput] = useState('')
   const [lives, setLives] = useState(LIVES)
-  const [left, setLeft] = useState(LIMIT)
+  const duel = !!boss
+  const budget = boss ? boss.seconds * 1000 : LIMIT
+  const bank = useRef(budget)
+  const [left, setLeft] = useState(budget)
+  const [step, setStep] = useState(0)
+  const [guides] = useState(() => walkthrough(courseId ?? ''))
+  const [guideIndex, setGuideIndex] = useState(0)
+  const guide = guides[guideIndex] as Exercise | undefined
+  const [ready, setReady] = useState(false)
   const [combo, setCombo] = useState(0)
   const [feedback, setFeedback] = useState<Answer | null>(null)
   const [confirmQuit, setConfirmQuit] = useState(false)
@@ -97,6 +112,9 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
   const [boardReady, setBoardReady] = useState(false)
 
   const ex = exercises[i] as Exercise | undefined
+  const hasPieces = !!ex && /[prnbqk]/i.test(ex.fen.split(' ')[0])
+  const choosing = askPieceStyle && hasPieces
+  const [preview3D, setPreview3D] = useState(pieces3D)
   const tapMode = !!ex && (TAP_KINDS.includes(ex.kind) || ex.kind === 'play-move')
 
   /* ---------------- show a prompt: set up the board (and play the move); resolves when the clock should start */
@@ -109,9 +127,36 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
     b.glow(null)
     b.lift(null)
     b.setPickable(false)
-    b.setPov(e.pov)
-    b.setPosition(e.fen)
+    const turning = b.setPov(e.pov)
+    b.setPosition(e.lead?.fen ?? e.fen)
     b.setView(e.kind === 'find-square' ? 'pick' : e.kind === 'name-square' ? 'play' : 'pieces')
+    if (turning) {
+      await wait(720)
+      if (!alive()) return
+    }
+    if (e.lead?.move) {
+      await wait(600)
+      if (!alive()) return
+      await b.playMove(e.lead.move)
+      if (!alive()) return
+      b.mark(e.lead.move.from,'from')
+      b.mark(e.lead.move.to,'to')
+      await wait(500)
+      if (!alive()) return
+    }
+    if (e.recall && e.steps) {
+      onWatch()
+      await wait(1200)
+      for (let k=1;k<=e.steps.length;k++) {
+        if (!alive()) return
+        setStep(k)
+        await wait(1200)
+      }
+      if (!alive()) return
+      await b.vanish()
+      if (alive()) b.setPickable(true)
+      return
+    }
     if (e.kind === 'name-move' && e.move) {
       // a beat to look at the position, the moving piece's square lit, then an unhurried move
       await wait(blitz ? 300 : 650)
@@ -154,15 +199,28 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
 
   useEffect(() => {
     if (!boardReady || !ex) return
+    if (choosing) {
+      // Don't reveal a timed memory puzzle while the player is comparing styles.
+      board.current?.setView('pieces')
+      board.current?.setPickable(false)
+      board.current?.setPosition('r3k2r/pp2qppp/2nb4/8/8/2NB4/PP2QPPP/R3K2R w - - 0 1')
+      return
+    }
     let live = true
-    stage(ex, () => live, () => setPhase('watch')).then(() => {
+    const prompt: Exercise = guide ? {...guide,kind:'name-move'} : ex
+    const show = async () => {
+      await Promise.resolve()
+      if (!live) return
+      await stage(prompt, () => live, () => setPhase('watch'))
+      if (guide) { if (live) setReady(true); return }
       if (!live) return
       started.current = performance.now()
       if (blitz && !blitzStart.current) blitzStart.current = performance.now()
       setPhase('answer')
-    })
+    }
+    void show()
     return () => { live = false }
-  }, [i, boardReady, ex, stage, blitz])
+  }, [i, boardReady, ex, stage, blitz, choosing, guide])
 
   /* ---------------- the clocks */
   const submitRef = useRef<(typed: string | null) => void>(() => {})
@@ -171,7 +229,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
     if (phase !== 'answer') return
     let raf = 0
     const tick = () => {
-      const l = Math.max(0, LIMIT - (performance.now() - started.current))
+      const l = Math.max(0, bank.current - (performance.now() - started.current))
       setLeft(l)
       const s = Math.ceil(l / 1000)
       if (!blitz && s <= 3 && s < lastTick.current && l > 0) { lastTick.current = s; sfx('tick') }
@@ -180,7 +238,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [phase, LIMIT, blitz])
+  }, [phase, blitz])
 
   // Blitz: one minute for everything, ticking down through prompts and feedback alike
   const blitzTick = useRef(99)
@@ -215,7 +273,8 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
     if (advanceTimer.current) clearTimeout(advanceTimer.current)
     const all = answersRef.current
     const livesLeft = livesRef.current
-    const passed = mode !== 'lesson' || livesLeft > 0
+    const expired = duel && bank.current <= 0
+    const passed = mode !== 'lesson' || (livesLeft > 0 && !expired)
     const mistakes = all.filter(a => !a.ok).length
     const avg = all.reduce((s, a) => s + a.ms, 0) / Math.max(1, all.length)
     const stars = mode !== 'lesson' || !passed ? 0 : mistakes === 0 && avg <= fast ? 3 : mistakes <= 1 ? 2 : 1
@@ -229,26 +288,33 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
     const quickest = right.length ? Math.round(Math.min(...right.map(a => a.ms))) : 0
     sfx(passed && (mode !== 'lesson' || stars > 0) ? 'win' : 'lose')
     buzz('win')
-    onDone({ mode, passed, answers: all, xp, stars, bonus, fast, score, maxCombo: maxComboRef.current, quickest })
-  }, [fast, mode, onDone, xpMult])
+    onDone({ expired, mode, passed, answers: all, xp, stars, bonus, fast, score, maxCombo: maxComboRef.current, quickest })
+  }, [duel, fast, mode, onDone, xpMult])
   useEffect(() => { finishRef.current = finish }, [finish])
 
   const next = useCallback(() => {
     if (advanceTimer.current) { clearTimeout(advanceTimer.current); advanceTimer.current = null }
     if (done.current) return
     const outOfLives = mode === 'lesson' && livesRef.current <= 0
-    if (outOfLives || i + 1 >= exercises.length) { finish(); return }
+    if (bank.current <= 0 || outOfLives || i + 1 >= exercises.length) { finish(); return }
     setInput('')
     setFeedback(null)
     setSelected(null)
-    setLeft(LIMIT)
+    setLeft(bank.current)
+    setStep(0)
     setPhase('setup')
     setI(i + 1)
-  }, [exercises.length, finish, i, LIMIT, mode])
+  }, [exercises.length, finish, i, mode])
 
   const submit = useCallback((typed: string | null) => {
     if (!ex || phase !== 'answer' || done.current) return
-    const ms = Math.min(LIMIT, performance.now() - started.current)
+    if (answersRef.current.length > i) return
+    const ms = Math.min(bank.current, performance.now() - started.current)
+    if (boss) {
+      bank.current -= ms
+      setLeft(bank.current)
+      if (bank.current <= 0) typed = null
+    }
     const b = board.current
     let ok = false
     let note: string | undefined
@@ -256,6 +322,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
     const a: Answer = { ex, typed, ok, ms, xp: ok ? answerXp(ms, LIMIT, xpMult) : 0, pts: ok ? answerPts(ms, LIMIT) : 0, note }
     setPhase('feedback')
     setFeedback(a)
+    if (boss) setRounds(answers => [...answers, ok])
     setSelected(null)
     answersRef.current = [...answersRef.current, a]
     setScore(s => s + a.pts)
@@ -274,7 +341,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
         sfx(ex.move.capturedAt ? 'capture' : 'move')
         void b?.playMove(ex.move, 520).then(() => b?.burst(ex.square))
       } else b?.burst(ex.square)
-      if (ex.kind === 'follow' && ex.path) ex.path.slice(0, -1).forEach(sq => b?.mark(sq, 'trail'))
+      if (ex.kind === 'follow' && ex.path) ex.path.filter(s=>s!==ex.square).forEach(sq => b?.mark(sq, 'trail'))
       b?.glow(null)
       b?.mark(ex.square, 'ok')
       advanceTimer.current = setTimeout(next, blitz ? 380 : note ? 1900 : 1500)
@@ -285,7 +352,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
       buzz('bad')
       b?.glow(null)
       if (ex.kind === 'flash') b?.setPosition(ex.fen)
-      if (ex.kind === 'follow' && ex.path) ex.path.slice(0, -1).forEach(sq => b?.mark(sq, 'trail'))
+      if (ex.kind === 'follow' && ex.path) ex.path.filter(s=>s!==ex.square).forEach(sq => b?.mark(sq, 'trail'))
       if (ex.kind === 'play-move' && ex.move) {
         // show the right move being made
         b?.clearMarks()
@@ -302,7 +369,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
       if (mode === 'lesson') { livesRef.current -= 1; setLives(livesRef.current) }
       advanceTimer.current = setTimeout(next, blitz ? 1200 : 2800)
     }
-  }, [blitz, ex, mode, next, phase, LIMIT, xpMult])
+  }, [boss, blitz, ex, mode, next, phase, LIMIT, xpMult, i])
   useEffect(() => { submitRef.current = submit }, [submit])
   useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current) }, [])
 
@@ -369,6 +436,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || confirmQuit) return
       if (e.key === 'Escape') { setConfirmQuit(true); return }
+      if (guide || choosing || (e.key === 'Enter' && e.target instanceof Element && e.target.closest('[data-piece-style]'))) return
       let k = e.key
       if (k === 'Enter' || k === 'Backspace') { e.preventDefault(); press(k); return }
       if (k.length !== 1) return
@@ -384,7 +452,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [confirmQuit, input, pieceMode, press, squareMode])
+  }, [guide, choosing, confirmQuit, input, pieceMode, press, squareMode])
 
   const replay = async () => {
     const b = board.current
@@ -400,6 +468,8 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
   const progress = blitz ? blitzLeft / BLITZ_MS : (i + (phase === 'feedback' ? 1 : 0)) / exercises.length
   const secs = Math.ceil(left / 1000)
   const reaction = !feedback ? undefined : feedback.ok ? 'cheer' : 'slump'
+  const rival = useMemo(() => !boss || !feedback ? boss?.avatar : feedback.ok
+    ? {...boss.avatar,e:4,w:4,m:7} : {...boss.avatar,e:2,w:2,m:6}, [boss,feedback])
   const player = useMemo(() => {
     const base = avatar ?? DEFAULT_AVATAR
     if (reaction === 'cheer') return { ...base, e: 2, w: 2, m: 6 }
@@ -415,10 +485,26 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
     <div className={styles.lesson} style={{ ['--unit' as string]: color, ['--scene' as string]: `url(/rankfile/${world}.webp)` }}>
       <div className={styles.lessonTop}>
         <button className={styles.iconBtn} aria-label="Quit" onClick={() => setConfirmQuit(true)}><Icon name="close" /></button>
-        <div className={`${styles.progress} ${blitz ? styles.progressBlitz : ''}`} role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={title}
+        {hasPieces && !choosing && <button className={styles.pieceSwitch} data-piece-style=""
+          aria-label={`Switch to ${pieces3D ? '2D' : '3D'} pieces`}
+          onClick={event => {
+            onPieceStyle(!pieces3D)
+            if (event.detail) event.currentTarget.blur()
+          }}>
+          <Icon name="flip" /> {pieces3D ? '2D' : '3D'}
+        </button>}
+        {boss ? <div className={styles.duel}>
+          <div className={styles.opponent} data-hit={feedback?.ok}><Figurine spec={rival ?? boss.avatar} reaction={!feedback ? undefined : feedback.ok ? 'slump' : 'cheer'} /></div>
+          <div>
+            <b><Icon name="crown" /> {boss.name}{courseId==='master' && <small> · {i<5?'Board':i<13?'Game':'Memory'}</small>}</b>
+            <div className={styles.seals} role="progressbar" aria-label="Duel rounds" aria-valuenow={rounds.length} aria-valuemax={exercises.length}>
+              {exercises.map((_, k) => <span key={k} data-won={rounds[k]} />)}
+            </div>
+          </div>
+        </div> : <div className={`${styles.progress} ${blitz ? styles.progressBlitz : ''}`} role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={title}
           data-low={blitz && blitzLeft < 10_000 ? '1' : undefined}>
           <div style={{ width: `${progress * 100}%` }} />
-        </div>
+        </div>}
         {mode === 'lesson' ? (
           <div className={styles.hearts} aria-label={`${lives} hearts left`}>
             {Array.from({ length: LIVES }, (_, k) => <Icon key={k} name="heart" className={k < lives ? styles.heart : styles.heartGone} />)}
@@ -433,7 +519,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
 
       <div className={styles.lessonBody}>
         <div className={styles.stage}>
-          <BoardView pieces3D={pieces3D} onReady={b => { board.current = b; setBoardReady(true) }} onPick={onPick} />
+          <BoardView pieces3D={choosing ? preview3D : pieces3D} onReady={b => { board.current = b; setBoardReady(true) }} onPick={onPick} />
           {badge && <div className={styles.stageBadge}>{badge}</div>}
           {combo >= 3 && <div className={styles.combo} key={combo}><Icon name="flame" /> {combo} in a row</div>}
           {ex?.kind === 'flash' && phase === 'watch' && (
@@ -444,7 +530,29 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
           )}
         </div>
 
-        <div className={styles.panel}>
+        {choosing ? (
+          <section className={`${styles.panel} ${styles.pieceChoice}`} aria-labelledby="piece-choice">
+            <h2 id="piece-choice">Which pieces do you prefer?</h2>
+            <div className={styles.pieceChoices} role="group" aria-label="Preview pieces">
+              {[true, false].map(style => (
+                <button key={String(style)} aria-pressed={preview3D === style} onClick={() => setPreview3D(style)}>
+                  <Icon name={style ? 'knight' : 'rook'} />
+                  {style ? '3D · Carved' : '2D · Flat'}
+                </button>
+              ))}
+            </div>
+            <p className={styles.dim}>Try both on the board. You can switch anytime during play.</p>
+            <button className={styles.btn} onClick={() => onPieceStyle(preview3D)}>Play with {preview3D ? '3D' : '2D'} pieces</button>
+          </section>
+        ) : guide ? <section className={styles.panel}>
+          <p className={styles.kicker}>Walkthrough · {guideIndex+1} of {guides.length} · Untimed</p>
+          <h2>{guide.answer}</h2>
+          <p>{courseId==='discovery' ? guideIndex ? 'The pawn on e5 blocks the rook. No check.' : 'The bishop clears the e-file. The rook checks the king.'
+            : guide.lead ? 'Capture on the empty square the pawn just crossed.'
+            : guide.move?.rook ? 'The king moves two squares. The rook crosses over automatically.'
+            : 'The pawn reaches the last rank and becomes a queen.'}</p>
+          <button className={styles.btn} disabled={!ready} onClick={()=>{setReady(false); setPhase('setup'); setGuideIndex(n=>n+1)}}>{guideIndex+1===guides.length?'Start practice':'Next example'}</button>
+        </section> : <div className={styles.panel}>
           <div className={styles.prompt}>
             <div className={styles.panelTop}>
               {ex && <span className={styles.viewpoint} data-side={ex.pov}>
@@ -453,11 +561,12 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
               <span className={styles.companion} data-reaction={reaction}>
                 <Figurine spec={player} reaction={reaction} />
               </span>
-              {!blitz && <span className={styles.clockRing} role="timer" data-low={secs <= 3 && phase === 'answer' || undefined}
-                style={{ ['--remaining' as string]: `${phase === 'setup' || phase === 'watch' ? 100 : left / LIMIT * 100}%` }}>
-                <b>{phase === 'answer' ? secs+'s' : phase === 'feedback' ? (feedback?.ok ? '✓' : feedback?.typed === null ? '0s' : '×') : '…'}</b>
+              {!blitz && <span className={styles.clockRing} data-duel={duel} role="timer" data-low={secs <= 3 && phase === 'answer' || undefined}
+                style={{ ['--remaining' as string]: `${left / budget * 100}%` }}>
+                <b>{boss ? Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0') : phase === 'answer' ? secs+'s' : phase === 'feedback' ? (feedback?.ok ? '✓' : feedback?.typed === null ? '0s' : '×') : '…'}</b>
               </span>}
             </div>
+            {ex?.score && courseId==='openings' && <p className={styles.dim}>{ex.score}</p>}
             {ex?.kind === 'name-square' && <><p className={styles.kicker}>Which square is glowing?</p><h2>Type its name</h2></>}
             {ex?.kind === 'find-square' && <><p className={styles.kicker}>Tap this square</p><h2 className={styles.bigSquare}>{ex.square}</h2></>}
             {ex?.kind === 'name-piece' && <><p className={styles.kicker}>Which piece is on the gold square?</p><h2>Press its letter</h2></>}
@@ -472,7 +581,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
                 <p className={styles.kicker}>{ex.label ? ex.label : `${who} moved`}{ex.strictCheck ? ' · with + or #' : ''}</p>
                 <div className={styles.promptRow}>
                   <h2>{phase === 'watch' || phase === 'setup' ? 'Watch the move…' : 'Name the move'}</h2>
-                  {phase === 'answer' && <button className={styles.linkBtn} onClick={replay}><Icon name="replay" /> Replay</button>}
+                  {!boss && phase === 'answer' && <button className={styles.linkBtn} onClick={replay}><Icon name="replay" /> Replay</button>}
                 </div>
               </>
             )}
@@ -486,11 +595,13 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
               </>
             )}
             {ex?.kind === 'flash' && ex.piece && (
-              phase === 'watch'
+              phase === 'watch' || phase === 'setup'
                 ? <><p className={styles.kicker}>Look closely</p><h2>Remember the board</h2></>
                 : <><p className={styles.kicker}>Where was it?</p><h2 className={styles.bigPiece}>{pieceChip(ex.piece.letter, ex.piece.color)}<span className={styles.flashAsk}>{ex.piece.color === 'w' ? 'White' : 'Black'}’s {PIECE_NAMES[ex.piece.letter]}</span></h2></>
             )}
-            {ex?.kind === 'follow' && ex.piece && ex.steps && (
+            {ex?.recall && <><p className={styles.kicker}>{ex.recall==='two'?'Two tracks':'Follow the piece'}</p>
+              <h2>{phase==='watch'||phase==='setup' ? ex.steps?.[step-1] ?? 'Remember the start' : ex.recall==='two' ? 'Where did the '+ex.piece?.named+' finish?' : 'Where was it before the last move?'}</h2></>}
+            {!ex?.recall && ex?.kind === 'follow' && ex.piece && ex.steps && (
               <>
                 <p className={styles.kicker}>{ex.piece.named} · where is it now?</p>
                 <div className={styles.steps}>
@@ -530,7 +641,7 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
               </div>
             )}
           </div>
-        </div>
+        </div>}
       </div>
 
       {confirmQuit && (

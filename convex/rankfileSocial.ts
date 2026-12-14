@@ -1,7 +1,8 @@
 import { ConvexError, v } from 'convex/values'
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
-import { cleanName } from '../lib/rankfile/profile'
+import { LEVELS, UNITS } from '../lib/rankfile/levels'
+import { cleanName, runKey } from '../lib/rankfile/profile'
 import { publicName } from '../lib/rankfile/names'
 import { rankfileAvatar } from './rankfileValidators'
 
@@ -82,13 +83,37 @@ export const hello = mutation({
   handler: async (ctx, a) => {
     const publicId = await ensureId(ctx, a.player)
     const card = await cardOf(ctx, publicId)
+    const saved = a.listed && a.avatar && cleanName(a.name)
+      ? await ctx.db.query('rankfilePlayers').withIndex('by_player', q => q.eq('player', a.player)).unique()
+      : null
+    const profile = saved?.profile
+    const completed = new Set(profile?.levels.filter(l => l.stars > 0).map(l => l.id))
+    const stop = profile && (LEVELS.find(l => !completed.has(runKey(l.id, profile.prestige ?? 0))) ?? LEVELS[LEVELS.length - 1])
     const fields = {
+      mapUnit: stop?.unit, mapLevel: stop?.n,
       name: cleanName(a.name), avatar: a.avatar, prestige: num(a.prestige, 99), xp: num(a.xp, 1e9), streak: num(a.streak, 1e5),
       week: /^\d{4}-W\d\d$/.test(a.week) ? a.week : '', weekXp: num(a.weekXp, 1e7), listed: a.listed, updated: Date.now(),
     }
     if (card) await ctx.db.patch(card._id, fields)
     else await ctx.db.insert('rankfileCards', { publicId, ...fields })
     return { publicId }
+  },
+})
+
+/** Only public cards, with one extra slot in case the viewer is in the sample. */
+export const mapPlayers = query({
+  args: { viewer: v.string() },
+  returns: v.array(v.object({ level: v.number(), name: v.string(), avatar: rankfileAvatar, publicId: v.string() })),
+  handler: async (ctx, { viewer }) => {
+    const groups = await Promise.all(UNITS.map(async unit => {
+      const cards = await ctx.db.query('rankfileCards')
+        .withIndex('by_map', q => q.eq('listed', true).eq('mapUnit', unit.n))
+        .order('desc').take(7)
+      return cards.flatMap(c => c.publicId !== viewer && c.mapLevel && c.avatar
+        ? [{ level: c.mapLevel, name: publicName(c.name, c.publicId), avatar: c.avatar, publicId: c.publicId }]
+        : []).slice(0, 6)
+    }))
+    return groups.flat()
   },
 })
 

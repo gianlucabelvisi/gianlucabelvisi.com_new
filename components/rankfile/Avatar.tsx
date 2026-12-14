@@ -133,11 +133,13 @@ function Top({ piece, body, shade, trim }: { piece: number; body: string; shade:
 }
 
 function Pattern({ kind, shade }: { kind: number; shade: string }) {
-  const fill = { fill: shade, opacity: 0.75 }
+  const fill = { fill: shade, opacity: .94 }
   switch (kind) {
-    case 1: return <g {...fill}>{[80, 88, 96].map(y => <rect key={y} x="30" y={y} width="60" height="4" />)}</g>
-    case 2: return <g {...fill}>{[[46, 84], [60, 90], [74, 84], [52, 97], [68, 97], [60, 79]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.6" />)}</g>
-    case 3: return <g {...fill}>{[0, 1, 2, 3].flatMap(r => [0, 1, 2, 3, 4, 5, 6].filter(c => (r + c) % 2 === 0).map(c => <rect key={`${r}${c}`} x={32 + c * 8} y={74 + r * 7} width="8" height="7" />))}</g>
+    case 1: return <g {...fill}>{[78, 87, 96].map(y => <rect key={y} x="30" y={y} width="60" height="4" />)}</g>
+    case 2: return <g {...fill}>{Array.from({ length: 15 }, (_, i) =>
+      <circle key={i} cx={35 + (i % 5) * 12 + (Math.floor(i / 5) % 2) * 3} cy={79 + Math.floor(i / 5) * 10} r="3" />)}</g>
+    case 3: return <g {...fill}>{Array.from({ length: 12 }, (_, i) =>
+      <rect key={i} x={30 + (i % 3) * 20 + (Math.floor(i / 3) % 2) * 10} y={74 + Math.floor(i / 3) * 7.5} width="10" height="7.5" />)}</g>
     case 4: return <path d={star(60, 88, 8)} fill={shade} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
     case 5: return <path d={heart(60, 88, 7)} fill="#ff4d6d" stroke={INK} strokeWidth="2" />
     case 6: return <path d="M63 78 L53 90 L60 90 L56 99 L67 86 L60 86 Z" fill="#ffc93c" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
@@ -155,11 +157,16 @@ function Eyes({ kind, ink }: { kind: number; ink: string }) {
     case 2: return <>{[50, 70].map(arc)}</>
     case 3: return <>{dot(50)}{arc(70)}</>
     case 4: return <>{[50, 70].map(x => <g key={x}><path d={`M${x - 6} 55 H${x + 6}`} {...l} /><path d={`M${x - 4} 55 Q${x} 60 ${x + 4} 55`} fill={ink} /></g>)}</>
-    case 5: return <>{dot(50)}{dot(70)}<path d="M43 46 L55 49 M77 46 L65 49" {...l} /></>
+    case 5: return <>{[1, -1].map(side => (
+      <g key={side} transform={`translate(60 55) scale(${side} 1)`}>
+        <path d="M-17 -4 L-3 0 Q-6 6 -12 4 Q-16 3 -17 -4Z" fill="#fff" stroke={ink} strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="-9" cy="1" r="2.8" fill={ink} />
+      </g>
+    ))}</>
     case 6: return <>{[50, 70].map(x => <path key={x} d={heart(x, 55, 5.5)} fill="#ff4d6d" stroke={INK} strokeWidth="2" />)}</>
     case 7: return <>{[50, 70].map(x => <path key={x} d={star(x, 55, 7)} fill="#ffc93c" stroke={INK} strokeWidth="2" strokeLinejoin="round" />)}</>
     case 8: return <>{[50, 70].map(x => <path key={x} d={`M${x} 55 m-1 0 a1 1 0 1 1 2 0 a3 3 0 1 1 -5 -1 a5 5 0 1 1 9 2`} {...line(ink, 2.4)} />)}</>
-    case 9: return <>{dot(50)}{dot(70)}<path d="M44 50 L42 47 M47 49 L46 45.5 M76 50 L78 47 M73 49 L74 45.5" {...line(ink, 2.2)} /></>
+    case 9: return <>{dot(50)}{dot(70)}<path d="M46 54 L42 52 M47 52 L45 49 M74 54 L78 52 M73 52 L75 49" {...line(ink, 2.2)} /></>
     case 10: return <>{white(49, 3, 6.5, 3.2)}{white(71, 3, 6.5, 3.2)}</>
     case 11: return <>{white(49, 0, 8, 2.2)}{white(71, 0, 8, 2.2)}</>
     case 12: return <>{[50, 70].map(x => <g key={x}><path d={`M${x - 5} 54 Q${x} 59 ${x + 5} 54`} {...l} /><path d={`M${x - 4} 57.5 L${x - 6} 60 M${x + 4} 57.5 L${x + 6} 60`} {...line(ink, 2)} /></g>)}</>
@@ -334,8 +341,34 @@ export function Decals({ a }: { a: AvatarSpec }) {
       {a.g !== 1 && <Eyewear kind={a.g} trim={trim} />}
     </svg>
     <svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="30 74 60 30">
-      {a.t !== 5 && <Pattern kind={a.t} shade={shade} />}
       {a.n !== 2 && a.n < 9 && <Neck kind={a.n} trim={trim} />}
     </svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="30 74 60 30">
+      <Pattern kind={a.t} shade={shade} />
+    </svg>
   </>
+}
+
+// Isolate the feature so another accessory cannot obscure it in the picker.
+const detailViews = {
+  e: '35 30 50 50', w: '35 19 50 50', m: '40 48 40 40', f: '28 35 64 64',
+  g: '27 22 66 66', n: '28 54 64 64', t: '30 74 60 30', k: '0 0 120 120',
+}
+export function Detail({ part, kind, spec }: { part: keyof typeof detailViews; kind: number; spec: AvatarSpec }) {
+  const { face: ink, shade, fill } = at(AV_BODIES, spec.c)
+  const trim = at(AV_TRIMS, spec.r)
+  const bg = at(AV_BGS, spec.b)
+  if (!kind && ['w', 'f', 'g', 'n'].includes(part)) return <span>None</span>
+  return (
+    <svg aria-hidden="true" data-detail={part} viewBox={detailViews[part]} style={{ background: part === 'k' ? bg : fill }}>
+      {part === 'e' && <Eyes kind={kind} ink={ink} />}
+      {part === 'w' && <Brows kind={kind} ink={ink} />}
+      {part === 'm' && <Mouth kind={kind} ink={ink} />}
+      {part === 'f' && <Face kind={kind} ink={ink} shade={shade} />}
+      {part === 'g' && <Eyewear kind={kind} trim={trim} />}
+      {part === 'n' && <Neck kind={kind} trim={trim} />}
+      {part === 't' && <Pattern kind={kind} shade={shade} />}
+      {part === 'k' && <Backdrop kind={kind} color={bg} />}
+    </svg>
+  )
 }

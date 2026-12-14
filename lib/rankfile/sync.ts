@@ -6,7 +6,7 @@
 import { api } from '../../convex/_generated/api'
 import { convex } from '../convex'
 import type { FunctionReturnType } from 'convex/server'
-import { sanitizeProfile, type AvatarSpec, type Profile } from './profile'
+import { cleanAvatar, sanitizeProfile, type AvatarSpec, type Profile } from './profile'
 
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'offline'
 
@@ -67,4 +67,12 @@ export const createChallenge = (player: string, levelId: string, seed: string, s
   safe('createChallenge', async () => (await convex!.mutation(api.rankfileSocial.createChallenge, { player, levelId, seed, ...s })).code)
 export const fetchChallenge = (code: string) => safe('challenge', () => convex!.query(api.rankfileSocial.challenge, { code }))
 
+export type MapPlayer = { publicId: string; level: number; name: string; avatar: AvatarSpec }
+export const fetchMapPlayers = (viewer: string) => safe('mapPlayers', async () => {
+  const people = await convex!.query(api.rankfileSocial.mapPlayers, { viewer })
+  return people.flatMap(person => {
+    const avatar = cleanAvatar(person.avatar)
+    return avatar ? [{ ...person, avatar }] : []
+  })
+})
 export const fetchWorld = (cursor: string | null) => safe('world', () => convex!.query(api.rankfileSocial.world, { cursor }))

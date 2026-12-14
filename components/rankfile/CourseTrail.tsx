@@ -5,14 +5,14 @@ import styles from './RankFile.module.css'
 // horizontal control points and distance to the next stop in CSS pixels.
 type Stop = [x: number, out: number, into: number, distance: number]
 const roads: Stop[][] = [
-  [[62, 84, 34, 144], [24, 13, 35, 134], [54, 72, 90, 150], [68, 51, 24, 141], [37, 0, 0, 0]],
-  [[61, 43, 26, 156], [31, 36, 65, 174], [48, 0, 0, 0]],
-  [[34, 39, 78, 159], [66, 54, 16, 151], [31, 46, 60, 136], [43, 0, 0, 0]],
-  [[47, 21, 28, 158], [39, 61, 84, 175], [67, 0, 0, 0]],
+  [[62, 84, 34, 144], [24, 13, 35, 134], [54, 72, 90, 150], [68, 51, 24, 141], [37, 21, 17, 162], [27, 43, 74, 162], [64, 0, 0, 0]],
+  [[61, 43, 26, 156], [31, 36, 65, 174], [48, 64, 76, 162], [66, 0, 0, 0]],
+  [[34, 39, 78, 159], [66, 54, 16, 151], [31, 46, 60, 136], [43, 59, 82, 162], [72, 56, 38, 162], [48, 32, 16, 162], [26, 42, 74, 162], [64, 0, 0, 0]],
+  [[47, 21, 28, 158], [39, 61, 84, 175], [67, 51, 42, 162], [52, 36, 20, 162], [30, 0, 0, 0]],
   // Observatory, library, throne room
-  [[63, 54, 19, 151], [29, 38, 82, 176], [65, 0, 0, 0]],
-  [[65, 58, 29, 160], [37, 46, 75, 181], [54, 0, 0, 0]],
-  [[45, 28, 31, 159], [55, 74, 71, 137], [61, 52, 33, 164], [35, 0, 0, 0]],
+  [[63, 54, 19, 151], [29, 38, 82, 176], [65, 49, 38, 162], [48, 32, 22, 162], [32, 0, 0, 0]],
+  [[65, 58, 29, 160], [37, 46, 75, 181], [54, 38, 19, 162], [29, 0, 0, 0]],
+  [[45, 28, 31, 159], [55, 74, 71, 137], [61, 52, 33, 164], [35, 51, 73, 162], [63, 0, 0, 0]],
 ]
 
 export function trailStop(unit: number, index: number) {
@@ -20,7 +20,7 @@ export function trailStop(unit: number, index: number) {
   const [x, out, into, distance] = road[index]
   const next = road[index + 1]
   return {
-    x, distance,
+    x, distance: next?.[3] === 0 ? Math.max(distance, 228) : distance,
     curve: next ? `M${x} 0 C${out} 32 ${into} 68 ${next[0]} 100` : undefined,
   }
 }
@@ -46,7 +46,7 @@ function steps(start: HTMLElement, end: HTMLElement, path: SVGPathElement | null
     const tilt = Math.sin(t * hops * Math.PI) * 8
     frames.push({ transform: `translate(${x}px,${y - 32 * lift}px) rotate(${tilt}deg)` })
   }
-  return { frames, duration: hops * 285 }
+  return { frames, duration: hops * 410 }
 }
 
 export function useCourseJourney(home: boolean, journey: Journey | undefined, current: number | undefined, arrive: () => void) {

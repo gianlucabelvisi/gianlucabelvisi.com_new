@@ -15,6 +15,8 @@ export default function BoardView({ pieces3D, onReady, onPick, idle, className }
 }) {
   const host = useRef<HTMLDivElement>(null)
   // the latest callbacks, so the board never needs rebuilding when they change
+  const instance = useRef<Board3D | null>(null)
+  const initialStyle = useRef(pieces3D)
   const pick = useRef(onPick)
   const ready = useRef(onReady)
   useEffect(() => { pick.current = onPick; ready.current = onReady })
@@ -23,14 +25,17 @@ export default function BoardView({ pieces3D, onReady, onPick, idle, className }
     if (!host.current) return
     let board: Board3D | null = null
     try {
-      board = new Board3D(host.current, { pieces3D, onPick: sq => pick.current?.(sq), idle })
+      board = new Board3D(host.current, { pieces3D: initialStyle.current, onPick: sq => pick.current?.(sq), idle })
+      instance.current = board
       ready.current?.(board)
     } catch (e) {
       console.warn('[rank-and-file] WebGL unavailable', e)
       host.current.dataset.nogl = '1'
     }
-    return () => board?.dispose()
-  }, [idle, pieces3D])
+    return () => { instance.current = null; board?.dispose() }
+  }, [idle])
+
+  useEffect(() => { instance.current?.setPieces3D(!!pieces3D) }, [idle, pieces3D])
 
   return <div ref={host} className={`${styles.board} ${className ?? ''}`} />
 }

@@ -7,6 +7,7 @@ import { LEVELS, UNITS } from './levels'
 import { currentStreak, levelStat, runKey, type Profile } from './profile'
 
 export interface GameFacts {
+  levelId?: string
   mode: 'lesson' | 'practice' | 'daily' | 'blitz' | 'challenge'
   passed: boolean
   mistakes: number
@@ -45,6 +46,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   unitDone(5, 'unit5', 'Small print', `Finish unit 5, “${UNITS[4].title}”.`, 'rook'),
   unitDone(6, 'unit6', 'Book learning', `Finish unit 6, “${UNITS[5].title}”.`, 'book'),
   unitDone(7, 'unit7', 'Blindfold', `Finish unit 7, “${UNITS[6].title}”.`, 'eyeOff'),
+  { id: 'perfectSprint', title: 'Twenty straight', desc: 'Beat Square sprint with 20 correct answers in a row.', icon: 'bolt', group: 'Mastery', check: (_,g) => g?.levelId === 'speed' && g.passed && g.answers === 20 && !g.mistakes },
   { id: 'flawless', title: 'Flawless', desc: 'A lesson with no mistakes.', icon: 'check', group: 'Mastery', check: (_, g) => !!g && g.mode === 'lesson' && g.passed && g.mistakes === 0 },
   { id: 'stars3', title: 'Hat-trick', desc: 'Three stars on a level.', icon: 'star', group: 'Mastery', check: p => threeStarCount(p) >= 1 },
   { id: 'stars10', title: 'Star collector', desc: 'Three stars on ten levels.', icon: 'star', group: 'Mastery', check: p => threeStarCount(p) >= 10 },

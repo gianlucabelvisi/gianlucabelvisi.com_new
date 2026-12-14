@@ -1,5 +1,5 @@
 /**
- * Rank & File: the course. Seven units, twenty-five levels, each a lesson of LESSON_LENGTH prompts.
+ * Rank & File: the course. Seven units, thirty-eight levels, with longer unit finales.
  * A level unlocks when the one before it has at least one star. Every level opens with a short lesson card
  * (`tip`) the first time, and the card can be read again from the level's bubble.
  */
@@ -130,7 +130,7 @@ const ALL_LEVELS: LevelDef[] = [
     tip: {
       title: 'Speed round',
       body: [
-        'Names and taps, mixed, from both sides of the board. For three stars, average under three seconds with no mistakes.',
+        'Check which side is facing you. Type the name of the glowing square, or tap the square you’re given. The file letter always comes first, even from Black’s side.',
         'If a square keeps tripping you up, it will show up red in your stats, and Practice will send it back to you.',
       ],
     },
@@ -381,7 +381,116 @@ const ALL_LEVELS: LevelDef[] = [
 ]
 
 /** Path order */
-export const LEVELS: LevelDef[] = [...ALL_LEVELS].sort((a, b) => a.n - b.n)
+export const LEGACY_LEVELS = ALL_LEVELS
+export const BOSS_LENGTH = 15
+// Rounds, total seconds and perfect-run seconds, indexed by unit.
+export const duels = [
+  [20, 90, 60],
+  [15, 80, 42],
+  [15, 150, 75],
+  [15, 150, 75],
+  [15, 180, 83],
+  [15, 180, 75],
+  [20, 240, 120],
+]
+const path = [
+  ['white', 'black', 'flip', 'point', 'point-black', 'point-flip', 'speed'],
+  ['meet', 'spot', 'twins', 'army'],
+  ['pieces', 'minor', 'major', 'pawns', 'captures', 'pawn-takes', 'perspective', 'both'],
+  ['play', 'play-both', 'castle', 'en-passant', 'play-special'],
+  ['special', 'which', 'check', 'discovery', 'precision'],
+  ['openings', 'play-openings', 'snares', 'traps'],
+  ['flash', 'follow', 'tracks', 'mind', 'master'],
+]
+const variants: Record<string, [string, string, string]> = {
+  point: ['point', 'Point as White', 'Tap the named square with White at the bottom. Files run from a to h, left to right.'],
+  'point-black': ['point', 'Point as Black', 'Tap the named square with Black at the bottom. The nearest left corner is h8.'],
+  'point-flip': [
+    'point',
+    'Flip and find',
+    'The board turns every round. Check the near edge before tapping the named square.',
+  ],
+  spot: [
+    'spot',
+    'Find the piece',
+    'Read the colour and letter, then tap the only matching piece. P stands for pawn in this drill.',
+  ],
+  twins: [
+    'spot',
+    'Which piece?',
+    'Two pieces match. For Ra8, look along the a-file and check rank 8. Pawns use just the square.',
+  ],
+  pieces: ['pieces', 'Your first move', 'Write N for knight followed by its landing square. A knight landing on f3 is Nf3.'],
+  minor: ['pieces', 'Knights and bishops', 'Write N for knight or B for bishop, then the destination. Try Nf3 or Bc4.'],
+  major: ['pieces', 'Rooks, queens and kings', 'Use R for rook, Q for queen and K for king. A rook moving to d3 is Rd3.'],
+  pawns: ['pawns', 'Pawn pushes', 'Write only the destination square. A white pawn advancing from e2 to e4 is written e4.'],
+  captures: ['captures', 'Piece captures', 'Put x between the piece and its destination. A bishop taking on c4 is Bxc4.'],
+  'pawn-takes': ['captures', 'Pawn captures', 'Start with the file the pawn left. From e4 to d5, write exd5.'],
+  perspective: [
+    'both',
+    'Black’s perspective',
+    'Watch Black from the other side. The square names stay fixed, even for pawn captures.',
+  ],
+  castle: [
+    'play-special',
+    'Castle and promote',
+    'Move the king two squares for castling. Take a pawn to the last rank to promote it to a queen.',
+  ],
+  'en-passant': [
+    'play-special',
+    'En passant',
+    'Watch the double step. Capture immediately on the empty square the pawn crossed.',
+  ],
+  'play-special': [
+    'play-special',
+    'Castlewood’s trial',
+    'Play ordinary moves, captures, castling, promotion and en passant from either side.',
+  ],
+  check: ['check', 'Check, mate or neither', 'Add + for check and # for checkmate. Leave both off when the king is safe.'],
+  discovery: [
+    'check',
+    'Discovered checks',
+    'Watch the line behind the bishop. When it moves, a rook may give check. A blocker on the file prevents it.',
+  ],
+  precision: [
+    'check',
+    'Midnight’s test',
+    'Write special moves, distinguish identical pieces and check every line to the king. Include + or # only when needed.',
+  ],
+  snares: ['traps', 'Famous traps', 'Write the moves through the decisive finish. Watch for the weakness that allows mate.'],
+  traps: [
+    'traps',
+    'Lady Gambit’s duel',
+    'Play the opening moves, then take over the scoresheet and write the remaining moves, including check and mate.',
+  ],
+  follow: [
+    'follow',
+    'Follow the piece',
+    'Remember where the piece stood just before its last move. For Nf3, Ng5, Ne6, tap g5.',
+  ],
+  tracks: [
+    'follow',
+    'Two tracks',
+    'Track both knights. When the moves disappear, tap the final square of the colour requested.',
+  ],
+  master: ['master', 'Grandmaster', 'Start with squares and pieces, play and record a line, then finish from memory.'],
+}
+export const LEVELS: LevelDef[] = path.flat().map((id, index) => {
+  const change = variants[id]
+  const base = ALL_LEVELS.find((l) => l.id === (change?.[0] ?? id))!
+  const [count, , perfect] = duels[base.unit - 1]
+  const boss = path[base.unit - 1].at(-1) === id
+  return {
+    ...base,
+    id,
+    n: index + 1,
+    fast: boss ? (perfect * 1000) / count : base.fast,
+    ...(change && { title: change[1], goal: change[2].split('. ')[0], tip: { title: change[1], body: [change[2]] } }),
+  }
+})
+
+const finals = new Map(LEVELS.map(level => [level.unit, level.id]))
+export const isBoss = (level: LevelDef) => finals.get(level.unit) === level.id
 
 /** Daily practice: a mix of what you have unlocked, leaning on your weakest squares */
 export const PRACTICE_ID = 'practice'

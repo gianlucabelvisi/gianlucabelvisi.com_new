@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { AvatarSpec } from '../../lib/rankfile/profile'
-import Avatar from './Avatar'
+import { DEFAULT_AVATAR } from './Avatar'
+import Figurine from './Figurine'
 import { roman, tierFor } from './Crest'
 import Icon from './Icons'
 import Logo from './Logo'
@@ -69,7 +70,7 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, da
 
         {isNew ? (
           <div className={styles.titleCard}>
-            <Avatar spec={null} size={86} />
+            <Figurine spec={DEFAULT_AVATAR} />
             <div>
               <b>New here?</b>
               <p className={styles.dim}>Make a player, then start with the board’s sixty-four names.</p>
@@ -77,7 +78,7 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, da
           </div>
         ) : (
           <button className={`${styles.titleCard} ${styles.titleCardBtn}`} onClick={onEdit} aria-label="Edit your player">
-            <Avatar spec={avatar} size={86} prestige={prestige} />
+            <Figurine spec={avatar} />
             <div>
               <b>{name}</b>
               <p className={styles.dim}>{prestige ? `Prestige ${roman(prestige)} · ${tierFor(prestige).name}` : 'Notation apprentice'}</p>

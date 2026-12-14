@@ -145,12 +145,11 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
     mesh.rotation.y = x * 1.35
     ball(0.024 * scale, x - 0.055 * scale, y + 0.08 * scale, z + 0.068 * scale, shine)
   }
-  if (a.t === 5) jewel(0, -0.85, 0.739, 0.76)
   for (const x of [-0.314, 0.314]) {
     if (a.e === 6) jewel(x, 0.22, 0.68, 0.94)
     if (a.e === 0 || a.e === 1) {
       const eye = ball(0.16, x, 0.227, 0.681, ink)
-      eye.scale.set(0.9, 1.22, 0.5)
+      eye.scale.set(a.e === 0 ? .61 : .9, a.e === 0 ? .61 : 1.22, .5)
       eye.rotation.y = x * 1.34
       ball(0.042, x + 0.016, 0.293, 0.759, shine)
       ball(0.017, x - 0.025, 0.182, 0.765, shine)
@@ -212,18 +211,30 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
       -0.8,
     )
   // Project the same vector customisations used by the profile icons onto the curved surfaces.
-  function decal(index: number, top: number, bottom: number, height: number, y: number, arc: number) {
+  function decal(index: number, top: number, bottom: number, height: number, y: number, arc: number, repeats = 1) {
     const svg = new XMLSerializer().serializeToString(decals.children[index])
     const map = new T.TextureLoader().load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), render)
     map.colorSpace = T.SRGBColorSpace
+    if (repeats > 1) {
+      map.wrapS = T.RepeatWrapping
+      map.repeat.x = repeats
+      map.offset.x = .5
+    }
     const mat = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
     const decal = add(new T.CylinderGeometry(top, bottom, height, 64, 1, true, -arc / 2, arc), mat, 0, y)
+    decal.renderOrder = index === 1 ? 2 : 1
     decal.castShadow = false
   }
   decal(0, 0.744, 0.744, 1.03, 0.205, 2.4)
-  decal(1, 0.58, 0.81, 0.62, -0.75, 2.25)
+  // Four repeats centre a motif at each quarter turn. Keep neckwear above the stain.
+  if (a.t) decal(2, .578, .798, .61, -.745, tau, 4)
+  if (a.n && a.n !== 2 && a.n < 9) decal(1, .584, .805, .61, -.745, 2.25)
   return group
 }
+
+// Small portraits share a WebGL context. Copy each finished frame to its own
+// canvas so a populated course never exhausts the browser’s context limit.
+let portraitRenderer: T.WebGLRenderer | undefined
 
 export default function Figurine({ spec, interactive = false, reaction }: { spec: AvatarSpec; interactive?: boolean; reaction?: 'cheer' | 'slump' }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -235,7 +246,9 @@ export default function Figurine({ spec, interactive = false, reaction }: { spec
     const el = canvas.current!
     let renderer: T.WebGLRenderer
     try {
-      renderer = new T.WebGLRenderer({ canvas: el, alpha: true, antialias: true })
+      renderer = interactive
+        ? new T.WebGLRenderer({ canvas: el, alpha: true, antialias: true })
+        : (portraitRenderer ??= new T.WebGLRenderer({ alpha: true, antialias: true }))
     } catch {
       el.hidden = true
       return
@@ -259,17 +272,24 @@ export default function Figurine({ spec, interactive = false, reaction }: { spec
     const rim = new T.DirectionalLight(0xffedd2, 1.65)
     rim.position.set(3, 3, -4)
     world.add(sun, rim, new T.HemisphereLight(0xfff9ef, 0xead8dc, 1.82))
-    renderer.setSize(interactive ? 720 : 240, interactive ? 720 : 240, false)
+    const target = interactive ? null : el.getContext('2d')
+    const size = interactive ? 720 : 240
+    if (target) el.width = el.height = size
+    if (renderer.domElement.width !== size || renderer.domElement.height !== size) renderer.setSize(size, size, false)
     draw.current = () => {
       world.rotation.y = angle.current
       renderer.render(world, camera)
+      if (target) {
+        target.clearRect(0, 0, size, size)
+        target.drawImage(renderer.domElement, 0, 0)
+      }
     }
     el.dataset.ready = 'true'
     return () => {
       draw.current = () => {}
       scene.current = null
       sun.shadow.dispose()
-      renderer.dispose()
+      if (interactive) renderer.dispose()
     }
   }, [interactive])
   useEffect(() => {

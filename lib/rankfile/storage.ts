@@ -4,7 +4,6 @@ import { emptyProfile, sanitizeProfile, type Profile } from './profile'
 const KEY_PLAYER = 'rankfile:player'
 const KEY_PROFILE = 'rankfile:profile'
 const KEY_MUTE = 'rankfile:muted'
-const KEY_SEEN = 'rankfile:tips'
 const KEY_MUSIC = 'rankfile:music'
 
 function store(): Storage | null {
@@ -46,13 +45,10 @@ export const saveMuted = (m: boolean) => write(KEY_MUTE, m)
 export const loadMusic = () => read<boolean>(KEY_MUSIC) ?? true
 export const saveMusic = (on: boolean) => write(KEY_MUSIC, on)
 
-/** Levels whose lesson card has been read */
-export const seenTips = (): string[] => read<string[]>(KEY_SEEN) ?? []
-export const markTipSeen = (id: string) => { const s = seenTips(); if (!s.includes(id)) write(KEY_SEEN, [...s, id]) }
-
 /** Player settings, kept on this device */
 export interface Settings {
   pieces3D: boolean
+  pieceStyleChosen: boolean
   music: boolean
   musicVol: number
   sound: boolean
@@ -66,6 +62,7 @@ export function loadSettings(): Settings {
   const s = read<Partial<Settings>>(KEY_SETTINGS) ?? {}
   return {
     pieces3D: s.pieces3D ?? true,
+    pieceStyleChosen: s.pieceStyleChosen ?? false,
     music: s.music ?? loadMusic(),
     musicVol: typeof s.musicVol === 'number' ? s.musicVol : 0.55,
     sound: s.sound ?? !loadMuted(),
