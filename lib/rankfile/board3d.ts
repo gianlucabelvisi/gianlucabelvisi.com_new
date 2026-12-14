@@ -32,9 +32,9 @@ export const PALETTE = {
   blackEdge: '#573428',
   glow: '#ffad18',
   hover: '#76c3bf',
-  ok: '#86bf88',
-  bad: '#df7469',
-  hint: '#97cc9e',
+  ok: '#098462',
+  bad: '#cb382c',
+  hint: '#b76a0b',
   move: '#ffe14d',
   whitePiece: '#fff6ea',
   blackPiece: '#321e18',
@@ -43,6 +43,65 @@ export const PALETTE = {
   sky: '#fffaed',
   ground: '#ebd5b9',
 }
+type Verdict = 'ok' | 'bad' | 'hint'
+
+// A brass-edged enamel stamp. Leave the centre free when a piece occupies the tile.
+function stampTexture(kind: Verdict, occupied: boolean) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const ctx = canvas.getContext('2d')!
+  const color = PALETTE[kind]
+  ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.roundRect(11, 11, 234, 234, 24)
+  ctx.strokeStyle = '#572b19'
+  ctx.lineWidth = 19
+  ctx.stroke()
+  ctx.strokeStyle = '#ffe3a2'
+  ctx.lineWidth = 15
+  ctx.stroke()
+  ctx.strokeStyle = color
+  ctx.lineWidth = 9
+  ctx.stroke()
+
+  ctx.translate(occupied ? 202 : 128, occupied ? 202 : 128)
+  if (occupied) ctx.scale(.56, .56)
+  ctx.beginPath()
+  ctx.arc(0, 0, 82, 0, Math.PI * 2)
+  ctx.shadowColor = '#36170799'
+  ctx.shadowBlur = 9
+  ctx.shadowOffsetY = 7
+  ctx.fillStyle = color
+  ctx.fill()
+  ctx.shadowColor = 'transparent'
+  ctx.lineWidth = 8
+  ctx.strokeStyle = '#ffe4a8'
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.strokeStyle = '#fff9e8'
+  ctx.lineWidth = 20
+  if (kind === 'ok') {
+    ctx.moveTo(-44, 0)
+    ctx.lineTo(-13, 31)
+    ctx.lineTo(45, -33)
+  } else if (kind === 'bad') {
+    ctx.moveTo(-32, -32)
+    ctx.lineTo(32, 32)
+    ctx.moveTo(32, -32)
+    ctx.lineTo(-32, 32)
+  } else {
+    ctx.lineWidth = 13
+    ctx.arc(0, 0, 45, 0, Math.PI * 2)
+    ctx.moveTo(8, 0)
+    ctx.arc(0, 0, 8, 0, Math.PI * 2)
+  }
+  ctx.stroke()
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
 const FILES = 'abcdefgh'
 const sqX = (sq: string) => FILES.indexOf(sq[0]) - 3.5
 const sqZ = (sq: string) => 3.5 - (Number(sq[1]) - 1)
@@ -279,7 +338,8 @@ export class Board3D {
   private readonly idleArc = .28
   private idle: boolean
   private disposed = false
-  private shakeUntil = 0
+  private stamps = new Map<string, THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>()
+  private stampMaps = new Map<string, THREE.CanvasTexture>()
   private slant = 1.1
   private viewMode: 'play' | 'pick' | 'pieces' = 'play'
   private pressing = false
@@ -515,7 +575,45 @@ export class Board3D {
     this.paint()
   }
 
-  mark(sq: string, kind: Mark) { this.marks.set(sq, kind); this.paint() }
+  mark(sq: string, kind: Mark) {
+    this.marks.set(sq, kind)
+    this.paint()
+  }
+
+  private stamp(sq: string, kind: Verdict) {
+    const tile = this.tiles.get(sq)!
+    const occupied = this.pieces.has(sq)
+    const key = kind + (occupied ? '-corner' : '')
+    let map = this.stampMaps.get(key)
+    if (!map) {
+      map = stampTexture(kind, occupied)
+      this.stampMaps.set(key, map)
+    }
+    let mesh = this.stamps.get(sq)
+    if (!mesh) {
+      mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }))
+      mesh.position.y = TILE_HEIGHT / 2 + .009
+      mesh.rotation.x = -Math.PI / 2
+      tile.add(mesh)
+      this.stamps.set(sq, mesh)
+    }
+    if (mesh.visible && mesh.material.map === map && mesh.userData.started !== undefined) return
+    mesh.material.map = map
+    mesh.visible = true
+    mesh.userData.started = performance.now()
+    mesh.rotation.z = this.pov === 'w' ? 0 : Math.PI
+    mesh.scale.setScalar(1)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const stamp = mesh, start = mesh.userData.started
+    this.tween(310, p => {
+      if (!stamp.visible || stamp.userData.started !== start) return
+      const pulse = Math.sin(p * Math.PI) * (1 - p)
+      stamp.scale.setScalar(.68 + .32 * easeOut(p) + .28 * pulse)
+      const angle = kind === 'bad' ? .14 * Math.sin(4 * Math.PI * p) * (1 - p) : 0
+      stamp.rotation.z = (this.pov === 'w' ? 0 : Math.PI) + angle
+    })
+  }
   unmark(sq: string) { this.marks.delete(sq); this.paint() }
 
   /** The piece standing on a square, if any */
@@ -556,8 +654,15 @@ export class Board3D {
       if (m === 'from' || m === 'to') { mat.color.lerp(new THREE.Color(PALETTE.move), m === 'to' ? 0.85 : 0.6); mat.emissive.set(PALETTE.move); mat.emissiveIntensity = m === 'to' ? 0.22 : 0.1 }
       if (m === 'select') { mat.color.lerp(new THREE.Color(PALETTE.hover), 0.7); mat.emissive.set(PALETTE.hover); mat.emissiveIntensity = 0.35 }
       if (m === 'trail') { mat.color.lerp(new THREE.Color(PALETTE.hover), 0.4); mat.emissive.set(PALETTE.hover); mat.emissiveIntensity = 0.12 }
-      if (m === 'ok' || m === 'hint') { mat.color.set(PALETTE.ok); mat.emissive.set(PALETTE.ok); mat.emissiveIntensity = 0.35 }
-      if (m === 'bad') { mat.color.set(PALETTE.bad); mat.emissive.set(PALETTE.bad); mat.emissiveIntensity = 0.35 }
+      if (m === 'ok' || m === 'bad' || m === 'hint') {
+        mat.color.lerp(new THREE.Color(PALETTE[m]), .82)
+        mat.emissive.set(PALETTE[m])
+        mat.emissiveIntensity = .2
+        this.stamp(sq, m)
+      } else {
+        const stamp = this.stamps.get(sq)
+        if (stamp) stamp.visible = false
+      }
       if (sq === this.glowSquare && !m) { mat.color.set(PALETTE.glow); mat.emissive.set(PALETTE.glow) }
       if (sq === this.hoverSquare && this.pickable && !m) { mat.color.lerp(new THREE.Color(PALETTE.hover), 0.55); mat.emissive.set(PALETTE.hover); mat.emissiveIntensity = 0.25 }
     }
@@ -677,7 +782,7 @@ export class Board3D {
   burst(sq: string, color: string = PALETTE.ok, n = 30) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const mat = this.confetti(color)
-    const extra = [PALETTE.glow, PALETTE.move, PALETTE.hover, '#ffbd34', '#b45296'].map(c => this.confetti(c))
+    const extra = [PALETTE.glow, PALETTE.move, PALETTE.hover, '#ffbd34', '#fff0be'].map(c => this.confetti(c))
     for (let i = 0; i < n; i++) {
       const mesh = new THREE.Mesh(this.particleGeo, i % 3 === 0 ? extra[(i / 3) % extra.length] : mat)
       mesh.position.set(sqX(sq), 0.3, sqZ(sq))
@@ -693,9 +798,6 @@ export class Board3D {
     if (!m) { m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5 }); this.confettiMats.set(color, m) }
     return m
   }
-
-  /** A short wobble for a wrong answer */
-  shake() { this.shakeUntil = performance.now() + 380 }
 
   private loop = () => {
     if (this.disposed) return
@@ -730,7 +832,6 @@ export class Board3D {
     if (!this.opts.pieces3D) {
       for (const piece of this.pieces.values()) piece.rotation.y = -this.world.rotation.y
     }
-    this.world.position.x = now < this.shakeUntil ? Math.sin(now * 0.08) * 0.12 * ((this.shakeUntil - now) / 380) : 0
     this.renderer.render(this.scene, this.camera)
   }
 
@@ -756,6 +857,7 @@ export class Board3D {
       if ('map' in m && m.map instanceof THREE.Texture) textures.add(m.map)
       m.dispose()
     })
+    this.stampMaps.forEach(t => textures.add(t))
     textures.forEach(t => t.dispose())
     this.particleGeo.dispose()
     this.confettiMats.forEach(m => m.dispose())

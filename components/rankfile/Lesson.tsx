@@ -275,16 +275,15 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
         void b?.playMove(ex.move, 520).then(() => b?.burst(ex.square))
       } else b?.burst(ex.square)
       if (ex.kind === 'follow' && ex.path) ex.path.slice(0, -1).forEach(sq => b?.mark(sq, 'trail'))
-      if (ex.kind !== 'name-move' && ex.kind !== 'play-move') { b?.glow(null); b?.mark(ex.square, 'ok') }
+      b?.glow(null)
+      b?.mark(ex.square, 'ok')
       advanceTimer.current = setTimeout(next, blitz ? 380 : note ? 1900 : 1500)
     } else {
       comboRef.current = 0
       setCombo(0)
       sfx('bad')
       buzz('bad')
-      b?.shake()
       b?.glow(null)
-      if (TAP_KINDS.includes(ex.kind) && typed) b?.mark(typed, 'bad')
       if (ex.kind === 'flash') b?.setPosition(ex.fen)
       if (ex.kind === 'follow' && ex.path) ex.path.slice(0, -1).forEach(sq => b?.mark(sq, 'trail'))
       if (ex.kind === 'play-move' && ex.move) {
@@ -292,8 +291,14 @@ export default function Lesson({ pieces3D, avatar, world, title, exercises, fast
         b?.clearMarks()
         b?.mark(ex.move.from, 'hint')
         const mv = ex.move
+        if (typed && typed.slice(2) !== mv.to) b?.mark(typed.slice(2), 'bad')
         setTimeout(() => { sfx('move'); void b?.playMove(mv, 700).then(() => b?.mark(mv.to, 'hint')) }, 350)
-      } else b?.mark(ex.square, 'hint')
+      } else {
+        if (typed && (TAP_KINDS.includes(ex.kind) || ex.kind === 'name-square') && isSquare(typed)) {
+          b?.mark(typed, 'bad')
+        }
+        b?.mark(ex.square, 'hint')
+      }
       if (mode === 'lesson') { livesRef.current -= 1; setLives(livesRef.current) }
       advanceTimer.current = setTimeout(next, blitz ? 1200 : 2800)
     }
