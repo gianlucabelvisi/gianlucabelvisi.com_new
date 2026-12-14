@@ -11,18 +11,18 @@ import Crest from './Crest'
  * or removing an entry would change people's avatars.
  */
 
-const INK = '#402039'
+const INK = '#382014'
 
 export const AV_PIECES = ['Pawn', 'Knight', 'Bishop', 'Rook', 'Queen', 'King']
 export const AV_BODIES: { name: string; fill: string; shade: string; face: string }[] = [
   { name: 'Ivory', fill: '#fff1dc', shade: '#d9c3a0', face: INK },
-  { name: 'Ebony', fill: '#3b2a6e', shade: '#251b4d', face: '#fff1dc' },
+  { name: 'Ebony', fill: '#48312a', shade: '#291812', face: '#fff1dc' },
   { name: 'Flamingo', fill: '#ff6fa3', shade: '#c4245f', face: INK },
-  { name: 'Sky', fill: '#5cc8f8', shade: '#1683b8', face: INK },
-  { name: 'Lime', fill: '#a6e06a', shade: '#5c9a22', face: INK },
+  { name: 'Sky', fill: '#65b1ce', shade: '#1683b8', face: INK },
+  { name: 'Lime', fill: '#b0ca68', shade: '#5c9a22', face: INK },
   { name: 'Sun', fill: '#ffcf4a', shade: '#c48a00', face: INK },
-  { name: 'Tangerine', fill: '#ff8f3a', shade: '#c25a0e', face: INK },
-  { name: 'Mint', fill: '#5fe8a0', shade: '#1fa65d', face: INK },
+  { name: 'Tangerine', fill: '#ea843a', shade: '#c25a0e', face: INK },
+  { name: 'Mint', fill: '#64c7aa', shade: '#1fa65d', face: INK },
   { name: 'Lilac', fill: '#c59bff', shade: '#7d45d6', face: INK },
   { name: 'Coral', fill: '#ff7f6e', shade: '#c4473a', face: INK },
   { name: 'Teal', fill: '#2dd4bf', shade: '#0f8f80', face: INK },
@@ -236,7 +236,7 @@ function Eyewear({ kind, trim }: { kind: number; trim: { fill: string; shade: st
     case 4: return <g><path d="M36 44 L84 62" stroke={INK} strokeWidth="2.5" /><ellipse cx="71" cy="56" rx="8" ry="7" fill={INK} /></g>
     case 5: return <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d={star(49, 55, 10)} fill="#ffc93c" /><path d={star(71, 55, 10)} fill="#ffc93c" /><path d="M58 54 H62" /></g>
     case 6: return <g stroke={INK} strokeWidth="2.5"><path d={heart(49, 55, 8)} fill="#ff4d8d" /><path d={heart(71, 55, 8)} fill="#ff4d8d" /><path d="M57 53 H63" /></g>
-    case 7: return <g stroke={INK} strokeWidth="3" strokeLinejoin="round"><path d="M33 52 H87" strokeWidth="6" /><path d="M33 52 H87" stroke="#ff4d8d" strokeWidth="3" /><rect x="39" y="45" width="42" height="18" rx="9" fill="#5cc8f8" /><path d="M45 50 L52 50" stroke="#fff" strokeLinecap="round" /></g>
+    case 7: return <g stroke={INK} strokeWidth="3" strokeLinejoin="round"><path d="M33 52 H87" strokeWidth="6" /><path d="M33 52 H87" stroke="#ff4d8d" strokeWidth="3" /><rect x="39" y="45" width="42" height="18" rx="9" fill="#65b1ce" /><path d="M45 50 L52 50" stroke="#fff" strokeLinecap="round" /></g>
     case 8: return <g stroke={INK} strokeWidth="3" strokeLinejoin="round"><rect x="38" y="48" width="20" height="13" rx="2" fill="#ff4545" opacity="0.85" /><rect x="62" y="48" width="20" height="13" rx="2" fill="#33b7f5" opacity="0.85" /><path d="M58 53 H62 M38 52 L33 50 M82 52 L87 50" fill="none" /></g>
     default: return null
   }

@@ -2,20 +2,20 @@ import { useEffect, useRef } from 'react'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { AvatarSpec } from '../../lib/rankfile/profile'
-import { surface } from '../../lib/rankfile/materials'
+import { maple } from '../../lib/rankfile/materials'
 import Avatar, { AV_BODIES, AV_TRIMS, Decals, SCARVES } from './Avatar'
 import styles from './RankFile.module.css'
 
 function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
   const group = new T.Group()
-  // Cut stock with a matte printed surface. Flat faces catch the light as the player turns.
-  const stock = surface('paper')
+  // A satin stain lets the grain show through the player’s chosen colours.
+  const stock = maple()
   const paint = (color: string) =>
     new T.MeshStandardMaterial({
       color: new T.Color(color).lerp(new T.Color('#ffedc9'), 0.045),
       map: stock,
-      roughness: 1,
-      flatShading: true,
+      roughness: .59,
+      flatShading: false,
     })
   const colour = AV_BODIES[a.c % AV_BODIES.length]
   const body = paint(colour.fill)
@@ -58,15 +58,15 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
   add(
     new T.LatheGeometry(
       profile.map(([r, y]) => new T.Vector2(r, y)),
-      24,
+      48,
     ),
     body,
     0,
     0,
   )
-  // The cut edge of the base exposes alternating sheets of coloured card.
+  // Contrasting inlay around the turned foot.
   const edge = paint(colour.shade)
-  for (const [layer, material] of [edge, body, trim, body, edge].entries()) {
+  for (const [layer, material] of [edge, body, trim, body, body].entries()) {
     add(new T.CylinderGeometry(1.012, 1.012, 0.037, 32), material, 0, -1.29 + layer * 0.037)
   }
   ring(0.75, 0.085, 0.74, a.p === 4 ? trim : body)

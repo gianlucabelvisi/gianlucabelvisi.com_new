@@ -5,7 +5,7 @@
  * rank-1 side. Playing Black spins the whole board group half a turn instead of moving the camera,
  * so picking and highlighting work the same way from both sides. No coordinates are drawn: that's the game.
  */
-import { surface } from './materials'
+import { maple } from './materials'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
@@ -26,10 +26,10 @@ const TILE_Y = -TILE_HEIGHT / 2
 
 export const PALETTE = {
   light: '#fff8e6',
-  dark: '#c4a0da',
-  frame: '#ffe1af',
+  dark: '#aa7252',
+  frame: '#e8ac72',
   whiteEdge: '#fff1dc',
-  blackEdge: '#ffaac1',
+  blackEdge: '#573428',
   glow: '#ffad18',
   hover: '#76c3bf',
   ok: '#86bf88',
@@ -37,12 +37,11 @@ export const PALETTE = {
   hint: '#97cc9e',
   move: '#ffe14d',
   whitePiece: '#fff6ea',
-  blackPiece: '#55324f',
-  /** lights: rim from behind, hemisphere sky and ground, and the cartoon outline */
+  blackPiece: '#321e18',
+  /** lights: rim from behind, hemisphere sky and ground, */
   rim: '#ffe0ba',
   sky: '#fffaed',
   ground: '#ebd5b9',
-  outline: '#452238',
 }
 const FILES = 'abcdefgh'
 const sqX = (sq: string) => FILES.indexOf(sq[0]) - 3.5
@@ -61,19 +60,11 @@ function lathe(points: [number, number][], segments = 20) {
 
 const BASE: [number, number][] = [[0, 0], [0.34, 0], [0.355, 0.035], [0.34, 0.075], [0.28, 0.1], [0.26, 0.14]]
 
-/** Dark back-face shell drawn around every piece: a cartoon outline that keeps silhouettes readable on any square */
-const OUTLINE = new THREE.MeshBasicMaterial({ color: PALETTE.outline, side: THREE.BackSide })
-/** The slit of the bishop's mitre and other cut details */
-const INK = new THREE.MeshStandardMaterial({ color: '#140e2e', roughness: 0.6 })
-
-/**
- * Pieces are told apart first by height and outline, then by their tops:
- * pawn short and round, rook a squat tower, knight a horse head in profile, bishop a slit mitre,
- * queen a crown of points, king the tallest with a cross.
- */
-function pieceGroup(type: PieceType, mat: THREE.Material): THREE.Group {
+function sculptedPiece(type: PieceType, mat: THREE.Material, side: Side) {
+  const ink = new THREE.MeshBasicMaterial({ color: side === 'w' ? '#341c13' : '#ffecc7' })
+  const edge = new THREE.MeshBasicMaterial({ color: '#32180e', side: THREE.BackSide })
   const g = new THREE.Group()
-  const add = (geo: THREE.BufferGeometry, y = 0, x = 0, z = 0, m: THREE.Material = mat, outline = 0.035) => {
+  const add = (geo: THREE.BufferGeometry, y = 0, x = 0, z = 0, m: THREE.Material = mat, outline = 0.016) => {
     const mesh = new THREE.Mesh(geo, m)
     mesh.position.set(x, y, z)
     mesh.castShadow = true
@@ -82,7 +73,7 @@ function pieceGroup(type: PieceType, mat: THREE.Material): THREE.Group {
     if (outline) {
       geo.computeBoundingSphere()
       const r = geo.boundingSphere!.radius || 0.2
-      const shell = new THREE.Mesh(geo, OUTLINE)
+      const shell = new THREE.Mesh(geo, edge)
       shell.scale.setScalar(1 + outline / r)
       // grow around the shape's own centre, not its base
       const c = geo.boundingSphere!.center
@@ -110,26 +101,26 @@ function pieceGroup(type: PieceType, mat: THREE.Material): THREE.Group {
       head.scale.set(1, 1.45, 1)
       add(new THREE.SphereGeometry(0.06, 16, 12), 1.07)
       // the slit, cut diagonally across the mitre, facing both ways
-      const slit = add(new THREE.BoxGeometry(0.34, 0.045, 0.06), 0.84, 0, 0.12, INK, 0)
+      const slit = add(new THREE.BoxGeometry(0.34, 0.045, 0.06), 0.84, 0, 0.12, ink, 0)
       slit.rotation.z = -0.75
-      const slit2 = add(new THREE.BoxGeometry(0.34, 0.045, 0.06), 0.84, 0, -0.12, INK, 0)
+      const slit2 = add(new THREE.BoxGeometry(0.34, 0.045, 0.06), 0.84, 0, -0.12, ink, 0)
       slit2.rotation.z = 0.75
       break
     }
     case 'q':
       add(lathe([...BASE, [0.21, 0.2], [0.13, 0.55], [0.12, 0.66], [0.22, 0.69], [0.22, 0.72], [0.14, 0.75], [0.23, 0.9], [0, 0.86]]))
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2
-        const spike = add(new THREE.ConeGeometry(0.045, 0.16, 10), 0.97, Math.cos(a) * 0.2, Math.sin(a) * 0.2, mat, 0.02)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        const spike = add(new THREE.ConeGeometry(0.074, 0.22, 10), 0.97, Math.cos(a) * 0.2, Math.sin(a) * 0.2, mat, 0.02)
         spike.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35)
-        add(new THREE.SphereGeometry(0.035, 10, 8), 1.06, Math.cos(a) * 0.23, Math.sin(a) * 0.23, mat, 0)
+        add(new THREE.SphereGeometry(0.05, 10, 8), 1.09, Math.cos(a) * 0.23, Math.sin(a) * 0.23, ink, 0)
       }
       add(new THREE.SphereGeometry(0.08, 18, 14), 1.0)
       break
     case 'k':
       add(lathe([...BASE, [0.22, 0.2], [0.14, 0.6], [0.13, 0.72], [0.23, 0.75], [0.23, 0.78], [0.15, 0.8], [0.2, 0.96], [0, 0.97]]))
-      add(new THREE.BoxGeometry(0.08, 0.3, 0.08), 1.12, 0, 0, mat, 0.025)
-      add(new THREE.BoxGeometry(0.24, 0.08, 0.08), 1.15, 0, 0, mat, 0.025)
+      add(new THREE.BoxGeometry(0.11, 0.36, 0.11), 1.12, 0, 0, ink, 0)
+      add(new THREE.BoxGeometry(0.34, 0.105, 0.11), 1.15, 0, 0, ink, 0)
       break
     case 'n': {
       add(lathe([...BASE, [0.26, 0.2], [0, 0.2]]))
@@ -146,12 +137,97 @@ function pieceGroup(type: PieceType, mat: THREE.Material): THREE.Group {
       geo.computeVertexNormals()
       add(geo)
       // eyes, one on each side of the head
-      add(new THREE.SphereGeometry(0.035, 10, 8), 0.72, -0.12, 0.16, INK, 0)
-      add(new THREE.SphereGeometry(0.035, 10, 8), 0.72, -0.12, -0.16, INK, 0)
+      add(new THREE.SphereGeometry(0.035, 10, 8), 0.72, -0.12, 0.16, ink, 0)
+      add(new THREE.SphereGeometry(0.035, 10, 8), 0.72, -0.12, -0.16, ink, 0)
       break
     }
   }
+  if (type === 'n') g.rotation.y = side === 'w' ? -.35 : Math.PI - .35
+  g.scale.set(.93, .8, .93)
   return g
+}
+
+// Raised maple emblems lie inside the tile and stay upright through a board turn.
+function pieceGroup(type: PieceType, mat: THREE.Material, side: Side) {
+  const piece = new THREE.Group()
+  const ink = new THREE.MeshBasicMaterial({ color: side === 'w' ? '#341c13' : '#ffecc7' })
+  const card = new THREE.Group()
+  card.rotation.x = -Math.PI / 2
+  const height = { p: .46, r: .6, b: .72, n: .73, q: .76, k: .78 }[type]
+  const scale = type === 'p' ? 1.24 : type === 'r' ? 1.12 : 1
+  card.scale.set(scale, scale, 1)
+  card.position.set(0, .055, height * scale / 2)
+  piece.add(card)
+  const cut = (shape: THREE.Shape) => {
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: .065, bevelSize: .03, bevelThickness: .018, bevelSegments: 1, curveSegments: 12,
+    })
+    geo.translate(0, 0, -.0325)
+    const mesh = new THREE.Mesh(geo, [mat, ink])
+    mesh.castShadow = true
+    card.add(mesh)
+  }
+  const line = (x: number, y: number, width: number, height: number, angle = 0) => {
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(width, height, .106), ink)
+    mark.position.set(x, y, 0)
+    mark.rotation.z = angle
+    card.add(mark)
+  }
+  const shape = new THREE.Shape()
+  switch (type) {
+    case 'p':
+      shape.moveTo(-.17, 0).quadraticCurveTo(-.08, .1, -.075, .19)
+        .absarc(0, .315, .145, -2.12, -1.02, true)
+        .quadraticCurveTo(.08, .1, .17, 0)
+      break
+    case 'r':
+      shape.moveTo(-.245, 0).lineTo(-.205, .32).lineTo(-.29, .39)
+        .lineTo(-.29, .6).lineTo(-.18, .6).lineTo(-.18, .48)
+        .lineTo(-.055, .48).lineTo(-.055, .6).lineTo(.055, .6)
+        .lineTo(.055, .48).lineTo(.18, .48).lineTo(.18, .6)
+        .lineTo(.29, .6).lineTo(.29, .39).lineTo(.205, .32).lineTo(.245, 0)
+      line(0, .335, .415, .038)
+      break
+    case 'b':
+      shape.moveTo(-.22, 0).lineTo(-.105, .205)
+        .bezierCurveTo(-.34, .35, -.15, .55, 0, .72)
+        .bezierCurveTo(.15, .55, .34, .35, .105, .205).lineTo(.22, 0)
+      line(0, .19, .29, .045)
+      line(.042, .47, .28, .064, .86)
+      break
+    case 'n':
+      shape.moveTo(-.245, 0).quadraticCurveTo(-.22, .13, -.025, .32)
+        .lineTo(-.14, .31).lineTo(-.28, .255).lineTo(-.36, .34)
+        .lineTo(-.23, .53).lineTo(-.09, .62).lineTo(-.055, .73)
+        .lineTo(.025, .655).bezierCurveTo(.3, .61, .325, .25, .26, 0)
+      line(-.105, .5, .057, .057, .75)
+      line(.16, .37, .038, .24, .32)
+      break
+    case 'q':
+      shape.moveTo(-.23, 0).lineTo(-.215, .17).lineTo(-.35, .57)
+        .lineTo(-.15, .4).lineTo(0, .72).lineTo(.15, .4)
+        .lineTo(.35, .57).lineTo(.215, .17).lineTo(.23, 0)
+      line(0, .16, .43, .045)
+      for (const x of [-.35, 0, .35]) {
+        const tip = new THREE.Shape()
+        tip.absarc(x, x === 0 ? .72 : .57, .04, 0, Math.PI * 2, false)
+        cut(tip)
+      }
+      break
+    case 'k':
+      shape.moveTo(-.24, 0).lineTo(-.195, .16)
+        .bezierCurveTo(-.4, .36, -.24, .47, -.058, .45)
+        .lineTo(-.058, .55).lineTo(-.185, .55).lineTo(-.185, .65)
+        .lineTo(-.058, .65).lineTo(-.058, .78).lineTo(.058, .78)
+        .lineTo(.058, .65).lineTo(.185, .65).lineTo(.185, .55)
+        .lineTo(.058, .55).lineTo(.058, .45)
+        .bezierCurveTo(.24, .47, .4, .36, .195, .16).lineTo(.24, 0)
+      line(0, .15, .405, .044)
+      break
+  }
+  shape.closePath()
+  cut(shape)
+  return piece
 }
 
 /** "WHITE" / "BLACK" lettering for the edge strips, with small kings between the words */
@@ -159,7 +235,7 @@ function labelTexture(side: Side): THREE.CanvasTexture {
   const c = document.createElement('canvas')
   c.width = 2048; c.height = 156
   const g = c.getContext('2d')!
-  g.fillStyle = '#422038'
+  g.fillStyle = side === 'w' ? '#492614' : '#ffe5ae'
   g.font = '900 109px Nunito, "Arial Rounded MT Bold", system-ui, sans-serif'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
@@ -208,9 +284,8 @@ export class Board3D {
   private viewMode: 'play' | 'pick' | 'pieces' = 'play'
   private pressing = false
   private pickRing: THREE.Mesh
-  private arrow: THREE.Mesh
 
-  constructor(private host: HTMLElement, private opts: { onPick?: (sq: string) => void; idle?: boolean } = {}) {
+  constructor(private host: HTMLElement, private opts: { pieces3D?: boolean; onPick?: (sq: string) => void; idle?: boolean } = {}) {
     this.idle = !!opts.idle
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
@@ -225,11 +300,11 @@ export class Board3D {
     this.renderer.domElement.style.touchAction = 'manipulation'
     host.appendChild(this.renderer.domElement)
 
-    const paper = surface('paper')
+    const wood = maple()
     const piece = (color: string) => new THREE.MeshStandardMaterial({
-      color, map: paper, roughness: 1, flatShading: true,
+      color, map: wood, roughness: .56, flatShading: !opts.pieces3D,
     })
-    this.mats = { w: piece(PALETTE.whitePiece), b: piece(PALETTE.blackPiece) }
+    this.mats = { w: piece(PALETTE.whitePiece), b: piece(opts.pieces3D ? '#56362c' : PALETTE.blackPiece) }
 
     // Warm light across the cut edges of the pieces.
     this.scene.add(new THREE.HemisphereLight(PALETTE.sky, PALETTE.ground, 1.1))
@@ -248,17 +323,16 @@ export class Board3D {
     fill.position.set(6, 3, 6)
     this.scene.add(fill)
 
-    const wood = surface('maple')
     const slab = (width: number, height: number, depth: number, y: number, color: string, radius: number) => {
       const part = new THREE.Mesh(new RoundedBoxGeometry(width, height, depth, 4, radius),
-        new THREE.MeshStandardMaterial({ color, map: wood, roughness: .95 }))
+        new THREE.MeshStandardMaterial({ color, map: wood, roughness: .62 }))
       part.position.y = y
       part.receiveShadow = true
       this.world.add(part)
       return part
     }
     // A turned base, contrasting veneer and a shallow recess for the playing surface.
-    slab(9.12, .26, 9.46, -.69, '#99603f', .11)
+    slab(9.12, .26, 9.46, -.69, '#59311d', .11)
     slab(9.19, .09, 9.54, -.55, '#ffc274', .04)
     slab(9.24, .52, 9.6, -.29, PALETTE.frame, .17)
     slab(8.17, .14, 8.17, -.081, '#76492f', .05)
@@ -287,7 +361,7 @@ export class Board3D {
       for (let r = 0; r < 8; r++) {
         const sq = FILES[f] + (r + 1)
         const color = new THREE.Color((f + r) % 2 === 0 ? PALETTE.dark : PALETTE.light)
-        const tile = new THREE.Mesh(tileGeo, new THREE.MeshStandardMaterial({ color: color.clone(), map: paper, roughness: 0.8, emissive: '#000000' }))
+        const tile = new THREE.Mesh(tileGeo, new THREE.MeshStandardMaterial({ color: color.clone(), map: wood, roughness: 0.8, emissive: '#000000' }))
         tile.position.set(f - 3.5, TILE_Y, 3.5 - r)
         tile.receiveShadow = true
         tile.userData.square = sq
@@ -304,12 +378,6 @@ export class Board3D {
     this.pickRing.rotation.x = -Math.PI / 2
     this.pickRing.visible = false
     this.world.add(this.pickRing)
-    // a bobbing pointer over the piece a prompt is about
-    this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 4), new THREE.MeshStandardMaterial({ color: PALETTE.glow, emissive: PALETTE.glow, emissiveIntensity: 0.9, flatShading: true }))
-    this.arrow.rotation.x = Math.PI
-    this.arrow.visible = false
-    this.world.add(this.arrow)
-
     this.scene.add(this.world)
 
     const el = this.renderer.domElement
@@ -370,7 +438,7 @@ export class Board3D {
   setView(mode: 'play' | 'pick' | 'pieces') {
     this.viewMode = mode
     // tall narrow screens look almost straight down when tapping: every square as big as the width allows
-    const from = this.slant, to = mode === 'pick' ? this.pickSlant() : mode === 'pieces' ? 1.45 : 1.1
+    const from = this.slant, to = mode === 'pick' ? this.pickSlant() : mode === 'pieces' ? 1.85 : 1.1
     if (Math.abs(from - to) < 1e-3) return
     this.tween(450, p => { this.slant = from + (to - from) * ease(p); this.fit() })
   }
@@ -408,11 +476,12 @@ export class Board3D {
   private make(type: PieceType, color: Side): THREE.Object3D {
     const key = type + color
     let t = this.templates.get(key)
-    if (!t) { t = pieceGroup(type, this.mats[color]); this.templates.set(key, t) }
-    const o = t.clone()
-    // knights show their profile to the camera, turned a little towards the enemy
-    if (type === 'n') o.rotation.y = color === 'w' ? -0.45 : Math.PI - 0.45
-    return o
+    if (!t) {
+      const build = this.opts.pieces3D ? sculptedPiece : pieceGroup
+      t = build(type, this.mats[color], color)
+      this.templates.set(key, t)
+    }
+    return t.clone()
   }
 
   private place(sq: string, type: PieceType, color: Side) {
@@ -427,9 +496,7 @@ export class Board3D {
   /* ---------------- marks */
 
   /** The glowing, raised square of a "name this square" prompt (null clears it) */
-  glow(sq: string | null, opts: { arrow?: boolean } = {}) {
-    this.arrow.visible = !!(sq && opts.arrow)
-    if (sq && opts.arrow) this.arrow.position.set(sqX(sq), 1.6, sqZ(sq))
+  glow(sq: string | null) {
     const prev = this.glowSquare
     this.glowSquare = sq
     if (prev && prev !== sq) {
@@ -437,12 +504,13 @@ export class Board3D {
       const y0 = t.position.y
       this.tween(200, p => { t.position.y = y0 + (TILE_Y - y0) * p })
     }
-    this.ring.visible = !!sq
+    this.ring.visible = !!sq && !this.pieces.has(sq)
     if (sq) {
       const t = this.tiles.get(sq)!
       this.ring.position.set(t.position.x, 0.1, t.position.z)
       const y0 = t.position.y
-      this.tween(260, p => { t.position.y = y0 + (TILE_Y + TILE_HEIGHT - y0) * easeOut(p); this.ring.scale.setScalar(0.4 + 0.6 * easeOut(p)) })
+      const lift = this.pieces.has(sq) ? 0 : TILE_HEIGHT
+      this.tween(260, p => { t.position.y = y0 + (TILE_Y + lift - y0) * easeOut(p); this.ring.scale.setScalar(0.4 + 0.6 * easeOut(p)) })
     }
     this.paint()
   }
@@ -588,15 +656,16 @@ export class Board3D {
         if (victim && !hit && p > 0.72) {
           hit = true
           this.burst(m.capturedAt!, piece.userData.color === 'w' ? PALETTE.whitePiece : PALETTE.blackEdge, 18)
-          const v0 = victim.position.clone()
-          this.tween(320, q => { victim.scale.setScalar(1 - q); victim.position.y = v0.y - q * 0.3; victim.rotation.z = q * 1.5 }, () => this.world.remove(victim))
+          const v0 = victim.position.clone(), size = victim.scale.clone()
+          this.tween(320, q => { victim.scale.copy(size).multiplyScalar(1 - q); victim.position.y = v0.y - q * 0.3; victim.rotation.z = q * 1.5 }, () => this.world.remove(victim))
         }
       }, () => {
         if (m.promotion) {
           this.world.remove(piece)
           const np = this.place(m.to, m.promotion as PieceType, piece.userData.color)
+          const fullScale = np.scale.clone()
           this.burst(m.to, PALETTE.move, 26)
-          this.tween(260, p => np.scale.setScalar(0.3 + 0.7 * easeOut(p)))
+          this.tween(260, p => np.scale.copy(fullScale).multiplyScalar(0.3 + 0.7 * easeOut(p)))
         }
         const finish = () => (rookDone ? resolve() : setTimeout(finish, 30))
         finish()
@@ -656,9 +725,11 @@ export class Board3D {
       if (!this.marks.has(this.glowSquare)) mat.emissiveIntensity = 0.45 + 0.25 * Math.sin(t * 6)
       this.ring.position.y = 0.16 + 0.05 * Math.sin(t * 4)
     }
-    if (this.arrow.visible) { this.arrow.position.y = 1.55 + 0.1 * Math.sin(t * 4); this.arrow.rotation.y = t * 1.5 }
     if (this.pickRing.visible) this.pickRing.scale.setScalar(1 + 0.06 * Math.sin(t * 8))
     if (this.idle) this.world.rotation.y = (this.pov === 'w' ? 0 : Math.PI) + Math.sin(t * 0.35) * this.idleArc
+    if (!this.opts.pieces3D) {
+      for (const piece of this.pieces.values()) piece.rotation.y = -this.world.rotation.y
+    }
     this.world.position.x = now < this.shakeUntil ? Math.sin(now * 0.08) * 0.12 * ((this.shakeUntil - now) / 380) : 0
     this.renderer.render(this.scene, this.camera)
   }

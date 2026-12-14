@@ -42,6 +42,9 @@ export default function Settings({ settings, code, onChange, onClose, onReset, o
       <div className={styles.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Settings">
         <div className={styles.cardHead}><h2>Settings</h2><button className={styles.iconBtn} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         <div>
+          <Line icon="crown" title="3D pieces" desc="Switch between flat symbols and sculpted pieces">
+            <Toggle on={settings.pieces3D} onChange={v => set({ pieces3D: v })} label="3D pieces" />
+          </Line>
           <Line icon={settings.music ? 'music' : 'musicOff'} title="Music" desc="A calm tune in the background">
             <Toggle on={settings.music} onChange={v => set({ music: v })} label="Music" />
             <input disabled={!settings.music} type="range" min={0} max={1} step={0.05} value={settings.musicVol} aria-label="Music volume" onChange={e => set({ musicVol: +e.target.value })} />

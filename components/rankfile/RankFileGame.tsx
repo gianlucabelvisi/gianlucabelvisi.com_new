@@ -500,6 +500,7 @@ export default function RankFileGame() {
     const look = lessonLook(screen.game, profile)
     return wrap(
       <Lesson
+        pieces3D={settings.pieces3D}
         key={screen.key}
         avatar={profile.avatar}
         world={levelById(screen.game.levelId)?.unit ?? current?.unit ?? UNITS.length}
@@ -701,7 +702,7 @@ export default function RankFileGame() {
       <div className={styles.home}>
         <aside className={styles.side}>
           <div className={styles.hero}>
-            <div className={styles.heroStage}><BoardView idle onReady={(b: Board3D) => b.setPosition(START_FEN)} /></div>
+            <div className={styles.heroStage}><BoardView pieces3D={settings.pieces3D} idle onReady={(b: Board3D) => b.setPosition(START_FEN)} /></div>
             <div className={styles.heroText}>
               {run > 0 ? (
                 <div className={styles.heroRun}>
@@ -771,6 +772,8 @@ export default function RankFileGame() {
                     return (
                       <li key={l.id} data-level={l.n} style={{ height: distance || 0 }}>
                         {curve && <svg data-road="" className={styles.route} aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+                          <path className={styles.roadEdge} d={curve} vectorEffect="non-scaling-stroke" />
+                          <path className={styles.roadBed} d={curve} vectorEffect="non-scaling-stroke" />
                           <path d={curve} vectorEffect="non-scaling-stroke" />
                         </svg>}
                         <button className={styles.stop} data-side={x > 50 ? 'left' : 'right'}

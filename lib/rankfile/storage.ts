@@ -52,6 +52,7 @@ export const markTipSeen = (id: string) => { const s = seenTips(); if (!s.includ
 
 /** Player settings, kept on this device */
 export interface Settings {
+  pieces3D: boolean
   music: boolean
   musicVol: number
   sound: boolean
@@ -64,6 +65,7 @@ const KEY_SETTINGS = 'rankfile:settings'
 export function loadSettings(): Settings {
   const s = read<Partial<Settings>>(KEY_SETTINGS) ?? {}
   return {
+    pieces3D: s.pieces3D ?? true,
     music: s.music ?? loadMusic(),
     musicVol: typeof s.musicVol === 'number' ? s.musicVol : 0.55,
     sound: s.sound ?? !loadMuted(),

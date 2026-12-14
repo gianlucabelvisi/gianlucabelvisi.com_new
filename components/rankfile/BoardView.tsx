@@ -6,7 +6,8 @@ import styles from './RankFile.module.css'
  * Mounts a Board3D (lib/rankfile/board3d.ts) and hands it to the parent once it exists.
  * One WebGL canvas per mounted view; it is disposed on unmount.
  */
-export default function BoardView({ onReady, onPick, idle, className }: {
+export default function BoardView({ pieces3D, onReady, onPick, idle, className }: {
+  pieces3D?: boolean
   onReady?: (b: Board3D) => void
   onPick?: (sq: string) => void
   idle?: boolean
@@ -22,14 +23,14 @@ export default function BoardView({ onReady, onPick, idle, className }: {
     if (!host.current) return
     let board: Board3D | null = null
     try {
-      board = new Board3D(host.current, { onPick: sq => pick.current?.(sq), idle })
+      board = new Board3D(host.current, { pieces3D, onPick: sq => pick.current?.(sq), idle })
       ready.current?.(board)
     } catch (e) {
       console.warn('[rank-and-file] WebGL unavailable', e)
       host.current.dataset.nogl = '1'
     }
     return () => board?.dispose()
-  }, [idle])
+  }, [idle, pieces3D])
 
   return <div ref={host} className={`${styles.board} ${className ?? ''}`} />
 }

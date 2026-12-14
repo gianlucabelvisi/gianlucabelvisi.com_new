@@ -57,7 +57,8 @@ const BLITZ_MS = 60_000
  * One game: LESSON_LENGTH prompts with three hearts (lesson), every prompt with no hearts (scored),
  * or as many as fit in a minute (blitz). The board is driven imperatively (Board3D); the rest is React state.
  */
-export default function Lesson({ avatar, world, title, exercises, fast, color, seconds = SECONDS, xpMult = 1, mode = 'lesson', badge, onDone, onQuit }: {
+export default function Lesson({ pieces3D, avatar, world, title, exercises, fast, color, seconds = SECONDS, xpMult = 1, mode = 'lesson', badge, onDone, onQuit }: {
+  pieces3D?: boolean
   avatar: AvatarSpec | null
   world: number
   title: string
@@ -110,7 +111,7 @@ export default function Lesson({ avatar, world, title, exercises, fast, color, s
     b.setPickable(false)
     b.setPov(e.pov)
     b.setPosition(e.fen)
-    b.setView(e.kind === 'find-square' || e.kind === 'follow' ? 'pick' : TAP_KINDS.includes(e.kind) || e.kind === 'play-move' ? 'pieces' : 'play')
+    b.setView(e.kind === 'find-square' ? 'pick' : e.kind === 'name-square' ? 'play' : 'pieces')
     if (e.kind === 'name-move' && e.move) {
       // a beat to look at the position, the moving piece's square lit, then an unhurried move
       await wait(blitz ? 300 : 650)
@@ -147,8 +148,7 @@ export default function Lesson({ avatar, world, title, exercises, fast, color, s
     }
     await wait(TAP_KINDS.includes(e.kind) || e.kind === 'play-move' ? (blitz ? 200 : 450) : (blitz ? 120 : 250))
     if (!alive()) return
-    if (e.kind === 'name-square') b.glow(e.square)
-    if (e.kind === 'name-piece') b.glow(e.square, { arrow: true })
+    if (e.kind === 'name-square' || e.kind === 'name-piece') b.glow(e.square)
     if (TAP_KINDS.includes(e.kind) || e.kind === 'play-move') b.setPickable(true)
   }, [blitz])
 
@@ -428,7 +428,7 @@ export default function Lesson({ avatar, world, title, exercises, fast, color, s
 
       <div className={styles.lessonBody}>
         <div className={styles.stage}>
-          <BoardView onReady={b => { board.current = b; setBoardReady(true) }} onPick={onPick} />
+          <BoardView pieces3D={pieces3D} onReady={b => { board.current = b; setBoardReady(true) }} onPick={onPick} />
           {badge && <div className={styles.stageBadge}>{badge}</div>}
           {combo >= 3 && <div className={styles.combo} key={combo}><Icon name="flame" /> {combo} in a row</div>}
           {ex?.kind === 'flash' && phase === 'watch' && (
@@ -455,7 +455,7 @@ export default function Lesson({ avatar, world, title, exercises, fast, color, s
             </div>
             {ex?.kind === 'name-square' && <><p className={styles.kicker}>Which square is glowing?</p><h2>Type its name</h2></>}
             {ex?.kind === 'find-square' && <><p className={styles.kicker}>Tap this square</p><h2 className={styles.bigSquare}>{ex.square}</h2></>}
-            {ex?.kind === 'name-piece' && <><p className={styles.kicker}>Which piece is under the arrow?</p><h2>Press its letter</h2></>}
+            {ex?.kind === 'name-piece' && <><p className={styles.kicker}>Which piece is on the gold square?</p><h2>Press its letter</h2></>}
             {ex?.kind === 'find-piece' && ex.piece && (
               <>
                 <p className={styles.kicker}>Tap {ex.piece.color === 'w' ? 'White' : 'Black'}’s {PIECE_NAMES[ex.piece.letter]}{ex.piece.named.length > 1 ? ' on ' + ex.square : ''}</p>
