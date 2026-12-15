@@ -11,7 +11,7 @@ export default function Projects() {
     <div className={styles.page}>
       <SEO
         title="Projects"
-        description="Things I build when I'm not writing: a 3D walkthrough of our Copenhagen apartment, Pantelleria as an explorable map, and more to come."
+        description="Learn chess notation with Rank &amp; File, explore Italian grammar with Avanti!, and preview Tetratro."
         path="/projects"
       />
 

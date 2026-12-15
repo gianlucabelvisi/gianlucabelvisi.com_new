@@ -3,6 +3,8 @@
  * Add a new project here: it appears everywhere at once. Covers live in public/projects/ (1200 × 750).
  */
 export interface Project {
+  /** Keep the full-screen route available without listing it in cards or menus. */
+  unlisted?: boolean
   slug: string
   href: string
   title: string
@@ -21,9 +23,10 @@ export interface Project {
   story?: string
 }
 
-export const PROJECTS: Project[] = [
+const allProjects: Project[] = [
   {
     slug: 'apartment',
+    unlisted: true,
     href: '/apartment',
     title: 'Our Copenhagen apartment',
     shortTitle: 'Apartment',
@@ -36,6 +39,7 @@ export const PROJECTS: Project[] = [
   },
   {
     slug: 'pantelleria',
+    unlisted: true,
     href: '/pantelleria',
     title: 'Pantelleria in 3D',
     shortTitle: 'Pantelleria',
@@ -47,6 +51,7 @@ export const PROJECTS: Project[] = [
   },
   {
     slug: 'lund-apartment',
+    unlisted: true,
     href: '/lund-apartment',
     title: 'My old flat in Lund',
     shortTitle: 'Lund flat',
@@ -91,7 +96,9 @@ export const PROJECTS: Project[] = [
   },
 ]
 
+export const PROJECTS = allProjects.filter(project => !project.unlisted)
+
 /** The project whose page this is, if any */
 export function projectForPath(pathname: string): Project | undefined {
-  return PROJECTS.find(p => p.href === pathname)
+  return allProjects.find(p => p.href === pathname)
 }
