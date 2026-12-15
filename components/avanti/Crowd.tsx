@@ -3,6 +3,7 @@ import type { AvatarSpec } from '../../lib/avanti/avatar'
 import { avatarFigure } from '../../lib/avanti/avatar3d'
 import { GROUND_COLS, GROUND_ROWS, onRoad, standable } from '../../lib/avanti/ground'
 import { sfx } from '../../lib/avanti/audio'
+import { panelHeight } from './Scenery'
 import styles from './Avanti.module.css'
 
 /**
@@ -36,6 +37,12 @@ interface Spot { x: number; y: number }
 const hits = (a: Rect, b: Rect) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t
 const grow = (r: Rect, d: number): Rect => ({ l: r.l - d, t: r.t - d, r: r.r + d, b: r.b + d })
 
+function projection(scene: string, width: number, height: number) {
+  const h = height * panelHeight(scene)
+  const s = Math.max(width / IMG_W, h / IMG_H)
+  return { s, ox: (width - IMG_W * s) / 2, oy: (h - IMG_H * s) / 2 }
+}
+
 /** Where everyone in one unit stands: per chapter, one spot per person */
 function arrange(section: HTMLElement, scene: string, groups: { n: number; people: Person[] }[]): Map<number, Spot[]> {
   const box = section.getBoundingClientRect()
@@ -57,7 +64,7 @@ function arrange(section: HTMLElement, scene: string, groups: { n: number; peopl
   if (sign) blocked.push(grow(sign, 10))
 
   // the panel is drawn with object-fit: cover, centred
-  const s = Math.max(W / IMG_W, H / IMG_H), ox = (W - IMG_W * s) / 2, oy = (H - IMG_H * s) / 2
+  const { s, ox, oy } = projection(scene, W, H)
   const ground: Spot[] = []
   for (let r = 0; r < GROUND_ROWS; r++) for (let c = 0; c < GROUND_COLS; c++) {
     if (!standable(scene, c, r)) continue
@@ -273,8 +280,9 @@ function route(path: HTMLElement, a: Spot, b: Spot): Spot[] {
   path.querySelectorAll('[data-label]').forEach(el => soft.push(rel(el)))
   // each unit's panel, to read the road under a point
   const panels = [...path.querySelectorAll<HTMLElement>('[data-scene]')].map(el => {
-    const r = rel(el), w = r.r - r.l, h = r.b - r.t, s = Math.max(w / IMG_W, h / IMG_H)
-    return { scene: el.dataset.scene!, r, s, ox: r.l + (w - IMG_W * s) / 2, oy: r.t + (h - IMG_H * s) / 2 }
+    const r = rel(el), scene = el.dataset.scene!
+    const { s, ox, oy } = projection(scene, r.r - r.l, r.b - r.t)
+    return { scene, r, s, ox: r.l + ox, oy: r.t + oy }
   })
   const road = (x: number, y: number) => {
     const p = panels.find(q => y >= q.r.t && y < q.r.b)

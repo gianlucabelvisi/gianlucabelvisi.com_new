@@ -165,9 +165,12 @@ function stopMusic() {
   timer = null
 }
 
+let speaking = false
+export function setSpeaking(active: boolean) { speaking = active; levels() }
+
 function levels() {
   if (!ctx || !musicBus) return
-  musicBus.gain.setTargetAtTime(musicOn ? MUSIC_GAIN * SCENE_LEVEL[scene] : 0, ctx.currentTime, 0.4)
+  musicBus.gain.setTargetAtTime(musicOn && !speaking ? MUSIC_GAIN * SCENE_LEVEL[scene] : 0, ctx.currentTime, speaking ? 0.035 : 0.4)
 }
 
 /** Call from a tap: browsers only allow sound after one */
