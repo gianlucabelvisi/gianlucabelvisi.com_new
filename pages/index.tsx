@@ -100,11 +100,11 @@ export default function HomePage({ hero, latest, series, stories, captions, topi
       <HomeHero posts={hero} />
 
       <div className={styles.shelves}>
-        <ContinueShelf posts={all} series={series} />
-
         <Shelf title="Latest" moreHref="/archive" moreLabel="All posts">
           {reads(latest, true)}
         </Shelf>
+
+        <ContinueShelf posts={all} series={series} />
 
         {series.length > 0 && (
           <Shelf title="Series" hint="posts that belong together">
