@@ -639,7 +639,6 @@
 .ssPanel .ssTrail { width: 100%; }
 .ssIdle { margin: 6px 0; font: 600 0.8rem/1.4 var(--text); color: var(--dimc); }
 /* phones: a one-line strip over the brigade rail */
-.stripWrap { display: none; width: 100%; }
 .ssStrip { position: static; inset: auto; z-index: auto; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 8px; padding: 5px 8px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); backdrop-filter: none; pointer-events: none; min-height: 44px; }
 .ssStrip .ssName { font-size: 0.8rem; }
 .ssStrip .ssEq b { min-width: 2.2em; font-size: 1rem; padding: 2px 6px; box-shadow: none; }
@@ -648,7 +647,6 @@
 .ssStrip .ssWho b { font-size: 0.78rem; }
 .ssStrip .ssCard em { font-size: 0.85rem !important; }
 .ssStrip .ssTotal { font-size: 1.2rem; }
-@media (max-width: 700px) and (orientation: portrait) { .stripWrap { display: block; } }
 @media (orientation: landscape) and (max-height: 520px) { .ssPanel .ssTrail, .ssPanel .ssName { display: none; } }
 
 /* ---------------------------------------------------------------- first hire, and words on the cards */
@@ -667,3 +665,38 @@
 .devNotice { max-width: 440px; border-top: 4px solid var(--red); }
 .devNotice h2 { margin: 0; font-size: 1.5rem; }
 .devNotice p { margin: 0; font-size: 0.92rem; line-height: 1.45; }
+
+/* A fixed-size pay table becomes the landing quote, then the receipt. */
+.dispatch {
+  width: min(100%, 350px);
+  height: 42px;
+  margin-top: 5px;
+  background: var(--panel2);
+  font: 700 14px var(--mono);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.dispatch > div { height: 100%; display: flex; align-items: center; justify-content: space-evenly; }
+.rates small, .rates span { line-height: 17px; color: var(--dimc); font-size: 12px; text-transform: uppercase; }
+.rates span { width: 18%; text-align: center; border-left: 1px solid var(--rule); }
+.rates b { display: block; color: var(--paper); font-size: 15px; }
+.rates span:last-child b, .streak b { color: var(--gold); }
+.ready, .paid { background: linear-gradient(110deg, var(--gold) 43%, var(--paper) 43%); color: var(--cardInk); }
+.paid { background: linear-gradient(110deg, var(--green) 52%, var(--paper) 52%); }
+.ready b, .paid b { font: 800 13px var(--display); text-transform: uppercase; }
+.payRow { position: absolute; left: 5px; right: 5px; box-shadow: inset 0 0 0 2px var(--gold); background: #f0b42928; pointer-events: none; z-index: 1; }
+@media (max-width: 380px), (max-height: 520px) {
+  .dispatch, .ready b, .paid b { font-size: 11px; }
+}
+@media (max-height: 520px) {
+  .dispatch { height: 30px; }
+  .rates small, .rates span, .rates b { line-height: 13px; font-size: 11px; }
+}
+
+.dispatch .ready, .dispatch .paid { display: grid; grid-template-columns: 44% 56%; text-align: center; }
+.dispatch .paid { grid-template-columns: 52% 48%; }
+.dispatch b, .dispatch span { min-width: 0; overflow-wrap: anywhere; }
+.dispatch .paid small { display: block; font: 600 11px/1.1 var(--text); }
+@media (max-height: 520px) { .dispatch .paid small { font-size: 9px; } }

@@ -7,7 +7,7 @@ import { Motion } from '../../lib/tetratro/motion'
 import { Board3D, webglAvailable } from '../../lib/tetratro/board3d'
 import { boardPref, isTouch } from '../../lib/tetratro/storage'
 import { playMusic, sfx } from '../../lib/tetratro/audio'
-import type { Shape } from '../../lib/tetratro/pieces'
+import { isPenta, type Shape } from '../../lib/tetratro/pieces'
 import type { ScoreStep } from '../../lib/tetratro/types'
 import type { Pose } from '../../lib/tetratro/workers'
 import Worker from './Worker'
@@ -29,7 +29,7 @@ function roundSteps(run: RunState, t: boolean): TourStep[] {
     { at: 'board', place: 'middle', wait: 'rotate', mark: 'r-rotate', text: t ? <><b>Tap</b> to rotate.</> : <><b>↑</b> to rotate.</>, doText: t ? 'Tap the screen.' : 'Press ↑.' },
     { at: 'board', place: 'middle', wait: 'drop', mark: 'r-drop', text: t ? <><b>Swipe down</b> to drop.</> : <><b>Space</b> to drop.</>, doText: t ? 'Swipe down.' : 'Press Space.' },
     { at: 'board', place: 'middle', wait: 'clear', mark: 'r-clear', text: <>Fill a row, wall to wall, to <b>clear</b> it.</>, doText: 'Fill a whole row.' },
-    { at: 'score', wait: 'tap', mark: 'r-score', text: <>Score = <b className={styles.chipsTxt}>Bricks</b> × <b className={styles.multTxt}>Zeal</b>.<br />Bigger clears, bigger score.</> },
+    { at: 'score', wait: 'tap', mark: 'r-score', text: <>Score = <b className={styles.chipsTxt}>Bricks</b> × <b className={styles.multTxt}>Zeal</b>.<br />Clear again on the very next drop for <b>+1 Zeal</b>.</> },
     ...(first ? [{ at: 'rail', wait: 'tap', mark: 'r-rail', text: <>Your brigade. <b>{first.name.replace(/^The /, '')}</b> boosts every clear.</> }] : []),
     { at: 'quota', wait: 'tap', mark: 'r-quota', text: <>Make <b>{fmt(buildRules(run).target)}</b> before the whistle.<br /><b>Got it</b> starts the clock.</> },
   ]
@@ -95,11 +95,9 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
   const [view, setView] = useState<TallyView | null>(null)
   const [tallying, setTallying] = useState(false)
   const [ledger, setLedger] = useState(false)
-  /** for rendering: is the freeze fast-forwarding, and how much of the score is still being counted */
-  const [heldShown, setHeldShown] = useState(0)
+  const [landing, setLanding] = useState<ReturnType<Round['landing']>>(null)
+  const [prices] = useState(() => g.standardScores())
   const tally = useRef<{ ev: Extract<GameEvent, { type: 'score' }>; i: number; nextAt: number; fast: boolean; holdUntil: number | null; trail: ScoreStep[] } | null>(null)
-  const held = useRef(0)
-  const pendingQuota = useRef(false)
   const lastGrav = useRef(g.rules.gravity)
   const shownScore = useRef(0)
   const scoreEl = useRef<HTMLDivElement>(null)
@@ -140,23 +138,31 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
         setLast(ev)
         const now = performance.now()
         fx.current.cheer = 7; fx.current.stamp = 4
-        if (ev.taxed) { sfx('deny'); setPopups(p => [...p.slice(-3), { id: now, text: 'TAXED', big: false }]); break }
+        if (ev.taxed) {
+          setView(null)
+          tally.current = null
+          setTallying(false)
+          sfx('deny')
+          setPopups(p => [...p.slice(-3), { id: now, text: 'TAXED', big: false }])
+          break
+        }
         sfx(ev.lines >= 4 ? 'tetris' : 'clear', ev.lines)
         // count this clear up step by step (Balatro-style) beside the board, while play goes on.
         // A new clear while the last one is still counting replaces it (the old total is already in the score)
-        held.current = ev.score
-        setHeldShown(ev.score)
         setTallying(true)
         setView(null)
         tally.current = { ev, i: 0, nextAt: now + 120, fast: false, holdUntil: null, trail: [] }
         break
       }
       case 'action': tourFire.current(ev.a); break
-      // the quota is crossed inside a clear: wait for its score freeze to finish before celebrating
-      case 'quota': pendingQuota.current = true; break
+      case 'quota':
+        sfx('pass')
+        setBanner('QUOTA MET · KEEP GOING, OVERPRODUCTION PAYS')
+        setTimeout(() => setBanner(null), 2000)
+        break
       case 'clear': {
         tourFire.current('clear')
-        if (ev.chain > 1) setPopups(p => [...p.slice(-3), { id: performance.now() + 1, text: `COMBO ×${ev.chain}`, big: false, low: true }])
+        if (ev.chain > 1) setPopups(p => [...p.slice(-3), { id: performance.now() + 1, text: `COMBO · +${ev.chain - 1} ZEAL`, big: false, low: true }])
         break
       }
       case 'amnesty': sfx('amnesty'); setBanner(g.clockFrozen ? 'PRACTICE: THE BOARD IS WIPED, TRY AGAIN' : 'AMNESTY · THE TOP 5 ROWS ARE PARDONED'); setTimeout(() => setBanner(null), 2200); break
@@ -179,6 +185,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
   // main loop
   useEffect(() => {
     let raf = 0, prev = performance.now(), acc = 0
+    let previousLanding: string | undefined
     const loop = (now: number) => {
       const dt = Math.min(50, now - prev)
       prev = now
@@ -186,6 +193,12 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
       if (k.dir && g.state === 'play' && now - k.since > DAS && now - k.lastRep > ARR) { g.act(k.dir < 0 ? 'left' : 'right'); k.lastRep = now }
       if (tourReading.current && g.state !== 'over') g.freeze(60)
       g.update(dt)
+      const forecast = g.landing()
+      const signature = forecast ? [forecast.name, forecast.points, ...forecast.rows].join('/') : ''
+      if (signature !== previousLanding) {
+        previousLanding = signature
+        setLanding(forecast)
+      }
       g.events.splice(0).forEach(ev => { motion.event(ev, g.rows); handleEvent(ev) })
       if (g.cur) motion.follow(g.pieceNo, g.cur.x, g.cur.y, g.fallFrac(), dt)
       const gv = g.gravityNow()
@@ -217,8 +230,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
       if (t) {
         if (t.holdUntil !== null) {
           if (now >= t.holdUntil) {
-            tally.current = null; held.current = 0; setHeldShown(0); setTallying(false)
-            if (pendingQuota.current) { pendingQuota.current = false; sfx('pass'); setBanner('QUOTA MET · KEEP GOING, OVERPRODUCTION PAYS'); setTimeout(() => setBanner(null), 2600) }
+            tally.current = null; setTallying(false)
           }
         } else if (now >= t.nextAt) {
           if (t.i < t.ev.steps.length) {
@@ -237,7 +249,6 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
           } else {
             const ev = t.ev
             setView({ name: ev.name, chips: ev.chips, mult: ev.mult, step: null, trail: t.trail, total: ev.score, perfect: ev.perfect, k: now })
-            held.current = 0
             sfx('coin')
             const big = ev.lines >= 4 || ev.perfect || ev.score >= g.rules.target * 0.3
             if (big) setShake(s => s + 1)
@@ -245,7 +256,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
           }
         }
       }
-      const target = g.score - held.current
+      const target = g.score
       shownScore.current += (target - shownScore.current) * Math.min(1, dt / 140)
       if (Math.abs(target - shownScore.current) < 0.5) shownScore.current = target
       const txt = fmt(Math.round(shownScore.current))
@@ -294,7 +305,6 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
       const k = e.key
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault()
       if (e.repeat) return
-      // during the score freeze any key speeds it up
       const now = performance.now()
       switch (k) {
         case 'ArrowLeft': case 'a': case 'A': g.act('left'); keys.current = { dir: -1, since: now, lastRep: now }; sfx('move'); break
@@ -350,7 +360,11 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
   const stokerT = Math.floor(tick * Math.min(rules.gravity, 10) / 4)
   const late = g.state === 'play' && !g.clockFrozen && g.timeLeft <= 10000
   const clockTxt = g.clockFrozen && g.state !== 'over' ? 'waits' : clock(g.timeLeft)
-  const shown = g.score - (tallying ? heldShown : 0)
+  // A near-full row is a lead, not a promise that the current shape will fit.
+  const reach = g.cur && isPenta(g.cur.s) ? 5 : 4
+  const chase = g.chain > 0 && rules.ghost && !rules.censorShape && g.clock >= g.blackoutUntil &&
+    g.cur?.s !== 'BOMB' && g.board.some(row => row.filter(cell => !cell).length <= reach)
+  const shown = g.score
   const progress = Math.min(1, shown / rules.target)
   const overPct = shown > rules.target ? Math.round((shown / rules.target - 1) * 100) : 0
 
@@ -362,7 +376,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
           <b>{fmt(rules.target)}</b>
         </div>
         <div className={styles.htProd} data-tour="score">
-          <span className={styles.kicker}>{view && tallying ? `${view.name} ${fmt(view.chips)}×${+view.mult.toFixed(2)}` : 'Production'}</span>
+          <span className={styles.kicker}>{shown >= rules.target ? 'Quota met' : fmt(rules.target - shown) + ' to go'}</span>
           <b ref={scoreElTop}>0</b>
           <div className={`${styles.progress} ${overPct ? styles.progressOver : ''}`}><i style={{ width: `${progress * 100}%` }} /></div>
         </div>
@@ -378,7 +392,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
           <Worker role="stamp" pose={poseFor('stamp')} t={tick} hat="peak" shirt="#4b4f7a" size={44} className={styles.wkQuota} />
         </div>
         <div className={styles.box}>
-          <div className={styles.kicker}>Production</div>
+          <div className={styles.kicker}>{shown >= rules.target ? 'Quota met' : fmt(rules.target - shown) + ' to go'}</div>
           <div ref={scoreEl} className={styles.scoreBig}>0</div>
           <div className={`${styles.progress} ${overPct ? styles.progressOver : ''}`}><i style={{ width: `${progress * 100}%` }} /></div>
           {overPct > 0 && !tallying && <div className={styles.overLine}>+{overPct}% overproduction · +{overPay(shown, rules.target)}к</div>}
@@ -386,7 +400,7 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
         </div>
         <div className={styles.box} data-tour="score">
           {last?.taxed && !view ? <div className={styles.clearName}>{last.name.toUpperCase()} · TAXED</div> : null}
-          {view ? <ScoreStage view={view} brigade={run.brigade} variant="panel" /> : !last?.taxed && <p className={styles.ssIdle}>Clear lines to produce.<br />Each clear is scored here.</p>}
+          {view ? <ScoreStage view={view} brigade={run.brigade} variant="panel" /> : !last?.taxed && <p className={styles.ssIdle}>Leave a column open for a vertical I.<br />Four rows at once pay <b>{fmt(prices[3])}</b> before bonuses.</p>}
         </div>
         <div className={styles.stats}>
           <div className={`${styles.stat} ${late ? styles.statWarn : ''}`} data-tour="clock"><span className={styles.kicker}>Clock</span><b>{clockTxt}</b><Worker role="hammer" pose={poseFor('hammer')} t={tick} hat="c" shirt="#5bbf6a" size={26} className={styles.wkBR} /></div>
@@ -407,8 +421,10 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
       </aside>
 
       <div className={styles.stageArea} ref={area} data-tour="board">
-        <div key={`sh${shake}`} className={`${styles.stage} ${shake ? styles.shake : ''}`}>
+        <div className={`${styles.stage} ${shake ? styles.shake : ''}`}
+          onAnimationEnd={e => { if (e.target === e.currentTarget) setShake(0) }}>
           {use3d ? <div ref={holder3d} className={styles.holder3d} /> : <canvas ref={canvas} />}
+          {landing?.rows.map(row => <div key={row} className={styles.payRow} style={{ top: 5 + row * cs, height: cs }} />)}
           {g.state === 'countdown' && <div className={styles.countdown}>{Math.max(1, Math.ceil(g.countdown / 800))}</div>}
           {banner && <div className={styles.banner}>{banner}</div>}
           {popups.map(p => (
@@ -425,7 +441,26 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
         </div>
       </div>
       <div className={styles.bar}>
-        {view && <div className={styles.stripWrap}><ScoreStage view={view} brigade={run.brigade} variant="strip" /></div>}
+        <div className={styles.dispatch}>
+          {landing ? (
+            <div className={styles.ready}>
+              <b>{landing.name}</b>
+              <span>{landing.points ? `${fmt(landing.points)} base` : 'Taxed · 0'}{g.chain && landing.points ? ` · +${g.chain} Zeal` : ''}</span>
+            </div>
+          ) : last && tallying && (view?.total == null || !chase) ? (
+            <div className={styles.paid}>
+              <b>{last.name} +{fmt(last.score)}</b>
+              <span>{view?.step ? <><small>{view.step.label}</small>{stepValue(view.step)}</> : <>{fmt(last.chips)} × {last.mult}</>}</span>
+            </div>
+          ) : chase ? (
+            <div className={styles.streak}>Clear this drop for <b>+{g.chain} Zeal</b></div>
+          ) : (
+            <div className={styles.rates} aria-label="Standard rows and points before bonuses">
+              <small>Rows<br />Base</small>
+              {prices.map((points, i) => <span key={i}>{i + 1}<b>{fmt(points)}</b></span>)}
+            </div>
+          )}
+        </div>
         {run.brigade.length > 0 && (
           <div className={styles.rail} data-tour="rail" aria-label="Brigade, in firing order">
             <span className={styles.railLabel}>Fires<br />→</span>
@@ -450,8 +485,8 @@ export default function RoundView({ run, onEnd, training = false, me }: Props) {
           {g.tools.map((t, i) => <button key={i} className={styles.btnGhost} onPointerDown={e => { e.preventDefault(); g.act(`tool:${i}`) }}>{TOOL_BY[t].name}</button>)}
         </div>
         <p className={styles.keys}>
-          <span className={styles.desktopOnly}>←→ move · ↑/X rotate · Z counter · ↓ soft · Space drop · C hold · B burn · 1 2 3 tools</span>
-          <span className={styles.phoneOnly}>Swipe ←/→ to move · tap to rotate · swipe ↓ to drop · swipe ↑ to hold</span>
+          <span className={styles.desktopOnly}>←→ move · ↑/X rotate · Z counter · ↓ soft · Space drop · {rules.hold && 'C hold · '}B burn · 1 2 3 tools</span>
+          <span className={styles.phoneOnly}>Swipe ←/→ to move · tap to rotate · swipe ↓ to drop{rules.hold && ' · swipe ↑ to hold'}</span>
         </p>
       </div>
 
