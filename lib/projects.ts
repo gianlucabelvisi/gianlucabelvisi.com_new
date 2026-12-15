@@ -3,6 +3,8 @@
  * Add a new project here: it appears everywhere at once. Covers live in public/projects/ (1200 × 750).
  */
 export interface Project {
+  /** ISO publication date for projects included in Browse. */
+  publishedAt?: string
   slug: string
   href: string
   title: string
@@ -58,6 +60,7 @@ export const PROJECTS: Project[] = [
   },
   {
     slug: 'tetratro',
+    publishedAt: '2026-12-14',
     href: '/tetratro',
     title: 'Tetratro',
     shortTitle: 'Tetratro',
@@ -69,6 +72,7 @@ export const PROJECTS: Project[] = [
   },
   {
     slug: 'avanti',
+    publishedAt: '2026-12-14',
     href: '/avanti',
     title: 'Avanti!',
     shortTitle: 'Avanti',
@@ -80,6 +84,7 @@ export const PROJECTS: Project[] = [
   },
   {
     slug: 'rank-and-file',
+    publishedAt: '2026-12-14',
     href: '/rank-and-file',
     title: 'Rank & File',
     shortTitle: 'Rank & File',
