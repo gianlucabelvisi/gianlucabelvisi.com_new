@@ -20,32 +20,25 @@ const resolve = (post: PostSummary, image?: string) =>
   !image ? null : image.startsWith('/') ? image : `/images/posts/${post.imagePath}/${image}`
 
 /**
- * Phones show the latest post as a static poster. Desktop cycles through recent posts
+ * The top of the homepage: the latest posts, one at a time, cross-fading.
+ * A rounded stage on desktop; on phones a full-bleed poster (using each post's featureImagePhone) with
+ * story-style segments at the top. Swipe, arrow keys or the segments change slide; it advances on its own
  * unless the reader is hovering, has focus inside, hid the tab, or prefers reduced motion.
  */
 export default function HomeHero({ posts, interval = 7000 }: HomeHeroProps) {
-  const [phone, setPhone] = useState(false)
-  const slides = posts.slice(0, phone ? 1 : SLIDES)
+  const slides = posts.slice(0, SLIDES)
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [suspended, setSuspended] = useState(false)
   const touch = useRef({ x: 0, y: 0, swiping: false })
 
   useEffect(() => {
-    const mobile = window.matchMedia('(max-width: 700px)')
-    const resize = () => {
-      setPhone(mobile.matches)
-      if (mobile.matches) setIndex(0)
-    }
-    resize()
-    mobile.addEventListener('change', resize)
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const update = () => setSuspended(reduceMotion.matches || document.hidden)
     update()
     reduceMotion.addEventListener('change', update)
     document.addEventListener('visibilitychange', update)
     return () => {
-      mobile.removeEventListener('change', resize)
       reduceMotion.removeEventListener('change', update)
       document.removeEventListener('visibilitychange', update)
     }
@@ -88,7 +81,7 @@ export default function HomeHero({ posts, interval = 7000 }: HomeHeroProps) {
   return (
     <section
       className={styles.hero}
-      aria-roledescription={phone ? undefined : 'carousel'}
+      aria-roledescription="carousel"
       aria-label="Latest posts"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -115,8 +108,8 @@ export default function HomeHero({ posts, interval = 7000 }: HomeHeroProps) {
             <article
               key={post.slug}
               className={`${styles.slide} ${active ? styles.active : ''}`}
-              aria-roledescription={phone ? undefined : 'slide'}
-              aria-label={phone ? undefined : `${i + 1} of ${slides.length}`}
+              aria-roledescription="slide"
+              aria-label={`${i + 1} of ${slides.length}`}
               aria-hidden={!active}
               inert={!active}
               data-vt-scope
