@@ -1346,3 +1346,31 @@
   .game .keypadPiece .key { height:54px; flex-direction:column; gap:1px; font-size:.95rem !important; }
   .game .keypadPiece .keyGlyph { font-size:1.2rem; }
 }
+
+/* Keep the action beside the answer within the space reserved for touch feedback. */
+@media (max-width:860px), (max-height:680px) {
+  .game .feedback { flex-wrap:nowrap; padding:8px 10px 11px; gap:8px; }
+  .game .feedbackNext { width:auto; flex:none; min-height:44px; padding:8px 12px; text-transform:none; letter-spacing:0; }
+  .feedbackIcon { width:34px; height:34px; font-size:1.15rem; }
+  .feedbackText { line-height:1.2; overflow-wrap:anywhere; }
+  .feedbackText b { font-size:1.08rem; }
+  .feedbackText p { font-size:.92rem; }
+  .feedbackText code { font-size:1rem; padding:1px 5px; }
+  .game .feedback { animation-name:rf-answer-in; }
+}
+@keyframes rf-answer-in { from { opacity:0; } }
+@media (max-width:360px) {
+  .feedbackIcon { display:none; }
+}
+@media (max-width:600px), (max-height:600px) {
+  .results { padding:12px 10px max(16px, env(safe-area-inset-bottom)); }
+  .game .resultsCard[data-lesson] { gap:10px; padding:12px; border-radius:22px; }
+  .resultsCard[data-lesson] .reaction .figure { width:clamp(54px,10svh,78px); }
+  .resultsCard[data-lesson] .resultsTitle { font-size:clamp(1.45rem,6.6vw,1.9rem); line-height:1.1; }
+  .resultsCard[data-lesson] .bigStars { font-size:2.4rem; }
+  .resultsCard[data-lesson] .actionsRow .btnGhost { padding:9px 5px; min-height:44px; }
+  .resultsCard[data-lesson] .starHint { font-size:.9rem; padding:5px 8px; }
+  .resultsCard[data-lesson] .resultTiles { gap:8px; }
+  .resultsCard[data-lesson] .tile b { font-size:1.3rem; padding-top:3px; }
+  .resultsCard[data-lesson] .tile small { padding-bottom:4px; }
+}

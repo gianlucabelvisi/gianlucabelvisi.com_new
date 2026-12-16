@@ -109,9 +109,16 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
   secondary = secondary.filter(Boolean)
   social = social.filter(Boolean)
 
+  const navigation = (
+    <div className={styles.actions}>
+      {primary}
+      {secondary.length > 0 && <div className={styles.actionsRow} data-n={secondary.length}>{secondary}</div>}
+    </div>
+  )
+
   return (
     <div className={styles.results}>
-      <div className={styles.resultsCard} data-victory={boss && passed || undefined}>
+      <div className={styles.resultsCard} data-lesson={!scored || undefined} data-victory={boss && passed || undefined}>
         {boss && <div className={styles.bossRibbon}><Icon name="crown" /> {passed ? `${boss.name} defeated` : `${boss.name} wins`}</div>}
         {boss && passed ? <Victory guests={guests} player={me?.avatar ?? null} royal={level?.id==='master'} /> : me?.avatar && !rival && <div className={styles.reaction} data-win={passed}>
           <Figurine spec={{ ...me.avatar, e: passed ? 2 : 4, m: passed ? 6 : 7 }} />
@@ -151,6 +158,7 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
             {[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= stars && shown >= k ? styles.starOn : styles.starOff} />)}
           </div>
         )}
+        {!scored && navigation}
         {!passed && <p className={styles.dim}>{outcome.expired ? 'The duel clock ran out.' : 'Three mistakes end a lesson.'} The XP you earned still counts.</p>}
         {passed && boss && stars < 3 && <p className={styles.starHint}>Three stars for a perfect duel in {clock(Math.round(outcome.fast * answers.length))} or less.</p>}
         {passed && !boss && level && stars < 3 && (
@@ -193,13 +201,13 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
           </div>
         )}
 
-        {/* one clear next step, then the quieter ones, then sharing */}
-        <div className={styles.actions}>
-          {primary}
-          {secondary.length > 0 && <div className={styles.actionsRow} data-n={secondary.length}>{secondary}</div>}
-          {social.length > 0 && <div className={styles.socialRow}>{social}</div>}
-          {note && <p className={styles.actionNote} role="status">{note}</p>}
-        </div>
+        {scored && navigation}
+        {social.length > 0 && (
+          <div className={styles.actions}>
+            <div className={styles.socialRow}>{social}</div>
+          </div>
+        )}
+        {note && <p className={styles.actionNote} role="status">{note}</p>}
       </div>
     </div>
   )
