@@ -401,6 +401,12 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
   }, [ex, phase, selected, submit])
 
   /* ---------------- typing */
+  // Reserve space for the largest keypad in this round so feedback and mixed prompts never shift the board.
+  const layout = useMemo(() => {
+    if (exercises.some(q => q.kind === 'name-move')) return 'move'
+    if (exercises.some(q => q.kind === 'name-square' || q.kind === 'name-piece')) return 'keys'
+    return 'tap'
+  }, [exercises])
   const squareMode = ex?.kind === 'name-square'
   const pieceMode = ex?.kind === 'name-piece'
   const press = useCallback((key: string) => {
@@ -436,7 +442,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || confirmQuit) return
       if (e.key === 'Escape') { setConfirmQuit(true); return }
-      if (guide || choosing || (e.key === 'Enter' && e.target instanceof Element && e.target.closest('[data-piece-style]'))) return
+      if (guide || choosing || (e.key === 'Enter' && e.target instanceof Element && e.target.closest('.' + styles.eraseSquare)) || (e.key === 'Enter' && e.target instanceof Element && e.target.closest('[data-piece-style]'))) return
       let k = e.key
       if (k === 'Enter' || k === 'Backspace') { e.preventDefault(); press(k); return }
       if (k.length !== 1) return
@@ -517,7 +523,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
         )}
       </div>
 
-      <div className={styles.lessonBody}>
+      <div className={styles.lessonBody} data-layout={layout}>
         <div className={styles.stage}>
           <BoardView pieces3D={choosing ? preview3D : pieces3D} onReady={b => { board.current = b; setBoardReady(true) }} onPick={onPick} />
           {badge && <div className={styles.stageBadge}>{badge}</div>}
@@ -623,6 +629,12 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
             <div className={`${styles.answer} ${feedback ? (feedback.ok ? styles.answerOk : styles.answerBad) : ''}`} aria-live="polite">
               {feedback?.typed === null ? <Icon name="clock" /> : input || (<span className={styles.placeholder}>{squareMode ? 'e4' : pieceMode ? 'N' : 'Nf3'}</span>)}
               {phase === 'answer' && <span className={styles.caret} />}
+              {squareMode && (
+                <button className={styles.eraseSquare} type="button" aria-label="Delete"
+                  disabled={phase !== 'answer' || !input} onClick={() => press('Backspace')}>
+                  <Icon name="backspace" size="1.35rem" />
+                </button>
+              )}
             </div>
           )}
 

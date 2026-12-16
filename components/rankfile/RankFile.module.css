@@ -219,7 +219,7 @@
 
 @media (max-width: 860px), (orientation: landscape) and (max-height: 520px) {
   /* the board keeps one size for the whole lesson: nothing in the panel can push it around */
-  .lessonBody { grid-template-columns: minmax(0, 1fr); grid-template-rows: max(170px, min(calc(100% - 368px), 105vw)) minmax(0, 1fr); padding: 0 10px 10px; gap: 8px; }
+  .lessonBody { grid-template-columns: minmax(0, 1fr); grid-template-rows: max(170px, min(calc(100% - var(--controls, 368px) - 8px), 108vw)) minmax(0, 1fr); padding: 0 10px 10px; gap: 8px; }
   .panel { align-self:start; max-height:100%; overflow-y:auto; gap:8px; }
   .prompt h2 { font-size: 1.2rem; }
   .bigSquare { font-size: 2.6rem !important; }
@@ -643,10 +643,11 @@
 .game .title {
   background: #efd4ac url('/rankfile/title.webp') 62% center / cover no-repeat;
 }
-.game .titleMain { gap:16px; }
+.game .titleMain { gap:clamp(14px,2svh,26px); }
+.game .titleButtons { row-gap:clamp(18px,2.5svh,32px); }
 .game .titleTag {
   background:none; box-shadow:none; padding:0; color:#592e18; text-transform:none;
-  font-size:clamp(1.4rem,2.4vw,2.3rem); letter-spacing:-.03em; text-shadow:0 2px 1px #fff9e3;
+  font-size:clamp(1.5rem,3.1vw,2.9rem); letter-spacing:-.03em; text-shadow:0 2px 1px #fff9e3;
 }
 .game .wordmark { filter: drop-shadow(0 7px 4px #70330e38); }
 .game .btn:not(.btnDanger),
@@ -663,7 +664,7 @@
 }
 .game .mode svg { color:var(--mShade); }
 .game .titleHint { color:#512d16; background:#fff4dbde; padding:3px 12px; border-radius:16px; }
-@media(min-width:900px) {
+@media (orientation:landscape) {
   .game .titleMain { justify-self:start; margin-left:5vw; width:45vw; padding-top:96px; }
   .game .title .wordmark { --tile:min(7vw,10vh,100px) !important; }
   .game .titleCardBtn { position:absolute; top:14px; left:22px; width:auto; padding:6px 16px; gap:12px; }
@@ -673,11 +674,13 @@
   .game .titleButtons { width:min(100%,520px); }
   .game .titlePlay { max-width:380px; justify-self:center; }
 }
-@media(max-width:899px) {
-  .game .title {
-    background-position:62% center;
-  }
-  .game .titleMain { gap:12px; }
+@media (orientation:landscape) and (max-width:899px) {
+  .game .titleMain { margin-left:2vw; width:52vw; padding:76px 8px 20px; gap:12px; }
+  .game .titleCardBtn { left:12px; padding:4px 10px; }
+  .game .titleCardBtn > span:first-child { width:36px !important; height:36px !important; }
+  .game .titleCardBtn :is(.titleStats,.titleEdit), .game .titleHint, .game .titleButtons .mode small { display:none; }
+  .game .titleButtons .mode { min-height:54px; padding:6px 2px; }
+  .game .titlePlay { padding:8px !important; }
 }
 .game .key:not(:disabled):not(:active) {
   background-image:linear-gradient(155deg,#fff9,#fff0 55%,#c688481f);
@@ -844,15 +847,22 @@
 /* The portrait painting leaves a quarter of the picture for the knight. */
 @media (orientation:portrait) {
   .game .title { background: #fff6e2 url('/rankfile/title-portrait.webp') 8% bottom / cover no-repeat; align-items:start; }
-  .game .titleMain { padding:clamp(72px,13svh,135px) 16px 27svh; gap:10px; }
+  /* The bottom-aligned scene scales with width once the portrait art fills the viewport. */
+  .game .titleMain {
+    min-height:calc(100svh - max(26svh, 42vw));
+    padding:max(76px, env(safe-area-inset-top) + 60px) 16px 24px;
+    align-content:space-evenly;
+    gap:clamp(12px, 2svh, 24px);
+  }
   .game .titleCardBtn { position:absolute; top:12px; left:12px; padding:4px 10px; width:auto; max-width:calc(100% - 135px); gap:8px; }
   .game .titleCardBtn > span:first-child, .game .titleCardBtn svg[role='img'] { width:36px !important; height:36px !important; }
   .game .titleCardBtn b { font-size:1rem; }
   .game .titleCardBtn :is(.titleEdit,.dim,.titleStats), .game .titleHint { display:none; }
   .game .titleButtons .mode { min-height:74px; padding:8px 2px; }
-  .game .titleButtons { gap:10px; }
+  .game .titleButtons { row-gap:clamp(17px, 3.2svh, 36px); }
   .game .title .wordmark { --tile:min(15vw,8svh) !important; }
   .game .titleTagWrap { margin:0; }
+  .game .titleTag { font-size:min(7.6vw, 2.4rem); }
 }
 .game :is(.lesson,.maker) { background-color:#fcf4e3; isolation:isolate; position:relative; }
 .game :is(.lesson,.maker)::before {
@@ -1316,4 +1326,23 @@
   0%,38% { opacity:0; transform:translate(-50%,-55px) rotate(-17deg); }
   77% { opacity:1; transform:translate(-50%,6px) rotate(5deg); }
   100% { transform:translate(-50%,0); }
+}
+
+.game .eraseSquare {
+  display:grid; place-items:center; flex:none; margin-left:auto; margin-right:-10px;
+  width:50px; height:44px; border:none; border-left:1px solid #dcb994;
+  color:var(--rf-ink); background:transparent; cursor:pointer;
+}
+.eraseSquare:disabled { opacity:.4; cursor:default; }
+.eraseSquare:active:enabled { color:var(--plum); }
+@media (max-width:860px) and (orientation:portrait), (max-width:860px) and (min-height:521px) {
+  .lessonBody[data-layout=keys] { --controls:310px; }
+  .lessonBody[data-layout=tap] { --controls:248px; }
+  .game .lessonBody { padding-inline:2px; }
+  .game .lessonBody .panel { margin-inline:6px; }
+  .game .answer { min-height:48px; padding-block:0; }
+  .game .keyArea { min-height:0; }
+  .game .keypadPiece { grid-template-columns:1fr 1fr; }
+  .game .keypadPiece .key { height:54px; flex-direction:column; gap:1px; font-size:.95rem !important; }
+  .game .keypadPiece .keyGlyph { font-size:1.2rem; }
 }

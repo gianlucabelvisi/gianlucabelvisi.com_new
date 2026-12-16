@@ -481,7 +481,7 @@ export class Board3D {
       this.camera.updateMatrixWorld()
       let m = 0
       for (const c of corners) { const p = c.clone().project(this.camera); m = Math.max(m, Math.abs(p.x), Math.abs(p.y)) }
-      d *= m / 0.95
+      d *= m / (!this.idle && this.host.clientWidth <= 860 ? 0.985 : 0.95)
     }
     this.camera.position.copy(target).addScaledVector(dir, d)
     this.camera.lookAt(target)
@@ -489,7 +489,7 @@ export class Board3D {
     this.camera.updateMatrixWorld()
   }
 
-  private pickSlant() { return this.camera.aspect < 0.8 ? 3.6 : 1.9 }
+  private pickSlant() { return this.camera.aspect <= 1.08 ? 3.6 : 1.9 }
 
   /**
    * 'pick' looks down steeply (straight down on phones) so far squares are bigger targets on an empty board;
