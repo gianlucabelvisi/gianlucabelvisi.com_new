@@ -5,6 +5,8 @@
 export interface Project {
   /** Keep the full-screen route available without listing it in cards or menus. */
   unlisted?: boolean
+  /** ISO publication date for projects included in Browse. */
+  publishedAt?: string
   slug: string
   href: string
   title: string
@@ -63,6 +65,7 @@ const allProjects: Project[] = [
   },
   {
     slug: 'tetratro',
+    publishedAt: '2026-12-14',
     href: '/tetratro',
     title: 'Tetratro',
     shortTitle: 'Tetratro',
@@ -74,6 +77,7 @@ const allProjects: Project[] = [
   },
   {
     slug: 'avanti',
+    publishedAt: '2026-12-14',
     href: '/avanti',
     title: 'Avanti!',
     shortTitle: 'Avanti',
@@ -85,6 +89,7 @@ const allProjects: Project[] = [
   },
   {
     slug: 'rank-and-file',
+    publishedAt: '2026-12-14',
     href: '/rank-and-file',
     title: 'Rank & File',
     shortTitle: 'Rank & File',

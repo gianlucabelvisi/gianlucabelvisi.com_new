@@ -3,14 +3,18 @@ import type { Unit } from '../../lib/avanti/course'
 import { PANEL_THUMBS } from '../../lib/avanti/panelThumbs'
 import styles from './Avanti.module.css'
 
-/**
- * The map's scenery: every unit is a painted panel of its place (public/avanti/avanti-<scene>.webp, 900×1600,
- * made with Gemini in a casual-puzzle-game map style). Every panel starts and ends in the same plain meadow with the
- * path at the centre, so stacked panels read as one uninterrupted road from Rome to Puglia; the soft meadow fades at
- * the top and bottom of each unit hide whatever the crop cuts.
- * A tiny inline copy of the panel (lib/avanti/panelThumbs.ts) shows at once, so a unit is never an empty green box
- * while its picture loads; the real panel fades in over it. Panels further down load as you scroll near them.
- */
+// These paintings have a sharp cut to plain grass inside the image. Enlarge
+// the cover box just enough to clip that strip at the next city's ribbon.
+// The crowd uses the same dimensions to project the road and walkable cells.
+export function panelHeight(scene: string) {
+  switch (scene) {
+    case 'roma':
+    case 'torino': return 1600 / 1398
+    case 'cinqueterre': return 1600 / 1425
+    default: return 1
+  }
+}
+
 export function panelSrc(unit: Unit) {
   return `/avanti/avanti-${unit.scene}.webp`
 }
@@ -29,10 +33,12 @@ export function Scenery({ unit }: { unit: Unit }) {
   }, [])
   const thumb = PANEL_THUMBS[unit.scene]
   return (
-    <div className={styles.scenery} aria-hidden="true" style={thumb ? { backgroundImage: `url(${thumb})` } : undefined}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a decorative background, loaded lazily */}
-      <img ref={img} className={styles.panel} data-ready={ready || undefined} src={panelSrc(unit)} alt=""
-        loading={unit.id <= 3 ? 'eager' : 'lazy'} fetchPriority={unit.id <= 2 ? 'high' : 'auto'} decoding="async" />
+    <div className={styles.scenery} aria-hidden="true">
+      <div className={styles.painting} style={{ height: `${100 * panelHeight(unit.scene)}%`, backgroundImage: thumb ? `url(${thumb})` : undefined }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a decorative background, loaded lazily */}
+        <img ref={img} className={styles.panel} data-ready={ready || undefined} src={panelSrc(unit)} alt=""
+          loading={unit.id <= 3 ? 'eager' : 'lazy'} fetchPriority={unit.id <= 2 ? 'high' : 'auto'} decoding="async" />
+      </div>
     </div>
   )
 }

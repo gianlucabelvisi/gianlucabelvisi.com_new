@@ -127,7 +127,7 @@ export default function Header() {
     // transparent while it sits on the hero (home, and the ink top of a post); a blurred bar once the page moves under it
     (scrolled || !isHomepage) && !overInk ? styles.scrolled : '',
     // phones: the tab bar has Home and Search, so on dark pages without a back bar the top bar would be empty
-    !project && isDarkRoute ? styles.mobileEmpty : '',
+    !project && isDarkRoute && !isHomepage ? styles.mobileEmpty : '',
   ].filter(Boolean).join(' ')
 
   return (

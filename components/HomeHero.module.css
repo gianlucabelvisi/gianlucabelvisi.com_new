@@ -219,7 +219,8 @@
   }
 
   .stage {
-    height: min(82svh, 46rem);
+    display: grid;
+    height: auto;
     border-radius: 0;
     box-shadow: none;
   }
@@ -234,9 +235,9 @@
   }
 
   .copy {
-    left: 1.25rem;
-    right: 1.25rem;
-    bottom: 1.5rem;
+    position: relative;
+    inset: auto;
+    padding: 9rem 1.25rem 1.5rem;
     width: auto;
     text-align: center;
   }
@@ -248,31 +249,22 @@
   }
 
   .title {
-    font-size: clamp(2rem, 9.2vw, 2.7rem);
+    font-size: clamp(1.85rem, 8.2vw, 2.35rem);
   }
 
-  .sub {
-    margin: 0.7rem auto 0;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+  /* Stack every slide in one cell so longer titles never move the shelves. */
+  .slide {
+    grid-area: 1 / 1;
+    min-width: 0;
+    position: relative;
+    min-height: min(57svh, 29rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
   }
 
-  .actions {
-    justify-content: center;
-    margin-top: 1.1rem;
-  }
-
-  .tags {
-    display: none;
-  }
-
-  .read {
-    padding: 0.8rem 2.2rem;
-  }
-
-  /* Story-style segments along the top */
   .pager {
-    top: calc(0.6rem + env(safe-area-inset-top, 0px));
+    top: 4rem;
     bottom: auto;
     left: 1rem;
     right: 1rem;
@@ -280,6 +272,20 @@
 
   .segment {
     flex: 1;
-    width: auto;
+    height: 2rem;
+  }
+
+  .sub,
+  .tags {
+    display: none;
+  }
+
+  .actions {
+    justify-content: center;
+    margin-top: 1.1rem;
+  }
+
+  .read {
+    padding: 0.8rem 2.2rem;
   }
 }

@@ -452,15 +452,7 @@ export class Round {
       this.events.push({ type: 'boom' })
       return this.afterLock(false)
     }
-    let tspin = false
-    if (p.s === 'T' && this.lastRot && r.tspin) {
-      let k = 0
-      for (const [cx, cy] of [[0, 0], [2, 0], [0, 2], [2, 2]]) {
-        const X = p.x + cx, Y = p.y + cy
-        if (X < 0 || X >= this.cols || Y >= this.rows || (Y >= 0 && this.board[Y][X])) k++
-      }
-      tspin = k >= 3
-    }
+    const tspin = this.isSpin(p)
     let lockOut = false
     for (const [X, Y] of this.cells(p)) {
       if (Y < 0) { lockOut = true; continue }
@@ -494,17 +486,21 @@ export class Round {
 
   private colorKey(c: Cell): string { return c.grey ? 'grey' : c.paint ?? c.s }
 
-  private clearRows(full: number[], tspin: boolean) {
+  private isSpin(p: Piece) {
     const r = this.rules
-    const lines = full.map(y => this.board[y] as Cell[])
-    const n = lines.length
-    const cleared = lines.flat()
-    const shape = this.cur?.s ?? 'G'
-    this.board = this.board.filter((_, y) => !full.includes(y))
-    while (this.board.length < this.rows) this.board.unshift(emptyRow(this.cols))
-    const perfect = this.board.every(row => row.every(c => !c))
-    this.chain++
+    if (p.s === 'T' && this.lastRot && r.tspin) {
+      let k = 0
+      for (const [cx, cy] of [[0, 0], [2, 0], [0, 2], [2, 2]]) {
+        const X = p.x + cx, Y = p.y + cy
+        if (X < 0 || X >= this.cols || Y >= this.rows || (Y >= 0 && this.board[Y][X])) k++
+      }
+      return k >= 3
+    }
+    return false
+  }
 
+  private bestClear(lines: Cell[][], tspin: boolean) {
+    const r = this.rules, n = lines.length
     // which clear types qualify; the best one counts
     const cands: ClearId[] = [(['single', 'double', 'triple', 'tetris', 'pentris'] as ClearId[])[Math.min(n, 5) - 1]]
     if (tspin) cands.push((['tspin1', 'tspin2', 'tspin3'] as ClearId[])[Math.min(n, 3) - 1])
@@ -527,6 +523,56 @@ export class Round {
     const value = (id: ClearId) => { const b = clearBase(id, this.levels[id] ?? 1); return b.chips * b.mult }
     let best = cands[0]
     cands.forEach(c => { if (value(c) > value(best)) best = c })
+    return best
+  }
+
+  private cellValue(c: Cell) {
+    return c.s === 'G' ? (this.rules.garbageZero ? 0 : 1) : isPenta(c.s) ? 2 : 1
+  }
+
+  // Quote only the guaranteed inputs to the tally. Never run random effects or comrade hooks here.
+  private quote(id: ClearId, cells: number) {
+    if (this.rules.taxSmall && (id === 'single' || id === 'double')) return 0
+    const pay = this.rules.egal ? 'double' : id
+    const base = clearBase(pay, this.levels[pay] ?? 1)
+    return (base.chips + cells) * base.mult
+  }
+
+  standardScores() {
+    return (['single', 'double', 'triple', 'tetris'] as const).map((id, i) => this.quote(id, (i + 1) * this.cols))
+  }
+
+  landing() {
+    const p = this.cur, r = this.rules
+    if (!p || p.s === 'BOMB' || this.state !== 'play' || !r.ghost || this.clock < this.blackoutUntil || r.censorShape) return null
+    const y = this.ghostY()
+    const rows = new Map<number, Board[number]>()
+    for (const [x, row] of this.cells({ ...p, y })) {
+      if (row < 0) return null
+      const line = rows.get(row) ?? this.board[row].slice()
+      line[x] = { s: p.s, up: r.upgrades[p.s], paint: r.paints[p.s], grey: r.monolith || undefined }
+      rows.set(row, line)
+    }
+    const full = [...rows.keys()].filter(row => rows.get(row)!.every(Boolean))
+    if (!full.length) return null
+    const lines = full.map(row => rows.get(row) as Cell[])
+    const id = this.bestClear(lines, y === p.y && this.isSpin(p))
+    const cells = lines.flat().reduce((sum, c) => sum + this.cellValue(c), 0)
+    return { rows: full, name: CLEARS[id].name, points: this.quote(id, cells) }
+  }
+
+  private clearRows(full: number[], tspin: boolean) {
+    const r = this.rules
+    const lines = full.map(y => this.board[y] as Cell[])
+    const n = lines.length
+    const cleared = lines.flat()
+    const shape = this.cur?.s ?? 'G'
+    this.board = this.board.filter((_, y) => !full.includes(y))
+    while (this.board.length < this.rows) this.board.unshift(emptyRow(this.cols))
+    const perfect = this.board.every(row => row.every(c => !c))
+    this.chain++
+
+    const best = this.bestClear(lines, tspin)
     const def = CLEARS[best]
     this.clearsThisShift++
     this.types.add(best)
@@ -581,7 +627,7 @@ export class Round {
     // cells
     let cellChips = 0, glass = 0, zealous = 0, lucky = 0, upChips = 0
     for (const c of cleared) {
-      cellChips += c.s === 'G' ? (r.garbageZero ? 0 : 1) : isPenta(c.s) ? 2 : 1
+      cellChips += this.cellValue(c)
       if (r.collector || !c.up) continue
       if (c.up === 'reinforced') upChips += 6
       if (c.up === 'lead') upChips += 10
