@@ -50,16 +50,16 @@ export default function Keypad({ mode, onKey, disabled, canSubmit }: {
       )}
       <div className={styles.keyRow}>{FILES.map(f => key(f))}</div>
       <div className={styles.keyRow}>{RANKS.map(r => key(r))}</div>
-      <div className={styles.keyRow}>
-        {mode === 'move' && key('O-O', 'O-O', styles.keyWide)}
-        {mode === 'move' && key('O-O-O', 'O-O-O', styles.keyWide)}
-        {key('Backspace', <Icon name="backspace" size="1.3em" />, styles.keyWide)}
-        {mode === 'move' && (
+      {mode === 'move' && (
+        <div className={styles.keyRow}>
+          {key('O-O', 'O-O', styles.keyWide)}
+          {key('O-O-O', 'O-O-O', styles.keyWide)}
+          {key('Backspace', <Icon name="backspace" size="1.3em" />, styles.keyWide)}
           <button type="button" className={`${styles.key} ${styles.keyEnter}`} disabled={disabled || !canSubmit} onPointerDown={e => { e.preventDefault(); if (!disabled && canSubmit) onKey('Enter') }}>
             Check <Icon name="enter" />
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }
