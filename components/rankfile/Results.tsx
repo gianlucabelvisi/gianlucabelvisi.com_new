@@ -13,8 +13,8 @@ import styles from './RankFile.module.css'
 const secs = (ms: number) => (ms / 1000).toFixed(1)
 /** 37.2s, or 1:05 from a minute up */
 const clock = (ms: number) => {
-  const s = ms / 1000
-  return s < 60 ? `${s.toFixed(1)}s` : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+  const s = ms < 59950 ? ms / 1000 : Math.round(ms / 1000)
+  return s < 60 ? `${s.toFixed(1)}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
 /** End of a lesson: stars, XP, accuracy, speed, streak, and every mistake with its answer */
@@ -158,7 +158,7 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
             {[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= stars && shown >= k ? styles.starOn : styles.starOff} />)}
           </div>
         )}
-        {!scored && navigation}
+        {navigation}
         {!passed && <p className={styles.dim}>{outcome.expired ? 'The duel clock ran out.' : 'Three mistakes end a lesson.'} The XP you earned still counts.</p>}
         {passed && boss && stars < 3 && <p className={styles.starHint}>Three stars for a perfect duel in {clock(Math.round(outcome.fast * answers.length))} or less.</p>}
         {passed && !boss && level && stars < 3 && (
@@ -187,21 +187,19 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
         </div>
 
         {misses.length > 0 && (
-          <div className={styles.misses}>
-            <h3>To review</h3>
+          <details className={styles.misses}>
+            <summary>Review {misses.length} {misses.length === 1 ? 'mistake' : 'mistakes'}</summary>
             <ul>
-              {misses.slice(0, 8).map((a, k) => (
+              {misses.map((a, k) => (
                 <li key={k}>
                   <code className={styles.good}>{a.ex.answer}</code>
-                  <span className={styles.dim}>{a.typed === null ? 'ran out of time' : <>you {a.ex.kind === 'find-square' ? 'tapped' : 'typed'} <code className={styles.badCode}>{a.typed}</code></>}{a.ex.pov === 'b' ? ' · as Black' : ''}</span>
+                  <span className={styles.dim}>{a.typed === null ? 'ran out of time' : <>you {a.ex.kind.startsWith('name-') ? 'typed' : 'tapped'} <code className={styles.badCode}>{a.typed}</code></>}{a.ex.pov === 'b' ? ' · as Black' : ''}</span>
                 </li>
               ))}
             </ul>
-            {misses.length > 8 && <p className={styles.dim}>and {misses.length - 8} more</p>}
-          </div>
+          </details>
         )}
 
-        {scored && navigation}
         {social.length > 0 && (
           <div className={styles.actions}>
             <div className={styles.socialRow}>{social}</div>

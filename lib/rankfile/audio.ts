@@ -100,7 +100,7 @@ export function sfx(name: Sfx, combo = 0) {
     // two notes, a little higher with every right answer in a row
     case 'ok': { const up = Math.min(combo, 8) * 0.06; tone(660 * (1 + up), 0, 0.12, 'triangle'); tone(990 * (1 + up), 0.07, 0.18, 'triangle'); break }
     case 'combo': tone(1320, 0, 0.1, 'square', 0.06); tone(1760, 0.06, 0.16, 'square', 0.06); break
-    case 'bad': tone(220, 0, 0.28, 'sawtooth', 0.1, 120); break
+    case 'bad': tone(330, 0, 0.12, 'triangle', 0.18, 245); tone(196, 0.09, 0.2, 'triangle', 0.15, 147); break
     case 'tick': tone(1400, 0, 0.04, 'square', 0.05); break
     case 'tap': tone(520, 0, 0.05, 'triangle', 0.08); break
     case 'select': tone(780, 0, 0.06, 'triangle', 0.09); break
@@ -179,6 +179,13 @@ function playStep(a: AudioContext, dest: AudioNode, step: number, at: number) {
     }
   }
   if (inBar === 0 || inBar === 5) voice(a, dest, hz(chord[0] - 12), at, BEAT * 1.6, 'sine', 0.11, 0.03)
+  // A soft answering phrase on the map, a steady offbeat pulse in Blitz.
+  if (wanted === 'path' && bar % 4 === 3 && [0, 3, 6].includes(inBar)) {
+    voice(a, dest, hz(chord[2 - inBar / 3] + 12), at, BEAT, 'sine', 0.055, 0.025)
+  }
+  if (wanted === 'blitz' && inBar % 2 === 1) {
+    voice(a, dest, hz(chord[1]), at, 0.16, 'triangle', 0.055, 0.008)
+  }
   // arpeggio: chord tones an octave up, with rests, now and then a ninth
   if (Math.random() < (inBar % 2 === 0 ? 0.7 : 0.4)) {
     const pool = [...chord.map(n => n + 12), chord[0] + 14, chord[1] + 24]

@@ -686,7 +686,7 @@ function writing(id: string, i: number, side: Side): Exercise {
   }
 }
 
-function course(id: string, count: number): Exercise[] {
+function course(id: string, count: number, offset = 0, legacyDiscovery = false): Exercise[] {
   const recent: string[] = []
   const opening = () => pick(OPENINGS.filter((l) => l.moves.split(' ').length >= count))
   if (id === 'openings' || id === 'play-openings') {
@@ -716,10 +716,11 @@ function course(id: string, count: number): Exercise[] {
   if (id === 'precision')
     return shuffle(
       ['special', 'which', 'check', 'discovery'].flatMap((part) =>
-        course(part, part === 'which' ? 3 : 4).map((q) => ({ ...q, strictCheck: true })),
+        course(part, part === 'which' ? 3 : 4, 0, legacyDiscovery).map((q) => ({ ...q, strictCheck: true })),
       ),
     )
-  const questions = Array.from({ length: count }, (_, i): Exercise => {
+  const questions = Array.from({ length: count }, (_, index): Exercise => {
+    const i = index + offset
     const side: Side = i % 2 ? 'b' : 'w'
     const sets = ['pieces', 'minor', 'major', 'pawns', 'captures', 'pawn-takes']
     switch (id) {
@@ -766,7 +767,10 @@ function course(id: string, count: number): Exercise[] {
       case 'which':
         return { ...moveExercise('disambig', 'mix'), strictCheck: true }
       case 'discovery':
-        return discover(i % 2 === 0, pick(['Bc4', 'Bb5', 'Bd3', 'Bf3', 'Bg4', 'Bh5']))
+        // Preserve old shared positions. On b5 or h5 the bishop itself checks e8.
+        return discover(i % 2 === 0, pick(legacyDiscovery
+          ? ['Bc4', 'Bb5', 'Bd3', 'Bf3', 'Bg4', 'Bh5']
+          : ['Bc4', 'Bd3', 'Bf3', 'Bg4', 'Bd1', 'Bf1']))
       case 'check':
         return i % 3 === 0
           ? line(TRAPS[pick([0, 1, 2, 3, 6])].moves).at(-1)!
@@ -788,18 +792,39 @@ function course(id: string, count: number): Exercise[] {
 }
 
 const prefix = 'course38'
-export const lessonSeed = (id: string) => (levelById(id) ? prefix : '') + newSeed()
+const revisedChecks = 'checks38'
+const courseSeed = (seed: string) => seed.startsWith(prefix) || seed.startsWith(revisedChecks)
+export const lessonSeed = (id: string) =>
+  (id === 'discovery' || id === 'precision' ? revisedChecks : levelById(id) ? prefix : '') + newSeed()
 export function lessonLength(id: string, seed?: string) {
-  if (seed && !seed.startsWith(prefix) && LEGACY_LEVELS.some((l) => l.id === id))
+  if (seed && !courseSeed(seed) && LEGACY_LEVELS.some((l) => l.id === id))
     return seed.startsWith('duelgame') ? BOSS_LENGTH : LESSON_LENGTH
   const level = levelById(id)
   return level && isBoss(level) ? duels[level.unit - 1][0] : LESSON_LENGTH
 }
 export function makeLesson(levelId: string, profile?: Profile, unlockedIds?: string[], seed?: string): Exercise[] {
   const count = lessonLength(levelId, seed)
+  // Practise independent skills only. Connected lines need their full sequence.
+  // Seeded challenges keep the original generator for reproducible scores.
+  if (levelId === PRACTICE_ID && !seed) {
+    const pool = LEVELS.filter(l => !isBoss(l) && l.unit !== 6 && (!unlockedIds || unlockedIds.includes(l.id)))
+    const weights = profile && squareWeakness(profile)
+    const recent: string[] = []
+    const ids = shuffle(pool.map(l => l.id))
+    const sides = pool.some(l => l.id === 'black') ? ['white', 'black'] : ['white']
+    const plan = shuffle([...sides, ...ids].slice(0, count))
+    return Array.from({ length: count }, (_, i) => {
+      const q = course(plan[i] ?? pick(plan), 1, rnd(10))[0]
+      if (q.kind !== 'name-square' && q.kind !== 'find-square') return q
+      const prompt = squareExercise(q.kind, q.pov, recent, weights)
+      recent.push(prompt.square)
+      if (recent.length > 6) recent.shift()
+      return prompt
+    })
+  }
   const build = () =>
-    levelById(levelId) && (!seed || seed.startsWith(prefix) || !LEGACY_LEVELS.some((l) => l.id === levelId))
-      ? course(levelId, count)
+    levelById(levelId) && (!seed || courseSeed(seed) || !LEGACY_LEVELS.some((l) => l.id === levelId))
+      ? course(levelId, count, 0, seed?.startsWith(prefix))
       : buildLesson(levelId, profile, unlockedIds, count)
   return seed === undefined ? build() : seeded(levelId + ':' + seed, build)
 }

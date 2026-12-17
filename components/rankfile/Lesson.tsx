@@ -287,7 +287,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
     const score = all.reduce((s, a) => s + a.pts, 0)
     const quickest = right.length ? Math.round(Math.min(...right.map(a => a.ms))) : 0
     sfx(passed && (mode !== 'lesson' || stars > 0) ? 'win' : 'lose')
-    buzz('win')
+    buzz(passed ? 'win' : 'bad')
     onDone({ expired, mode, passed, answers: all, xp, stars, bonus, fast, score, maxCombo: maxComboRef.current, quickest })
   }, [duel, fast, mode, onDone, xpMult])
   useEffect(() => { finishRef.current = finish }, [finish])
@@ -524,7 +524,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
       </div>
 
       <div className={styles.lessonBody} data-layout={layout}>
-        <div className={styles.stage}>
+        <div className={styles.stage} data-outcome={feedback ? (feedback.ok ? "right" : "wrong") : undefined}>
           <BoardView pieces3D={choosing ? preview3D : pieces3D} onReady={b => { board.current = b; setBoardReady(true) }} onPick={onPick} />
           {badge && <div className={styles.stageBadge}>{badge}</div>}
           {combo >= 3 && <div className={styles.combo} key={combo}><Icon name="flame" /> {combo} in a row</div>}
@@ -584,7 +584,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
             )}
             {ex?.kind === 'name-move' && (
               <>
-                <p className={styles.kicker}>{ex.label ? ex.label : `${who} moved`}{ex.strictCheck ? ' · with + or #' : ''}</p>
+                <p className={styles.kicker}>{ex.label ? ex.label : `${who} moved`}{ex.strictCheck ? ' · + or # if needed' : ''}</p>
                 <div className={styles.promptRow}>
                   <h2>{phase === 'watch' || phase === 'setup' ? 'Watch the move…' : 'Name the move'}</h2>
                   {!boss && phase === 'answer' && <button className={styles.linkBtn} onClick={replay}><Icon name="replay" /> Replay</button>}

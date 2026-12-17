@@ -152,7 +152,10 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
         <h1>Friends &amp; leaderboards</h1>
       </div>
       <div className={styles.tabs} role="tablist">
-        {TABS.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} data-on={tab === t.id ? '1' : undefined} onClick={() => pickTab(t.id)}><Icon name={t.icon} /> {t.label}</button>)}
+        {TABS.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} data-on={tab === t.id ? '1' : undefined} onClick={event => {
+              event.currentTarget.closest('.' + styles.game)?.scrollTo(0, 0)
+              pickTab(t.id)
+            }}><Icon name={t.icon} /> {t.label}</button>)}
       </div>
 
       {!online ? offline : tab === 'world' ? <World publicId={publicId} /> : tab === 'league' ? (

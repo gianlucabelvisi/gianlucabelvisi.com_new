@@ -132,6 +132,7 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
 
   const [codeInput, setCodeInput] = useState('')
   const [codeMsg, setCodeMsg] = useState<string | null>(null)
+  const [section, setSection] = useState('Overview')
   const [copied, setCopied] = useState(false)
 
   return (
@@ -141,145 +142,162 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
         <h1>Your progress</h1>
       </div>
 
-      <div className={styles.tiles}>
-        <div className={styles.tile} style={{ ['--tile' as string]: '#ff7a1a' }}><span>Streak</span><b><Icon name="flame" style={{ color: '#ff7a1a' }} /> {streak}</b><small>best {best} day{best === 1 ? '' : 's'}</small></div>
-        <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-sun)' }}><span>Today</span><b>{todayStat.xp} XP</b><small>goal {profile.goal}</small></div>
-        <div className={styles.tile} style={{ ['--tile' as string]: '#8fd14f' }}><span>Total</span><b>{profile.xp.toLocaleString('en-GB')} XP</b><small>{lessons} lesson{lessons === 1 ? '' : 's'}</small></div>
-        <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-mint)' }}><span>Accuracy · 7 days</span><b>{wTot ? pct(wOk / wTot) : '–'}</b><small>{wTot} answers</small></div>
-        <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-sky)' }}><span>Avg. time · 7 days</span><b>{wTot ? secs(wMs / wTot) : '–'}</b><small>per answer</small></div>
+      <div className={styles.tabs} role="group" aria-label="Progress sections">
+        {['Overview', 'Trends', 'Squares', 'Awards', 'Levels', 'Goal & code'].map(label => (
+          <button key={label} aria-pressed={section === label} data-on={section === label || undefined}
+            onClick={event => {
+              event.currentTarget.closest('.' + styles.game)?.scrollTo(0, 0)
+              setSection(label)
+            }}>{label}</button>
+        ))}
       </div>
 
-      <section className={styles.card}>
-        <h3>Practice calendar</h3>
-        <div className={styles.calendar} style={{ gridTemplateColumns: `auto repeat(${weeks}, 1fr)` }}>
-          {['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((d, r) => <span key={'l' + r} className={styles.calLabel} style={{ gridRow: r + 1, gridColumn: 1 }}>{d}</span>)}
-          {cal.map((d, k) => {
-            const s = dayStat(profile, d)
-            const future = d > today
-            return (
-              <span key={d} className={styles.calCell} data-l={future ? 'f' : level(s.xp)} data-today={d === today ? '1' : undefined}
-                style={{ gridRow: (k % 7) + 1, gridColumn: Math.floor(k / 7) + 2 }}
-                title={future ? '' : `${weekday(d)} ${shortDay(d)}: ${s.xp} XP${s.n ? `, ${s.n} lesson${s.n === 1 ? '' : 's'}` : ''}`} />
-            )
-          })}
+      {section === 'Overview' && (<>
+        <div className={styles.tiles}>
+          <div className={styles.tile} style={{ ['--tile' as string]: '#ff7a1a' }}><span>Streak</span><b><Icon name="flame" style={{ color: '#ff7a1a' }} /> {streak}</b><small>best {best} day{best === 1 ? '' : 's'}</small></div>
+          <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-sun)' }}><span>Today</span><b>{todayStat.xp} XP</b><small>goal {profile.goal}</small></div>
+          <div className={styles.tile} style={{ ['--tile' as string]: '#8fd14f' }}><span>Total</span><b>{profile.xp.toLocaleString('en-GB')} XP</b><small>{lessons} lesson{lessons === 1 ? '' : 's'}</small></div>
+          <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-mint)' }}><span>Accuracy · 7 days</span><b>{wTot ? pct(wOk / wTot) : '–'}</b><small>{wTot} answers</small></div>
+          <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-sky)' }}><span>Avg. time · 7 days</span><b>{wTot ? secs(wMs / wTot) : '–'}</b><small>per answer</small></div>
         </div>
-        <div className={styles.calKey}><span>less</span>{[0, 1, 2, 3, 4].map(l => <span key={l} className={styles.calCell} data-l={l} />)}<span>more · darkest = twice your goal</span></div>
-      </section>
 
-      <div className={styles.chartGrid}>
         <section className={styles.card}>
-          <DayChart title="XP per day" days={last30} values={stats30.map(d => d.xp)} kind="bar" color="#ffb020" fmt={v => `${Math.round(v)}`} max={profile.goal} />
-        </section>
-        <section className={styles.card}>
-          <DayChart title="Average answer time (lower is better)" days={last30} values={stats30.map(d => (d.tot ? d.ms / d.tot : null))} kind="line" color="#33b7f5" fmt={v => secs(v)} max={SECONDS_MAX} />
-        </section>
-        <section className={styles.card}>
-          <DayChart title="Accuracy" days={last30} values={stats30.map(d => (d.tot ? d.ok / d.tot : null))} kind="line" color="#3fe08a" fmt={pct} max={1} />
-        </section>
-      </div>
-
-      <Achievements have={profile.ach} />
-
-      <section className={styles.card}>
-        <div className={styles.cardHead}>
-          <h3>Squares</h3>
-          <div className={styles.seg}>
-            <button data-on={measure === 'acc' ? '1' : undefined} onClick={() => setMeasure('acc')}>Mistakes</button>
-            <button data-on={measure === 'speed' ? '1' : undefined} onClick={() => setMeasure('speed')}>Slowness</button>
+          <h3>Practice calendar</h3>
+          <div className={styles.calendar} style={{ gridTemplateColumns: `auto repeat(${weeks}, 1fr)` }}>
+            {['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((d, r) => <span key={'l' + r} className={styles.calLabel} style={{ gridRow: r + 1, gridColumn: 1 }}>{d}</span>)}
+            {cal.map((d, k) => {
+              const s = dayStat(profile, d)
+              const future = d > today
+              return (
+                <span key={d} className={styles.calCell} data-l={future ? 'f' : level(s.xp)} data-today={d === today ? '1' : undefined}
+                  style={{ gridRow: (k % 7) + 1, gridColumn: Math.floor(k / 7) + 2 }}
+                  title={future ? '' : `${weekday(d)} ${shortDay(d)}: ${s.xp} XP${s.n ? `, ${s.n} lesson${s.n === 1 ? '' : 's'}` : ''}`} />
+              )
+            })}
           </div>
-          <div className={styles.seg}>
-            <button data-on={view === 'w' ? '1' : undefined} onClick={() => setView('w')}>White</button>
-            <button data-on={view === 'b' ? '1' : undefined} onClick={() => setView('b')}>Black</button>
-          </div>
+          <div className={styles.calKey}><span>less</span>{[0, 1, 2, 3, 4].map(l => <span key={l} className={styles.calCell} data-l={l} />)}<span>more · darkest = twice your goal</span></div>
+        </section>
+      </>)}
+      {section === 'Trends' && (<>
+        <div className={styles.chartGrid}>
+          <section className={styles.card}>
+            <DayChart title="XP per day" days={last30} values={stats30.map(d => d.xp)} kind="bar" color="#ffb020" fmt={v => `${Math.round(v)}`} max={profile.goal} />
+          </section>
+          <section className={styles.card}>
+            <DayChart title="Average answer time (lower is better)" days={last30} values={stats30.map(d => (d.tot ? d.ms / d.tot : null))} kind="line" color="#33b7f5" fmt={v => secs(v)} max={SECONDS_MAX} />
+          </section>
+          <section className={styles.card}>
+            <DayChart title="Accuracy" days={last30} values={stats30.map(d => (d.tot ? d.ok / d.tot : null))} kind="line" color="#3fe08a" fmt={pct} max={1} />
+          </section>
         </div>
-        <div className={styles.heatWrap}>
-          <div className={styles.heat} onMouseLeave={() => setHoverSq(null)}>
-            {order.map(i => (
-              <button key={i} className={styles.heatCell} data-dark={((i % 8) + Math.floor(i / 8)) % 2 === 0 ? '1' : undefined}
-                onMouseEnter={() => setHoverSq(i)} onClick={() => setHoverSq(i)} aria-label={squareName(i)}>
-                <span className={styles.heatInk} style={{ background: cellColor(i) }} />
-                <span className={styles.heatName}>{squareName(i)}</span>
-              </button>
+      </>)}
+      {section === 'Squares' && (<>
+        <section className={styles.card}>
+          <div className={styles.cardHead}>
+            <h3>Squares</h3>
+            <div className={styles.seg}>
+              <button data-on={measure === 'acc' ? '1' : undefined} onClick={() => setMeasure('acc')}>Mistakes</button>
+              <button data-on={measure === 'speed' ? '1' : undefined} onClick={() => setMeasure('speed')}>Slowness</button>
+            </div>
+            <div className={styles.seg}>
+              <button data-on={view === 'w' ? '1' : undefined} onClick={() => setView('w')}>White</button>
+              <button data-on={view === 'b' ? '1' : undefined} onClick={() => setView('b')}>Black</button>
+            </div>
+          </div>
+          <button className={styles.btn} onClick={onDrill}>Drill my weak squares</button>
+          <div className={styles.heatWrap}>
+            <div className={styles.heat} onMouseLeave={() => setHoverSq(null)}>
+              {order.map(i => (
+                <button key={i} className={styles.heatCell} data-dark={((i % 8) + Math.floor(i / 8)) % 2 === 0 ? '1' : undefined}
+                  onMouseEnter={() => setHoverSq(i)} onClick={() => setHoverSq(i)} aria-label={squareName(i)}>
+                  <span className={styles.heatInk} style={{ background: cellColor(i) }} />
+                  <span className={styles.heatName}>{squareName(i)}</span>
+                </button>
+              ))}
+            </div>
+            <div className={styles.heatSide}>
+              <p className={styles.heatReadout}>
+                {hoverSq === null ? <span className={styles.dim}>Select a square for its record. The deeper the colour, the more it needs work.</span>
+                  : hi && hi.n ? <><b>{squareName(hoverSq)}</b> · {sq.ok[hoverSq]} of {hi.n} right · {secs(hi.avg!)} average</>
+                    : <><b>{squareName(hoverSq)}</b> · not asked yet</>}
+              </p>
+              {weakest.length > 0 && (
+                <>
+                  <h4>Weakest so far</h4>
+                  <ol className={styles.weakList}>
+                    {weakest.map(w => <li key={w.i}><code>{squareName(w.i)}</code> {pct(w.acc!)} · {secs(w.avg!)}</li>)}
+                  </ol>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+      </>)}
+      {section === 'Awards' && (<>
+        <Achievements have={profile.ach} />
+      </>)}
+      {section === 'Levels' && (<>
+        <section className={styles.card}>
+          <div className={styles.cardHead}>
+            <h3>Prestige</h3>
+            <span className={styles.dim}>{profile.prestige ? `${roman(profile.prestige)} · ${tierFor(profile.prestige).name} · ${secondsFor(profile.prestige)}s clock` : 'Finish every level to prestige'}</span>
+          </div>
+          <div className={styles.tierRow}>
+            {TIERS.slice(1).map((t, k) => (
+              <div key={t.name} className={styles.tierItem} data-reached={profile.prestige >= k + 1 ? '1' : undefined}>
+                <Crest prestige={k + 1} size={58} />
+                <span>{t.name}</span>
+                <small>{secondsFor(k + 1)}s</small>
+              </div>
             ))}
           </div>
-          <div className={styles.heatSide}>
-            <p className={styles.heatReadout}>
-              {hoverSq === null ? <span className={styles.dim}>Point at a square for its record. The deeper the colour, the more it needs work.</span>
-                : hi && hi.n ? <><b>{squareName(hoverSq)}</b> · {sq.ok[hoverSq]} of {hi.n} right · {secs(hi.avg!)} average</>
-                  : <><b>{squareName(hoverSq)}</b> · not asked yet</>}
-            </p>
-            {weakest.length > 0 && (
-              <>
-                <h4>Weakest so far</h4>
-                <ol className={styles.weakList}>
-                  {weakest.map(w => <li key={w.i}><code>{squareName(w.i)}</code> {pct(w.acc!)} · {secs(w.avg!)}</li>)}
-                </ol>
-              </>
-            )}
-            <button className={styles.btn} onClick={onDrill}>Drill my weak squares</button>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <section className={styles.card}>
-        <div className={styles.cardHead}>
-          <h3>Prestige</h3>
-          <span className={styles.dim}>{profile.prestige ? `${roman(profile.prestige)} · ${tierFor(profile.prestige).name} · ${secondsFor(profile.prestige)}s clock` : 'Finish every level to prestige'}</span>
-        </div>
-        <div className={styles.tierRow}>
-          {TIERS.slice(1).map((t, k) => (
-            <div key={t.name} className={styles.tierItem} data-reached={profile.prestige >= k + 1 ? '1' : undefined}>
-              <Crest prestige={k + 1} size={58} />
-              <span>{t.name}</span>
-              <small>{secondsFor(k + 1)}s</small>
+        <section className={styles.card}>
+          <h3>Levels{profile.prestige ? ` · run ${profile.prestige + 1}` : ''}</h3>
+          <ul className={styles.levelList}>
+            {LEVELS.map(l => {
+              const s = levelStat(profile, runKey(l.id, profile.prestige))
+              const u = UNITS[l.unit - 1]
+              return (
+                <li key={l.id} style={{ ['--unit' as string]: u.color }}>
+                  <span className={styles.levelDot}><Icon name={l.icon as IconName} /></span>
+                  <span>{l.n}. {l.title}</span>
+                  <span className={styles.levelStars}>{[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= s.stars ? styles.starOn : styles.starOff} />)}</span>
+                  <span className={styles.dim}>{s.plays ? `${s.plays} play${s.plays === 1 ? '' : 's'} · best ${s.best} XP` : ''}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      </>)}
+      {section === 'Goal & code' && (<>
+        <div className={styles.chartGrid}>
+          <section className={styles.card}>
+            <h3>Daily goal</h3>
+            <p className={styles.dim}>How much XP makes a good day. The streak only needs one finished lesson.</p>
+            <div className={styles.seg}>
+              {GOALS.map(g => <button key={g} data-on={profile.goal === g ? '1' : undefined} onClick={() => onGoal(g)}>{g} XP</button>)}
             </div>
-          ))}
+          </section>
+          <section className={styles.card}>
+            <h3>Your code</h3>
+            <p className={styles.dim}>
+              Progress is saved {sync === 'synced' ? 'online' : sync === 'syncing' ? 'online (syncing…)' : 'in this browser'} under this code. Type it on another device to continue there.
+            </p>
+            <div className={styles.codeRow}>
+              <code className={styles.code}>{prettyCode(code)}</code>
+              <button className={styles.btnGhost} onClick={() => { void navigator.clipboard?.writeText(prettyCode(code)); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>{copied ? 'Copied' : 'Copy'}</button>
+            </div>
+            <form className={styles.codeRow} onSubmit={async e => { e.preventDefault(); setCodeMsg('Looking it up…'); setCodeMsg(await onUseCode(codeInput)) }}>
+              <input className={styles.input} value={codeInput} onChange={e => setCodeInput(e.target.value)} placeholder="Code from another device" aria-label="Code from another device" />
+              <button className={styles.btnGhost} type="submit" disabled={!codeInput.trim()}>Use</button>
+            </form>
+            {codeMsg && <p className={styles.dim}>{codeMsg}</p>}
+            {sync === 'offline' && <p className={styles.dim}>The server can’t be reached right now: progress is kept here and sent next time.</p>}
+          </section>
         </div>
-      </section>
-
-      <section className={styles.card}>
-        <h3>Levels{profile.prestige ? ` · run ${profile.prestige + 1}` : ''}</h3>
-        <ul className={styles.levelList}>
-          {LEVELS.map(l => {
-            const s = levelStat(profile, runKey(l.id, profile.prestige))
-            const u = UNITS[l.unit - 1]
-            return (
-              <li key={l.id} style={{ ['--unit' as string]: u.color }}>
-                <span className={styles.levelDot}><Icon name={l.icon as IconName} /></span>
-                <span>{l.n}. {l.title}</span>
-                <span className={styles.levelStars}>{[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= s.stars ? styles.starOn : styles.starOff} />)}</span>
-                <span className={styles.dim}>{s.plays ? `${s.plays} play${s.plays === 1 ? '' : 's'} · best ${s.best} XP` : ''}</span>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-
-      <div className={styles.chartGrid}>
-        <section className={styles.card}>
-          <h3>Daily goal</h3>
-          <p className={styles.dim}>How much XP makes a good day. The streak only needs one finished lesson.</p>
-          <div className={styles.seg}>
-            {GOALS.map(g => <button key={g} data-on={profile.goal === g ? '1' : undefined} onClick={() => onGoal(g)}>{g} XP</button>)}
-          </div>
-        </section>
-        <section className={styles.card}>
-          <h3>Your code</h3>
-          <p className={styles.dim}>
-            Progress is saved {sync === 'synced' ? 'online' : sync === 'syncing' ? 'online (syncing…)' : 'in this browser'} under this code. Type it on another device to continue there.
-          </p>
-          <div className={styles.codeRow}>
-            <code className={styles.code}>{prettyCode(code)}</code>
-            <button className={styles.btnGhost} onClick={() => { void navigator.clipboard?.writeText(prettyCode(code)); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>{copied ? 'Copied' : 'Copy'}</button>
-          </div>
-          <form className={styles.codeRow} onSubmit={async e => { e.preventDefault(); setCodeMsg('Looking it up…'); setCodeMsg(await onUseCode(codeInput)) }}>
-            <input className={styles.input} value={codeInput} onChange={e => setCodeInput(e.target.value)} placeholder="Code from another device" aria-label="Code from another device" />
-            <button className={styles.btnGhost} type="submit" disabled={!codeInput.trim()}>Use</button>
-          </form>
-          {codeMsg && <p className={styles.dim}>{codeMsg}</p>}
-          {sync === 'offline' && <p className={styles.dim}>The server can’t be reached right now: progress is kept here and sent next time.</p>}
-        </section>
-      </div>
+      </>)}
     </div>
   )
 }
