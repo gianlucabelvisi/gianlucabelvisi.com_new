@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { sfx } from '../../lib/rankfile/audio'
 import styles from './RankFile.module.css'
 
 // Road centres, in percent of the playable column. Each bend has its own
@@ -46,7 +47,7 @@ function steps(start: HTMLElement, end: HTMLElement, path: SVGPathElement | null
     const tilt = Math.sin(t * hops * Math.PI) * 8
     frames.push({ transform: `translate(${x}px,${y - 32 * lift}px) rotate(${tilt}deg)` })
   }
-  return { frames, duration: hops * 410 }
+  return { frames, hops, duration: hops * 410 }
 }
 
 export function useCourseJourney(home: boolean, journey: Journey | undefined, current: number | undefined, arrive: () => void) {
@@ -70,11 +71,32 @@ export function useCourseJourney(home: boolean, journey: Journey | undefined, cu
       return
     }
     const path = start.closest('li')?.querySelector<SVGPathElement>('svg[data-road] path') ?? null
-    const { frames, duration } = steps(start, end, path)
+    const { frames, hops, duration } = steps(start, end, path)
     const motion = player.animate(frames, { duration, delay: 210, fill: 'backwards' })
     if (crossing) end.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    motion.onfinish = arrive
-    return () => { motion.onfinish = null; motion.cancel() }
+    // Follow the animation clock so a delayed frame never queues extra footsteps.
+    let landed = 0
+    let frame = 0
+    const listen = () => {
+      const progress = motion.effect?.getComputedTiming().progress ?? 0
+      const step = Math.floor(progress * hops)
+      if (step > landed && step < hops) {
+        landed = step
+        if (!document.hidden) sfx('hop', step)
+      }
+      frame = requestAnimationFrame(listen)
+    }
+    frame = requestAnimationFrame(listen)
+    motion.onfinish = () => {
+      cancelAnimationFrame(frame)
+      if (!document.hidden) sfx('hop', hops)
+      arrive()
+    }
+    return () => {
+      cancelAnimationFrame(frame)
+      motion.onfinish = null
+      motion.cancel()
+    }
   }, [home, journey, current, arrive])
   return root
 }

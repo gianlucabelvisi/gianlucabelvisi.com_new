@@ -11,7 +11,7 @@
 export type Track = 'title' | 'path' | 'lesson' | 'blitz'
 export type Sfx =
   | 'ok' | 'bad' | 'tick' | 'tap' | 'win' | 'lose' | 'move' | 'capture' | 'combo' | 'select' | 'vanish'
-  | 'star' | 'achieve' | 'prestige' | 'whoosh' | 'go'
+  | 'hop' | 'star' | 'achieve' | 'prestige' | 'whoosh' | 'go'
 
 let ctx: AudioContext | null = null
 let sfxOut: GainNode | null = null
@@ -104,6 +104,12 @@ export function sfx(name: Sfx, combo = 0) {
     case 'tick': tone(1400, 0, 0.04, 'square', 0.05); break
     case 'tap': tone(520, 0, 0.05, 'triangle', 0.08); break
     case 'select': tone(780, 0, 0.06, 'triangle', 0.09); break
+    case 'hop': {
+      const pitch = combo % 2 ? 260 : 294
+      tone(pitch, 0, 0.13, 'triangle', 0.2, pitch * 0.64)
+      tone(pitch * 3.2, 0, 0.055, 'sine', 0.095)
+      break
+    }
     case 'move': tone(180, 0, 0.09, 'triangle', 0.22, 90); break
     case 'capture': tone(200, 0, 0.08, 'triangle', 0.24, 90); tone(140, 0.06, 0.1, 'triangle', 0.2, 70); break
     case 'vanish': tone(1200, 0, 0.3, 'sine', 0.08, 300); break
