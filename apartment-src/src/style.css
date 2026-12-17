@@ -459,3 +459,16 @@
 /* inside the blog on a phone (2026-11-18): the page gives the viewer the whole screen; "Blog" opens the site menu */
 #qSite { display: none !important; }
 body.covered #qSite { display: flex !important; }
+
+#timePop { box-sizing:border-box; top:calc(66px + var(--safe-t)); width:min(340px,calc(100vw - 130px)); z-index:9; max-height:calc(100dvh - 86px - var(--safe-t)); overflow:auto; font-size:12px; }
+#timePop #sunlabel { white-space:pre-line; line-height:1.55; letter-spacing:0; text-transform:none; }
+#timePop label, #seasons, #timePop .views { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; }
+#timePop button, #timePop input:not([type=range]) { color:var(--ink); background:#ffffff10; border:1px solid var(--line); border-radius:7px; padding:6px; font:inherit; color-scheme:dark; min-width:0; }
+#timePop button { flex:1; cursor:pointer; }
+#timePop button:hover, #timePop #compareSun { color:var(--oak); background:#dfb46b22; }
+#exposure { display:grid; grid-template-columns:1fr auto 1fr auto; gap:5px 8px; align-items:center; }
+#exposure small { grid-column:1/-1; color:var(--muted); }
+#exposure b { color:var(--oak); }
+#plan summary, #timePop summary { cursor:pointer; padding:6px 0; }
+#plan .pl-sun small { white-space:nowrap; }
+@media(max-width:480px) { #timePop { font-size:11px; } #timePop button { padding:5px 2px; } }

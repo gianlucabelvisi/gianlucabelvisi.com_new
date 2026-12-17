@@ -691,7 +691,8 @@ function softBox(w, h, d, r, o = {}) {
   const geo = new THREE.BoxGeometry(w, h, d, sx, sy, sz);
   const P = geo.attributes.position, N = geo.attributes.normal, UVa = geo.attributes.uv, hx = w / 2, hy = h / 2, hz = d / 2;
   const v = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), cl = THREE.MathUtils.clamp;
-  const pack = (q, hq, L) => { if (Math.ceil(L / 0.05) <= CAP) return q; const t = Math.abs(q) / hq; return Math.sign(q) * hq * (1 - Math.pow(1 - t, 2.2)); };
+  const pack = (q, hq, L) => { if (Math.ceil(L / 0.05) <= CAP) return q; const t = Math.min(1, Math.abs(q) / hq); // Float32 edge rounding can otherwise make the fractional power NaN.
+    return Math.sign(q) * hq * (1 - Math.pow(1 - t, 2.2)); };
   for (let i = 0; i < P.count; i++) {
     v.fromBufferAttribute(P, i);
     v.set(pack(v.x, hx, w), pack(v.y, hy, h), pack(v.z, hz, d));
@@ -760,7 +761,13 @@ function buildSofa(tryMove) {
     const m = new THREE.Mesh(new THREE.TubeGeometry(path, 48, 0.0042, 6, false), MATS.sofaPipe); m.castShadow = false; m.receiveShadow = true; g.add(m); parts.push(m);
   };
   const armPipes = (xo, xi, z1, top) => { if (!SSTY.pipe) return; for (const xx of [xo, xi]) pipe([[xx, top - 0.012, 0.03], [xx, top - 0.012, z1 - 0.012], [xx, LEG + 0.02, z1 - 0.012]]); };
-  const seatCush = (xa, xb, z0, z1) => soft(xa, xb, BASE - 0.005, SEAT - 0.012, z0, z1, MATS.sofaCush, 0.045, { top: 0.022, front: 0.012 });
+  const seatCush = (xa, xb, z0, z1) => {
+    soft(xa, xb, BASE - 0.005, SEAT - 0.012, z0, z1, MATS.sofaCush, 0.045, { top: 0.022, front: 0.012 });
+    if (!SSTY.pipe) return;
+    const a = Math.min(xa,xb), b = Math.max(xa,xb), front = Math.max(z0,z1);
+    const y = SEAT - 0.06;
+    pipe([[a,y,front-0.12],[a,y,front-0.004],[(a+b)/2,y,front+0.012],[b,y,front-0.004],[b,y,front-0.12]]);
+  };
   const cushRow = (xa, xb, z0, z1, seg = 0.8) => {
     const a0 = Math.min(xa, xb), a1 = Math.max(xa, xb), k = Math.max(1, Math.round((a1 - a0) / seg)), w = (a1 - a0) / k;
     for (let i = 0; i < k; i++) seatCush(a0 + i * w + 0.004, a0 + (i + 1) * w - 0.004, z0, z1);

@@ -1,5 +1,3 @@
-// ------------------------------------------------------------ outside: care home between us and the street, GYM signs, rooftop details
-// (Gianluca: the street is ~10 m further out than first drawn; in between a 2-storey retirement home with a roof garden is being built)
 const ZG = -9.6;                                           // street level (Blender z)
 function boxUV(w, h, d, tile = 1) {                         // box with metre-based UVs (like the GLB; facade textures repeat every 6 m), base at y = 0
   const g = new THREE.BoxGeometry(w, h, d); g.translate(0, h / 2, 0);
@@ -23,78 +21,10 @@ function textTex(lines, o = {}) {
 }
 function buildOutside() {
   const put = (grp, geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; grp.add(o); return o; };
-  // ---- care home (plejecenter) on the empty lot between our block's end and the main road (aerial photo, ~10 px/m):
-  // a 2-storey courtyard block, x 3 … 30, y 19 … 40, wings 7.5 m deep — kept back so there is a wide paved sidewalk/forecourt
-  // in front of our block (~9 m) and towards the main road (~8 m) (Gianluca: it was too big)
-  const CH = { x0: 3.0, x1: 30.0, y0: 19.0, y1: 40.0, d: 7.5, h: 6.0, par: 0.95 };
-  const cx = (CH.x0 + CH.x1) / 2, cy = (CH.y0 + CH.y1) / 2;
-  const cg = new THREE.Group(); cg.position.copy(b2t(cx, cy, ZG)); scene.add(cg);
-  const Lx = (bx) => bx - cx, Lz = (by) => -(by - cy);          // Blender → local
-  MATS.careBrick = MATS.careBrick || std({ map: facadeTex({ seed: 61, brick: '#b48f68', mortar: '#d6c8b0', frame: '#4f5357', vary: 0.12, win: [1.7, 1.9, 0.8], balcony: false }), roughness: 0.9 });
-  if (!MATS.careBrick.userData.litTiers) addNightMat(MATS.careBrick, { seed: 61, win: [1.7, 1.9, 0.8] });
-  const concL = std({ color: 0xc9c5bd, roughness: 0.9 }), deckM = std({ color: 0x9a7552, roughness: 0.8 }), lawn = std({ color: 0x6f944c, roughness: 1 }), paver = std({ color: 0xb9b3a8, roughness: 0.95 });
-  const leaf = std({ color: 0x4f7a3a, roughness: 1 }), leaf2 = std({ color: 0x6a8f3e, roughness: 1 }), bark = std({ color: 0x5a4432, roughness: 1 }), planterM = std({ color: 0x7a4b2e, roughness: 0.85 });
-  const flowers = [std({ color: 0xd9a441, roughness: 1 }), std({ color: 0xc46a8a, roughness: 1 }), std({ color: 0xe8e2d0, roughness: 1 })];
-  const rect = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, w: x1 - x0, l: y1 - y0, mx: Lx((x0 + x1) / 2), mz: Lz((y0 + y1) / 2) });
-  const I = rect(CH.x0 + CH.d, CH.y0 + CH.d, CH.x1 - CH.d, CH.y1 - CH.d);                    // courtyard
-  const wings = [rect(CH.x0, CH.y0, CH.x1, I.y0), rect(CH.x0, I.y1, CH.x1, CH.y1), rect(CH.x0, I.y0, I.x0, I.y1), rect(I.x1, I.y0, CH.x1, I.y1)];
-  for (const W of wings) {
-    put(cg, boxUV(W.w, CH.h, W.l), MATS.careBrick, W.mx, 0, W.mz);
-    put(cg, new THREE.BoxGeometry(W.w, 0.05, W.l), paver, W.mx, CH.h + 0.02, W.mz);
-  }
-  const RY = CH.h + 0.07, O = rect(CH.x0, CH.y0, CH.x1, CH.y1);
-  const ringEdges = (R, inset) => [[R.w, 0.25, R.mx, Lz(R.y0) - inset], [R.w, 0.25, R.mx, Lz(R.y1) + inset], [0.25, R.l, Lx(R.x0) + inset, R.mz], [0.25, R.l, Lx(R.x1) - inset, R.mz]];
-  const rg = new THREE.MeshStandardMaterial({ color: 0xcfe0e4, transparent: true, opacity: 0.25, roughness: 0.05, depthWrite: false });
-  for (const [R, sgn] of [[O, 1], [I, -1]]) for (const [w, d, x, z] of ringEdges(R, sgn * 0.125)) {
-    put(cg, new THREE.BoxGeometry(w, CH.par, d), concL, x, CH.h + CH.par / 2, z);
-    put(cg, new THREE.BoxGeometry(w, 0.3, d === 0.25 ? 0.02 : d), rg, x, CH.h + CH.par + 0.15, z).renderOrder = 2;
-  }
-  // roof garden on each wing: boardwalk along the wing, lawns either side, raised planters with shrubs/flowers, a few small trees
-  wings.forEach((W, wi) => {
-    const along = W.w >= W.l, len = along ? W.w : W.l, n = Math.max(2, Math.floor(len / 7));
-    put(cg, new THREE.BoxGeometry(along ? len - 2 : 1.6, 0.05, along ? 1.6 : len - 2), deckM, W.mx, RY, W.mz);
-    for (let k = 0; k < n; k++) {
-      const t = -len / 2 + (k + 0.5) * len / n, seg = len / n - 1.4;
-      for (const sd of [-1, 1]) {
-        const off = sd * (Math.min(W.w, W.l) / 4 + 0.4);
-        const [px, pz] = along ? [W.mx + t, W.mz + off] : [W.mx + off, W.mz + t];
-        put(cg, new THREE.BoxGeometry(along ? seg : Math.min(W.w, W.l) / 2 - 1.6, 0.08, along ? Math.min(W.w, W.l) / 2 - 1.6 : seg), lawn, px, RY + 0.02, pz);
-        if ((k + wi) % 2 === 0) {                                  // raised planter
-          const pw = seg * 0.7; const pl = put(cg, new THREE.BoxGeometry(along ? pw : 0.7, 0.5, along ? 0.7 : pw), planterM, px, RY + 0.25, pz);
-          for (let j = 0; j < 4; j++) { const q = -pw / 2 + (j + 0.5) * pw / 4; const b = put(cg, new THREE.SphereGeometry(0.3 + (j % 2) * 0.08, 10, 8), j % 2 ? leaf : leaf2, along ? px + q : px, RY + 0.62, along ? pz : pz + q); b.scale.y = 0.8; }
-          for (let j = 0; j < 5; j++) { const q = -pw / 2 + (j + 0.5) * pw / 5; put(cg, new THREE.SphereGeometry(0.09, 8, 6), flowers[(j + k) % 3], along ? px + q : px + 0.18, RY + 0.8, along ? pz + 0.18 : pz + q); }
-        } else if ((k + wi) % 3 === 0) {                           // small tree
-          const sc = 0.62; put(cg, new THREE.CylinderGeometry(0.07 * sc, 0.1 * sc, 2 * sc, 8), bark, px, RY + sc, pz);
-          for (const [dx, dy, dz, r] of [[0, 2.3, 0, 0.9], [0.45, 2.0, 0.2, 0.65], [-0.4, 2.05, -0.25, 0.7]]) put(cg, new THREE.SphereGeometry(r * sc, 12, 10), leaf, px + dx * sc, RY + dy * sc, pz + dz * sc);
-        }
-      }
-    }
-  });
-  { const W = wings[1], px = W.mx - 6, pz = W.mz, steel = std({ color: 0x3a3c3f, roughness: 0.6, metalness: 0.6 });    // pergola + benches on the road wing
-    for (const dx of [-2, 2]) for (const dz of [-1.3, 1.3]) put(cg, new THREE.BoxGeometry(0.1, 2.4, 0.1), steel, px + dx, RY + 1.2, pz + dz);
-    for (const dz of [-1.3, 1.3]) put(cg, new THREE.BoxGeometry(4.3, 0.12, 0.08), steel, px, RY + 2.42, pz + dz);
-    for (let k = 0; k < 9; k++) put(cg, new THREE.BoxGeometry(0.06, 0.1, 2.9), deckM, px - 2 + k * 0.5, RY + 2.5, pz);
-    for (const dz of [-0.8, 0.8]) { put(cg, new THREE.BoxGeometry(1.8, 0.08, 0.45), deckM, px, RY + 0.45, pz + dz); put(cg, new THREE.BoxGeometry(1.8, 0.4, 0.06), deckM, px, RY + 0.7, pz + dz + (dz > 0 ? 0.2 : -0.2)); }
-  }
-  { const W = wings[3]; put(cg, boxUV(3.4, 2.8, 3.0), std({ color: 0xd8d2c6, roughness: 0.9 }), W.mx, CH.h + 0.05, W.mz); }          // lift/stair house on the far wing
-  // courtyard garden: lawn, crossing paths, trees, benches
-  put(cg, new THREE.BoxGeometry(I.w, 0.06, I.l), lawn, I.mx, 0.03, I.mz);
-  put(cg, new THREE.BoxGeometry(I.w, 0.07, 1.8), paver, I.mx, 0.04, I.mz); put(cg, new THREE.BoxGeometry(1.8, 0.07, I.l), paver, I.mx, 0.04, I.mz);
-  for (const [fx, fz] of [[-0.3, -0.3], [0.3, 0.28], [-0.28, 0.3], [0.3, -0.25]]) {
-    const x = I.mx + fx * I.w, z = I.mz + fz * I.l;
-    put(cg, new THREE.CylinderGeometry(0.12, 0.16, 3.2, 8), bark, x, 1.6, z);
-    for (const [dx, dy, dz, r] of [[0, 3.9, 0, 1.5], [0.8, 3.4, 0.3, 1.1], [-0.7, 3.5, -0.4, 1.2]]) put(cg, new THREE.SphereGeometry(r, 12, 10), leaf, x + dx, dy, z + dz);
-  }
-  // entrance on the street side (y = 45 face): glazed doors, canopy, name
-  { const ez = Lz(CH.y1), ex = Lx(CH.x0 + 9);
-    put(cg, new THREE.BoxGeometry(3.2, 2.6, 0.08), MATS.shopglass, ex, 1.3, ez - 0.03);
-    put(cg, new THREE.BoxGeometry(4.2, 0.18, 1.6), concL, ex, 3.0, ez - 0.8);
-    const t = textTex(['Plejecenter'], { bg: '#e9e3d6', fg: '#3b3f44', weight: 600, w: 1024, h: 160 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.53), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
-    m.position.set(ex, 3.45, ez - 0.02); m.rotation.y = Math.PI; cg.add(m); }
-  mergeByMaterial(cg);
+  buildP1(put);
   // paved sidewalks / forecourt around it: in front of our block's end, along the main road, and along the canal-side quay
   { const pv = std({ color: 0xa9a49b, roughness: 0.95 }), pg2 = new THREE.Group(); scene.add(pg2);
-    for (const [x0, y0, x1, y1] of [[-2.6, 9.9, 34, 19], [-2.6, 40, 34, 48], [-2.6, 19, 3, 40], [30, 19, 34, 40]]) {
+    for (const [x0, y0, x1, y1] of [[-2.6, 9.9, 70, 48]]) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.04, y1 - y0), pv); m.position.copy(b2t((x0 + x1) / 2, (y0 + y1) / 2, ZG + 0.02)); m.receiveShadow = true; pg2.add(m); }
     mergeByMaterial(pg2); }
   // ---- the red SATS corner building across the canal (3D map view): 7 storeys of red brick standing at the water's edge,
@@ -130,7 +60,7 @@ function buildOutside() {
     const blk = (x0, y0, x1, y1, mSide) => {                                          // brick volume; the side facing +x (canal) or +y (road) gets its own texture
       const w = x1 - x0, d = y1 - y0, geo = boxUV(w, H, d);
       const m = new THREE.Mesh(geo, [mSide.px || mCanal, mSide.nx || mRoad, roofM, roofM, mSide.nz || mRoad, mSide.pz || mRoad]);
-      m.position.copy(b2t((x0 + x1) / 2, (y0 + y1) / 2, ZG)); m.castShadow = m.receiveShadow = true; scene.add(m);   // multi-material: not merged
+      m.position.copy(b2t((x0 + x1) / 2, (y0 + y1) / 2, ZG)); m.castShadow = m.receiveShadow = true; scene.add(m); oppositeBlocks.push(m);   // multi-material: not merged
       // parapet
       for (const [pw, pd, px, py] of [[w, 0.25, (x0 + x1) / 2, y0 + 0.125], [w, 0.25, (x0 + x1) / 2, y1 - 0.125], [0.25, d, x0 + 0.125, (y0 + y1) / 2], [0.25, d, x1 - 0.125, (y0 + y1) / 2]]) {
         const q = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.7, pd), parM); q.position.copy(b2t(px, py, ZG + H + 0.35)); q.castShadow = true; sg.add(q); }
@@ -191,8 +121,8 @@ function buildOutside() {
     for (const S of segs) {
       const mat = std({ map: facadeTex({ ...S.tex, balcony: false }), roughness: 0.95, envMapIntensity: 0.35 }), d = 14, x0 = -25.3 - d, L = S.y1 - S.y0;
       addNightMat(mat, { seed: S.tex.seed, win: S.tex.win });
-      const body = new THREE.Mesh(boxUV(d, S.H - 3, L), [mat, mat, roofM2, roofM2, mat, mat]); body.position.copy(b2t(x0 + d / 2, (S.y0 + S.y1) / 2, ZG)); body.castShadow = body.receiveShadow = true; scene.add(body);
-      const top = new THREE.Mesh(boxUV(d - 2.5, 3, L - 1.0), [mat, mat, roofM2, roofM2, mat, mat]); top.position.copy(b2t(x0 + (d - 2.5) / 2, (S.y0 + S.y1) / 2, ZG + S.H - 3)); top.castShadow = true; scene.add(top);   // recessed top storey
+      const body = new THREE.Mesh(boxUV(d, S.H - 3, L), [mat, mat, roofM2, roofM2, mat, mat]); body.position.copy(b2t(x0 + d / 2, (S.y0 + S.y1) / 2, ZG)); body.castShadow = body.receiveShadow = true; scene.add(body); oppositeBlocks.push(body);
+      const top = new THREE.Mesh(boxUV(d - 2.5, 3, L - 1.0), [mat, mat, roofM2, roofM2, mat, mat]); top.position.copy(b2t(x0 + (d - 2.5) / 2, (S.y0 + S.y1) / 2, ZG + S.H - 3)); top.castShadow = true; scene.add(top); oppositeBlocks.push(top);   // recessed top storey
       const add = (geo, m, bx, by, bz) => { const o = new THREE.Mesh(geo, m); o.position.copy(b2t(bx, by, bz)); o.castShadow = true; rg3.add(o); return o; };
       add(new THREE.BoxGeometry(2.5, 1.0, L - 1.0), railM, -25.3 - 1.25, (S.y0 + S.y1) / 2, ZG + S.H - 3 + 0.5).renderOrder = 2;          // roof-terrace glass rail
       if (S.crown) {                                                                                     // white stepped frame round the top
@@ -366,7 +296,7 @@ function updateNight() {
   MATS.lampPool.opacity = night;
   for (const L of lampLights) L.intensity = 30 * night;
   if (window.__candles) window.__candles.set(night);
-  moon.visible = night > 0.02 && skyNow.moonUp; moon.material.opacity = Math.min(1, night * 1.3);
+  moon.visible = skyNow.moonUp; moon.material.opacity = Math.min(1, 0.35 * skyNow.moonIllum + night * 1.3);
   moon.position.copy(CENTER).addScaledVector(MOON, 700); moon.lookAt(CENTER);
   { const sp = SUN_REAL.clone().addScaledVector(MOON, -SUN_REAL.dot(MOON)); moon.updateMatrixWorld();        // turn the lit limb towards the sun
     const ax = new THREE.Vector3().setFromMatrixColumn(moon.matrixWorld, 0).normalize(), ay = new THREE.Vector3().setFromMatrixColumn(moon.matrixWorld, 1).normalize();
@@ -543,11 +473,26 @@ function buildCanalLife() {
   for (let y = Y0; y < Y1; y += 1.2) { put(new THREE.BoxGeometry(0.45, 0.1, 1.18), granite, WX + 0.22, y + 0.6, ZG + 0.06); }
   put(new THREE.BoxGeometry(0.46, 0.02, Y1 - Y0), joint, WX + 0.22, (Y0 + Y1) / 2, ZG + 0.015);
   const paint = M(0xe8e6de, 0.6);
-  // no parking by the canal: the quay is a car-free path for people and bikes — a dashed centre line and painted bike symbols
-  for (let y = Y0; y < Y1; y += 3) put(new THREE.BoxGeometry(0.1, 0.006, 1.5), paint, -5.6, y, ZG + 0.033);
-  for (let y = Y0 + 6; y < Y1; y += 24) for (const [bx, dir] of [[-7.1, 1], [-4.1, -1]]) {
+  // Sheet 3b sections C and B. The shared path becomes a service street at the corner.
+  for (let y = Y0; y < 9; y += 3) put(new THREE.BoxGeometry(0.1, 0.006, 1.5), paint, -5.6, y, ZG + 0.033);
+  for (let y = Y0 + 6; y < 9; y += 24) for (const [bx, dir] of [[-7.1, 1], [-4.1, -1]]) {
     for (const s2 of [-0.32, 0.32]) { const w = put(new THREE.TorusGeometry(0.2, 0.025, 4, 18), paint, bx, y + s2 * dir, ZG + 0.034); w.rotation.x = -Math.PI / 2; }
     put(new THREE.BoxGeometry(0.04, 0.006, 0.62), paint, bx, y, ZG + 0.034); }
+  // Continue the bridge approaches across the existing concrete road span.
+  const pathSurface=M(0x72594d), railSteel=M(0x515555,0.5,0.6);
+  for(const y of [51,58]){
+    put(new THREE.BoxGeometry(57,0.014,1.85),pathSurface,-15,y,ZG+0.046);
+    for(let x=-42;x<13;x+=2) put(new THREE.BoxGeometry(1.4,0.008,0.09),paint,x,y+(y===51?1:-1),ZG+0.058);
+    const edge=y===51?48.15:60.85;
+    for(let x=-27.2;x<-9;x+=0.24) put(new THREE.BoxGeometry(0.035,0.34,0.035),railSteel,x,edge,ZG+1.01);
+    put(new THREE.BoxGeometry(18.8,0.065,0.09),railSteel,-18,edge,ZG+1.2);
+  }
+  // Crossing across the mouth of the service street, set back from the bridge.
+  for(let x=-8.2;x<-2.6;x+=0.85) put(new THREE.BoxGeometry(0.44,0.012,2.5),paint,x,44,ZG+0.048);
+  for(const x of [-8.45,-2.75]) for(const y of [12,14,39,41]){
+    put(new THREE.CylinderGeometry(0.08,0.1,0.86,10),railSteel,x,y,ZG+0.46);
+    put(new THREE.CylinderGeometry(0.083,0.083,0.1,10),paint,x,y,ZG+0.76);
+  }
   // bollards, ladders and life rings on the edge
   const tyre = M(0x151515, 0.9), iron = M(0x1c1d1f, 0.5, 0.6), steel = M(0xb8bcbf, 0.35, 0.9), ringR = M(0xd33a2c, 0.6), ringW = M(0xf2f0ea, 0.6), postM = M(0xd9d6cf, 0.7);
   for (let y = Y0 + 4; y < Y1; y += 9) { put(new THREE.CylinderGeometry(0.11, 0.14, 0.42, 14), iron, WX + 0.25, y, ZG + 0.32); put(new THREE.SphereGeometry(0.13, 14, 8), iron, WX + 0.25, y, ZG + 0.55); }

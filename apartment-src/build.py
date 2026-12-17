@@ -351,7 +351,7 @@ for o in G['openings']:
                 quad_box(o['name'] + '_cas', [tuple(p0 - nrm), tuple(p1 - nrm), tuple(p1 + nrm), tuple(p0 + nrm)],
                          za, zb, M['frame'])
         # (swing side, hinge end, open in the renders, label); Teknik pair hinges at the outer ends
-        HINGED = {'door_vaer': (1, 'a1', True, 'Værelse door'), 'door_bed': (-1, 'a1', True, 'Bedroom door'),
+        HINGED = {'door_vaer': (1, 'a1', True, 'Værelse door'), 'door_bed': (1, 'a1', True, 'Bedroom door'),
                   'door_bath': (-1, 'a1', True, 'Bathroom door'), 'door_tek1': (-1, 'a0', False, 'Teknik cupboard'),
                   'door_tek2': (-1, 'a1', False, 'Teknik cupboard'), 'door_entry': (1, 'a0', False, 'Front door')}
         if o['name'] in HINGED:
@@ -359,6 +359,8 @@ for o in G['openings']:
             hinge, other = (a1, a0) if hs == 'a1' else (a0, a1)
             leaf_dir = thick_dir * (-into)
             closed_dir = (other - hinge).normalized()
+            if o['name'] == 'door_bed':
+                leaf_dir = Vector((-closed_dir.y, closed_dir.x))  # 90 degrees into the hall
             EXTRAS['hinged'].append(dict(id=o['name'], label=label, hinge=vl(hinge), closed=vl(closed_dir), open=vl(leaf_dir),
                                          len=round(L_ - 0.02, 3), h=round(o['head'] - 0.01, 3), z0=0.0, thick=0.04,
                                          mat='door', handle=True))

@@ -81,6 +81,22 @@ sky.material.fragmentShader = sky.material.fragmentShader.replace('varying vec3 
   .replace(/gl_FragColor = vec4\( (\w+), 1\.0 \);/, (m, v) => `vec3 sc = mix( vec3( dot( ${v}, vec3( 0.3333 ) ) ), ${v}, 1.7 ); gl_FragColor = vec4( max( sc, 0.0 ) * skyGain, 1.0 );`);
 sky.material.needsUpdate = true;
 scene.add(sky);
+// Keep the low Sun readable against the bright sky. One solar radius is ~0.266°.
+// Render behind the neighbourhood, so the disc still disappears behind a real roof.
+const solarDisc = (() => {
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const g=c.getContext('2d'), glow=g.createRadialGradient(128,128,0,128,128,128);
+  for(const [at,color] of [[0,'#ffffff'],[0.077,'#fffde5'],[0.083,'#ffeeb9aa'],[0.18,'#ffde8a60'],[0.48,'#ffd58224'],[1,'#ffcd7000']])
+    glow.addColorStop(at,color);
+  g.fillStyle=glow; g.fillRect(0,0,256,256);
+  const texture=new THREE.CanvasTexture(c);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthWrite:false,toneMapped:false,fog:false}));
+  sprite.scale.setScalar(2*900*Math.tan(0.266*Math.PI/180)/0.08);
+  sprite.renderOrder=-1;
+  scene.add(sprite);
+  return sprite;
+})();
 const skyScene = new THREE.Scene();
 const skyForEnv = new Sky();
 skyForEnv.scale.setScalar(4000);
@@ -93,7 +109,7 @@ let envRT = null;
 const sun = new THREE.DirectionalLight(0xfff1dc, 3.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(lite ? 2048 : 4096, lite ? 2048 : 4096);
-Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 80 });
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 150 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.025;
 sun.target.position.copy(CENTER);
@@ -379,7 +395,7 @@ function onModel(gltf) {
     // grid lines up with the real storeys (slabs at z = 2.85 + 3k above us, -2.95 / -5.9 below), not between them
     { const uv = o.geometry.attributes.uv; if (uv) { for (let i = 0; i < uv.count; i++) uv.setY(i, 1.15 - uv.getY(i)); uv.needsUpdate = true; } }
     const isGlass = o.material === MATS.glass;
-    o.castShadow = !isGlass;
+    o.castShadow = !isGlass && o.material !== MATS.railglass;
     o.receiveShadow = !isGlass;
     if (k.startsWith('collide') || k.startsWith('nocollide')) o.geometry.computeBoundsTree();
     if (k.startsWith('collide')) collidables.push(o);
@@ -399,18 +415,8 @@ function onModel(gltf) {
 
 // ------------------------------------------------------------ sun (balcony faces east; plan top = east)
 const D2R = Math.PI / 180;
-// the plan's "east" (balcony side) isn't true east: in reality the sun rises ~45° to the left of it, seen from the balcony (Gianluca, 2026-10-05)
-const PLAN_TURN = -45;
-function sunDir(h) {
-  // Copenhagen, late September: sunrise ~07:10 at az 93°, sunset ~19:00 at az 267°, noon elevation ~33°
-  const t = (h - 7.1) / (19.0 - 7.1);
-  const el = 33 * Math.sin(Math.PI * t);   // negative below the horizon (night)
-  const az = 93 + 174 * t + PLAN_TURN;
-  const A = az * D2R, E = el * D2R;
-  const bx = -Math.cos(A) * Math.cos(E); // plan right = south, so +x is south
-  const by = Math.sin(A) * Math.cos(E);  // plan up = east
-  return { v: new THREE.Vector3(bx, Math.sin(E), -by).normalize(), el };
-}
+// Sheet 5a canal edge runs at ~119° true. The glazing adds another 4°.
+const PLAN_TURN = -29;
 // ---- the real night sky over Copenhagen (55.66° N, 12.56° E) for today's date at the slider's clock time (Danish time):
 // the ~1,000 stars brighter than magnitude 4.6 (Yale/Hipparcos bright stars via d3-celestial; a city sky shows little fainter),
 // sized and tinted by magnitude and colour index, plus the planets and the Moon (position + phase) from a low-precision ephemeris.
@@ -507,12 +513,15 @@ const stars = (() => {
         if (a <= 0.0 || vB <= 0.0) discard; gl_FragColor = vec4(vCol * vB * a * uOp, 1.0); }` });
   const p = new THREE.Points(g, mat); p.frustumCulled = false; p.visible = false; p.renderOrder = -2; scene.add(p); return p;
 })();
-function cphUTC(h) {                                              // today's date in Copenhagen, at clock time h there → a UTC Date
-  const now = new Date(), f = (tz) => new Date(now.toLocaleString('en-US', { timeZone: tz }));
-  let off = 2; try { off = Math.round((f('Europe/Copenhagen') - f('UTC')) / 3.6e6); } catch (_) { /* fallback CEST */ }
-  let Y, M, D; try { [Y, M, D] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Copenhagen', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-').map(Number); }
-  catch (_) { Y = now.getFullYear(); M = now.getMonth() + 1; D = now.getDate(); }
-  return new Date(Date.UTC(Y, M - 1, D) + (h - off) * 3.6e6);
+const cphZone = 'Europe/Copenhagen';
+const cphDay = new Intl.DateTimeFormat('sv-SE',{timeZone:cphZone});
+const cphOffset = new Intl.DateTimeFormat('en',{timeZone:cphZone,timeZoneName:'shortOffset'});
+$('skyDate').value = cphDay.format(new Date());
+function cphUTC(h, day = $('skyDate').value || cphDay.format(new Date())) {
+  const local = Date.parse(day+'T00:00:00Z') + Math.round(h*60)*60000;
+  // Try summer first for repeated autumn hours. Move skipped spring times forward.
+  const summer = new Date(local-7200000);
+  return cphOffset.format(summer).endsWith('GMT+2') ? summer : new Date(local-3600000);
 }
 const MOON = new THREE.Vector3(0, 1, 0), SUN_REAL = new THREE.Vector3();
 function updateSky(h) {
@@ -528,6 +537,7 @@ function updateSky(h) {
     if (vis) skyNow.planets.push(nm);
   });
   P.needsUpdate = S.needsUpdate = B.needsUpdate = C.needsUpdate = true;
+  skyNow.sun = E.sun; skyNow.moonAz = E.moon.az;
   skyNow.moonUp = E.moon.alt > -0.5; skyNow.moonIllum = E.moon.illum; skyNow.moonAlt = E.moon.alt;
   if (skyNow.moonUp) altAzVec(E.moon.alt, E.moon.az, MOON); else MOON.set(0.25, 1, 0.1).normalize();   // moon down: only the city's sky glow
   altAzVec(E.sun.alt, E.sun.az, SUN_REAL);
@@ -537,40 +547,40 @@ let dayLevel = 1;
 function updateSun(h, rebuildEnv) {
   clockHour = h;
   shadowDirty = true;
-  const { v, el } = sunDir(h);
+  updateSky(h);
+  const v = SUN_REAL, el = skyNow.sun.alt;
   const lift = THREE.MathUtils.clamp(el / 12, 0, 1);            // full daylight above ~12°
   const dusk = THREE.MathUtils.clamp((el + 8) / 10, 0, 1);      // 0 = deep night, 1 = day
   dayLevel = dusk;
   if (el > -1) {
-    sun.position.copy(CENTER).addScaledVector(v, 40);
+    sun.position.copy(CENTER).addScaledVector(v, 110);
     sun.intensity = 3.8 * lift;                                 // clear-sky, Mediterranean sun: strong and warm, crisp shadows
     sun.color.setHSL(0.1, 0.95, 0.58 + 0.24 * lift);
   } else {                                                       // moonlight: dim and blue
-    updateSky(h);
-    sun.position.copy(CENTER).addScaledVector(MOON, 40);
+      sun.position.copy(CENTER).addScaledVector(MOON, 40);
     sun.intensity = 0.38 * (1 - dusk) * (skyNow.moonUp ? (0.35 + 0.65 * skyNow.moonIllum) * THREE.MathUtils.clamp(0.4 + skyNow.moonAlt / 25, 0.4, 1) : 0.3);   // real moon: brighter when full and high; down = city glow
     sun.color.set(0x9db6ff);
   }
   hemi.intensity = 0.06 + 0.42 * dusk * (0.55 + 0.45 * lift); hemi.userData.base = hemi.intensity; hemi.userData.dirty = true;
   hemi.color.set(dusk < 0.5 ? 0x5a6a90 : 0xc6d2e4); hemi.groundColor.set(dusk < 0.5 ? 0x3a3028 : 0xd6ac7c);   // softer sky blue above, warmer oak bounce below (2026-11-18: interiors read too cold)
+  solarDisc.visible = el > 0;
   sky.visible = el > -10;
   scene.background = sky.visible ? null : new THREE.Color(0x05070f);
   renderer.toneMappingExposure = 0.84 + 0.86 * (1 - dusk);
   if (bloom) { bloom.enabled = dusk < 0.55; bloom.strength = 0.28 * (1 - dusk / 0.55); }   // evening glow around lamps, screens and candles
-  updateSky(h);
   stars.material.uniforms.uOp.value = THREE.MathUtils.clamp(1 - dusk * 1.6, 0, 1);
   stars.visible = stars.material.uniforms.uOp.value > 0.01;
   if (window.__clouds) window.__clouds.material.color.setScalar(0.12 + 0.88 * dusk);
   try { updateFairy(); updateNight(); } catch (_) { /* not built yet */ }
   try { autoLightTick(h, dusk); } catch (_) { /* lights not defined yet */ }
-  { const dt = skyNow.date ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', day: 'numeric', month: 'short' }).format(skyNow.date) : '';
-    const moonTxt = skyNow.moonUp ? `Moon ${Math.round(skyNow.moonIllum * 100)} % lit` : 'Moon below the horizon';
-    $('sunlabel').textContent = el > -1 ? 'Sun' : dusk > 0.1 ? 'Dusk' : `${moonTxt}${skyNow.planets.length ? ' · ' + skyNow.planets.join(', ') + ' up' : ''} · Copenhagen sky, ${dt}`; }
+  const position = (alt,az) => alt < 0 ? 'below horizon' : Math.round(alt)+'° up · '+Math.round(az)+'° az';
+  $('sunlabel').textContent = 'Sun '+position(el,skyNow.sun.az)+'\nMoon '+position(skyNow.moonAlt,skyNow.moonAz)+' · '+Math.round(skyNow.moonIllum*100)+'% lit';
+  if (!$('timePop').hidden) showExposure();
   sky.material.uniforms.sunPosition.value.copy(v);
   skyForEnv.material.uniforms.sunPosition.value.copy(v);
-  const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
-  $('sunout').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-  $('qTimeOut').textContent = $('sunout').textContent;
+  const minutes = Math.round(h*60), hh = Math.floor(minutes/60), mm = minutes%60;
+  $('sunout').value = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  $('qTimeOut').textContent = $('sunout').value;
   if (rebuildEnv) {
     if (envRT) envRT.dispose();
     envRT = pmrem.fromScene(skyScene);
@@ -578,6 +588,11 @@ function updateSun(h, rebuildEnv) {
   }
   scene.environmentIntensity = 0.05 + 0.45 * dayLevel; scene.userData.envBase = scene.environmentIntensity; hemi.userData.dirty = true;   // also while dragging the time: exposure and sky light stay in step (no white-out)
 }
+$('sunout').onchange = () => {
+  const slider = $('sunrange');
+  if ($('sunout').value) slider.value = $('sunout').valueAsNumber / 3600000;
+  slider.dispatchEvent(new Event('change'));
+};
 $('sunrange').addEventListener('input', (e) => updateSun(+e.target.value, false));
 $('sunrange').addEventListener('change', (e) => { const v = +e.target.value; if (typeof busyRun === 'function' && started) busyRun('Changing the time of day…', () => updateSun(v, true)); else updateSun(v, true); });
 

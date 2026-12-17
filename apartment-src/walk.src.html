@@ -40,11 +40,24 @@
   <button id="qCrawl" title="Crawl, eyes at 50 cm (C)" aria-pressed="false"><i>C</i>Crawl</button>
   <button id="qTime" title="Time of day (H)" aria-pressed="false" aria-controls="timePop"><i>H</i><span id="qTimeOut">09:00</span></button>
 </div>
-<div id="timePop" class="panel" hidden role="group" aria-label="Time of day"></div>
+<div id="timePop" class="panel" hidden role="group" aria-label="Time of day">
+  <label>Copenhagen <input id="skyDate" type="date" min="1970-01-01" max="2100-12-31"></label>
+  <div id="seasons"></div>
+  <div class="views"><button id="p1View">Face P1</button><button id="streetView">Street</button><button id="turnView">Turning area</button></div>
+  <div class="views"><button id="findSun">Find Sun</button><button id="firstSun">First sun here</button><button id="findMoon">Find Moon</button></div>
+  <label>Show P1 <input type="checkbox" id="p1Show" checked></label>
+  <div id="exposure"></div>
+  <button id="compareSun">Compare direct sun</button>
+  <details><summary>Estimated dimensions</summary>
+    <label>Wall gap (m) <input type="number" id="p1Gap" min="12" max="24" step="0.5" value="20"></label>
+    <label>Height above street (m) <input type="number" id="p1Height" min="15" max="26" step="0.1" value="19"></label>
+    25 m DVR90 ≈ 22.8 m above grade at +2.2 m. Roof equipment may project higher. The cycle path, planting, bridge details and service turning area are schematic. Entrances, loading bays and vents are unverified.
+  </details>
+</div>
 
 <div id="measureOut" class="panel" hidden><span class="eyebrow">Tape measure</span><b id="measureVal">Pick a first point</b><small id="measureSub">Tap or click on any surface.</small><div class="mrow"><button id="mUndo" disabled>Undo last</button><button id="mClear2">Clear all</button></div></div>
 <div id="hint" class="panel" hidden></div>
-<div id="mapwrap" class="panel"><canvas id="map" aria-label="Floor plan with your position"></canvas><span id="compass">N ←</span></div>
+<div id="mapwrap" class="panel"><canvas id="map" aria-label="Floor plan with your position"></canvas><span id="compass">N <span style="display:inline-block;transform:rotate(-29deg)">←</span></span></div>
 
 <div id="joyBase" hidden aria-hidden="true"><i></i><b>Move</b></div>
 <div id="joy" hidden><i></i></div>
@@ -98,8 +111,8 @@
     <section>
       <h3>Time of day</h3>
       <div id="sun">
-        <input id="sunrange" type="range" min="0" max="23.75" step="0.25" value="9" aria-label="Time of day">
-        <output id="sunout" for="sunrange">09:00</output>
+        <input id="sunrange" type="range" min="0" max="23.9833333334" step="0.016666666666666666" value="9" aria-label="Time of day">
+        <input type="time" aria-label="Copenhagen time" id="sunout" value="09:00">
       </div>
       <div class="sunmarks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <small id="sunlabel" class="eyebrow">Sun</small>
@@ -178,12 +191,14 @@
 /*@include src/js/06-dining-lights.js*/
 /*@include src/js/07-kitchen.js*/
 /*@include src/js/08-living-pieces.js*/
+/*@include src/js/09-p1.js*/
 /*@include src/js/09-outside-night.js*/
 /*@include src/js/10-vaerelse-curtains.js*/
 /*@include src/js/11-more-furniture.js*/
 /*@include src/js/12-room-lights.js*/
 /*@include src/js/13-rooms.js*/
 /*@include src/js/14-plan.js*/
+/*@include src/js/14-sun.js*/
 /*@include src/js/16-coffee-rug.js*/
 /*@include src/js/17-study.js*/
 /*@include src/js/18-ux.js*/

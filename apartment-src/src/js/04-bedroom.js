@@ -432,7 +432,7 @@ function buildClosets() {
   if (Bw && E2 && bd) {
     const tB = new THREE.Vector3().crossVectors(UP, Bw.n).normalize();
     const C2 = lineMeet(Bw.p, tB, E2.p, new THREE.Vector3().crossVectors(UP, E2.n));
-    const tip = b2t(bd.hinge[0], bd.hinge[1], 0).add(b2t(bd.open[0], bd.open[1]).multiplyScalar(bd.len));
+    const tip = b2t(...bd.hinge);  // the hall-side swing leaves the jamb as the nearest limit
     const sTip = tip.clone().sub(C2).dot(tB);
     const dirA = tB.clone().multiplyScalar(Math.sign(sTip));                         // along the bathroom wall, towards the bedroom door
     const tE2 = new THREE.Vector3().crossVectors(UP, E2.n).normalize();
@@ -453,29 +453,6 @@ function buildClosets() {
     else { B = runAlong(C2, E2.n, dirB, 0, 2.0, nm, [...PAIR([F[0], F[1]]), ...PAIR([F[2], F[3]])]); }
     furn.svetlana = A || B; furn.svetlanaB = B;
     furn.svetlanaInfo = { C2, tB, sTip, tip, dirA, dirB, A, B, lay };
-    // the bedroom door now stops against the closet's end (Gianluca: fine, a rubber bumper protects it)
-    const bdoor = doors.find((d) => d.id === 'door_bed');
-    if (bdoor) {
-      if (bdoor._a1full === undefined) bdoor._a1full = bdoor.a1;
-      bdoor.a1 = bdoor._a1full; furn.doorStop = null;
-      if (A) {
-        const H = b2t(bd.hinge[0], bd.hinge[1], 0), P = C2.clone().addScaledVector(dirA, A.start + A.width).addScaledVector(Bw.n, 0.61).setY(0);
-        const v = P.clone().sub(H); v.y = 0; const dist = v.length();
-        if (dist < bd.len + 0.02) {
-          const cl = b2t(bd.closed[0], bd.closed[1]).normalize(), op = b2t(bd.open[0], bd.open[1]).normalize();
-          const ang = Math.atan2(v.clone().normalize().dot(op), v.clone().normalize().dot(cl)) - 0.035;   // leaf angle from closed when it touches the corner (minus the bumper)
-          const full = Math.abs(bdoor._a1full - bdoor.a0);
-          if (ang > 0 && ang < full) {
-            bdoor.a1 = bdoor.a0 + Math.sign(bdoor._a1full - bdoor.a0) * ang;
-            if (bdoor.t > 0) bdoor.pivot.rotation.y = bdoor.a0 + (bdoor.a1 - bdoor.a0) * bdoor.t;
-            furn.doorStop = { deg: Math.round(ang * 180 / Math.PI) };
-            const bump = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.014, 16), stdc({ color: 0x3a3a3a, roughness: 0.9 }));   // rubber door bumper on the closet's end
-            bump.position.copy(C2).addScaledVector(dirA, A.start + A.width + 0.007).addScaledVector(Bw.n, 0.56).setY(1.0);
-            bump.quaternion.setFromUnitVectors(UP, dirA); A.g.updateMatrixWorld(true); bump.quaternion.premultiply(A.g.getWorldQuaternion(new THREE.Quaternion()).invert()); A.g.worldToLocal(bump.position); A.g.add(bump);
-          }
-        }
-      }
-    }
   }
   // click a closet body -> the closet panel
   for (const r of furn.runs) {
@@ -491,7 +468,7 @@ const SV_LAYOUTS = [
   { id: 'I-bath', name: 'I · 150 cm on the bathroom wall (100 + 50, 3 doors)' },
   { id: 'I-bath2', name: 'I · 200 cm on the bathroom wall (100 + 100, 4 doors)' },
 ];
-furn.svLayout = 1; furn.height = 0;   // default: I on the bathroom wall, 3 doors (150 cm) so the bedroom door opens fully (2026-11-17); 4 doors (200 cm) still an option
+furn.svLayout = 2; furn.height = 0;   // default: I on the bathroom wall, four 50 cm doors, bedroom door opens into the hall
 const PAX_H = [{ name: '236.4 cm (doors 229.4)', H: 2.364, door: 2.294 }, { name: '201.2 cm (doors 194.6)', H: 2.012, door: 1.946 }];
 // door swings: sweep each closet door from closed to 90° open, stop where it would hit something (bed, the other run, a wall)
 const swingGroup = new THREE.Group(); dimsGroup.add(swingGroup);
@@ -540,7 +517,7 @@ const closetMover = {
   link: () => ({ href: 'https://www.ikea.com/dk/da/p/pax-flisberget-garderobeskab-hvid-lys-beige-s79480308/', text: 'PAX/FLISBERGET 100 cm ↗', href2: 'https://www.ikea.com/dk/da/p/tonstad-lage-egetraesfiner-90510262/', text2: 'TONSTAD låge egetræsfiner 50×229 · 1.000 kr ↗' }),
   info: () => { const R = furn.swingReport || []; const S = furn.svetlanaInfo; let extra = '';
     if (S && S.lay === 'L-out') return `L shown as a footprint for a ready-made corner wardrobe (door swings not checked) · ${R.length ? 'Gianluca: ' + R.map((r) => `${r.deg}° (${r.by})`).join(', ') : 'Gianluca\'s doors open 90°'} · Sizes shows the gaps`;
-    if (S && S.A) { const reach = S.A.start + S.A.width, free = Math.abs(S.sTip); extra = reach > free - 0.02 ? ` · the bedroom door now opens ${furn.doorStop ? furn.doorStop.deg + '°' : 'part way'} and rests on a rubber bumper on the closet's end` : ` · ${(free - reach).toFixed(2)} m to the open bedroom door`; }
+    if (S && S.A) extra = ' · Bedroom door swings into the hall';
     return (R.length ? `${R.length} door${R.length > 1 ? 's' : ''} can't open fully: ` + R.map((r) => `${r.deg}° (${r.by})`).join(', ') : 'all doors open 90°') + extra + ' · Sizes shows the swings'; },
   selects: [
     { id: 'svl', label: "Svetlana's closet", options: () => SV_LAYOUTS.map((l) => ({ label: l.name })), get: () => furn.svLayout, set: (i) => { furn.svLayout = i; buildClosets(); if (tv.E) buildTV(); } },
@@ -590,11 +567,11 @@ function furnitureDims() {
   }
   const S = furn.svetlanaInfo;
   if (S) {
-    if (S.A) {   // bathroom-wall run vs the open bedroom door (its leaf lies along this wall when open)
+    if (S.A) {   // bathroom-wall run to the hinge jamb
       const n = S.A.n, reach = S.A.start + S.A.width, free = Math.abs(S.sTip);
       const endOnWall = S.C2.clone().addScaledVector(S.dirA, reach).addScaledVector(n, 0.3), tipOnWall = S.C2.clone().addScaledVector(S.dirA, free).addScaledVector(n, 0.3);
       const g2 = free - reach;
-      closetDims.add(dimLine(toBl(tipOnWall), toBl(endOnWall), g2 >= 0.02 ? `${g2.toFixed(2)} m to open door` : `blocks the bedroom door by ${Math.round((0.02 - g2) * 100)} cm`, Y));
+      closetDims.add(dimLine(toBl(tipOnWall), toBl(endOnWall), g2 >= 0.02 ? `${g2.toFixed(2)} m to jamb` : `overlaps the jamb by ${Math.round((0.02 - g2) * 100)} cm`, Y));
     }
     for (const r of [S.A, S.B].filter(Boolean)) {   // from the free end of each run to whatever is next along the wall
       const end = r.C.clone().addScaledVector(r.dir, r.start + r.width + 0.005).addScaledVector(r.n, 0.3).setY(0.35);

@@ -325,8 +325,8 @@ function stepAuto(dt) {
 function openMenu() { /* no drawer any more */ }
 function closeMenu() { $('timePop').hidden = true; $('qTime').setAttribute('aria-pressed', 'false'); }
 $('qView').addEventListener('click', () => toggleView());
-{ const pop = $('timePop'); pop.append($('sun'), document.querySelector('.sunmarks'), $('sunlabel')); }
-$('qTime').addEventListener('click', () => { const open = $('timePop').hidden; if (open) $('timePop').style.top = `${Math.max(8, $('qTime').getBoundingClientRect().top - 6)}px`; $('timePop').hidden = !open; $('qTime').setAttribute('aria-pressed', open); if (open && document.pointerLockElement) document.exitPointerLock(); });
+{ const pop = $('timePop'); pop.prepend($('sun'), document.querySelector('.sunmarks'), $('sunlabel')); }
+$('qTime').addEventListener('click', () => { const open = $('timePop').hidden; if (open) showExposure(); $('timePop').hidden = !open; $('qTime').setAttribute('aria-pressed', open); if (open && document.pointerLockElement) document.exitPointerLock(); });
 canvas.addEventListener('pointerdown', () => { if (!$('timePop').hidden) closeMenu(); });
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey || !$('lightbox').hidden) return;

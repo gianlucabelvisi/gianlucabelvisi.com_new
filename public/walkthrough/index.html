@@ -465,6 +465,19 @@
 /* inside the blog on a phone (2026-11-18): the page gives the viewer the whole screen; "Blog" opens the site menu */
 #qSite { display: none !important; }
 body.covered #qSite { display: flex !important; }
+
+#timePop { box-sizing:border-box; top:calc(66px + var(--safe-t)); width:min(340px,calc(100vw - 130px)); z-index:9; max-height:calc(100dvh - 86px - var(--safe-t)); overflow:auto; font-size:12px; }
+#timePop #sunlabel { white-space:pre-line; line-height:1.55; letter-spacing:0; text-transform:none; }
+#timePop label, #seasons, #timePop .views { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; }
+#timePop button, #timePop input:not([type=range]) { color:var(--ink); background:#ffffff10; border:1px solid var(--line); border-radius:7px; padding:6px; font:inherit; color-scheme:dark; min-width:0; }
+#timePop button { flex:1; cursor:pointer; }
+#timePop button:hover, #timePop #compareSun { color:var(--oak); background:#dfb46b22; }
+#exposure { display:grid; grid-template-columns:1fr auto 1fr auto; gap:5px 8px; align-items:center; }
+#exposure small { grid-column:1/-1; color:var(--muted); }
+#exposure b { color:var(--oak); }
+#plan summary, #timePop summary { cursor:pointer; padding:6px 0; }
+#plan .pl-sun small { white-space:nowrap; }
+@media(max-width:480px) { #timePop { font-size:11px; } #timePop button { padding:5px 2px; } }
 </style>
 <!-- fonts load without blocking: the page is styled from the first paint, the type swaps in when it arrives (2026-11-17: on iOS the
      pending font sheet held back the inline styles, so the page showed unstyled while loading) -->
@@ -503,11 +516,24 @@ body.covered #qSite { display: flex !important; }
   <button id="qCrawl" title="Crawl, eyes at 50 cm (C)" aria-pressed="false"><i>C</i>Crawl</button>
   <button id="qTime" title="Time of day (H)" aria-pressed="false" aria-controls="timePop"><i>H</i><span id="qTimeOut">09:00</span></button>
 </div>
-<div id="timePop" class="panel" hidden role="group" aria-label="Time of day"></div>
+<div id="timePop" class="panel" hidden role="group" aria-label="Time of day">
+  <label>Copenhagen <input id="skyDate" type="date" min="1970-01-01" max="2100-12-31"></label>
+  <div id="seasons"></div>
+  <div class="views"><button id="p1View">Face P1</button><button id="streetView">Street</button><button id="turnView">Turning area</button></div>
+  <div class="views"><button id="findSun">Find Sun</button><button id="firstSun">First sun here</button><button id="findMoon">Find Moon</button></div>
+  <label>Show P1 <input type="checkbox" id="p1Show" checked></label>
+  <div id="exposure"></div>
+  <button id="compareSun">Compare direct sun</button>
+  <details><summary>Estimated dimensions</summary>
+    <label>Wall gap (m) <input type="number" id="p1Gap" min="12" max="24" step="0.5" value="20"></label>
+    <label>Height above street (m) <input type="number" id="p1Height" min="15" max="26" step="0.1" value="19"></label>
+    25 m DVR90 ≈ 22.8 m above grade at +2.2 m. Roof equipment may project higher. The cycle path, planting, bridge details and service turning area are schematic. Entrances, loading bays and vents are unverified.
+  </details>
+</div>
 
 <div id="measureOut" class="panel" hidden><span class="eyebrow">Tape measure</span><b id="measureVal">Pick a first point</b><small id="measureSub">Tap or click on any surface.</small><div class="mrow"><button id="mUndo" disabled>Undo last</button><button id="mClear2">Clear all</button></div></div>
 <div id="hint" class="panel" hidden></div>
-<div id="mapwrap" class="panel"><canvas id="map" aria-label="Floor plan with your position"></canvas><span id="compass">N ←</span></div>
+<div id="mapwrap" class="panel"><canvas id="map" aria-label="Floor plan with your position"></canvas><span id="compass">N <span style="display:inline-block;transform:rotate(-29deg)">←</span></span></div>
 
 <div id="joyBase" hidden aria-hidden="true"><i></i><b>Move</b></div>
 <div id="joy" hidden><i></i></div>
@@ -561,8 +587,8 @@ body.covered #qSite { display: flex !important; }
     <section>
       <h3>Time of day</h3>
       <div id="sun">
-        <input id="sunrange" type="range" min="0" max="23.75" step="0.25" value="9" aria-label="Time of day">
-        <output id="sunout" for="sunrange">09:00</output>
+        <input id="sunrange" type="range" min="0" max="23.9833333334" step="0.016666666666666666" value="9" aria-label="Time of day">
+        <input type="time" aria-label="Copenhagen time" id="sunout" value="09:00">
       </div>
       <div class="sunmarks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <small id="sunlabel" class="eyebrow">Sun</small>
@@ -652,7 +678,7 @@ THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
-const PLAN = {"walls":[[[[5.305,1.587],[5.305,1.454],[5.363,1.454],[5.363,1.587]]],[[[5.363,2.982],[4.503,2.982],[4.495,0.468],[0.468,0.468],[0.459,2.03],[0.0,2.03],[0.0,0.008],[5.464,0.008],[5.464,0.468],[5.363,0.476],[5.363,0.81],[5.305,0.81],[5.305,0.493],[5.288,0.468],[4.578,0.468],[4.561,0.485],[4.561,2.899],[4.578,2.916],[5.288,2.916],[5.305,2.899],[5.305,2.239],[5.363,2.239]]],[[[0.0,5.439],[0.0,3.567],[0.459,3.567],[0.459,5.439]]],[[[6.675,8.546],[6.642,8.087],[7.26,8.037],[7.327,8.045],[7.377,8.028],[7.469,8.028],[7.485,8.012],[7.469,7.803],[7.477,7.694],[7.46,7.678],[7.243,4.486],[7.226,4.47],[7.143,4.478],[7.135,4.419],[7.218,4.411],[7.235,4.394],[7.226,4.269],[7.285,4.269],[7.519,7.527],[7.51,7.661],[7.527,7.678],[7.544,7.995],[7.561,8.02],[7.619,8.02],[7.644,8.471]]],[[[4.077,8.722],[4.043,8.262],[4.486,8.237],[4.503,8.221],[4.503,4.603],[4.561,4.595],[4.561,5.23],[4.578,5.246],[5.606,5.171],[5.614,5.104],[5.572,4.528],[6.19,4.486],[6.199,4.545],[6.007,4.561],[5.881,4.553],[5.865,4.57],[5.656,4.578],[5.639,4.595],[5.681,5.23],[4.578,5.305],[4.561,5.322],[4.561,8.212],[4.578,8.229],[4.987,8.195],[5.113,8.195],[5.138,8.647]]],[[[0.0,9.006],[0.0,6.976],[0.459,6.976],[0.459,8.154],[0.443,8.162],[0.443,8.179],[0.459,8.187],[0.459,8.505],[0.56,8.513],[0.81,8.488],[0.844,8.947]]],[[[10.618,9.799],[10.301,9.816],[10.201,9.783],[10.125,9.708],[10.092,9.591],[10.008,8.329],[9.992,8.312],[9.19,8.371],[9.173,8.363],[9.148,7.911],[10.234,7.836],[10.317,7.82],[10.301,7.577],[10.309,7.494],[10.292,7.46],[9.983,3.033],[9.708,3.033],[9.691,3.049],[7.226,3.216],[7.218,3.325],[7.16,3.325],[7.076,2.189],[7.084,2.164],[7.101,2.164],[7.168,3.183],[7.185,3.2],[7.995,3.141],[8.003,3.049],[7.978,2.765],[9.048,2.69],[9.064,3.024],[9.081,3.066],[9.641,3.024],[9.741,3.033],[9.758,3.016],[9.891,3.008],[9.9,2.874],[9.808,1.654],[9.791,1.637],[9.039,1.696],[8.997,1.696],[8.989,1.679],[9.098,1.662],[9.791,1.621],[9.808,1.604],[9.783,1.32],[9.791,1.195],[9.774,1.178],[9.766,0.961],[9.749,0.936],[9.616,0.936],[9.532,0.952],[7.043,1.119],[7.026,1.136],[7.034,1.22],[7.018,1.228],[6.984,0.877],[6.984,0.476],[6.842,0.459],[6.508,0.468],[6.508,0.008],[7.135,0.008],[7.143,0.693],[9.983,0.693]],[[8.02,3.083],[8.037,3.099],[9.031,3.033],[9.048,3.016],[9.031,2.74],[9.014,2.715],[8.02,2.782],[8.003,2.799]]]],"floor":[[10.618,9.799],[10.301,9.816],[10.201,9.783],[10.125,9.708],[10.092,9.591],[10.017,8.404],[9.992,8.312],[0.0,9.006],[0.0,0.008],[5.455,0.008],[5.464,-0.008],[7.135,0.008],[7.143,0.693],[9.983,0.693]],"balcony":[[0.045,10.532],[-0.147,10.521],[-0.329,10.46],[-0.489,10.355],[-0.617,10.211],[-0.703,10.04],[-0.741,9.852],[-0.73,9.66],[-0.669,9.478],[-0.564,9.318],[-0.42,9.19],[-0.249,9.104],[-0.061,9.066],[4.339,8.748],[4.445,10.215]],"rooms":[{"id":"living","da":"K\u00f8kken-alrum","en":"Kitchen & living","poly":[[0.476,8.48],[4.486,8.48],[4.486,0.476],[0.476,0.476]],"dim":"4 \u00d7 8 m"},{"id":"vaer","da":"V\u00e6relse","en":"Room","poly":[[4.57,8.212],[7.452,8.003],[7.243,4.453],[6.199,4.495],[5.614,4.536],[5.656,5.205],[4.57,5.288]],"dim":"2.9 \u00d7 3.5 m"},{"id":"bed","da":"Sovev\u00e6relse","en":"Bedroom","poly":[[7.494,7.962],[10.317,7.811],[9.958,3.074],[7.176,3.241]],"dim":"2.7 \u00d7 4.8 m"},{"id":"bath","da":"Bad","en":"Bathroom","poly":[[7.16,3.2],[9.9,3.016],[9.766,0.927],[7.009,1.128]],"dim":"2.7 \u00d7 2 m"},{"id":"tek","da":"Teknik","en":"Utility","poly":[[4.57,2.907],[5.297,2.907],[5.297,0.476],[4.57,0.476]],"dim":""},{"id":"hall","da":"Entr\u00e9","en":"Hallway","poly":[[4.486,5.288],[5.656,5.205],[5.614,4.536],[7.243,4.411],[6.992,0.443],[4.486,0.443]],"dim":"2.7 \u00d7 3.9 m"},{"id":"bal","da":"Altan","en":"Balcony","poly":[[0.045,10.532],[-0.147,10.521],[-0.329,10.46],[-0.489,10.355],[-0.617,10.211],[-0.703,10.04],[-0.741,9.852],[-0.73,9.66],[-0.669,9.478],[-0.564,9.318],[-0.42,9.19],[-0.249,9.104],[-0.061,9.066],[4.339,8.748],[4.445,10.215]],"dim":""},{"id":"stair","da":"Opgang","en":"Stairwell","dim":"","poly":[[0.25,-2.8],[7.2,-2.8],[7.2,-0.01],[0.25,-0.01]]}],"spawns":{"living":{"p":[3.734,3.2],"t":[0.894,8.379]},"kitchen":{"p":[2.314,5.205],"t":[2.523,0.693]},"hall":{"p":[6.115,0.777],"t":[5.99,5.205]},"vaer":{"p":[6.241,4.954],"t":[5.823,8.045]},"bed":{"p":[8.58,3.534],"t":[8.496,7.794]},"bath":{"p":[7.661,1.445],"t":[8.914,2.698]},"bal":{"p":[3.4,9.549],"t":[0.142,9.841]},"stair":{"p":[3.2,-1.15],"t":[6.0,0.3]}},"outlets":[{"label":"Socket, west wall","p":[0.485,3.743],"z":0.3,"n":[1,0],"kind":"socket"},{"label":"Socket, by balcony door","p":[0.668,8.471],"z":0.3,"n":[0,-1],"kind":"socket"},{"label":"Socket, living east wall","p":[4.478,8.045],"z":0.3,"n":[-1,0],"kind":"socket"},{"label":"Double socket, kitchen","p":[3.584,0.485],"z":1.05,"n":[0,1],"kind":"socket2"},{"label":"Socket, kitchen by tall unit","p":[1.579,0.485],"z":1.05,"n":[0,1],"kind":"socket"},{"label":"Switch, hallway by V\u00e6relse door","p":[5.99,4.444],"z":1.05,"n":[0,-1],"kind":"switch"}],"dims":[{"label":"4 m","a":[0.493,8.17],"b":[4.486,7.878]},{"label":"8 m","a":[0.852,8.48],"b":[0.852,0.485]},{"label":"2.9 m","a":[4.586,7.962],"b":[7.452,7.728]},{"label":"3.5 m","a":[7.368,8.045],"b":[7.118,4.495]},{"label":"2.7 m","a":[7.536,7.694],"b":[10.317,7.477]},{"label":"4.8 m","a":[7.536,7.962],"b":[7.243,3.2]},{"label":"2.7 m","a":[4.47,4.478],"b":[7.201,4.353]},{"label":"3.9 m","a":[7.16,4.353],"b":[6.867,0.459]},{"label":"2.7 m","a":[7.076,1.32],"b":[9.791,1.153]},{"label":"2 m","a":[9.749,3.033],"b":[9.624,0.944]},{"label":"1.1 m","a":[4.586,5.414],"b":[5.698,5.33]},{"label":"0.7 m","a":[5.739,5.205],"b":[5.714,4.511]}],"shots":[{"id":"render_entrance","kind":"render","title":"Entrance, looking in","room":"Entr\u00e9","p":[6.115,0.693],"t":[5.99,5.205],"z":1.55},{"id":"render_living_to_entrance","kind":"render","title":"Living room towards the entrance","room":"K\u00f8kken-alrum","p":[1.729,7.627],"t":[5.405,1.696],"z":1.5},{"id":"render_kitchen","kind":"render","title":"Kitchen area","room":"K\u00f8kken-alrum","p":[2.314,5.205],"t":[2.523,0.693],"z":1.4},{"id":"render_living","kind":"render","title":"Living room, sofa and TV side","room":"K\u00f8kken-alrum","p":[4.319,2.949],"t":[0.727,8.296],"z":1.45},{"id":"render_bath","kind":"render","title":"Bathroom","room":"Bad","p":[7.31,1.529],"t":[9.415,2.698],"z":1.55},{"id":"render_bed_door","kind":"render","title":"Bedroom from the door","room":"Sovev\u00e6relse","p":[7.87,3.826],"t":[8.622,7.794],"z":1.55},{"id":"render_bed_window","kind":"render","title":"Bedroom from the window","room":"Sovev\u00e6relse","p":[8.789,7.335],"t":[7.87,3.283],"z":1.55},{"id":"render_vaer_door","kind":"render","title":"V\u00e6relse from the door","room":"V\u00e6relse","p":[6.617,4.745],"t":[5.823,7.962],"z":1.55},{"id":"render_vaer_window","kind":"render","title":"V\u00e6relse from the window","room":"V\u00e6relse","p":[5.99,7.627],"t":[6.324,4.62],"z":1.55},{"id":"render_balcony","kind":"render","title":"Balcony, looking north","room":"Altan","p":[3.734,9.424],"t":[-0.109,9.883],"z":1.55},{"id":"render_doll","kind":"render","title":"Cutaway from the balcony side","room":"Overview"},{"id":"render_doll2","kind":"render","title":"Cutaway from the entrance side","room":"Overview"},{"id":"render_axo","kind":"render","title":"Axonometric projection","room":"Overview"}],"doors":[{"id":"win_vaer_sash0","label":"Window","hinge":[5.181,8.5704],"closed":[0.9971,-0.0759],"open":[0.0,-1.0],"len":0.711,"h":2.2,"z0":0.14,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_vaer_sash1","label":"Window","hinge":[6.5985,8.4626],"closed":[-0.9971,0.0759],"open":[0.0,-1.0],"len":0.711,"h":2.2,"z0":0.14,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_bed_sash0","label":"Window","hinge":[7.6956,8.395],"closed":[0.9971,-0.0759],"open":[0.0,-1.0],"len":0.711,"h":2.2,"z0":0.14,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_bed_sash1","label":"Window","hinge":[9.1131,8.2871],"closed":[-0.9971,0.0759],"open":[0.0,-1.0],"len":0.711,"h":2.2,"z0":0.14,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_w1_sash0","label":"Window","hinge":[0.0716,6.9158],"closed":[0.0,-1.0],"open":[1.0,0.0],"len":0.713,"h":1.83,"z0":0.46,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_w1_sash1","label":"Window","hinge":[0.0716,5.4902],"closed":[-0.0,1.0],"open":[1.0,0.0],"len":0.713,"h":1.83,"z0":0.46,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_w2_sash0","label":"Window","hinge":[0.0716,3.5073],"closed":[0.0,-1.0],"open":[1.0,0.0],"len":0.713,"h":1.83,"z0":0.46,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_w2_sash1","label":"Window","hinge":[0.0716,2.0817],"closed":[-0.0,1.0],"open":[1.0,0.0],"len":0.713,"h":1.83,"z0":0.46,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"door_entry","label":"Front door","hinge":[5.4637,0.2339],"closed":[1.0,0.0],"open":[-0.0,1.0],"len":1.033,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_vaer","label":"V\u00e6relse door","hinge":[7.1345,4.4152],"closed":[-0.9961,0.0882],"open":[-0.0,1.0],"len":0.928,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_bed","label":"Bedroom door","hinge":[7.1888,3.2999],"closed":[0.0597,0.9982],"open":[1.0,0.0],"len":0.959,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_bath","label":"Bathroom door","hinge":[7.0802,1.1947],"closed":[0.0431,0.9991],"open":[1.0,0.0],"len":0.95,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_tek1","label":"Teknik cupboard","hinge":[5.33,2.264],"closed":[0.0,-1.0],"open":[1.0,0.0],"len":0.665,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_tek2","label":"Teknik cupboard","hinge":[5.33,0.7853],"closed":[0.0,1.0],"open":[1.0,0.0],"len":0.648,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"fridge","label":"Fridge","hinge":[0.4802,1.0852],"closed":[1.0,0.0],"open":[0.0,1.0],"len":0.612,"h":1.163,"z0":0.982,"thick":0.018,"mat":"oak","handle":false},{"id":"wc_lid","label":"Toilet lid","shape":"lid","hinge":[8.396,2.6396],"closed":[0.0,-1.0],"open":[0.0,-1.0],"len":0.46,"w":0.35,"open_angle":1.6,"h":0.025,"z0":0.422,"thick":0.025,"mat":"porcelain"},{"id":"washer_door","label":"Washing machine","shape":"round","hinge":[9.1943,1.4615],"closed":[0.0,-1.0],"open":[-1.0,0.0],"len":0.35,"h":0.35,"z0":0.205,"thick":0.045,"mat":"chrome"},{"id":"dryer_door","label":"Dryer","shape":"round","hinge":[9.1943,1.4615],"closed":[0.0,-1.0],"open":[-1.0,0.0],"len":0.35,"h":0.35,"z0":1.055,"thick":0.045,"mat":"chrome"}],"sliders":[{"id":"balcony_slide","label":"Balcony door","a":[0.857,8.8736],"dir":[0.9974,-0.072],"n":[0.0,-1.0],"w":1.053,"z0":0.0,"z1":2.45,"inset":0.06,"travel":1.023}]};
+const PLAN = {"walls":[[[[5.305,1.587],[5.305,1.454],[5.363,1.454],[5.363,1.587]]],[[[5.363,2.982],[4.503,2.982],[4.495,0.468],[0.468,0.468],[0.459,2.03],[0.0,2.03],[0.0,0.008],[5.464,0.008],[5.464,0.468],[5.363,0.476],[5.363,0.81],[5.305,0.81],[5.305,0.493],[5.288,0.468],[4.578,0.468],[4.561,0.485],[4.561,2.899],[4.578,2.916],[5.288,2.916],[5.305,2.899],[5.305,2.239],[5.363,2.239]]],[[[0.0,5.439],[0.0,3.567],[0.459,3.567],[0.459,5.439]]],[[[6.675,8.546],[6.642,8.087],[7.26,8.037],[7.327,8.045],[7.377,8.028],[7.469,8.028],[7.485,8.012],[7.469,7.803],[7.477,7.694],[7.46,7.678],[7.243,4.486],[7.226,4.47],[7.143,4.478],[7.135,4.419],[7.218,4.411],[7.235,4.394],[7.226,4.269],[7.285,4.269],[7.519,7.527],[7.51,7.661],[7.527,7.678],[7.544,7.995],[7.561,8.02],[7.619,8.02],[7.644,8.471]]],[[[4.077,8.722],[4.043,8.262],[4.486,8.237],[4.503,8.221],[4.503,4.603],[4.561,4.595],[4.561,5.23],[4.578,5.246],[5.606,5.171],[5.614,5.104],[5.572,4.528],[6.19,4.486],[6.199,4.545],[6.007,4.561],[5.881,4.553],[5.865,4.57],[5.656,4.578],[5.639,4.595],[5.681,5.23],[4.578,5.305],[4.561,5.322],[4.561,8.212],[4.578,8.229],[4.987,8.195],[5.113,8.195],[5.138,8.647]]],[[[0.0,9.006],[0.0,6.976],[0.459,6.976],[0.459,8.154],[0.443,8.162],[0.443,8.179],[0.459,8.187],[0.459,8.505],[0.56,8.513],[0.81,8.488],[0.844,8.947]]],[[[10.618,9.799],[10.301,9.816],[10.201,9.783],[10.125,9.708],[10.092,9.591],[10.008,8.329],[9.992,8.312],[9.19,8.371],[9.173,8.363],[9.148,7.911],[10.234,7.836],[10.317,7.82],[10.301,7.577],[10.309,7.494],[10.292,7.46],[9.983,3.033],[9.708,3.033],[9.691,3.049],[7.226,3.216],[7.218,3.325],[7.16,3.325],[7.076,2.189],[7.084,2.164],[7.101,2.164],[7.168,3.183],[7.185,3.2],[7.995,3.141],[8.003,3.049],[7.978,2.765],[9.048,2.69],[9.064,3.024],[9.081,3.066],[9.641,3.024],[9.741,3.033],[9.758,3.016],[9.891,3.008],[9.9,2.874],[9.808,1.654],[9.791,1.637],[9.039,1.696],[8.997,1.696],[8.989,1.679],[9.098,1.662],[9.791,1.621],[9.808,1.604],[9.783,1.32],[9.791,1.195],[9.774,1.178],[9.766,0.961],[9.749,0.936],[9.616,0.936],[9.532,0.952],[7.043,1.119],[7.026,1.136],[7.034,1.22],[7.018,1.228],[6.984,0.877],[6.984,0.476],[6.842,0.459],[6.508,0.468],[6.508,0.008],[7.135,0.008],[7.143,0.693],[9.983,0.693]],[[8.02,3.083],[8.037,3.099],[9.031,3.033],[9.048,3.016],[9.031,2.74],[9.014,2.715],[8.02,2.782],[8.003,2.799]]]],"floor":[[10.618,9.799],[10.301,9.816],[10.201,9.783],[10.125,9.708],[10.092,9.591],[10.017,8.404],[9.992,8.312],[0.0,9.006],[0.0,0.008],[5.455,0.008],[5.464,-0.008],[7.135,0.008],[7.143,0.693],[9.983,0.693]],"balcony":[[0.045,10.532],[-0.147,10.521],[-0.329,10.46],[-0.489,10.355],[-0.617,10.211],[-0.703,10.04],[-0.741,9.852],[-0.73,9.66],[-0.669,9.478],[-0.564,9.318],[-0.42,9.19],[-0.249,9.104],[-0.061,9.066],[4.339,8.748],[4.445,10.215]],"rooms":[{"id":"living","da":"K\u00f8kken-alrum","en":"Kitchen & living","poly":[[0.476,8.48],[4.486,8.48],[4.486,0.476],[0.476,0.476]],"dim":"4 \u00d7 8 m"},{"id":"vaer","da":"V\u00e6relse","en":"Room","poly":[[4.57,8.212],[7.452,8.003],[7.243,4.453],[6.199,4.495],[5.614,4.536],[5.656,5.205],[4.57,5.288]],"dim":"2.9 \u00d7 3.5 m"},{"id":"bed","da":"Sovev\u00e6relse","en":"Bedroom","poly":[[7.494,7.962],[10.317,7.811],[9.958,3.074],[7.176,3.241]],"dim":"2.7 \u00d7 4.8 m"},{"id":"bath","da":"Bad","en":"Bathroom","poly":[[7.16,3.2],[9.9,3.016],[9.766,0.927],[7.009,1.128]],"dim":"2.7 \u00d7 2 m"},{"id":"tek","da":"Teknik","en":"Utility","poly":[[4.57,2.907],[5.297,2.907],[5.297,0.476],[4.57,0.476]],"dim":""},{"id":"hall","da":"Entr\u00e9","en":"Hallway","poly":[[4.486,5.288],[5.656,5.205],[5.614,4.536],[7.243,4.411],[6.992,0.443],[4.486,0.443]],"dim":"2.7 \u00d7 3.9 m"},{"id":"bal","da":"Altan","en":"Balcony","poly":[[0.045,10.532],[-0.147,10.521],[-0.329,10.46],[-0.489,10.355],[-0.617,10.211],[-0.703,10.04],[-0.741,9.852],[-0.73,9.66],[-0.669,9.478],[-0.564,9.318],[-0.42,9.19],[-0.249,9.104],[-0.061,9.066],[4.339,8.748],[4.445,10.215]],"dim":""},{"id":"stair","da":"Opgang","en":"Stairwell","dim":"","poly":[[0.25,-2.8],[7.2,-2.8],[7.2,-0.01],[0.25,-0.01]]}],"spawns":{"living":{"p":[3.734,3.2],"t":[0.894,8.379]},"kitchen":{"p":[2.314,5.205],"t":[2.523,0.693]},"hall":{"p":[6.115,0.777],"t":[5.99,5.205]},"vaer":{"p":[6.241,4.954],"t":[5.823,8.045]},"bed":{"p":[8.58,3.534],"t":[8.496,7.794]},"bath":{"p":[7.661,1.445],"t":[8.914,2.698]},"bal":{"p":[3.4,9.549],"t":[0.142,9.841]},"stair":{"p":[3.2,-1.15],"t":[6.0,0.3]}},"outlets":[{"label":"Socket, west wall","p":[0.485,3.743],"z":0.3,"n":[1,0],"kind":"socket"},{"label":"Socket, by balcony door","p":[0.668,8.471],"z":0.3,"n":[0,-1],"kind":"socket"},{"label":"Socket, living east wall","p":[4.478,8.045],"z":0.3,"n":[-1,0],"kind":"socket"},{"label":"Double socket, kitchen","p":[3.584,0.485],"z":1.05,"n":[0,1],"kind":"socket2"},{"label":"Socket, kitchen by tall unit","p":[1.579,0.485],"z":1.05,"n":[0,1],"kind":"socket"},{"label":"Switch, hallway by V\u00e6relse door","p":[5.99,4.444],"z":1.05,"n":[0,-1],"kind":"switch"}],"dims":[{"label":"4 m","a":[0.493,8.17],"b":[4.486,7.878]},{"label":"8 m","a":[0.852,8.48],"b":[0.852,0.485]},{"label":"2.9 m","a":[4.586,7.962],"b":[7.452,7.728]},{"label":"3.5 m","a":[7.368,8.045],"b":[7.118,4.495]},{"label":"2.7 m","a":[7.536,7.694],"b":[10.317,7.477]},{"label":"4.8 m","a":[7.536,7.962],"b":[7.243,3.2]},{"label":"2.7 m","a":[4.47,4.478],"b":[7.201,4.353]},{"label":"3.9 m","a":[7.16,4.353],"b":[6.867,0.459]},{"label":"2.7 m","a":[7.076,1.32],"b":[9.791,1.153]},{"label":"2 m","a":[9.749,3.033],"b":[9.624,0.944]},{"label":"1.1 m","a":[4.586,5.414],"b":[5.698,5.33]},{"label":"0.7 m","a":[5.739,5.205],"b":[5.714,4.511]}],"shots":[{"id":"render_entrance","kind":"render","title":"Entrance, looking in","room":"Entr\u00e9","p":[6.115,0.693],"t":[5.99,5.205],"z":1.55},{"id":"render_living_to_entrance","kind":"render","title":"Living room towards the entrance","room":"K\u00f8kken-alrum","p":[1.729,7.627],"t":[5.405,1.696],"z":1.5},{"id":"render_kitchen","kind":"render","title":"Kitchen area","room":"K\u00f8kken-alrum","p":[2.314,5.205],"t":[2.523,0.693],"z":1.4},{"id":"render_living","kind":"render","title":"Living room, sofa and TV side","room":"K\u00f8kken-alrum","p":[4.319,2.949],"t":[0.727,8.296],"z":1.45},{"id":"render_bath","kind":"render","title":"Bathroom","room":"Bad","p":[7.31,1.529],"t":[9.415,2.698],"z":1.55},{"id":"render_bed_door","kind":"render","title":"Bedroom from the door","room":"Sovev\u00e6relse","p":[7.87,3.826],"t":[8.622,7.794],"z":1.55},{"id":"render_bed_window","kind":"render","title":"Bedroom from the window","room":"Sovev\u00e6relse","p":[8.789,7.335],"t":[7.87,3.283],"z":1.55},{"id":"render_vaer_door","kind":"render","title":"V\u00e6relse from the door","room":"V\u00e6relse","p":[6.617,4.745],"t":[5.823,7.962],"z":1.55},{"id":"render_vaer_window","kind":"render","title":"V\u00e6relse from the window","room":"V\u00e6relse","p":[5.99,7.627],"t":[6.324,4.62],"z":1.55},{"id":"render_balcony","kind":"render","title":"Balcony, looking north","room":"Altan","p":[3.734,9.424],"t":[-0.109,9.883],"z":1.55},{"id":"render_doll","kind":"render","title":"Cutaway from the balcony side","room":"Overview"},{"id":"render_doll2","kind":"render","title":"Cutaway from the entrance side","room":"Overview"},{"id":"render_axo","kind":"render","title":"Axonometric projection","room":"Overview"}],"doors":[{"id":"win_vaer_sash0","label":"Window","hinge":[5.181,8.5704],"closed":[0.9971,-0.0759],"open":[0.0,-1.0],"len":0.711,"h":2.2,"z0":0.14,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_vaer_sash1","label":"Window","hinge":[6.5985,8.4626],"closed":[-0.9971,0.0759],"open":[0.0,-1.0],"len":0.711,"h":2.2,"z0":0.14,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_bed_sash0","label":"Window","hinge":[7.6956,8.395],"closed":[0.9971,-0.0759],"open":[0.0,-1.0],"len":0.711,"h":2.2,"z0":0.14,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_bed_sash1","label":"Window","hinge":[9.1131,8.2871],"closed":[-0.9971,0.0759],"open":[0.0,-1.0],"len":0.711,"h":2.2,"z0":0.14,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_w1_sash0","label":"Window","hinge":[0.0716,6.9158],"closed":[0.0,-1.0],"open":[1.0,0.0],"len":0.713,"h":1.83,"z0":0.46,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_w1_sash1","label":"Window","hinge":[0.0716,5.4902],"closed":[-0.0,1.0],"open":[1.0,0.0],"len":0.713,"h":1.83,"z0":0.46,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_w2_sash0","label":"Window","hinge":[0.0716,3.5073],"closed":[0.0,-1.0],"open":[1.0,0.0],"len":0.713,"h":1.83,"z0":0.46,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"win_w2_sash1","label":"Window","hinge":[0.0716,2.0817],"closed":[-0.0,1.0],"open":[1.0,0.0],"len":0.713,"h":1.83,"z0":0.46,"thick":0.05,"mat":"frame","shape":"sash"},{"id":"door_entry","label":"Front door","hinge":[5.4637,0.2339],"closed":[1.0,0.0],"open":[-0.0,1.0],"len":1.033,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_vaer","label":"V\u00e6relse door","hinge":[7.1345,4.4152],"closed":[-0.9961,0.0882],"open":[-0.0,1.0],"len":0.928,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_bed","label":"Bedroom door","hinge":[7.1888,3.2999],"closed":[0.0597,0.9982],"open":[-0.9982,0.0597],"len":0.959,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_bath","label":"Bathroom door","hinge":[7.0802,1.1947],"closed":[0.0431,0.9991],"open":[1.0,0.0],"len":0.95,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_tek1","label":"Teknik cupboard","hinge":[5.33,2.264],"closed":[0.0,-1.0],"open":[1.0,0.0],"len":0.665,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"door_tek2","label":"Teknik cupboard","hinge":[5.33,0.7853],"closed":[0.0,1.0],"open":[1.0,0.0],"len":0.648,"h":2.09,"z0":0.0,"thick":0.04,"mat":"door","handle":true},{"id":"fridge","label":"Fridge","hinge":[0.4802,1.0852],"closed":[1.0,0.0],"open":[0.0,1.0],"len":0.612,"h":1.163,"z0":0.982,"thick":0.018,"mat":"oak","handle":false},{"id":"wc_lid","label":"Toilet lid","shape":"lid","hinge":[8.396,2.6396],"closed":[0.0,-1.0],"open":[0.0,-1.0],"len":0.46,"w":0.35,"open_angle":1.6,"h":0.025,"z0":0.422,"thick":0.025,"mat":"porcelain"},{"id":"washer_door","label":"Washing machine","shape":"round","hinge":[9.1943,1.4615],"closed":[0.0,-1.0],"open":[-1.0,0.0],"len":0.35,"h":0.35,"z0":0.205,"thick":0.045,"mat":"chrome"},{"id":"dryer_door","label":"Dryer","shape":"round","hinge":[9.1943,1.4615],"closed":[0.0,-1.0],"open":[-1.0,0.0],"len":0.35,"h":0.35,"z0":1.055,"thick":0.045,"mat":"chrome"}],"sliders":[{"id":"balcony_slide","label":"Balcony door","a":[0.857,8.8736],"dir":[0.9974,-0.072],"n":[0.0,-1.0],"w":1.053,"z0":0.0,"z1":2.45,"inset":0.06,"travel":1.023}]};
 // 2026-11-25: the room renders are the new Cycles stills of the furnished flat (render_shots.py), each in a day and a night version
 // (media/<id>_day.jpg / _night.jpg, thumbnails _t). p/t/z = the Blender camera, so "Stand here" puts you where the photo was taken.
 // The three overview renders (empty flat from above) stay as they were.
@@ -716,6 +742,22 @@ sky.material.fragmentShader = sky.material.fragmentShader.replace('varying vec3 
   .replace(/gl_FragColor = vec4\( (\w+), 1\.0 \);/, (m, v) => `vec3 sc = mix( vec3( dot( ${v}, vec3( 0.3333 ) ) ), ${v}, 1.7 ); gl_FragColor = vec4( max( sc, 0.0 ) * skyGain, 1.0 );`);
 sky.material.needsUpdate = true;
 scene.add(sky);
+// Keep the low Sun readable against the bright sky. One solar radius is ~0.266°.
+// Render behind the neighbourhood, so the disc still disappears behind a real roof.
+const solarDisc = (() => {
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const g=c.getContext('2d'), glow=g.createRadialGradient(128,128,0,128,128,128);
+  for(const [at,color] of [[0,'#ffffff'],[0.077,'#fffde5'],[0.083,'#ffeeb9aa'],[0.18,'#ffde8a60'],[0.48,'#ffd58224'],[1,'#ffcd7000']])
+    glow.addColorStop(at,color);
+  g.fillStyle=glow; g.fillRect(0,0,256,256);
+  const texture=new THREE.CanvasTexture(c);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthWrite:false,toneMapped:false,fog:false}));
+  sprite.scale.setScalar(2*900*Math.tan(0.266*Math.PI/180)/0.08);
+  sprite.renderOrder=-1;
+  scene.add(sprite);
+  return sprite;
+})();
 const skyScene = new THREE.Scene();
 const skyForEnv = new Sky();
 skyForEnv.scale.setScalar(4000);
@@ -728,7 +770,7 @@ let envRT = null;
 const sun = new THREE.DirectionalLight(0xfff1dc, 3.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(lite ? 2048 : 4096, lite ? 2048 : 4096);
-Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 80 });
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 150 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.025;
 sun.target.position.copy(CENTER);
@@ -1014,7 +1056,7 @@ function onModel(gltf) {
     // grid lines up with the real storeys (slabs at z = 2.85 + 3k above us, -2.95 / -5.9 below), not between them
     { const uv = o.geometry.attributes.uv; if (uv) { for (let i = 0; i < uv.count; i++) uv.setY(i, 1.15 - uv.getY(i)); uv.needsUpdate = true; } }
     const isGlass = o.material === MATS.glass;
-    o.castShadow = !isGlass;
+    o.castShadow = !isGlass && o.material !== MATS.railglass;
     o.receiveShadow = !isGlass;
     if (k.startsWith('collide') || k.startsWith('nocollide')) o.geometry.computeBoundsTree();
     if (k.startsWith('collide')) collidables.push(o);
@@ -1034,18 +1076,8 @@ function onModel(gltf) {
 
 // ------------------------------------------------------------ sun (balcony faces east; plan top = east)
 const D2R = Math.PI / 180;
-// the plan's "east" (balcony side) isn't true east: in reality the sun rises ~45° to the left of it, seen from the balcony (Gianluca, 2026-10-05)
-const PLAN_TURN = -45;
-function sunDir(h) {
-  // Copenhagen, late September: sunrise ~07:10 at az 93°, sunset ~19:00 at az 267°, noon elevation ~33°
-  const t = (h - 7.1) / (19.0 - 7.1);
-  const el = 33 * Math.sin(Math.PI * t);   // negative below the horizon (night)
-  const az = 93 + 174 * t + PLAN_TURN;
-  const A = az * D2R, E = el * D2R;
-  const bx = -Math.cos(A) * Math.cos(E); // plan right = south, so +x is south
-  const by = Math.sin(A) * Math.cos(E);  // plan up = east
-  return { v: new THREE.Vector3(bx, Math.sin(E), -by).normalize(), el };
-}
+// Sheet 5a canal edge runs at ~119° true. The glazing adds another 4°.
+const PLAN_TURN = -29;
 // ---- the real night sky over Copenhagen (55.66° N, 12.56° E) for today's date at the slider's clock time (Danish time):
 // the ~1,000 stars brighter than magnitude 4.6 (Yale/Hipparcos bright stars via d3-celestial; a city sky shows little fainter),
 // sized and tinted by magnitude and colour index, plus the planets and the Moon (position + phase) from a low-precision ephemeris.
@@ -1142,12 +1174,15 @@ const stars = (() => {
         if (a <= 0.0 || vB <= 0.0) discard; gl_FragColor = vec4(vCol * vB * a * uOp, 1.0); }` });
   const p = new THREE.Points(g, mat); p.frustumCulled = false; p.visible = false; p.renderOrder = -2; scene.add(p); return p;
 })();
-function cphUTC(h) {                                              // today's date in Copenhagen, at clock time h there → a UTC Date
-  const now = new Date(), f = (tz) => new Date(now.toLocaleString('en-US', { timeZone: tz }));
-  let off = 2; try { off = Math.round((f('Europe/Copenhagen') - f('UTC')) / 3.6e6); } catch (_) { /* fallback CEST */ }
-  let Y, M, D; try { [Y, M, D] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Copenhagen', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-').map(Number); }
-  catch (_) { Y = now.getFullYear(); M = now.getMonth() + 1; D = now.getDate(); }
-  return new Date(Date.UTC(Y, M - 1, D) + (h - off) * 3.6e6);
+const cphZone = 'Europe/Copenhagen';
+const cphDay = new Intl.DateTimeFormat('sv-SE',{timeZone:cphZone});
+const cphOffset = new Intl.DateTimeFormat('en',{timeZone:cphZone,timeZoneName:'shortOffset'});
+$('skyDate').value = cphDay.format(new Date());
+function cphUTC(h, day = $('skyDate').value || cphDay.format(new Date())) {
+  const local = Date.parse(day+'T00:00:00Z') + Math.round(h*60)*60000;
+  // Try summer first for repeated autumn hours. Move skipped spring times forward.
+  const summer = new Date(local-7200000);
+  return cphOffset.format(summer).endsWith('GMT+2') ? summer : new Date(local-3600000);
 }
 const MOON = new THREE.Vector3(0, 1, 0), SUN_REAL = new THREE.Vector3();
 function updateSky(h) {
@@ -1163,6 +1198,7 @@ function updateSky(h) {
     if (vis) skyNow.planets.push(nm);
   });
   P.needsUpdate = S.needsUpdate = B.needsUpdate = C.needsUpdate = true;
+  skyNow.sun = E.sun; skyNow.moonAz = E.moon.az;
   skyNow.moonUp = E.moon.alt > -0.5; skyNow.moonIllum = E.moon.illum; skyNow.moonAlt = E.moon.alt;
   if (skyNow.moonUp) altAzVec(E.moon.alt, E.moon.az, MOON); else MOON.set(0.25, 1, 0.1).normalize();   // moon down: only the city's sky glow
   altAzVec(E.sun.alt, E.sun.az, SUN_REAL);
@@ -1172,40 +1208,40 @@ let dayLevel = 1;
 function updateSun(h, rebuildEnv) {
   clockHour = h;
   shadowDirty = true;
-  const { v, el } = sunDir(h);
+  updateSky(h);
+  const v = SUN_REAL, el = skyNow.sun.alt;
   const lift = THREE.MathUtils.clamp(el / 12, 0, 1);            // full daylight above ~12°
   const dusk = THREE.MathUtils.clamp((el + 8) / 10, 0, 1);      // 0 = deep night, 1 = day
   dayLevel = dusk;
   if (el > -1) {
-    sun.position.copy(CENTER).addScaledVector(v, 40);
+    sun.position.copy(CENTER).addScaledVector(v, 110);
     sun.intensity = 3.8 * lift;                                 // clear-sky, Mediterranean sun: strong and warm, crisp shadows
     sun.color.setHSL(0.1, 0.95, 0.58 + 0.24 * lift);
   } else {                                                       // moonlight: dim and blue
-    updateSky(h);
-    sun.position.copy(CENTER).addScaledVector(MOON, 40);
+      sun.position.copy(CENTER).addScaledVector(MOON, 40);
     sun.intensity = 0.38 * (1 - dusk) * (skyNow.moonUp ? (0.35 + 0.65 * skyNow.moonIllum) * THREE.MathUtils.clamp(0.4 + skyNow.moonAlt / 25, 0.4, 1) : 0.3);   // real moon: brighter when full and high; down = city glow
     sun.color.set(0x9db6ff);
   }
   hemi.intensity = 0.06 + 0.42 * dusk * (0.55 + 0.45 * lift); hemi.userData.base = hemi.intensity; hemi.userData.dirty = true;
   hemi.color.set(dusk < 0.5 ? 0x5a6a90 : 0xc6d2e4); hemi.groundColor.set(dusk < 0.5 ? 0x3a3028 : 0xd6ac7c);   // softer sky blue above, warmer oak bounce below (2026-11-18: interiors read too cold)
+  solarDisc.visible = el > 0;
   sky.visible = el > -10;
   scene.background = sky.visible ? null : new THREE.Color(0x05070f);
   renderer.toneMappingExposure = 0.84 + 0.86 * (1 - dusk);
   if (bloom) { bloom.enabled = dusk < 0.55; bloom.strength = 0.28 * (1 - dusk / 0.55); }   // evening glow around lamps, screens and candles
-  updateSky(h);
   stars.material.uniforms.uOp.value = THREE.MathUtils.clamp(1 - dusk * 1.6, 0, 1);
   stars.visible = stars.material.uniforms.uOp.value > 0.01;
   if (window.__clouds) window.__clouds.material.color.setScalar(0.12 + 0.88 * dusk);
   try { updateFairy(); updateNight(); } catch (_) { /* not built yet */ }
   try { autoLightTick(h, dusk); } catch (_) { /* lights not defined yet */ }
-  { const dt = skyNow.date ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', day: 'numeric', month: 'short' }).format(skyNow.date) : '';
-    const moonTxt = skyNow.moonUp ? `Moon ${Math.round(skyNow.moonIllum * 100)} % lit` : 'Moon below the horizon';
-    $('sunlabel').textContent = el > -1 ? 'Sun' : dusk > 0.1 ? 'Dusk' : `${moonTxt}${skyNow.planets.length ? ' · ' + skyNow.planets.join(', ') + ' up' : ''} · Copenhagen sky, ${dt}`; }
+  const position = (alt,az) => alt < 0 ? 'below horizon' : Math.round(alt)+'° up · '+Math.round(az)+'° az';
+  $('sunlabel').textContent = 'Sun '+position(el,skyNow.sun.az)+'\nMoon '+position(skyNow.moonAlt,skyNow.moonAz)+' · '+Math.round(skyNow.moonIllum*100)+'% lit';
+  if (!$('timePop').hidden) showExposure();
   sky.material.uniforms.sunPosition.value.copy(v);
   skyForEnv.material.uniforms.sunPosition.value.copy(v);
-  const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
-  $('sunout').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-  $('qTimeOut').textContent = $('sunout').textContent;
+  const minutes = Math.round(h*60), hh = Math.floor(minutes/60), mm = minutes%60;
+  $('sunout').value = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  $('qTimeOut').textContent = $('sunout').value;
   if (rebuildEnv) {
     if (envRT) envRT.dispose();
     envRT = pmrem.fromScene(skyScene);
@@ -1213,6 +1249,11 @@ function updateSun(h, rebuildEnv) {
   }
   scene.environmentIntensity = 0.05 + 0.45 * dayLevel; scene.userData.envBase = scene.environmentIntensity; hemi.userData.dirty = true;   // also while dragging the time: exposure and sky light stay in step (no white-out)
 }
+$('sunout').onchange = () => {
+  const slider = $('sunrange');
+  if ($('sunout').value) slider.value = $('sunout').valueAsNumber / 3600000;
+  slider.dispatchEvent(new Event('change'));
+};
 $('sunrange').addEventListener('input', (e) => updateSun(+e.target.value, false));
 $('sunrange').addEventListener('change', (e) => { const v = +e.target.value; if (typeof busyRun === 'function' && started) busyRun('Changing the time of day…', () => updateSun(v, true)); else updateSun(v, true); });
 
@@ -1567,8 +1608,8 @@ function stepAuto(dt) {
 function openMenu() { /* no drawer any more */ }
 function closeMenu() { $('timePop').hidden = true; $('qTime').setAttribute('aria-pressed', 'false'); }
 $('qView').addEventListener('click', () => toggleView());
-{ const pop = $('timePop'); pop.append($('sun'), document.querySelector('.sunmarks'), $('sunlabel')); }
-$('qTime').addEventListener('click', () => { const open = $('timePop').hidden; if (open) $('timePop').style.top = `${Math.max(8, $('qTime').getBoundingClientRect().top - 6)}px`; $('timePop').hidden = !open; $('qTime').setAttribute('aria-pressed', open); if (open && document.pointerLockElement) document.exitPointerLock(); });
+{ const pop = $('timePop'); pop.prepend($('sun'), document.querySelector('.sunmarks'), $('sunlabel')); }
+$('qTime').addEventListener('click', () => { const open = $('timePop').hidden; if (open) showExposure(); $('timePop').hidden = !open; $('qTime').setAttribute('aria-pressed', open); if (open && document.pointerLockElement) document.exitPointerLock(); });
 canvas.addEventListener('pointerdown', () => { if (!$('timePop').hidden) closeMenu(); });
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey || !$('lightbox').hidden) return;
@@ -2668,7 +2709,7 @@ function buildClosets() {
   if (Bw && E2 && bd) {
     const tB = new THREE.Vector3().crossVectors(UP, Bw.n).normalize();
     const C2 = lineMeet(Bw.p, tB, E2.p, new THREE.Vector3().crossVectors(UP, E2.n));
-    const tip = b2t(bd.hinge[0], bd.hinge[1], 0).add(b2t(bd.open[0], bd.open[1]).multiplyScalar(bd.len));
+    const tip = b2t(...bd.hinge);  // the hall-side swing leaves the jamb as the nearest limit
     const sTip = tip.clone().sub(C2).dot(tB);
     const dirA = tB.clone().multiplyScalar(Math.sign(sTip));                         // along the bathroom wall, towards the bedroom door
     const tE2 = new THREE.Vector3().crossVectors(UP, E2.n).normalize();
@@ -2689,29 +2730,6 @@ function buildClosets() {
     else { B = runAlong(C2, E2.n, dirB, 0, 2.0, nm, [...PAIR([F[0], F[1]]), ...PAIR([F[2], F[3]])]); }
     furn.svetlana = A || B; furn.svetlanaB = B;
     furn.svetlanaInfo = { C2, tB, sTip, tip, dirA, dirB, A, B, lay };
-    // the bedroom door now stops against the closet's end (Gianluca: fine, a rubber bumper protects it)
-    const bdoor = doors.find((d) => d.id === 'door_bed');
-    if (bdoor) {
-      if (bdoor._a1full === undefined) bdoor._a1full = bdoor.a1;
-      bdoor.a1 = bdoor._a1full; furn.doorStop = null;
-      if (A) {
-        const H = b2t(bd.hinge[0], bd.hinge[1], 0), P = C2.clone().addScaledVector(dirA, A.start + A.width).addScaledVector(Bw.n, 0.61).setY(0);
-        const v = P.clone().sub(H); v.y = 0; const dist = v.length();
-        if (dist < bd.len + 0.02) {
-          const cl = b2t(bd.closed[0], bd.closed[1]).normalize(), op = b2t(bd.open[0], bd.open[1]).normalize();
-          const ang = Math.atan2(v.clone().normalize().dot(op), v.clone().normalize().dot(cl)) - 0.035;   // leaf angle from closed when it touches the corner (minus the bumper)
-          const full = Math.abs(bdoor._a1full - bdoor.a0);
-          if (ang > 0 && ang < full) {
-            bdoor.a1 = bdoor.a0 + Math.sign(bdoor._a1full - bdoor.a0) * ang;
-            if (bdoor.t > 0) bdoor.pivot.rotation.y = bdoor.a0 + (bdoor.a1 - bdoor.a0) * bdoor.t;
-            furn.doorStop = { deg: Math.round(ang * 180 / Math.PI) };
-            const bump = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.014, 16), stdc({ color: 0x3a3a3a, roughness: 0.9 }));   // rubber door bumper on the closet's end
-            bump.position.copy(C2).addScaledVector(dirA, A.start + A.width + 0.007).addScaledVector(Bw.n, 0.56).setY(1.0);
-            bump.quaternion.setFromUnitVectors(UP, dirA); A.g.updateMatrixWorld(true); bump.quaternion.premultiply(A.g.getWorldQuaternion(new THREE.Quaternion()).invert()); A.g.worldToLocal(bump.position); A.g.add(bump);
-          }
-        }
-      }
-    }
   }
   // click a closet body -> the closet panel
   for (const r of furn.runs) {
@@ -2727,7 +2745,7 @@ const SV_LAYOUTS = [
   { id: 'I-bath', name: 'I · 150 cm on the bathroom wall (100 + 50, 3 doors)' },
   { id: 'I-bath2', name: 'I · 200 cm on the bathroom wall (100 + 100, 4 doors)' },
 ];
-furn.svLayout = 1; furn.height = 0;   // default: I on the bathroom wall, 3 doors (150 cm) so the bedroom door opens fully (2026-11-17); 4 doors (200 cm) still an option
+furn.svLayout = 2; furn.height = 0;   // default: I on the bathroom wall, four 50 cm doors, bedroom door opens into the hall
 const PAX_H = [{ name: '236.4 cm (doors 229.4)', H: 2.364, door: 2.294 }, { name: '201.2 cm (doors 194.6)', H: 2.012, door: 1.946 }];
 // door swings: sweep each closet door from closed to 90° open, stop where it would hit something (bed, the other run, a wall)
 const swingGroup = new THREE.Group(); dimsGroup.add(swingGroup);
@@ -2776,7 +2794,7 @@ const closetMover = {
   link: () => ({ href: 'https://www.ikea.com/dk/da/p/pax-flisberget-garderobeskab-hvid-lys-beige-s79480308/', text: 'PAX/FLISBERGET 100 cm ↗', href2: 'https://www.ikea.com/dk/da/p/tonstad-lage-egetraesfiner-90510262/', text2: 'TONSTAD låge egetræsfiner 50×229 · 1.000 kr ↗' }),
   info: () => { const R = furn.swingReport || []; const S = furn.svetlanaInfo; let extra = '';
     if (S && S.lay === 'L-out') return `L shown as a footprint for a ready-made corner wardrobe (door swings not checked) · ${R.length ? 'Gianluca: ' + R.map((r) => `${r.deg}° (${r.by})`).join(', ') : 'Gianluca\'s doors open 90°'} · Sizes shows the gaps`;
-    if (S && S.A) { const reach = S.A.start + S.A.width, free = Math.abs(S.sTip); extra = reach > free - 0.02 ? ` · the bedroom door now opens ${furn.doorStop ? furn.doorStop.deg + '°' : 'part way'} and rests on a rubber bumper on the closet's end` : ` · ${(free - reach).toFixed(2)} m to the open bedroom door`; }
+    if (S && S.A) extra = ' · Bedroom door swings into the hall';
     return (R.length ? `${R.length} door${R.length > 1 ? 's' : ''} can't open fully: ` + R.map((r) => `${r.deg}° (${r.by})`).join(', ') : 'all doors open 90°') + extra + ' · Sizes shows the swings'; },
   selects: [
     { id: 'svl', label: "Svetlana's closet", options: () => SV_LAYOUTS.map((l) => ({ label: l.name })), get: () => furn.svLayout, set: (i) => { furn.svLayout = i; buildClosets(); if (tv.E) buildTV(); } },
@@ -2826,11 +2844,11 @@ function furnitureDims() {
   }
   const S = furn.svetlanaInfo;
   if (S) {
-    if (S.A) {   // bathroom-wall run vs the open bedroom door (its leaf lies along this wall when open)
+    if (S.A) {   // bathroom-wall run to the hinge jamb
       const n = S.A.n, reach = S.A.start + S.A.width, free = Math.abs(S.sTip);
       const endOnWall = S.C2.clone().addScaledVector(S.dirA, reach).addScaledVector(n, 0.3), tipOnWall = S.C2.clone().addScaledVector(S.dirA, free).addScaledVector(n, 0.3);
       const g2 = free - reach;
-      closetDims.add(dimLine(toBl(tipOnWall), toBl(endOnWall), g2 >= 0.02 ? `${g2.toFixed(2)} m to open door` : `blocks the bedroom door by ${Math.round((0.02 - g2) * 100)} cm`, Y));
+      closetDims.add(dimLine(toBl(tipOnWall), toBl(endOnWall), g2 >= 0.02 ? `${g2.toFixed(2)} m to jamb` : `overlaps the jamb by ${Math.round((0.02 - g2) * 100)} cm`, Y));
     }
     for (const r of [S.A, S.B].filter(Boolean)) {   // from the free end of each run to whatever is next along the wall
       const end = r.C.clone().addScaledVector(r.dir, r.start + r.width + 0.005).addScaledVector(r.n, 0.3).setY(0.35);
@@ -3711,7 +3729,8 @@ function softBox(w, h, d, r, o = {}) {
   const geo = new THREE.BoxGeometry(w, h, d, sx, sy, sz);
   const P = geo.attributes.position, N = geo.attributes.normal, UVa = geo.attributes.uv, hx = w / 2, hy = h / 2, hz = d / 2;
   const v = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), cl = THREE.MathUtils.clamp;
-  const pack = (q, hq, L) => { if (Math.ceil(L / 0.05) <= CAP) return q; const t = Math.abs(q) / hq; return Math.sign(q) * hq * (1 - Math.pow(1 - t, 2.2)); };
+  const pack = (q, hq, L) => { if (Math.ceil(L / 0.05) <= CAP) return q; const t = Math.min(1, Math.abs(q) / hq); // Float32 edge rounding can otherwise make the fractional power NaN.
+    return Math.sign(q) * hq * (1 - Math.pow(1 - t, 2.2)); };
   for (let i = 0; i < P.count; i++) {
     v.fromBufferAttribute(P, i);
     v.set(pack(v.x, hx, w), pack(v.y, hy, h), pack(v.z, hz, d));
@@ -3780,7 +3799,13 @@ function buildSofa(tryMove) {
     const m = new THREE.Mesh(new THREE.TubeGeometry(path, 48, 0.0042, 6, false), MATS.sofaPipe); m.castShadow = false; m.receiveShadow = true; g.add(m); parts.push(m);
   };
   const armPipes = (xo, xi, z1, top) => { if (!SSTY.pipe) return; for (const xx of [xo, xi]) pipe([[xx, top - 0.012, 0.03], [xx, top - 0.012, z1 - 0.012], [xx, LEG + 0.02, z1 - 0.012]]); };
-  const seatCush = (xa, xb, z0, z1) => soft(xa, xb, BASE - 0.005, SEAT - 0.012, z0, z1, MATS.sofaCush, 0.045, { top: 0.022, front: 0.012 });
+  const seatCush = (xa, xb, z0, z1) => {
+    soft(xa, xb, BASE - 0.005, SEAT - 0.012, z0, z1, MATS.sofaCush, 0.045, { top: 0.022, front: 0.012 });
+    if (!SSTY.pipe) return;
+    const a = Math.min(xa,xb), b = Math.max(xa,xb), front = Math.max(z0,z1);
+    const y = SEAT - 0.06;
+    pipe([[a,y,front-0.12],[a,y,front-0.004],[(a+b)/2,y,front+0.012],[b,y,front-0.004],[b,y,front-0.12]]);
+  };
   const cushRow = (xa, xb, z0, z1, seg = 0.8) => {
     const a0 = Math.min(xa, xb), a1 = Math.max(xa, xb), k = Math.max(1, Math.round((a1 - a0) / seg)), w = (a1 - a0) / k;
     for (let i = 0; i < k; i++) seatCush(a0 + i * w + 0.004, a0 + (i + 1) * w - 0.004, z0, z1);
@@ -5523,8 +5548,115 @@ const guestMover = {
   info: () => { const G = guestGaps();
     return `220 × 100 × 88 cm · seat 42 cm · bed 198 × 145 · storage · ${GS.price} · ${G.front.toFixed(2)} m free in front${guest.open ? ' of the bed' : ''} · ${G.sideN.toFixed(2)} / ${G.sideP.toFixed(2)} m to the ends`; },
 };
-// ------------------------------------------------------------ outside: care home between us and the street, GYM signs, rooftop details
-// (Gianluca: the street is ~10 m further out than first drawn; in between a 2-storey retirement home with a roof garden is being built)
+// Plan 621, sheets 3a and 5a. Scale bar 200 m ≈ 324 px at 850 px page width.
+// P2 corner (586,459), P1 (610,479)–(540,585). Local +X follows P2 at 209°.
+// Preliminary TRUST illustration and 2026 dispensation S2025-3185. Rear elevation inferred.
+const p1Block = new THREE.Group(), approach = new THREE.Group(), oppositeBlocks = [];
+function buildP1(put) {
+  scene.add(p1Block);
+  p1Block.rotation.y = -5 * D2R;
+  const brick = ['#d3b798','#b78d70','#966044','#b77a55'].map((color, i) =>
+    std({map:facadeTex({brick:color, mortar:'#d1beb0', vary:0.14, windows:false, seed:81+i}), roughness:0.88}));
+  const metal = std({color:0x493a33}), stone = std({color:0xc2ad97});
+  const panes = [0x526372,0x80919a,0x504e49,0x9c9081].map(color=>std({color,roughness:0.24}));
+  const box = (m,x,y,z,w,h,d) => put(p1Block,boxUV(w,h,d),m,x,y,z);
+  // 20 bays, a taller ground floor and four residential levels. Local z=0 faces P2.
+  for (let i=0;i<20;i++) {
+    const x=2+4*i, m=brick[[0,1,1,2,2,3,3,2,1,0][i%10]];
+    box(m,x,4.4,-8.5,4,14,17);
+    box(stone,x,18.4,-8.5,4,0.45,17);
+    if (i!==9 && i!==10 && i!==19) {
+      box(m,x,0,-8.5,4,4.4,17);
+      box(metal,x,0.12,0.04,3,3.55,0.12);
+      for (const dx of [-0.7,0.7]) box(panes[0],x+dx,0.2,0.11,1.31,3.3,0.04);
+    }
+    for (let j=0;j<4;j++) {
+      const y=5.1+j*3.5;
+      for (const side of [-1,1]) {
+        const z=side===1?0:-17;
+        box(metal,x,y,z+side*0.04,2.1,2.15,0.12);
+        for (const dx of [-0.49,0.49]) box(panes[(i*7+j*j+j*i)%4],x+dx,y+0.08,z+side*0.11,0.91,1.98,0.04);
+        box(stone,x,y-0.09,z+side*0.12,2.24,0.1,0.3);
+      }
+    }
+    box(m,x-1.86,4.4,0.1,0.28,14,0.24);
+  }
+  for (const x of [36,44,77,79]) box(metal,x,0,-1,0.32,4.4,0.32);
+  for (let j=0;j<4;j++) for (const z of [-3,-8.5,-14]) {
+    box(metal,-0.36,5+j*3.5,z,0.75,2.3,2.3);
+    box(panes[j],-0.75,5.1+j*3.5,z,0.05,2.1,2.1);
+  }
+  // Plan 621 pp. 34, 41, 48, 56–58, 65. Keep the 19 m parapet as the shadow envelope.
+  const sedum = std({map:canvasTex(512,512,(g,w)=>{
+    const random=rng(621);
+    g.fillStyle='#748049'; g.fillRect(0,0,w,w);
+    for(let i=0;i<8000;i++){
+      g.fillStyle=['#a3a955','#7c693d','#5f7c42','#9b6b46'][i%4];
+      g.fillRect(random()*w,random()*w,random()*8,random()*6);
+    }
+  },[3,3]),roughness:1});
+  box(sedum,40,18.85,-8.5,78.6,0.12,15.6);
+  for(const x of [0.14,79.86]) box(metal,x,18.85,-8.5,0.28,0.15,17);
+  for(const z of [-0.14,-16.86]) box(metal,40,18.85,z,80,0.15,0.28);
+  // Separate at-grade objects from the vertical roof adjustment.
+  scene.add(approach);
+  const road = std({color:0x736e67}), cycle = std({color:0x875e4c}), line = std({color:0xe6dfcd});
+  const paving = (x,z,w,d,y,m) => put(approach,new THREE.BoxGeometry(w,0.02,d),m,x,y,z);
+  put(approach,new THREE.CylinderGeometry(5.5,5.5,0.04,48),road,-1,0.065,8);
+  paving(-6,8,10,5.5,0.066,road);
+  // 4 m two-way cycle path curves into the portal alongside a 2.5 m footway.
+  const path = new THREE.CurvePath();
+  const point = (x,z)=>new THREE.Vector3(x,0,z);
+  path.add(new THREE.LineCurve3(point(-5,8),point(30,8)));
+  path.add(new THREE.QuadraticBezierCurve3(point(30,8),point(39,8),point(39,0)));
+  path.add(new THREE.LineCurve3(point(39,0),point(39,-17)));
+  const count=Math.ceil(path.getLength()/0.6);
+  for(let i=0;i<count;i++){
+    const a=path.getPointAt(i/count), b=path.getPointAt((i+1)/count);
+    const mid=a.clone().lerp(b,0.5), angle=Math.atan2(a.z-b.z,b.x-a.x);
+    const strip=(offset,width,y,m,extra=0.01)=>{
+      const part=paving(mid.x+Math.sin(angle)*offset,mid.z+Math.cos(angle)*offset,a.distanceTo(b)+extra,width,y,m);
+      part.rotation.y=angle;
+    };
+    strip(0,4,0.09,cycle,0.19);
+    strip(3.25,2.5,0.093,stone,0.45);
+    if(i%4<2) strip(0,0.07,0.105,line);
+  }
+  // Young plantings. The designated strip must support nine trees capable of exceeding 15 m.
+  const trunk=std({color:0x574636}), greens=[0x54723c,0x799049,0x93a356].map(color=>std({color}));
+  for(const x of [6,13,20,27,46,53,60,67,74]){
+    paving(x,3.8,4,2.2,0.08,greens[0]);
+    put(approach,new THREE.CylinderGeometry(0.08,0.14,3.8,9),trunk,x,1.96,3.8);
+    for(let j=0;j<6;j++){
+      const a=j*2.4+x;
+      const crown=put(approach,new THREE.IcosahedronGeometry(1.05,1),greens[j%3],x+0.74*Math.cos(a),3.3+j*0.36,3.8+0.62*Math.sin(a));
+      crown.scale.y=1.28;
+    }
+  }
+  // Sheffield stands between planting beds.
+  for(const x of [8.6,15.6,22.6,48.6,55.6,62.6,69.6]) for(let j=0;j<3;j++){
+    const xx=x+j*0.82;
+    for(const z of [3.3,4.2]) put(approach,new THREE.CylinderGeometry(0.026,0.026,0.78,8),metal,xx,0.45,z);
+    paving(xx,3.75,0.055,0.95,0.84,metal);
+  }
+  mergeByMaterial(approach);
+  mergeByMaterial(p1Block);
+  applyP1();
+}
+function applyP1() {
+  p1Block.position.copy(b2t(3.5,9 + Number($('p1Gap').value),ZG));
+  p1Block.scale.y = Number($('p1Height').value)/19;
+  p1Block.visible = $('p1Show').checked;
+
+  approach.position.copy(p1Block.position);
+  approach.rotation.copy(p1Block.rotation);
+  approach.visible = p1Block.visible;
+  p1Block.updateMatrixWorld(true);
+  for (const group of [p1Block,approach]) for (const mesh of group.children) mesh.visible = group.visible;
+  _outdoor = null;
+  shadowDirty = true;
+  DAYLIGHT.res = null;
+}
 const ZG = -9.6;                                           // street level (Blender z)
 function boxUV(w, h, d, tile = 1) {                         // box with metre-based UVs (like the GLB; facade textures repeat every 6 m), base at y = 0
   const g = new THREE.BoxGeometry(w, h, d); g.translate(0, h / 2, 0);
@@ -5548,78 +5680,10 @@ function textTex(lines, o = {}) {
 }
 function buildOutside() {
   const put = (grp, geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; grp.add(o); return o; };
-  // ---- care home (plejecenter) on the empty lot between our block's end and the main road (aerial photo, ~10 px/m):
-  // a 2-storey courtyard block, x 3 … 30, y 19 … 40, wings 7.5 m deep — kept back so there is a wide paved sidewalk/forecourt
-  // in front of our block (~9 m) and towards the main road (~8 m) (Gianluca: it was too big)
-  const CH = { x0: 3.0, x1: 30.0, y0: 19.0, y1: 40.0, d: 7.5, h: 6.0, par: 0.95 };
-  const cx = (CH.x0 + CH.x1) / 2, cy = (CH.y0 + CH.y1) / 2;
-  const cg = new THREE.Group(); cg.position.copy(b2t(cx, cy, ZG)); scene.add(cg);
-  const Lx = (bx) => bx - cx, Lz = (by) => -(by - cy);          // Blender → local
-  MATS.careBrick = MATS.careBrick || std({ map: facadeTex({ seed: 61, brick: '#b48f68', mortar: '#d6c8b0', frame: '#4f5357', vary: 0.12, win: [1.7, 1.9, 0.8], balcony: false }), roughness: 0.9 });
-  if (!MATS.careBrick.userData.litTiers) addNightMat(MATS.careBrick, { seed: 61, win: [1.7, 1.9, 0.8] });
-  const concL = std({ color: 0xc9c5bd, roughness: 0.9 }), deckM = std({ color: 0x9a7552, roughness: 0.8 }), lawn = std({ color: 0x6f944c, roughness: 1 }), paver = std({ color: 0xb9b3a8, roughness: 0.95 });
-  const leaf = std({ color: 0x4f7a3a, roughness: 1 }), leaf2 = std({ color: 0x6a8f3e, roughness: 1 }), bark = std({ color: 0x5a4432, roughness: 1 }), planterM = std({ color: 0x7a4b2e, roughness: 0.85 });
-  const flowers = [std({ color: 0xd9a441, roughness: 1 }), std({ color: 0xc46a8a, roughness: 1 }), std({ color: 0xe8e2d0, roughness: 1 })];
-  const rect = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, w: x1 - x0, l: y1 - y0, mx: Lx((x0 + x1) / 2), mz: Lz((y0 + y1) / 2) });
-  const I = rect(CH.x0 + CH.d, CH.y0 + CH.d, CH.x1 - CH.d, CH.y1 - CH.d);                    // courtyard
-  const wings = [rect(CH.x0, CH.y0, CH.x1, I.y0), rect(CH.x0, I.y1, CH.x1, CH.y1), rect(CH.x0, I.y0, I.x0, I.y1), rect(I.x1, I.y0, CH.x1, I.y1)];
-  for (const W of wings) {
-    put(cg, boxUV(W.w, CH.h, W.l), MATS.careBrick, W.mx, 0, W.mz);
-    put(cg, new THREE.BoxGeometry(W.w, 0.05, W.l), paver, W.mx, CH.h + 0.02, W.mz);
-  }
-  const RY = CH.h + 0.07, O = rect(CH.x0, CH.y0, CH.x1, CH.y1);
-  const ringEdges = (R, inset) => [[R.w, 0.25, R.mx, Lz(R.y0) - inset], [R.w, 0.25, R.mx, Lz(R.y1) + inset], [0.25, R.l, Lx(R.x0) + inset, R.mz], [0.25, R.l, Lx(R.x1) - inset, R.mz]];
-  const rg = new THREE.MeshStandardMaterial({ color: 0xcfe0e4, transparent: true, opacity: 0.25, roughness: 0.05, depthWrite: false });
-  for (const [R, sgn] of [[O, 1], [I, -1]]) for (const [w, d, x, z] of ringEdges(R, sgn * 0.125)) {
-    put(cg, new THREE.BoxGeometry(w, CH.par, d), concL, x, CH.h + CH.par / 2, z);
-    put(cg, new THREE.BoxGeometry(w, 0.3, d === 0.25 ? 0.02 : d), rg, x, CH.h + CH.par + 0.15, z).renderOrder = 2;
-  }
-  // roof garden on each wing: boardwalk along the wing, lawns either side, raised planters with shrubs/flowers, a few small trees
-  wings.forEach((W, wi) => {
-    const along = W.w >= W.l, len = along ? W.w : W.l, n = Math.max(2, Math.floor(len / 7));
-    put(cg, new THREE.BoxGeometry(along ? len - 2 : 1.6, 0.05, along ? 1.6 : len - 2), deckM, W.mx, RY, W.mz);
-    for (let k = 0; k < n; k++) {
-      const t = -len / 2 + (k + 0.5) * len / n, seg = len / n - 1.4;
-      for (const sd of [-1, 1]) {
-        const off = sd * (Math.min(W.w, W.l) / 4 + 0.4);
-        const [px, pz] = along ? [W.mx + t, W.mz + off] : [W.mx + off, W.mz + t];
-        put(cg, new THREE.BoxGeometry(along ? seg : Math.min(W.w, W.l) / 2 - 1.6, 0.08, along ? Math.min(W.w, W.l) / 2 - 1.6 : seg), lawn, px, RY + 0.02, pz);
-        if ((k + wi) % 2 === 0) {                                  // raised planter
-          const pw = seg * 0.7; const pl = put(cg, new THREE.BoxGeometry(along ? pw : 0.7, 0.5, along ? 0.7 : pw), planterM, px, RY + 0.25, pz);
-          for (let j = 0; j < 4; j++) { const q = -pw / 2 + (j + 0.5) * pw / 4; const b = put(cg, new THREE.SphereGeometry(0.3 + (j % 2) * 0.08, 10, 8), j % 2 ? leaf : leaf2, along ? px + q : px, RY + 0.62, along ? pz : pz + q); b.scale.y = 0.8; }
-          for (let j = 0; j < 5; j++) { const q = -pw / 2 + (j + 0.5) * pw / 5; put(cg, new THREE.SphereGeometry(0.09, 8, 6), flowers[(j + k) % 3], along ? px + q : px + 0.18, RY + 0.8, along ? pz + 0.18 : pz + q); }
-        } else if ((k + wi) % 3 === 0) {                           // small tree
-          const sc = 0.62; put(cg, new THREE.CylinderGeometry(0.07 * sc, 0.1 * sc, 2 * sc, 8), bark, px, RY + sc, pz);
-          for (const [dx, dy, dz, r] of [[0, 2.3, 0, 0.9], [0.45, 2.0, 0.2, 0.65], [-0.4, 2.05, -0.25, 0.7]]) put(cg, new THREE.SphereGeometry(r * sc, 12, 10), leaf, px + dx * sc, RY + dy * sc, pz + dz * sc);
-        }
-      }
-    }
-  });
-  { const W = wings[1], px = W.mx - 6, pz = W.mz, steel = std({ color: 0x3a3c3f, roughness: 0.6, metalness: 0.6 });    // pergola + benches on the road wing
-    for (const dx of [-2, 2]) for (const dz of [-1.3, 1.3]) put(cg, new THREE.BoxGeometry(0.1, 2.4, 0.1), steel, px + dx, RY + 1.2, pz + dz);
-    for (const dz of [-1.3, 1.3]) put(cg, new THREE.BoxGeometry(4.3, 0.12, 0.08), steel, px, RY + 2.42, pz + dz);
-    for (let k = 0; k < 9; k++) put(cg, new THREE.BoxGeometry(0.06, 0.1, 2.9), deckM, px - 2 + k * 0.5, RY + 2.5, pz);
-    for (const dz of [-0.8, 0.8]) { put(cg, new THREE.BoxGeometry(1.8, 0.08, 0.45), deckM, px, RY + 0.45, pz + dz); put(cg, new THREE.BoxGeometry(1.8, 0.4, 0.06), deckM, px, RY + 0.7, pz + dz + (dz > 0 ? 0.2 : -0.2)); }
-  }
-  { const W = wings[3]; put(cg, boxUV(3.4, 2.8, 3.0), std({ color: 0xd8d2c6, roughness: 0.9 }), W.mx, CH.h + 0.05, W.mz); }          // lift/stair house on the far wing
-  // courtyard garden: lawn, crossing paths, trees, benches
-  put(cg, new THREE.BoxGeometry(I.w, 0.06, I.l), lawn, I.mx, 0.03, I.mz);
-  put(cg, new THREE.BoxGeometry(I.w, 0.07, 1.8), paver, I.mx, 0.04, I.mz); put(cg, new THREE.BoxGeometry(1.8, 0.07, I.l), paver, I.mx, 0.04, I.mz);
-  for (const [fx, fz] of [[-0.3, -0.3], [0.3, 0.28], [-0.28, 0.3], [0.3, -0.25]]) {
-    const x = I.mx + fx * I.w, z = I.mz + fz * I.l;
-    put(cg, new THREE.CylinderGeometry(0.12, 0.16, 3.2, 8), bark, x, 1.6, z);
-    for (const [dx, dy, dz, r] of [[0, 3.9, 0, 1.5], [0.8, 3.4, 0.3, 1.1], [-0.7, 3.5, -0.4, 1.2]]) put(cg, new THREE.SphereGeometry(r, 12, 10), leaf, x + dx, dy, z + dz);
-  }
-  // entrance on the street side (y = 45 face): glazed doors, canopy, name
-  { const ez = Lz(CH.y1), ex = Lx(CH.x0 + 9);
-    put(cg, new THREE.BoxGeometry(3.2, 2.6, 0.08), MATS.shopglass, ex, 1.3, ez - 0.03);
-    put(cg, new THREE.BoxGeometry(4.2, 0.18, 1.6), concL, ex, 3.0, ez - 0.8);
-    const t = textTex(['Plejecenter'], { bg: '#e9e3d6', fg: '#3b3f44', weight: 600, w: 1024, h: 160 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.53), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
-    m.position.set(ex, 3.45, ez - 0.02); m.rotation.y = Math.PI; cg.add(m); }
-  mergeByMaterial(cg);
+  buildP1(put);
   // paved sidewalks / forecourt around it: in front of our block's end, along the main road, and along the canal-side quay
   { const pv = std({ color: 0xa9a49b, roughness: 0.95 }), pg2 = new THREE.Group(); scene.add(pg2);
-    for (const [x0, y0, x1, y1] of [[-2.6, 9.9, 34, 19], [-2.6, 40, 34, 48], [-2.6, 19, 3, 40], [30, 19, 34, 40]]) {
+    for (const [x0, y0, x1, y1] of [[-2.6, 9.9, 70, 48]]) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.04, y1 - y0), pv); m.position.copy(b2t((x0 + x1) / 2, (y0 + y1) / 2, ZG + 0.02)); m.receiveShadow = true; pg2.add(m); }
     mergeByMaterial(pg2); }
   // ---- the red SATS corner building across the canal (3D map view): 7 storeys of red brick standing at the water's edge,
@@ -5655,7 +5719,7 @@ function buildOutside() {
     const blk = (x0, y0, x1, y1, mSide) => {                                          // brick volume; the side facing +x (canal) or +y (road) gets its own texture
       const w = x1 - x0, d = y1 - y0, geo = boxUV(w, H, d);
       const m = new THREE.Mesh(geo, [mSide.px || mCanal, mSide.nx || mRoad, roofM, roofM, mSide.nz || mRoad, mSide.pz || mRoad]);
-      m.position.copy(b2t((x0 + x1) / 2, (y0 + y1) / 2, ZG)); m.castShadow = m.receiveShadow = true; scene.add(m);   // multi-material: not merged
+      m.position.copy(b2t((x0 + x1) / 2, (y0 + y1) / 2, ZG)); m.castShadow = m.receiveShadow = true; scene.add(m); oppositeBlocks.push(m);   // multi-material: not merged
       // parapet
       for (const [pw, pd, px, py] of [[w, 0.25, (x0 + x1) / 2, y0 + 0.125], [w, 0.25, (x0 + x1) / 2, y1 - 0.125], [0.25, d, x0 + 0.125, (y0 + y1) / 2], [0.25, d, x1 - 0.125, (y0 + y1) / 2]]) {
         const q = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.7, pd), parM); q.position.copy(b2t(px, py, ZG + H + 0.35)); q.castShadow = true; sg.add(q); }
@@ -5716,8 +5780,8 @@ function buildOutside() {
     for (const S of segs) {
       const mat = std({ map: facadeTex({ ...S.tex, balcony: false }), roughness: 0.95, envMapIntensity: 0.35 }), d = 14, x0 = -25.3 - d, L = S.y1 - S.y0;
       addNightMat(mat, { seed: S.tex.seed, win: S.tex.win });
-      const body = new THREE.Mesh(boxUV(d, S.H - 3, L), [mat, mat, roofM2, roofM2, mat, mat]); body.position.copy(b2t(x0 + d / 2, (S.y0 + S.y1) / 2, ZG)); body.castShadow = body.receiveShadow = true; scene.add(body);
-      const top = new THREE.Mesh(boxUV(d - 2.5, 3, L - 1.0), [mat, mat, roofM2, roofM2, mat, mat]); top.position.copy(b2t(x0 + (d - 2.5) / 2, (S.y0 + S.y1) / 2, ZG + S.H - 3)); top.castShadow = true; scene.add(top);   // recessed top storey
+      const body = new THREE.Mesh(boxUV(d, S.H - 3, L), [mat, mat, roofM2, roofM2, mat, mat]); body.position.copy(b2t(x0 + d / 2, (S.y0 + S.y1) / 2, ZG)); body.castShadow = body.receiveShadow = true; scene.add(body); oppositeBlocks.push(body);
+      const top = new THREE.Mesh(boxUV(d - 2.5, 3, L - 1.0), [mat, mat, roofM2, roofM2, mat, mat]); top.position.copy(b2t(x0 + (d - 2.5) / 2, (S.y0 + S.y1) / 2, ZG + S.H - 3)); top.castShadow = true; scene.add(top); oppositeBlocks.push(top);   // recessed top storey
       const add = (geo, m, bx, by, bz) => { const o = new THREE.Mesh(geo, m); o.position.copy(b2t(bx, by, bz)); o.castShadow = true; rg3.add(o); return o; };
       add(new THREE.BoxGeometry(2.5, 1.0, L - 1.0), railM, -25.3 - 1.25, (S.y0 + S.y1) / 2, ZG + S.H - 3 + 0.5).renderOrder = 2;          // roof-terrace glass rail
       if (S.crown) {                                                                                     // white stepped frame round the top
@@ -5891,7 +5955,7 @@ function updateNight() {
   MATS.lampPool.opacity = night;
   for (const L of lampLights) L.intensity = 30 * night;
   if (window.__candles) window.__candles.set(night);
-  moon.visible = night > 0.02 && skyNow.moonUp; moon.material.opacity = Math.min(1, night * 1.3);
+  moon.visible = skyNow.moonUp; moon.material.opacity = Math.min(1, 0.35 * skyNow.moonIllum + night * 1.3);
   moon.position.copy(CENTER).addScaledVector(MOON, 700); moon.lookAt(CENTER);
   { const sp = SUN_REAL.clone().addScaledVector(MOON, -SUN_REAL.dot(MOON)); moon.updateMatrixWorld();        // turn the lit limb towards the sun
     const ax = new THREE.Vector3().setFromMatrixColumn(moon.matrixWorld, 0).normalize(), ay = new THREE.Vector3().setFromMatrixColumn(moon.matrixWorld, 1).normalize();
@@ -6068,11 +6132,26 @@ function buildCanalLife() {
   for (let y = Y0; y < Y1; y += 1.2) { put(new THREE.BoxGeometry(0.45, 0.1, 1.18), granite, WX + 0.22, y + 0.6, ZG + 0.06); }
   put(new THREE.BoxGeometry(0.46, 0.02, Y1 - Y0), joint, WX + 0.22, (Y0 + Y1) / 2, ZG + 0.015);
   const paint = M(0xe8e6de, 0.6);
-  // no parking by the canal: the quay is a car-free path for people and bikes — a dashed centre line and painted bike symbols
-  for (let y = Y0; y < Y1; y += 3) put(new THREE.BoxGeometry(0.1, 0.006, 1.5), paint, -5.6, y, ZG + 0.033);
-  for (let y = Y0 + 6; y < Y1; y += 24) for (const [bx, dir] of [[-7.1, 1], [-4.1, -1]]) {
+  // Sheet 3b sections C and B. The shared path becomes a service street at the corner.
+  for (let y = Y0; y < 9; y += 3) put(new THREE.BoxGeometry(0.1, 0.006, 1.5), paint, -5.6, y, ZG + 0.033);
+  for (let y = Y0 + 6; y < 9; y += 24) for (const [bx, dir] of [[-7.1, 1], [-4.1, -1]]) {
     for (const s2 of [-0.32, 0.32]) { const w = put(new THREE.TorusGeometry(0.2, 0.025, 4, 18), paint, bx, y + s2 * dir, ZG + 0.034); w.rotation.x = -Math.PI / 2; }
     put(new THREE.BoxGeometry(0.04, 0.006, 0.62), paint, bx, y, ZG + 0.034); }
+  // Continue the bridge approaches across the existing concrete road span.
+  const pathSurface=M(0x72594d), railSteel=M(0x515555,0.5,0.6);
+  for(const y of [51,58]){
+    put(new THREE.BoxGeometry(57,0.014,1.85),pathSurface,-15,y,ZG+0.046);
+    for(let x=-42;x<13;x+=2) put(new THREE.BoxGeometry(1.4,0.008,0.09),paint,x,y+(y===51?1:-1),ZG+0.058);
+    const edge=y===51?48.15:60.85;
+    for(let x=-27.2;x<-9;x+=0.24) put(new THREE.BoxGeometry(0.035,0.34,0.035),railSteel,x,edge,ZG+1.01);
+    put(new THREE.BoxGeometry(18.8,0.065,0.09),railSteel,-18,edge,ZG+1.2);
+  }
+  // Crossing across the mouth of the service street, set back from the bridge.
+  for(let x=-8.2;x<-2.6;x+=0.85) put(new THREE.BoxGeometry(0.44,0.012,2.5),paint,x,44,ZG+0.048);
+  for(const x of [-8.45,-2.75]) for(const y of [12,14,39,41]){
+    put(new THREE.CylinderGeometry(0.08,0.1,0.86,10),railSteel,x,y,ZG+0.46);
+    put(new THREE.CylinderGeometry(0.083,0.083,0.1,10),paint,x,y,ZG+0.76);
+  }
   // bollards, ladders and life rings on the edge
   const tyre = M(0x151515, 0.9), iron = M(0x1c1d1f, 0.5, 0.6), steel = M(0xb8bcbf, 0.35, 0.9), ringR = M(0xd33a2c, 0.6), ringW = M(0xf2f0ea, 0.6), postM = M(0xd9d6cf, 0.7);
   for (let y = Y0 + 4; y < Y1; y += 9) { put(new THREE.CylinderGeometry(0.11, 0.14, 0.42, 14), iron, WX + 0.25, y, ZG + 0.32); put(new THREE.SphereGeometry(0.13, 14, 8), iron, WX + 0.25, y, ZG + 0.55); }
@@ -7773,85 +7852,6 @@ function renderCheck(box) {
   box.querySelector('[data-act="recheck"]').addEventListener('click', () => renderCheck(box));
   box.querySelectorAll('li[data-i] .pl-mini').forEach((b) => b.addEventListener('click', () => { const r = R[+b.closest('li').dataset.i], d = r.obj.userData.door; if (d && d.swap) { if (selected) selectFurniture(null); d.swap(); } }));
 }
-// ---- daylight: hours of direct sun on each room's floor area (at table height) on the solstices, the equinox and today
-function sunAltAz(date) {           // NOAA-style low-precision solar position, Copenhagen
-  const n = date.getTime() / 86400000 + 2440587.5 - 2451545.0;
-  const Lm = rev(280.460 + 0.9856474 * n), g = rev(357.528 + 0.9856003 * n);
-  const lam = Lm + 1.915 * sind(g) + 0.020 * sind(2 * g), eps = 23.439 - 0.0000004 * n;
-  const ra = atan2d(cosd(eps) * sind(lam), cosd(lam)), dec = Math.asin(sind(eps) * sind(lam)) / rad;
-  const H = rev(280.46061837 + 360.98564736629 * n + SKY_LON - ra);
-  const alt = Math.asin(sind(SKY_LAT) * sind(dec) + cosd(SKY_LAT) * cosd(dec) * cosd(H)) / rad;
-  const az = rev(atan2d(sind(H), cosd(H) * sind(SKY_LAT) - Math.tan(dec * rad) * cosd(SKY_LAT)) + 180);
-  return { alt, az };
-}
-function sunVec(alt, az) { const A = (az + PLAN_TURN) * D2R, E = alt * D2R; return new THREE.Vector3(-Math.cos(A) * Math.cos(E), Math.sin(E), -Math.sin(A) * Math.cos(E)).normalize(); }
-const DAYLIGHT = { res: null, busy: false };
-function daylightOccluders() {
-  const out = [];
-  scene.traverse((o) => {
-    if (!o.isMesh || !o.geometry || isFurnMesh(o)) return;
-    const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m || m === MATS.glass || m.isMeshBasicMaterial || (m.transparent && m.opacity < 0.6) || m.isShaderMaterial || m.isPointsMaterial) return;
-    const d = o.userData.door; if (d && (d.kind === 'curtain' || d.kind === 'swap')) return;
-    let p = o, under = false; while (p) { if (p === modelRoot) { under = true; break; } p = p.parent; }
-    if (under || o.castShadow) out.push(o);
-  });
-  return out;
-}
-function daylightDays() {
-  const y = new Date().getFullYear(), now = new Date();
-  return [{ k: 'dec', label: '21 Dec', d: Date.UTC(y, 11, 21) }, { k: 'mar', label: '20 Mar', d: Date.UTC(y, 2, 20) }, { k: 'jun', label: '21 Jun', d: Date.UTC(y, 5, 21) },
-    { k: 'today', label: 'Today', d: Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) }];
-}
-function computeDaylight(onProgress) {
-  return new Promise((resolve) => {
-    const occ = daylightOccluders(), rc = new THREE.Raycaster(); rc.far = 120;
-    const rooms = PLAN.rooms.filter((r) => r.id !== 'stair' && r.id !== 'tek');
-    const pts = {};
-    for (const r of rooms) { const xs = r.poly.map((p) => p[0]), ys = r.poly.map((p) => p[1]), arr = [];
-      for (let x = Math.min(...xs) + 0.3; x < Math.max(...xs) - 0.2; x += 0.55) for (let y = Math.min(...ys) + 0.3; y < Math.max(...ys) - 0.2; y += 0.55)
-        if (inPoly(x, y, r.poly) && inPoly(x + 0.2, y, r.poly) && inPoly(x - 0.2, y, r.poly) && inPoly(x, y + 0.2, r.poly) && inPoly(x, y - 0.2, r.poly)) arr.push(b2t(x, y, r.id === 'bal' ? 0.9 : 0.8));
-      pts[r.id] = arr; }
-    const days = daylightDays(), STEP = 10, jobs = [];
-    for (const D of days) for (let mn = 2 * 60; mn <= 21 * 60; mn += STEP) { const t = new Date(D.d + mn * 60000), s = sunAltAz(t); if (s.alt > 1.5) jobs.push({ D, t, s }); }
-    const res = {}; for (const D of days) { res[D.k] = {}; for (const r of rooms) res[D.k][r.id] = { min: 0, from: null, to: null, peak: 0 }; }
-    let j = 0;
-    const tick = () => {
-      const t0 = performance.now();
-      while (j < jobs.length && performance.now() - t0 < 30) {
-        const { D, t, s } = jobs[j++], v = sunVec(s.alt, s.az);
-        for (const r of rooms) { const P = pts[r.id]; if (!P.length) continue; let lit = 0;
-          for (const p of P) { rc.set(p, v); if (!rc.intersectObjects(occ, false).length) lit++; }
-          const f = lit / P.length, R = res[D.k][r.id];
-          if (f >= 0.04) { R.min += STEP; if (!R.from) R.from = t; R.to = t; }
-          R.peak = Math.max(R.peak, f); }
-      }
-      if (onProgress) onProgress(j / jobs.length);
-      if (j < jobs.length) setTimeout(tick, 0); else resolve({ res, rooms, days });
-    };
-    tick();
-  });
-}
-function renderSun(box) {
-  const tf = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', hour: '2-digit', minute: '2-digit' });
-  const hm = (m) => (m ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : '—');
-  if (!DAYLIGHT.res) {
-    box.innerHTML = `<p class="pl-note">Direct sun on each room’s floor, at table height, with the real sun path over Sluseholmen and the neighbouring buildings in the way. Curtains count as open.</p><p class="pl-note" data-prog>Working it out… 0%</p>`;
-    if (!DAYLIGHT.busy) { DAYLIGHT.busy = true; computeDaylight((f) => { const e = box.querySelector('[data-prog]'); if (e) e.textContent = `Working it out… ${Math.round(f * 100)}%`; })
-      .then((r) => { DAYLIGHT.res = r; DAYLIGHT.busy = false; if (PLAN_UI.open && PLAN_UI.tab === 'sun') renderSun(box); }); }
-    return;
-  }
-  const { res, rooms, days } = DAYLIGHT.res;
-  let h = `<p class="pl-note">Hours of direct sun reaching the room’s floor (at table height), with the time window. The real sun path over Sluseholmen; neighbouring buildings and the balcony above count, curtains are open.</p>
-    <div class="pl-sun"><table><thead><tr><th></th>${days.map((D) => `<th>${D.label}</th>`).join('')}</tr></thead><tbody>`;
-  for (const r of rooms) {
-    h += `<tr><th>${r.da}<small>${r.en || ''}</small></th>`;
-    for (const D of days) { const R = res[D.k][r.id];
-      h += `<td${R.min ? '' : ' class="none"'}><b>${hm(R.min)}</b>${R.min ? `<small>${tf.format(R.from)}–${tf.format(new Date(R.to.getTime() + 10 * 60000))}</small>` : ''}</td>`; }
-    h += '</tr>';
-  }
-  h += `</tbody></table></div><p class="pl-note">“Hours” count while at least a few percent of the floor is in direct sun. The time slider (H) uses a simplified late-September sun; this table uses the real one.</p>`;
-  box.innerHTML = h;
-}
 // ---- the panel itself
 function buildPlanPanel() {
   const P = document.createElement('div'); P.id = 'plan'; P.className = 'panel'; P.hidden = true; P.setAttribute('role', 'dialog'); P.setAttribute('aria-label', 'Plan');
@@ -7898,6 +7898,194 @@ function prewarmShaders() {
 const furnishAll = () => { try { xrayPatchModel(); } catch (e) { console.warn('xray', e); } furnish(); if (!coarse) setTimeout(prewarmShaders, 0); };   // phones: no up-front shader compile (iOS memory)
 if (modelRoot) furnishAll(); else window.__afterModel = furnishAll;
 
+// Use the same sky, static envelope and transformed P1 meshes in both scenarios.
+// Cast even against hidden upper floors in plan mode. Skip glass and movable objects.
+const DAYLIGHT = { res:null, busy:false };
+const seasons = ['03-21','06-21','09-21','12-21'];
+const seasonLabels = ['21 Mar','21 Jun','21 Sep','21 Dec'];
+const sunRay = new THREE.Raycaster();
+sunRay.firstHitOnly = true;
+sunRay.near = 0.005;
+function sunEnvelope() {
+  const list = [...oppositeBlocks];
+  modelRoot.traverse(o => {
+    if (!o.isMesh || o.material === MATS.glass || o.material === MATS.railglass || o.name.toLowerCase().includes('glass')) return;
+    if (!o.geometry.boundsTree) o.geometry.computeBoundsTree();
+    list.push(o);
+  });
+  scene.updateMatrixWorld(true);
+  return list;
+}
+function sampleAreas() {
+  const areas = [];
+  // Opening centres from geom.json. Sample just inside the outer face, away from mullions.
+  for (const [label,x,y,width,canal] of [
+    ['Balcony door',2.45,8.84,3.24,false],['Study',5.89,8.6,1.54,false],
+    ['Bedroom',8.4,8.42,1.54,false],['Canal · near',0,6.2,1.54,true],['Canal · far',0,2.8,1.54,true]
+  ]) {
+    const points=[];
+    for (const dx of [-0.34,-0.12,0.12,0.34]) for (const z of [0.7,1.35,2.05]) {
+      const t=dx*width;
+      points.push(canal ? b2t(0.08,y+t,z) : b2t(x+t,y-0.09-0.072*t,z));
+    }
+    areas.push({label,points,normal:canal?b2t(-1,0):b2t(0.072,1)});
+  }
+  for (const r of PLAN.rooms.filter(r=>!['stair','tek'].includes(r.id))) {
+    const balcony=r.id==='bal', points=[], step=balcony?0.36:0.55;
+    const xs=r.poly.map(p=>p[0]), ys=r.poly.map(p=>p[1]);
+    for (let x=Math.min(...xs)+0.25;x<Math.max(...xs);x+=step)
+      for (let y=Math.min(...ys)+0.25;y<Math.max(...ys);y+=step)
+        if ([[0,0],[0.15,0],[-0.15,0],[0,0.15],[0,-0.15]].every(([a,b])=>inPoly(x+a,y+b,r.poly)))
+          points.push(b2t(x,y,balcony?0.9:0.8));
+    const area={label:balcony?'Balcony':r.en||r.da,points};
+    if (balcony) areas.unshift(area); else areas.push(area);
+  }
+  return areas;
+}
+const sunAreas=sampleAreas();
+function sunCounts(area,v,base,firstOnly=false) {
+  let before=0,after=0;
+  if (v.y>0 && (!area.normal || area.normal.dot(v)>0)) for (const p of area.points) {
+    sunRay.set(p,v);
+    if (sunRay.intersectObjects(base,false).length) continue;
+    before++;
+    if (!sunRay.intersectObjects(p1Block.children,false).length) after++;
+    if (firstOnly && after) break;
+  }
+  return [before,after];
+}
+function showExposure() {
+  if (!modelRoot || !p1Block.children.length) return;
+  const base=sunEnvelope();
+  const lines=sunAreas.slice(0,6).map(area=>{
+    const n=sunCounts(area,SUN_REAL,base)[Number(p1Block.visible)];
+    return '<span>'+area.label+'</span><b>'+(n?Math.round(100*n/area.points.length)+'%':'—')+'</b>';
+  });
+  $('exposure').innerHTML='<small>Sunlit samples · clear sky</small>'+lines.join('');
+}
+function studyDays() {
+  const day=$('skyDate').value;
+  return [...new Set([day,...seasons.map(md=>day.slice(0,4)+'-'+md)])];
+}
+async function computeDaylight(onProgress) {
+  const base=sunEnvelope(), days=studyDays(), result=[];
+  let start=performance.now();
+  for (const day of days) {
+    const rows=sunAreas.map(a=>({label:a.label,spans:[[],[]]}));
+    for (let minute=0;minute<1440;minute+=10) {
+      const {alt,az}=ephSky(cphUTC((minute+5)/60,day)).sun;
+      if (alt<=0) continue;
+      const v=altAzVec(alt,az);
+      sunAreas.forEach((area,i)=>{
+        sunCounts(area,v,base,true).forEach((n,j)=>{
+          if (!n) return;
+          const spans=rows[i].spans[j], last=spans.at(-1);
+          if (last && last[1]===minute) last[1]+=10;
+          else spans.push([minute,minute+10]);
+        });
+      });
+      if (performance.now()-start>22) {
+        onProgress?.((result.length+minute/1440)/days.length);
+        await new Promise(resolve=>setTimeout(resolve,0));
+        start=performance.now();
+      }
+    }
+    result.push({day,rows});
+  }
+  return result;
+}
+function renderSun(box) {
+  if (!DAYLIGHT.res) {
+    box.innerHTML='<p class="pl-note" data-prog>Tracing sunlight…</p>';
+    if (!DAYLIGHT.busy) {
+      DAYLIGHT.busy=true;
+      const key=()=>[$('skyDate').value,$('p1Gap').value,$('p1Height').value].join('/');
+      const initial=key();
+      computeDaylight(f=>{
+        const el=box.querySelector('[data-prog]');
+        if (el) el.textContent='Tracing sunlight… '+Math.round(100*f)+'%';
+      }).then(result=>{
+        if (key()===initial) DAYLIGHT.res=result;
+        DAYLIGHT.busy=false;
+        if (PLAN_UI.open && PLAN_UI.tab==='sun') renderSun(box);
+      });
+    }
+    return;
+  }
+  const time=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  const cell=spans=>{
+    const total=spans.reduce((sum,[a,b])=>sum+b-a,0);
+    return total?'<td><b>'+Math.floor(total/60)+'h '+total%60+'m</b>'+spans.map(([a,b])=>'<small>'+time(a)+'–'+time(b)+'</small>').join('')+'</td>':'<td>—</td>';
+  };
+  box.innerHTML=`<p class="pl-note">Clear sky · Copenhagen · ${$('p1Gap').value} m gap · ${$('p1Height').value} m building. Counts each 10-minute interval if any sample gets direct sun at its midpoint. Balcony at 90 cm, rooms at 80 cm, glazing at three heights. A small patch counts. Furniture and curtains excluded.</p>
+    <div class="pl-sun"><table><thead><tr><th>Balcony</th><th>Before</th><th>With P1</th></tr></thead><tbody>`+
+    DAYLIGHT.res.map(({day,rows})=>'<tr><th>'+day+'</th>'+rows[0].spans.map(cell).join('')+'</tr>').join('')+
+    '</tbody></table></div>'+DAYLIGHT.res.map(({day,rows},i)=>`<details ${i?'':'open'}><summary>${day} · Windows & rooms</summary>
+    <div class="pl-sun"><table><thead><tr><th>Area</th><th>Before</th><th>With P1</th></tr></thead><tbody>`+
+    rows.slice(1).map(r=>'<tr><th>'+r.label+'</th>'+r.spans.map(cell).join('')+'</tr>').join('')+'</tbody></table></div></details>').join('')+
+    '<p class="pl-note">Estimates from plan 621 and the model. Surrounding heights and P1 geometry are approximate. Change the date and dimensions with H.</p>';
+}
+function changeSkyDate() {
+  if (!$('skyDate').value || !$('skyDate').validity.valid) $('skyDate').value=cphDay.format(new Date());
+  DAYLIGHT.res=null;
+  updateSun(+$('sunrange').value,true);
+}
+$('skyDate').onchange=changeSkyDate;
+seasons.forEach((md,i)=>{
+  const button=document.createElement('button');
+  button.textContent=seasonLabels[i];
+  button.onclick=()=>{ $('skyDate').value=$('skyDate').value.slice(0,4)+'-'+md; changeSkyDate(); };
+  $('seasons').append(button);
+});
+for (const id of ['p1Gap','p1Height','p1Show']) $(id).onchange=()=>{
+  if (!$(id).validity.valid || !$(id).value) $(id).value=$(id).defaultValue;
+  applyP1(); showExposure();
+};
+$('compareSun').onclick=()=>{closeMenu(); PLAN_UI.tab='sun'; setPlan(true);};
+for (const [id,target,pitch] of [['p1View',[6,27],-0.16],['streetView',[-14,20],-0.29],['turnView',[5,19],-0.84]]) {
+  $(id).onclick=()=>{
+    PLAN.spawns[id]={p:[0.3,9.85],t:target,pitch};
+    spawn(id); setMode('walk'); closeMenu();
+  };
+}
+
+// Eye-level sky search is distinct from the waist-height balcony coverage table.
+function aimAtSky(moonTarget,first) {
+  if (!modelRoot) return;
+  if (mode!=='walk') { player.pos.copy(b2t(0.3,9.85,EYE)); setFeet(0); }
+  setMode('walk');
+  autoTarget=null;
+  const eye=player.pos.clone();
+  eye.y-=crawl.k*(EYE-CRAWL_EYE);
+  const blockers=sunEnvelope();
+  if(p1Block.visible) blockers.push(...p1Block.children);
+  const visible=v=>{
+    sunRay.set(eye,v);
+    return !sunRay.intersectObjects(blockers,false).length;
+  };
+  if(first){
+    let found=false;
+    for(let m=0;m<1440;m+=2){
+      const {alt,az}=ephSky(cphUTC(m/60)).sun;
+      if(alt<=0 || !visible(altAzVec(alt,az))) continue;
+      $('sunrange').value=m/60;
+      updateSun(m/60,true);
+      found=true;
+      break;
+    }
+    if(!found){showToast('No direct sun at eye level here on this date');return;}
+  }
+  const v=moonTarget ? altAzVec(skyNow.moonAlt,skyNow.moonAz) : SUN_REAL;
+  const name=moonTarget?'Moon':'Sun';
+  player.yaw=Math.atan2(-v.x,-v.z);
+  player.pitch=Math.max(0,Math.asin(v.y));
+  closeMenu();
+  const status=v.y<=0?'below horizon':visible(v)?'straight ahead':'behind the buildings or balcony';
+  showToast($('sunout').value+' · '+name+' '+status);
+}
+$('findSun').onclick=()=>aimAtSky(false,false);
+$('firstSun').onclick=()=>aimAtSky(false,true);
+$('findMoon').onclick=()=>aimAtSky(true,false);
 // ------------------------------------------------------------ living: MAX | Zen coffee table and a rug under the sofa group (2026-11-15)
 // Zen (max-jessen.dk/max-i-zen-sofabord, Nov 2026): grey travertine top on an oiled oak-veneer base of three radiating panels.
 // Ø95 × 40 cm 3.299 kr (før 4.499) = Gianluca's pick ("the larger version"); Ø65 2.599 kr (før 3.499).
@@ -8755,6 +8943,7 @@ function frame() {
   const idle = now - (frame.busyAt ?? 0) > 900;
   if (shadowDirty || frame.n % 600 === 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
   xrayTick(); bathMirrorTick(); photoTick(dt); dimsDeclutter(); canalTick(dt);
+  if (solarDisc.visible) solarDisc.position.copy(camera.position).addScaledVector(SUN_REAL,900);
   if (!idle || frame.n % 6 === 0) { if (composer) composer.render(); else renderer.render(scene, camera); busyAfterRender(); }
   requestAnimationFrame(frame);
 }
