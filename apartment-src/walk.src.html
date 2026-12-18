@@ -3,6 +3,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
 /*@include src/style.css*/
+/*@include src/walkthrough.css*/
 </style>
 <!-- fonts load without blocking: the page is styled from the first paint, the type swaps in when it arrives (2026-11-17: on iOS the
      pending font sheet held back the inline styles, so the page showed unstyled while loading) -->
@@ -22,6 +23,33 @@
 <div id="photo" aria-hidden="true"><div id="photoPan"><img id="photoImg" alt="" draggable="false"></div><div id="photoBar" class="panel"><button id="photoPrev" aria-label="Previous photo">‹</button><span id="photoTitle"></span><button id="photoNext" aria-label="Next photo">›</button><div class="seg" role="group" aria-label="Time of day"><button data-t="day">Day</button><button data-t="night">Night</button></div><button id="photoClose" aria-label="Back to the 3D view">✕</button></div></div>
 <div id="rendersPop" class="panel" hidden role="dialog" aria-label="Photo-real renders"><div class="rp-head"><b>Photo-real renders</b><span>Cycles stills of the furnished flat · pick one to see it from where it was taken</span></div><div id="rpList"></div></div>
 
+
+<div id="tour" hidden>
+  <div id="tourTop">
+    <button id="roomPicker" data-sheet="rooms" aria-label="Choose room"><svg id="miniPlan" viewBox="-1 -11 11.7 11" aria-hidden="true"></svg>
+      <span><small>Elmeholm · 03</small><strong id="tourName">Living room</strong></span><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+    <div><button id="tourClock" aria-label="Sunlight and time"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg><span></span></button>
+    <button id="clearView" aria-label="Hide controls" title="Hide controls (B)"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg></button></div>
+  </div>
+  <button class="roomStep prev" aria-label="Previous room"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+  <button class="roomStep next" aria-label="Next room"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+  <section id="tourSheet" hidden aria-labelledby="tourTitle">
+    <div class="tourRow"><strong id="tourTitle"></strong><button id="tourClose" aria-label="Close"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div>
+    <div id="tourContent"></div>
+  </section>
+  <nav id="tourDock" aria-label="Apartment controls">
+    <button data-sheet="rooms"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg> Rooms</button>
+    <button data-sheet="views"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg> Views</button>
+    <button data-sheet="furnish"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg> Furnish</button>
+    <button id="studioBtn"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg> Sunlight</button>
+  </nav>
+</div>
+<canvas id="beforeScene" hidden aria-hidden="true"></canvas>
+<div id="wipe" hidden>
+  <span>Before</span><span>With P1</span>
+  <input id="wipeRange" type="range" min="0" max="100" value="47" aria-label="Reveal scene before P1">
+  <div id="wipeLine"><b><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="15 18 9 12 15 6"></polyline></svg><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="9 18 15 12 9 6"></polyline></svg></b></div>
+</div>
 <div id="quick" class="panel" role="group" aria-label="View and show">
   <button id="qHide" title="Hide the bar (B)" aria-expanded="true" aria-label="Hide the bar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hide</span></button>
   <button id="qSite" title="Blog menu" aria-label="Blog menu"><i>☰</i>Menu</button>
@@ -41,11 +69,19 @@
   <button id="qTime" title="Time of day (H)" aria-pressed="false" aria-controls="timePop"><i>H</i><span id="qTimeOut">09:00</span></button>
 </div>
 <div id="timePop" class="panel" hidden role="group" aria-label="Time of day">
-  <label>Copenhagen <input id="skyDate" type="date" min="1970-01-01" max="2100-12-31"></label>
+  <div class="tourRow" id="studioTitle"><div><small>Elmeholm · Copenhagen</small><strong>Sunlight</strong></div>
+      <button id="studioFold" aria-expanded="true">Collapse</button><button id="studioClose" aria-label="Close sunlight">✕</button></div>
+  <div id="timeControls"></div>
+  <div id="studyBody">
+  <div class="tourRow"><select id="studyArea" aria-label="Window or balcony"></select><label><input id="skyDate" type="date" min="1970-01-01" max="2100-12-31" aria-label="Copenhagen date"></label></div>
   <div id="seasons"></div>
+  <div class="views" id="p1Modes"><button id="tourBefore">Before</button><button id="tourAfter">With P1</button><button id="tourSplit">Split view</button></div>
+  <div id="studyBars" aria-live="polite"></div>
+  <small class="studioNote">Clear sky · Counts any direct sun in 10-minute intervals. Drag across the view to look around.</small>
+  <div id="studyPresets" class="views"><button data-gap="20" data-height="19">19 m · 20 m gap</button><button data-gap="15" data-height="22.8">22.8 m · 15 m gap</button></div>
   <div class="views"><button id="p1View">Face P1</button><button id="streetView">Street</button><button id="turnView">Turning area</button></div>
   <div class="views"><button id="findSun">Find Sun</button><button id="firstSun">First sun here</button><button id="findMoon">Find Moon</button></div>
-  <label>Show P1 <input type="checkbox" id="p1Show" checked></label>
+  <label hidden>Show P1 <input type="checkbox" id="p1Show" checked></label>
   <div id="exposure"></div>
   <button id="compareSun">Compare direct sun</button>
   <a id="blogProject" hidden href="https://gianlucabelvisi.com/apartment" target="_blank" rel="noopener" style="color:var(--oak)">Open this project on the blog ↗</a>
@@ -54,11 +90,12 @@
     <label>Height above street (m) <input type="number" id="p1Height" min="15" max="26" step="0.1" value="19"></label>
     25 m DVR90 ≈ 22.8 m above grade at +2.2 m. Roof equipment may project higher. The cycle path, planting, bridge details and service turning area are schematic. Entrances, loading bays and vents are unverified.
   </details>
+  </div>
 </div>
 
 <div id="measureOut" class="panel" hidden><span class="eyebrow">Tape measure</span><b id="measureVal">Pick a first point</b><small id="measureSub">Tap or click on any surface.</small><div class="mrow"><button id="mUndo" disabled>Undo last</button><button id="mClear2">Clear all</button></div></div>
 <div id="hint" class="panel" hidden></div>
-<div id="mapwrap" class="panel"><canvas id="map" aria-label="Floor plan with your position"></canvas><span id="compass">N <span style="display:inline-block;transform:rotate(-29deg)">←</span></span></div>
+<div id="mapwrap" class="panel" hidden><canvas id="map" aria-label="Floor plan with your position"></canvas><span id="compass">N <span style="display:inline-block;transform:rotate(-29deg)">←</span></span></div>
 
 <div id="joyBase" hidden aria-hidden="true"><i></i><b>Move</b></div>
 <div id="joy" hidden><i></i></div>
@@ -75,7 +112,7 @@
   <button id="placeCancel" type="button">Cancel</button>
 </div>
 <div id="zoomWalk" class="panel" hidden role="status" aria-live="polite"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="tr"/><circle cx="18" cy="18" r="15" class="fg"/><path d="M16.5 10.5a1.6 1.6 0 1 1 3.2 0a1.6 1.6 0 1 1-3.2 0M15.5 25l1.8-4.6 2.2 1.8V25M17.3 20.4l.7-4-2.4 1.3-1.2 2.2M18 16.4l2 2 1.9.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="zoomWalkTxt">Keep zooming to step inside</span></div>
-<div id="busy" class="panel" hidden role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span id="busyTxt">Updating…</span></div>
+
 <div id="coach" class="panel" hidden>
   <b>This is the flat from above</b>
   <p class="mouse-only-i">Drag to turn, scroll to zoom, right-drag to slide. Click an <span class="ci">i</span> to look at a piece of furniture.</p>
@@ -92,7 +129,7 @@
   <small id="mvInfo"></small>
 </div>
 <div id="pinTip" class="panel" hidden>Click to open this render</div>
-<button id="doorTip" class="panel" hidden><kbd class="mouse-only" style="display:inline">E</kbd> <span id="doorTipText">Open door</span></button>
+<button id="doorTip" class="panel" hidden><kbd class="mouse-only" style="display:inline">Space</kbd> <span id="doorTipText">Open door</span></button>
 
 <div id="scrim" hidden></div>
 <aside id="drawer" hidden aria-label="Menu">
@@ -113,7 +150,7 @@
       <h3>Time of day</h3>
       <div id="sun">
         <input id="sunrange" type="range" min="0" max="23.9833333334" step="0.016666666666666666" value="9" aria-label="Time of day">
-        <input type="time" aria-label="Copenhagen time" id="sunout" value="09:00">
+        <input type="text" inputmode="numeric" maxlength="5" aria-label="Copenhagen time, HHMM or HH:MM" id="sunout" value="09:00">
       </div>
       <div class="sunmarks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <small id="sunlabel" class="eyebrow">Sun</small>
@@ -126,7 +163,7 @@
         <button id="tPlugs" aria-pressed="false">Sockets and switches<small>With their height from the floor</small></button>
         <button id="tMeasure" aria-pressed="false">Tape measure<small>Tap or click two points; measurements stay until cleared</small></button>
         <button id="mClear" class="clearbtn" disabled>Clear all measurements</button>
-        <button id="tMap" aria-pressed="true">Mini map</button>
+        <button id="tMap" aria-pressed="false">Mini map</button>
       </div>
     </section>
     <section>
@@ -138,9 +175,10 @@
     <section>
       <h3>Controls</h3>
       <dl class="help mouse-only">
-        <dt>W A S D</dt><dd>Walk (arrow keys work too). R or 6 toggles running; Shift runs while held</dd>
+        <dt>W A S D</dt><dd>Walk or pan from above. Hold Shift to run.</dd>
+        <dt>Q / E</dt><dd>Turn left or right while walking</dd>
         <dt>Mouse</dt><dd>Click the view, then move the mouse to look</dd>
-        <dt>E / Space</dt><dd>Open or close the door in front of you</dd>
+        <dt>Space</dt><dd>Open or close the door in front of you</dd>
         <dt>M</dt><dd>Open or close this menu</dd>
         <dt>P Z K T M</dt><dd>Render pins, sizes, sockets, tape measure, mini map</dd>
         <dt>, and .</dt><dd>Move the selected bed 5 cm left or right</dd>
@@ -204,4 +242,5 @@
 /*@include src/js/17-study.js*/
 /*@include src/js/18-ux.js*/
 /*@include src/js/15-loop-hud.js*/
+/*@include src/js/19-walkthrough.js*/
 </script>

@@ -373,25 +373,25 @@ const LIGHTS = {
   table: { name: 'Table', room: 'living', model: 'PH 5 · Philips Hue White & Color Ambiance E27', on: false, bri: 0.8, ct: 2700, mode: 'ct', color: '#ff8a3d',
     apply: (L, rgb, lv) => {
       tableSpot.color.copy(rgb); tableGlow.color.copy(rgb);
-      tableSpot.intensity = 55 * lv; tableGlow.intensity = 1.1 * lv; tableSpot.visible = tableGlow.visible = lv > 0;
+      tableSpot.intensity = 55 * lv; tableGlow.intensity = 1.1 * lv;
       if (MATS.phUnder) { MATS.phUnder.emissive.copy(rgb); MATS.phUnder.emissiveIntensity = 1.2 * lv; MATS.phPink.emissiveIntensity = 0.9 * lv; }
       if (MATS.phBulb) { MATS.phBulb.emissive.copy(rgb); MATS.phBulb.emissiveIntensity = 3.5 * lv; }
     } },
   tvstrip: { name: 'TV strip', room: 'living', model: 'Philips Hue Lightstrip Plus under the TV unit', on: false, bri: 0.6, ct: 2700, mode: 'ct', color: '#ff6a2b',
     apply: (L, rgb, lv) => {
-      stripLight.color.copy(rgb); stripLight.intensity = 30 * lv; stripLight.visible = lv > 0;
-      stripWash.color.copy(rgb); stripWash.intensity = 0.2 * lv; stripWash.visible = lv > 0;
+      stripLight.color.copy(rgb); stripLight.intensity = 30 * lv;
+      stripWash.color.copy(rgb); stripWash.intensity = 0.2 * lv;
       MATS.stripLed.emissive.copy(rgb); MATS.stripLed.emissiveIntensity = 2.5 * lv;
     } },
   tvback: { name: 'TV backlight', room: 'living', model: 'Philips Hue Lightstrip Plus behind the top of the TV', on: false, bri: 0.55, ct: 2700, mode: 'ct', color: '#6a7bff',
     apply: (L, rgb, lv) => {
-      backLight.color.copy(rgb); backLight.intensity = 14 * lv; backLight.visible = lv > 0;
-      backWash.color.copy(rgb); backWash.intensity = 0.2 * lv; backWash.visible = lv > 0;
+      backLight.color.copy(rgb); backLight.intensity = 14 * lv;
+      backWash.color.copy(rgb); backWash.intensity = 0.2 * lv;
       MATS.backLed.emissive.copy(rgb); MATS.backLed.emissiveIntensity = 2.5 * lv;
     } },
   kitchen: { name: 'Kitchen spots', room: 'living', model: '5 × Philips Hue White & Color Ambiance spots under the wall cabinets', on: false, bri: 0.85, ct: 3000, mode: 'ct', color: '#ffd9a0',
     apply: (L, rgb, lv) => {
-      for (const sp of kitchenSpots) { sp.color.copy(rgb); sp.intensity = 5 * lv; sp.visible = lv > 0; }
+      for (const sp of kitchenSpots) { sp.color.copy(rgb); sp.intensity = 5 * lv; }
       MATS.kSpotLed.emissive.copy(rgb); MATS.kSpotLed.emissiveIntensity = 3 * lv;
     } },
 };
@@ -405,7 +405,7 @@ const kitchenSpots = [];
     const P = b2t(x, y, UZ0);
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.006, 24), MATS.kSpotRim); rim.position.copy(P).setY(UZ0 - 0.003); scene.add(rim); spotBits.push(rim);
     const led = new THREE.Mesh(new THREE.CircleGeometry(0.024, 24), MATS.kSpotLed); led.rotation.x = Math.PI / 2; led.position.copy(P).setY(UZ0 - 0.0065); scene.add(led); spotBits.push(led);
-    const sp = new THREE.SpotLight(0xfff0d8, 0, 3, 0.75, 0.6, 1.6); sp.position.copy(P).setY(UZ0 - 0.01); sp.target.position.copy(P).setY(0); sp.visible = false;
+    const sp = new THREE.SpotLight(0xfff0d8, 0, 3, 0.75, 0.6, 1.6); sp.position.copy(P).setY(UZ0 - 0.01); sp.target.position.copy(P).setY(0);
     scene.add(sp, sp.target); kitchenSpots.push(sp);
   }
   bakeLoose(spotBits);
@@ -432,13 +432,13 @@ const fairy = { bulbs: null, glows: [], on: -1 };
   fairy.bulbs = new THREE.InstancedMesh(geo, MATS.fairy, n); const m4 = new THREE.Matrix4();
   for (let i = 0; i < n; i++) { const d = i * 0.1 + 0.05, u = (d % SPAN) / SPAN, [x, y] = at(d); m4.makeTranslation(b2t(x, y, 1.06 - 0.06 * 4 * u * (1 - u) - 0.012)); fairy.bulbs.setMatrixAt(i, m4); }
   scene.add(fairy.bulbs);
-  for (const d of [total * 0.15, total * 0.5, total * 0.85]) { const [x, y] = at(d), g = new THREE.PointLight(0xffb84a, 0, 2.2, 2); g.position.copy(b2t(x, y, 0.95)); g.visible = false; scene.add(g); fairy.glows.push(g); }
+  for (const d of [total * 0.15, total * 0.5, total * 0.85]) { const [x, y] = at(d), g = new THREE.PointLight(0xffb84a, 0, 2.2, 2); g.position.copy(b2t(x, y, 0.95)); scene.add(g); fairy.glows.push(g); }
 }
 function updateFairy() {
   const k = THREE.MathUtils.clamp((0.55 - dayLevel) / 0.35, 0, 1);      // fades in through dusk
   if (Math.abs(k - fairy.on) < 0.01) return; fairy.on = k;
   MATS.fairy.color.setRGB(0.16 + 1.4 * k, 0.14 + 1.0 * k, 0.09 + 0.25 * k);    // tiny warm-yellow dots, a little over 1 so they bloom
-  for (const g of fairy.glows) { g.intensity = 0.12 * k; g.visible = k > 0.01; }
+  for (const g of fairy.glows) { g.intensity = 0.12 * k; }
 }
 // Hue Lightstrip under the wall-hung TV unit: a thin LED line on the unit's underside, a downward area light washing the wall and floor,
 // and a soft point light for the glow on the wall behind; follows the unit (placed in buildMedia)
@@ -466,24 +466,16 @@ function kelvinRGB(k) {                                    // Tanner Helland's b
   return new THREE.Color().setRGB(c(r), c(g), c(b), THREE.SRGBColorSpace);
 }
 function lightRGB(L) { return L.mode === 'ct' ? kelvinRGB(L.ct) : new THREE.Color(L.color); }
-// Responsiveness: changes are coalesced to one apply per frame; the shadow map is redrawn only when a light goes on or off (not while
-// dimming); and while a light panel is open its Hue lights stay "visible" at zero intensity, so switching them never recompiles shaders
-// (light counts are part of every shader; perfTick hides dark lights again once the panel closes — those shaders are already compiled).
-let lightHold = false, lightOnSig = '', lightRaf = 0, lightPanelSync = null, _hueLights = null;
+// Keep the renderer's light counts fixed. Only intensity and colour change when a switch
+// moves, so existing materials and shadow depth maps can be reused.
+let lightingRevision = 0, lightRaf = 0, lightPanelSync = null;
 function hueLights() {
-  return _hueLights || (_hueLights = [tableSpot, tableGlow, stripLight, stripWash, backLight, backWash, ...kitchenSpots, booksLight, booksWash, plantLight, plantWash]);
-}
-function setLightHold(on) {
-  if (lightHold === on) return; lightHold = on;
-  for (const o of hueLights()) o.visible = on || o.intensity > 0.001;
-  shadowDirty = true;
+  return [tableSpot, tableGlow, stripLight, stripWash, backLight, backWash, ...kitchenSpots, booksLight, booksWash, plantLight, plantWash];
 }
 function applyLights() {
   for (const L of Object.values(LIGHTS)) L.apply(L, lightRGB(L), L.on ? Math.pow(L.bri, 1.6) : 0);   // Hue dimming feels ~perceptual
-  if (lightHold) for (const o of hueLights()) o.visible = true;
-  const sig = Object.values(LIGHTS).map((L) => (L.on ? 1 : 0)).join('');
-  if (sig !== lightOnSig) { lightOnSig = sig; shadowDirty = true; }
-  const q = document.getElementById('qLights'); if (q) q.setAttribute('aria-pressed', String(sig.includes('1')));
+  lightingRevision++;
+  const q = document.getElementById('qLights'); if (q) q.setAttribute('aria-pressed', String(Object.values(LIGHTS).some(L => L.on)));
 }
 function applyLightsSoon() { if (!lightRaf) lightRaf = requestAnimationFrame(() => { lightRaf = 0; applyLights(); }); }
 function setAllLights(on, ids = Object.keys(LIGHTS)) {
@@ -497,7 +489,7 @@ function toggleAllLights() {
 // Hue-style scenes for a room: [on, bri, mode, ct|colour] per light; missing = off
 const LIGHT_SCENES = [
   { name: 'Bright', sw: 'linear-gradient(135deg,#fff7e8,#dfe9ff)', set: () => ({ '*': [1, 1, 'ct', 4000] }) },
-  { name: 'Relax', sw: 'linear-gradient(135deg,#ffb35c,#ffd9a6)', set: () => ({ table: [1, 0.55, 'ct', 2400], tvstrip: [1, 0.45, 'ct', 2200], tvback: [1, 0.4, 'ct', 2300], kitchen: [1, 0.3, 'ct', 2500], books: [1, 0.5, 'ct', 2200], plant: [1, 0.5, 'ct', 2400] }) },
+  { name: 'Relax', sw: 'linear-gradient(135deg,#ffb35c,#ffd9a6)', set: () => ({ table: [1, 0.55, 'ct', 2400], tvstrip: [1, 0.45, 'ct', 2200], tvback: [1, 0.4, 'ct', 2300], kitchen: [1, 0.3, 'ct', 2500], books: [1, 0.5, 'ct', 2200], plant: [1, 0.5, 'ct', 2400], '*': [1, 0.4, 'ct', 2400] }) },
   { name: 'Movie', sw: 'linear-gradient(135deg,#3d4bff,#ff6a3d)', set: () => ({ tvstrip: [1, 0.22, 'ct', 2200], tvback: [1, 0.45, 'color', '#4b5bff'], books: [1, 0.3, 'color', '#ff6a3d'], plant: [1, 0.3, 'color', '#3dd68c'] }) },
   { name: 'Nightlight', sw: 'linear-gradient(135deg,#c2410c,#7c2d12)', set: () => ({ tvstrip: [1, 0.06, 'ct', 2200] }) },
 ];
@@ -511,6 +503,11 @@ function lightCss(L) { return L.mode === 'ct' ? '#' + kelvinRGB(L.ct).getHexStri
 const BULB_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const STRIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 7l1 1.5M12 6v2M18 7l-1 1.5M6 17l1-1.5M12 18v-2M18 17l-1-1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 const POWER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.6a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+function applyLightScene(S, ids = Object.keys(LIGHTS)) {
+  const m = S.set();
+  for (const id of ids) { const v = m[id] || m['*'], L = LIGHTS[id]; if (!v) { L.on = false; continue; } L.on = !!v[0]; L.bri = v[1]; L.mode = v[2]; if (v[2] === 'ct') L.ct = v[3]; else L.color = v[3]; }
+  applyLights();
+}
 function buildLightControls(box, ids) {
   const root = document.createElement('div'); root.className = 'hk';
   root.innerHTML = `<div class="hk-head"><span class="hk-sum"></span><button type="button" class="hk-all"></button></div>
@@ -546,13 +543,14 @@ function buildLightControls(box, ids) {
     const L = LIGHTS[open];
     det.innerHTML = `<div class="hk-dh"><span><b>${L.name}</b><small>${L.model}</small></span><button type="button" class="hk-x" aria-label="Close">✕</button></div>
       <div class="hk-body">
-        <div class="hk-bri" role="slider" tabindex="0" aria-label="Brightness" aria-valuemin="1" aria-valuemax="100"><div class="hk-fill"></div><span class="hk-pct"></span><button type="button" class="hk-pow" aria-label="On or off">${POWER_SVG}</button></div>
+        <div class="hk-bri" role="slider" tabindex="0" aria-label="Brightness" aria-valuemin="1" aria-valuemax="100"><div class="hk-fill"></div><span class="hk-pct"></span></div><button type="button" class="hk-pow" aria-label="On or off">${POWER_SVG}</button>
         <div class="hk-side">
           <div class="hk-seg"><button type="button" data-m="ct">White</button><button type="button" data-m="color">Colour</button></div>
           <div class="hk-wheel"><canvas width="264" height="264"></canvas><i class="hk-knob"></i></div>
           <div class="hk-pre"></div>
         </div>
       </div>`;
+    det.querySelector('.hk-dh').insertBefore(det.querySelector('.hk-pow'), det.querySelector('.hk-x'));
     if (single) det.querySelector('.hk-x').hidden = true;
     det.querySelector('.hk-x').addEventListener('click', () => { open = null; renderDetail(); syncAll(); });
     const bri = det.querySelector('.hk-bri'), fill = det.querySelector('.hk-fill'), pct = det.querySelector('.hk-pct'), pow = det.querySelector('.hk-pow');
@@ -582,7 +580,7 @@ function buildLightControls(box, ids) {
     pow.addEventListener('click', (e) => { e.stopPropagation(); L.on = !L.on; if (L.on && L.bri < 0.05) L.bri = 0.6; applyLights(); syncAll(); });
     pow.addEventListener('pointerdown', (e) => e.stopPropagation());
     // brightness: drag anywhere on the pill (absolute, like Control Center); arrows ±5 %
-    const setBri = (e) => { const r = bri.getBoundingClientRect(); L.bri = THREE.MathUtils.clamp((r.bottom - e.clientY) / r.height, 0.01, 1); L.on = true; applyLightsSoon(); syncAll(); };
+    const setBri = (e) => { const r = bri.getBoundingClientRect(); L.bri = THREE.MathUtils.clamp((e.clientX - r.left) / r.width, 0.01, 1); L.on = true; applyLightsSoon(); syncAll(); };
     bri.addEventListener('pointerdown', (e) => { bri.setPointerCapture(e.pointerId); bri.classList.add('drag'); setBri(e); });
     bri.addEventListener('pointermove', (e) => { if (bri.hasPointerCapture(e.pointerId)) setBri(e); });
     const endB = () => bri.classList.remove('drag'); bri.addEventListener('pointerup', endB); bri.addEventListener('pointercancel', endB);
@@ -598,7 +596,7 @@ function buildLightControls(box, ids) {
     dSync = () => {
       const c = lightCss(L);
       det.style.setProperty('--lc', c); bri.classList.toggle('off', !L.on);
-      fill.style.height = `${(L.on ? L.bri : 0) * 100}%`; pct.textContent = L.on ? `${Math.round(L.bri * 100)}%` : 'Off'; bri.setAttribute('aria-valuenow', String(Math.round(L.bri * 100)));
+      fill.style.width = `${(L.on ? L.bri : 0) * 100}%`; pct.textContent = L.on ? `${Math.round(L.bri * 100)}%` : 'Off'; bri.setAttribute('aria-valuenow', String(Math.round(L.bri * 100)));
       det.querySelectorAll('.hk-seg button').forEach((b) => b.classList.toggle('on', b.dataset.m === L.mode));
       let kx, ky;
       if (L.mode === 'color') { const h = hexHSV(L.color); kx = 50 + Math.cos(h.h * Math.PI / 180) * h.s * 50; ky = 50 + Math.sin(h.h * Math.PI / 180) * h.s * 50; }
@@ -617,9 +615,8 @@ function buildLightControls(box, ids) {
   }
   all.addEventListener('click', () => { const n = ids.some((id) => LIGHTS[id].on); setAllLights(!n, ids); });
   root.querySelectorAll('.hk-scenes button').forEach((b) => b.addEventListener('click', () => {
-    const S = LIGHT_SCENES[+b.dataset.s], m = S.set();
-    for (const id of ids) { const v = m[id] || m['*'], L = LIGHTS[id]; if (!v) { L.on = false; continue; } L.on = !!v[0]; L.bri = v[1]; L.mode = v[2]; if (v[2] === 'ct') L.ct = v[3]; else L.color = v[3]; }
-    applyLights(); syncAll(); showToast(`Scene: ${S.name}`);
+    const S = LIGHT_SCENES[+b.dataset.s];
+    applyLightScene(S, ids); syncAll(); showToast(`Scene: ${S.name}`);
   }));
   for (const inp of root.querySelectorAll('button,[tabindex]')) inp.addEventListener('keydown', (e) => { if (e.key !== 'Tab' && e.key !== 'Escape') e.stopPropagation(); });
   box.appendChild(root); if (single) renderDetail(); syncAll();

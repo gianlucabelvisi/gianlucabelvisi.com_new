@@ -148,8 +148,9 @@ function autoLightTick(h, dusk, force) {
   const want = dusk < 0.3 && !(h >= 1 && h < 6.5);
   if (!force && want === autoLightsCfg.last) return; autoLightsCfg.last = want;
   if (!autoLightsCfg.on) return;
-  for (const L of Object.values(LIGHTS)) L.on = want;
-  applyLights(); if (lightPanelSync) lightPanelSync();
+  if (want) applyLightScene(LIGHT_SCENES.find(scene => scene.name === 'Relax'));
+  else setAllLights(false);
+  if (lightPanelSync) lightPanelSync();
 }
 function setAutoLights(on) { autoLightsCfg.on = on; try { localStorage.setItem('aptAutoLights', on ? '1' : '0'); } catch (_) { /* ignore */ }
   if (on) autoLightTick(clockHour, dayLevel, true); showToast(on ? 'Lights: on by themselves at dusk, off at 01:00' : 'Automatic lights off'); }

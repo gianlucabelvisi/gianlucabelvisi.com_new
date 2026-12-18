@@ -14,11 +14,12 @@ spawn('stair');
 
 const keys = new Set();
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
   keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
+document.addEventListener('focusin', () => keys.clear());
 
 const ray = new THREE.Raycaster();
 const tmp = new THREE.Vector3();
@@ -323,28 +324,17 @@ function stepAuto(dt) {
 // ------------------------------------------------------------ quick bar: view mode, time of day (the old menu drawer is gone;
 // its toggles stay hidden in the DOM as the state the quick-bar buttons drive)
 function openMenu() { /* no drawer any more */ }
-function closeMenu() { $('timePop').hidden = true; $('qTime').setAttribute('aria-pressed', 'false'); }
+function closeMenu() { closeStudio(); }
 $('qView').addEventListener('click', () => toggleView());
-{ const pop = $('timePop'); pop.prepend($('sun'), document.querySelector('.sunmarks'), $('sunlabel')); }
-$('qTime').addEventListener('click', () => { const open = $('timePop').hidden; if (open) showExposure(); $('timePop').hidden = !open; $('qTime').setAttribute('aria-pressed', open); if (open && document.pointerLockElement) document.exitPointerLock(); });
-canvas.addEventListener('pointerdown', () => { if (!$('timePop').hidden) closeMenu(); });
+$('timeControls').append($('sun'), document.querySelector('.sunmarks'), $('sunlabel'));
+$('qTime').addEventListener('click', () => $('timePop').hidden ? openStudio() : closeStudio());
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey || !$('lightbox').hidden) return;
   if (e.code === 'KeyV' && !e.repeat) toggleView();
   else if (e.code === 'KeyH' && !e.repeat) $('qTime').click();
   else if (e.code === 'Escape' && !$('timePop').hidden) closeMenu();
 });
-// the bar can fold away to one small button (phones start folded: less to look at); remembered per browser
-function setQuickMin(min, save) {
-  const q = $('quick'), b = $('qHide'); q.classList.toggle('min', min);
-  b.setAttribute('aria-expanded', String(!min)); b.setAttribute('aria-label', min ? 'Show the bar' : 'Hide the bar'); b.title = min ? 'Show the bar (B)' : 'Hide the bar (B)';
-  if (min) closeMenu();
-  if (save) try { localStorage.setItem('aptQuickMin', min ? '1' : '0'); } catch (_) { /* private mode */ }
-}
-{ let v = null; try { v = localStorage.getItem('aptQuickMin'); } catch (_) { /* ignore */ }
-  setQuickMin(v === null ? (coarse && innerWidth < 720) : v === '1'); }
-$('qHide').addEventListener('click', () => setQuickMin(!$('quick').classList.contains('min'), true));
-addEventListener('keydown', (e) => { if (e.code === 'KeyB' && !e.repeat && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey && !e.altKey) $('qHide').click(); });
+$('qHide').addEventListener('click', () => hideTour());
 toggle($('tMap'), null, (on) => { $('mapwrap').hidden = !on; });
 if (coarse) { $('tMap').setAttribute('aria-pressed', 'false'); $('mapwrap').hidden = true; }
 syncQuick();

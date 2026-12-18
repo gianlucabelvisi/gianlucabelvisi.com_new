@@ -310,14 +310,10 @@ bedMover.link = () => { const N = NIGHT[night.m]; return { href: N.url, text: `I
 function furnish() { buildBed(); buildClosets(); buildTV(); buildMedia(); buildSofa(); livingDims(); buildCoffee(); buildDining(); buildTeknik(); buildFridgeFood(); buildGuestSofa(); buildVaerCloset(); buildNookCloset(); buildPetra(); buildBooks(); buildPlant(); buildOutside(); try { buildCanalLife(); } catch (e) { console.warn('canal', e); } buildSwitches(); buildLift(); buildCurtains(); buildArt(); buildAlcove(); buildDesk(); buildHolm(); buildSkaenk(); buildCoffeeTable(); buildRug(); buildRoomFixtures(); buildRoomSwitches(); buildRoomFurniture(); try { buildBathroomFinish(); ambPatchScene(); } catch (e) { console.warn('bathroom finish', e); } autoLightTick(clockHour, dayLevel, true); try { updateNight(); } catch (_) { /* ok */ } layoutBoot(); }
 function prewarmShaders() {
   // compile every material variant now (incl. hidden things: ceiling, upper floors, closed panels), not the first time it comes into view
-  // lights first exactly as perfTick leaves them (light counts are part of every shader), then the meshes
-  scene.traverse((o) => { if (o.isLight && o !== sun && o !== hemi) o.visible = !!o.userData.pool || o.intensity > 0.001; });
   const hidden = []; scene.traverse((o) => { if (!o.visible && (o.isMesh || o.isGroup)) { hidden.push(o); o.visible = true; } });
   const done = () => { for (const o of hidden) o.visible = false; };
   const comp = () => { try { if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {}); else renderer.compile(scene, camera); } catch (_) { /* best effort */ } };
   comp();
-  // and the variant with every Hue light present (a light panel open, or all lights on with L), so switching never compiles
-  if (typeof hueLights === 'function') { for (const o of hueLights()) o.visible = true; comp(); for (const o of hueLights()) o.visible = lightHold || o.intensity > 0.001; }
   done();
 }
 const furnishAll = () => { try { xrayPatchModel(); } catch (e) { console.warn('xray', e); } furnish(); if (!coarse) setTimeout(prewarmShaders, 0); };   // phones: no up-front shader compile (iOS memory)

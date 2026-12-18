@@ -35,15 +35,11 @@
 })();
 
 // ------------------------------------------------------------ performance housekeeping
-// Lights at zero intensity are switched off entirely (each visible light costs every pixel of every material, even at 0), and
-// the render resolution adapts to the device: it steps down when frames are slow and back up when there is headroom.
 let autoLights = null;
 const PR_MAX = Math.min(devicePixelRatio, coarse ? 1.5 : 2), PR_MIN = coarse ? 0.7 : 1;
 let prNow = PR_MAX, ftAvg = 16, prCheck = 0;
 function perfTick(dt) {
   if (!autoLights && modelRoot) { autoLights = []; scene.traverse((o) => { if (o.isLight && o !== sun && o !== hemi) autoLights.push(o); }); }
-  // desktop: Hue lights stay in the shaders at 0, so switching them never recompiles (2026-11-18)
-  if (autoLights && frame.n % 3 === 0) for (const L of autoLights) { const v = L.userData.pool || L.intensity > 0.001 || ((lightHold || !coarse) && hueLights().includes(L)); if (L.visible !== v) L.visible = v; }
   if (!started || document.hidden) return;
   ftAvg += (Math.min(dt, 0.1) * 1000 - ftAvg) * 0.05;
   if ((prCheck += dt) < 2.5) return; prCheck = 0;
@@ -68,7 +64,13 @@ const clock = new THREE.Clock();
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), step = new THREE.Vector3();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
+  const navigating = started && !selected && !camTween && $('lightbox').hidden && !PLAN_UI.open;
   if (mode === 'walk') {
+    const turn = Number(keys.has('KeyQ')) - Number(keys.has('KeyE'));
+    if (turn && navigating) {
+      player.yaw += turn * dt * Math.PI / 2;
+      autoTarget = null;
+    }
     let f = 0, s = 0;
     if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -92,6 +94,20 @@ function frame() {
     camera.rotation.set(player.pitch, player.yaw, 0);
     if (PHOTO.dy) camera.position.y += PHOTO.dy;                                          // standing at the render camera's height (18-ux)
   } else {
+    if (navigating && orbit.enablePan && !focus) {
+      const along = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
+      const across = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+      if (along || across) {
+        // Follow the screen axes even when looking straight down at the floor plan.
+        const angle = orbit.getAzimuthalAngle();
+        right.set(Math.cos(angle), 0, -Math.sin(angle));
+        fwd.set(-Math.sin(angle), 0, -Math.cos(angle));
+        step.copy(right).multiplyScalar(across).addScaledVector(fwd, along).normalize();
+        step.multiplyScalar(dt * orbit.getDistance() * 0.55);
+        orbit.target.add(step);
+        camera.position.add(step);
+      }
+    }
     if (!stepCamTween()) orbit.update();
   }
   updateLift(dt); updateFridgeLight();
@@ -107,16 +123,20 @@ function frame() {
   frame.n = (frame.n || 0) + 1;
   if (frame.n % 10 === 0) window.__cam = camera.position.toArray().map((v) => +v.toFixed(2)).join(',') + ' ' + [player.yaw, player.pitch].map((v) => +v.toFixed(2)).join(',');
   perfTick(dt);
-  if (busyGateLights()) { requestAnimationFrame(frame); return; }   // show the busy chip before a shader recompile freezes the page
   // standing still with nothing animating: render at ~10 fps instead of 60 (saves battery; clouds and fades still move)
   const now = performance.now(), q = camera.quaternion, cp = camera.position;
   const sig = cp.x * 1.3 + cp.y * 7.1 + cp.z * 13.7 + q.x * 17 + q.y * 19 + q.z * 23 + q.w * 29;
-  const busy = shadowDirty || camTween || busyUI.frames > 0 || selected || measuring || mode !== 'walk' || tvState.on || lift.moving || lift.after || lift.open.some((o) => o > 0 && o < 1) || hintArrow.on || Math.abs(sig - (frame.sig ?? 0)) > 1e-6;
+  const busy = shadowDirty || camTween || frame.lightRevision !== lightingRevision || selected || measuring || mode !== 'walk' || tvState.on || lift.moving || lift.after || lift.open.some((o) => o > 0 && o < 1) || hintArrow.on || Math.abs(sig - (frame.sig ?? 0)) > 1e-6;
   frame.sig = sig; if (busy) frame.busyAt = now;
   const idle = now - (frame.busyAt ?? 0) > 900;
   if (shadowDirty || frame.n % 600 === 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
   xrayTick(); bathMirrorTick(); photoTick(dt); dimsDeclutter(); canalTick(dt);
-  if (!idle || frame.n % 6 === 0) { if (composer) composer.render(); else renderer.render(scene, camera); busyAfterRender(); }
+  syncTour();
+  if (!idle || frame.n % 6 === 0) {
+    renderComparison();
+    drawScene();
+    frame.lightRevision = lightingRevision;
+  }
   requestAnimationFrame(frame);
 }
 (function doorPlate() {
@@ -156,7 +176,7 @@ function hudEl(kind) {
   const pool = hud.pools[kind], i = hud.used[kind]++;
   if (pool[i]) return pool[i];
   const b = document.createElement('button'); b.className = kind; b.type = 'button';
-  if (kind === 'ipt') { b.innerHTML = '<span class="k">E</span>'; b.setAttribute('aria-label', 'Use');
+  if (kind === 'ipt') { b.innerHTML = '<span class="k">Space</span>'; b.setAttribute('aria-label', 'Use');
     // curtains: drag the point up/down to draw them gradually (touch and mouse); a plain click still toggles
     b.addEventListener('pointerdown', (e) => { const d = b._door; if (!d || d.kind !== 'curtain') return; b._drag = { y: e.clientY, t: d.target, moved: false }; try { b.setPointerCapture(e.pointerId); } catch (_) { /* ok */ } });
     b.addEventListener('pointermove', (e) => { const g = b._drag, d = b._door; if (!g || !d) return; const dy = e.clientY - g.y; if (Math.abs(dy) > 6) g.moved = true; if (g.moved) d.target = THREE.MathUtils.clamp(g.t - dy / 160, 0, 1); });
@@ -237,7 +257,7 @@ function hudUpdate() {
       const b = hudEl('ipt'); b.hidden = false; b.style.left = _sc.x + 'px'; b.style.top = _sc.y + 'px';
       b._door = d; b._act = () => toggleDoor(d); b.classList.remove('focus');
       b.title = d.kind === 'swap' ? d.prompt() : d.name ? `${d.target > 0.5 ? 'Close' : 'Open'} ${d.name}${d.kind === 'curtain' ? ' (or scroll)' : ''}` : `${d.target > 0.5 ? 'Close' : 'Open'} the ${d.label.toLowerCase()}`;
-      { const kk = b.querySelector('.k'); const want = d.kind === 'curtain' ? 'E · scroll' : 'E'; if (kk && kk.textContent !== want) kk.textContent = want; }
+      { const kk = b.querySelector('.k'); const want = d.kind === 'curtain' ? 'Space · scroll' : 'Space'; if (kk && kk.textContent !== want) kk.textContent = want; }
       b.setAttribute('aria-label', b.title);
       const dc = Math.hypot(_sc.x / innerWidth - 0.5, _sc.y / innerHeight - 0.5);
       if (dc < bestD) { bestD = dc; best = b; }
@@ -396,7 +416,7 @@ function exitFocus() {
   } else camTo(f.prev.cam, lookQuat(f.prev.cam, f.prev.tgt), 900, { off: [1, 0], tgt: f.prev.tgt, done: () => camera.clearViewOffset() });
 }
 // ---- Move layer (quick bar G)
-function setMoveLayer(on) { moveLayer = on; $('qMove').setAttribute('aria-pressed', String(on)); showToast(on ? 'Move: use the arrows around each piece (hold to keep moving)' : 'Move arrows off'); }
+function setMoveLayer(on) { moveLayer = on; document.body.classList.toggle('moving',on); $('qMove').setAttribute('aria-pressed', String(on)); showToast(on ? 'Move: use the arrows around each piece (hold to keep moving)' : 'Move arrows off'); }
 $('qMove').addEventListener('click', () => setMoveLayer(!moveLayer));
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey || e.repeat || !$('lightbox').hidden) return;
@@ -407,4 +427,4 @@ $('qLights').addEventListener('click', () => toggleAllLights());
 addEventListener('resize', () => { hud.vsig = ''; });
 window.__hudDbg = () => doors.filter((d) => !isFurn(d)).map((d) => { const P = ringPoint(d, new THREE.Vector3()); const dist = P.distanceTo(camera.position); if (dist > REACH) return null; const sc = {}; const on = toScreen(P, sc); hud.occ.delete(d); const vis = hudVisible(d, camera.position, P, d.parts); return [d.label, dist.toFixed(2), on, vis, Math.round(sc.x), Math.round(sc.y), started, measuring, mode, !!focus]; }).filter(Boolean);
 window.__bvc = () => buildVaerCloset(); window.__bs = () => { buildSofa(); livingDims(); }; window.__bd = () => { buildDining(); };
-window.__apt = { MATS, safeSpot, spotFree, setCrawl, crawl, plant, dchair, DCHAIRS, deskMaxW, deskModel, deskFree, buildDesk, buildVaerCloset, skaenk, buildSkaenk, skaenkMover, mpair, mpMoverUp, mpMoverLo, mpTry, ctab, buildCoffeeTable, ctabMover, rug, buildRug, rugMover, RUGS, shopLines, shopText, layoutSnapshot, layoutApply, layoutEncode, layoutDecode, placementCheck, computeDaylight, setPlan, roomsState, night, buildRoomFurniture, ROOMF, NIGHT, getDaylight: () => DAYLIGHT, curtainProbe, fxAssign, FX, LPOOL, setAutoLights, autoLightTick, autoLightsCfg, roomLightMovers, placeBedPendants, holm, buildHolm, holmMover, desk, buildDesk, deskMover, swapDeskCloset, alc, buildAlcove, alcoveMover, cons, buildConsole, consoleMover, art, buildArt, artMover, curtains, books, booksMover, buildBooks, plant, plantMover, buildPlant, setAllLights, toggleAllLights, hueLights, getHold: () => lightHold, THREE_Raycaster: THREE.Raycaster, blockedWhy: (bx, by) => { const d = b2t(bx, by).normalize(), fy = player.fy, out = []; const r = new THREE.Raycaster(); r.far = 0.4; for (const h of [0.45, 0.95, 1.55]) { r.set(new THREE.Vector3(player.pos.x, fy + h, player.pos.z), d); const hit = r.intersectObjects(fy < -0.6 ? outdoorBlockers(player.pos) : collidables, false)[0]; if (hit) out.push([h, hit.object.name, hit.object.material && hit.object.material.name, hit.distance.toFixed(2), Object.keys(MATS).find((k) => MATS[k] === hit.object.material)]); } return [out, groundAt(player.pos.x + d.x * 0.1, player.pos.z + d.z * 0.1, fy)]; }, stepWalk: (bx, by, dist) => { const d = b2t(bx, by).normalize(); let moved = 0; for (let t = 0; t < dist; t += 0.04) { const b = player.pos.clone(); tryMove(d.clone().multiplyScalar(0.04)); moved += b.distanceTo(player.pos) > 1e-4 ? 0.04 : 0; } return [...toBl(player.pos).map((v) => +v.toFixed(2)), +player.fy.toFixed(2), +moved.toFixed(2)]; }, lift, LIFT, rideTo, callLift, setFeet, groundAt, setTV, tvState, nook, nookMover, vpax, vpaxMover, petra, petraMover, buildPetra, hud, focusFurniture, exitFocus, setMoveLayer, getFocus: () => focus, getTween: () => camTween, LIGHTS, applyLights, livingLights, lamp, lampMover, guest, guestMover, furn, closetMover, dining, diningMover, diningGaps, renderer, scene, collidables, nearestDoor, blocked, player, doors, b2t, bed, tv, tvMover, liv, sofaMover, mediaMover, sofaGaps, SOFA_MODELS, sofaFull, getSofas: () => SOFAS, sofaName, selectFurniture, camera, orbit, setMode, furn, gapTo, getHit: () => lastGapHit };
+window.__apt = { MATS, safeSpot, spotFree, setCrawl, crawl, plant, dchair, DCHAIRS, deskMaxW, deskModel, deskFree, buildDesk, buildVaerCloset, skaenk, buildSkaenk, skaenkMover, mpair, mpMoverUp, mpMoverLo, mpTry, ctab, buildCoffeeTable, ctabMover, rug, buildRug, rugMover, RUGS, shopLines, shopText, layoutSnapshot, layoutApply, layoutEncode, layoutDecode, placementCheck, computeDaylight, setPlan, roomsState, night, buildRoomFurniture, ROOMF, NIGHT, getDaylight: () => DAYLIGHT, curtainProbe, fxAssign, FX, LPOOL, setAutoLights, autoLightTick, autoLightsCfg, roomLightMovers, placeBedPendants, holm, buildHolm, holmMover, desk, buildDesk, deskMover, swapDeskCloset, alc, buildAlcove, alcoveMover, cons, buildConsole, consoleMover, art, buildArt, artMover, curtains, books, booksMover, buildBooks, plant, plantMover, buildPlant, setAllLights, toggleAllLights, hueLights, getHold: () => !!selected?.lights, THREE_Raycaster: THREE.Raycaster, blockedWhy: (bx, by) => { const d = b2t(bx, by).normalize(), fy = player.fy, out = []; const r = new THREE.Raycaster(); r.far = 0.4; for (const h of [0.45, 0.95, 1.55]) { r.set(new THREE.Vector3(player.pos.x, fy + h, player.pos.z), d); const hit = r.intersectObjects(fy < -0.6 ? outdoorBlockers(player.pos) : collidables, false)[0]; if (hit) out.push([h, hit.object.name, hit.object.material && hit.object.material.name, hit.distance.toFixed(2), Object.keys(MATS).find((k) => MATS[k] === hit.object.material)]); } return [out, groundAt(player.pos.x + d.x * 0.1, player.pos.z + d.z * 0.1, fy)]; }, stepWalk: (bx, by, dist) => { const d = b2t(bx, by).normalize(); let moved = 0; for (let t = 0; t < dist; t += 0.04) { const b = player.pos.clone(); tryMove(d.clone().multiplyScalar(0.04)); moved += b.distanceTo(player.pos) > 1e-4 ? 0.04 : 0; } return [...toBl(player.pos).map((v) => +v.toFixed(2)), +player.fy.toFixed(2), +moved.toFixed(2)]; }, lift, LIFT, rideTo, callLift, setFeet, groundAt, setTV, tvState, nook, nookMover, vpax, vpaxMover, petra, petraMover, buildPetra, hud, focusFurniture, exitFocus, setMoveLayer, getFocus: () => focus, getTween: () => camTween, LIGHTS, applyLights, livingLights, lamp, lampMover, guest, guestMover, furn, closetMover, dining, diningMover, diningGaps, renderer, scene, collidables, nearestDoor, blocked, player, doors, b2t, bed, tv, tvMover, liv, sofaMover, mediaMover, sofaGaps, SOFA_MODELS, sofaFull, getSofas: () => SOFAS, sofaName, selectFurniture, camera, orbit, setMode, furn, gapTo, getHit: () => lastGapHit };

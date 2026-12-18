@@ -1,34 +1,6 @@
 // ------------------------------------------------------------ UX pass (2026-11-16, Gianluca): start from above, pick where to stand, loading states
 // · The model opens straight into the view from above (no "start" click). A View switch (From above · Walk) sits on top.
 // · Walk → "pick where to stand": tap/click the floor, drag to choose which way you face; or jump to a room chip. The camera flies down.
-// · Slow moments (lights switching = shader recompiles, time of day = new sky lighting) show a small "Updating…" chip first.
-
-// ---- busy chip
-const busyUI = { frames: 0, gate: 0, shownAt: 0 };
-function busyShow(txt) { $('busyTxt').textContent = txt; $('busy').hidden = false; busyUI.shownAt = performance.now(); }
-function busyHide() { const wait = Math.max(0, 420 - (performance.now() - busyUI.shownAt)); setTimeout(() => { if (!busyUI.frames && !busyUI.gate) $('busy').hidden = true; }, wait); }
-function busyRun(txt, fn) {                               // paint the chip first, then do the slow thing, hide once a frame got through
-  busyShow(txt);
-  requestAnimationFrame(() => requestAnimationFrame(() => { try { fn(); } finally { busyUI.frames = 3; shadowDirty = true; } }));
-}
-function busyAfterRender() { if (busyUI.frames > 0 && --busyUI.frames === 0) busyHide(); }
-function lightSig() {                                     // what three.js compiles shaders for: how many lights of each kind are visible, and how many cast shadows
-  if (!autoLights) return '';
-  let p = 0, s = 0, r = 0, d = 0, sh = 0;
-  for (const L of autoLights) if (L.visible) { if (L.isPointLight) p++; else if (L.isSpotLight) s++; else if (L.isRectAreaLight) r++; else d++; if (L.castShadow) sh++; }
-  return `${p}.${s}.${r}.${d}.${sh}`;
-}
-// called by the render loop after perfTick: true = skip rendering this frame (the chip gets painted before the recompile freezes the page)
-function busyGateLights() {
-  if (!started) return false;
-  const sig = lightSig();
-  if (frame.lsig === undefined) { frame.lsig = sig; return false; }
-  if (sig === frame.lsig) { busyUI.gate = 0; return false; }
-  if (!busyUI.gate) { busyUI.gate = 2; busyShow(LIGHTS && Object.values(LIGHTS).some((L) => L.on) ? 'Switching the lights…' : 'Updating the light…'); }
-  if (--busyUI.gate > 0) return true;
-  frame.lsig = sig; busyUI.frames = 3; return false;
-}
-
 // ---- view switch (top centre on desktop, under the room card on phones)
 function syncModeUI() {
   const over = mode === 'over';
@@ -134,15 +106,22 @@ for (const [id, label] of chipDefs) {                     // or jump straight to
 $('segOver').addEventListener('click', () => { if (place.on) stopPlacing(); if (mode !== 'over') setMode('over'); });
 $('segWalk').addEventListener('click', () => { if (mode === 'over' && !place.on) startPlacing(); });
 
-// ---- open straight into the view from above
+// ---- start inside the flat
 function enterApp() {
   if (started) return;
   $('intro').hidden = true; started = true;
-  setMode('over');
-  if (!coarse) setTimeout(() => { try { prewarmShaders(); } catch (_) { /* best effort */ } }, 0);   // phones compile shaders as they're needed: compiling them all at start ran iOS out of memory
+  $('tour').hidden = false;
+  visitRoom('living');
+  if (location.hash === '#relax' || document.body.hasAttribute('data-relax')) {
+    $('sunrange').value = 22.5;
+    updateSun(22.5, true);
+    applyLightScene(LIGHT_SCENES.find(scene => scene.name === 'Relax'));
+  }
   syncModeUI();
-  let seen = false; try { seen = localStorage.getItem('aptCoach2') === '1'; } catch (_) { /* private mode */ }
-  if (!seen) { $('coach').hidden = false; document.body.classList.add('coaching'); }
+  try { if (!localStorage.getItem('tourHint')) {
+    showToast(coarse ? 'Swipe to look · Tap the floor to walk' : 'Drag to look · Click the floor to walk');
+    localStorage.setItem('tourHint','1');
+  } } catch (_) { /* storage disabled */ }
 }
 window.__onModelReady = enterApp;
 $('coachOk').addEventListener('click', () => { $('coach').hidden = true; document.body.classList.remove('coaching'); try { localStorage.setItem('aptCoach2', '1'); } catch (_) { /* ignore */ } });

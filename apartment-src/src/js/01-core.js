@@ -584,11 +584,15 @@ function updateSun(h, rebuildEnv) {
 }
 $('sunout').onchange = () => {
   const slider = $('sunrange');
-  if ($('sunout').value) slider.value = $('sunout').valueAsNumber / 3600000;
+  const match = $('sunout').value.trim().match(/^([01]?\d|2[0-3]):?([0-5]\d)$/);
+  if (!match) { $('sunout').value = $('qTimeOut').textContent; return; }
+  slider.value = Number(match[1]) + Number(match[2]) / 60;
   slider.dispatchEvent(new Event('change'));
 };
 $('sunrange').addEventListener('input', (e) => updateSun(+e.target.value, false));
-$('sunrange').addEventListener('change', (e) => { const v = +e.target.value; if (typeof busyRun === 'function' && started) busyRun('Changing the time of day…', () => updateSun(v, true)); else updateSun(v, true); });
+$('sunout').onfocus = e => e.target.select();
+$('sunout').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('sunrange').addEventListener('change', e => updateSun(+e.target.value, true));
 
 // ------------------------------------------------------------ post-processing (desktop)
 let composer = null, gtao = null, bloom = null;

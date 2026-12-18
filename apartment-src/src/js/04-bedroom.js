@@ -134,7 +134,9 @@ const bedMover = {
 function selectFurniture(m) {
   if (focus && m !== focus.mover && !focus.switching) exitFocus();
   selected = m; lightPanelSync = null;
-  setLightHold(!!(m && m.lights));
+  const lighting = m === livingLights || Object.values(roomLightMovers).includes(m);
+  $('mover').classList.toggle('roomLights', lighting);
+  $('mover').setAttribute('aria-label', lighting ? 'Room lights' : 'Move furniture');
   $('mover').hidden = !m;
   if (m) {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -223,7 +225,7 @@ function savePin() { try { localStorage.setItem('moverPin', JSON.stringify(mover
   const el = $('mover'), bar = el.querySelector('.mvtop');
   let drag = null;
   bar.addEventListener('pointerdown', (e) => {
-    if (!finePointer.matches || e.button !== 0 || e.target.closest('button')) return;
+    if (el.classList.contains("roomLights") || !finePointer.matches || e.button !== 0 || e.target.closest('button')) return;
     if (document.pointerLockElement) document.exitPointerLock();
     const r = el.getBoundingClientRect();
     drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
@@ -244,7 +246,7 @@ function savePin() { try { localStorage.setItem('moverPin', JSON.stringify(mover
 function placeMover() {
   if (!selected) return;
   const el = $('mover');
-  if (focus) { el.style.opacity = '1'; return; }                 // docked beside the close-up (CSS)
+  if (focus || el.classList.contains('roomLights')) { el.style.opacity = '1'; return; }                 // docked beside the close-up (CSS)
   if (moverPin && finePointer.matches) {                       // parked by you: leave it where it is
     el.classList.add('pinned'); el.style.opacity = '1';
     clampPin(); el.style.left = moverPin.x + 'px'; el.style.top = moverPin.y + 'px';

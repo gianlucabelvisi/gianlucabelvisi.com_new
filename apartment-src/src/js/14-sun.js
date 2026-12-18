@@ -67,16 +67,16 @@ function studyDays() {
   const day=$('skyDate').value;
   return [...new Set([day,...seasons.map(md=>day.slice(0,4)+'-'+md)])];
 }
-async function computeDaylight(onProgress) {
-  const base=sunEnvelope(), days=studyDays(), result=[];
+async function computeDaylight(onProgress, days=studyDays(), areas=sunAreas) {
+  const base=sunEnvelope(), result=[];
   let start=performance.now();
   for (const day of days) {
-    const rows=sunAreas.map(a=>({label:a.label,spans:[[],[]]}));
+    const rows=areas.map(a=>({label:a.label,spans:[[],[]]}));
     for (let minute=0;minute<1440;minute+=10) {
       const {alt,az}=ephSky(cphUTC((minute+5)/60,day)).sun;
       if (alt<=0) continue;
       const v=altAzVec(alt,az);
-      sunAreas.forEach((area,i)=>{
+      areas.forEach((area,i)=>{
         sunCounts(area,v,base,true).forEach((n,j)=>{
           if (!n) return;
           const spans=rows[i].spans[j], last=spans.at(-1);
@@ -128,6 +128,7 @@ function renderSun(box) {
 function changeSkyDate() {
   if (!$('skyDate').value || !$('skyDate').validity.valid) $('skyDate').value=cphDay.format(new Date());
   DAYLIGHT.res=null;
+  refreshStudy();
   updateSun(+$('sunrange').value,true);
 }
 $('skyDate').onchange=changeSkyDate;
@@ -139,14 +140,14 @@ seasons.forEach((md,i)=>{
 });
 for (const id of ['p1Gap','p1Height','p1Show']) $(id).onchange=()=>{
   if (!$(id).validity.valid || !$(id).value) $(id).value=$(id).defaultValue;
-  applyP1(); showExposure();
+  applyP1(); showExposure(); refreshStudy();
 };
 $('blogProject').hidden = location.protocol !== 'file:';
 $('compareSun').onclick=()=>{closeMenu(); PLAN_UI.tab='sun'; setPlan(true);};
 for (const [id,target,pitch] of [['p1View',[6,27],-0.16],['streetView',[-14,20],-0.29],['turnView',[5,19],-0.84]]) {
   $(id).onclick=()=>{
     PLAN.spawns[id]={p:[0.3,9.85],t:target,pitch};
-    spawn(id); setMode('walk'); closeMenu();
+    closeMenu(); autoTarget=null; spawn(id); setMode('walk');
   };
 }
 

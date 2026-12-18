@@ -262,7 +262,6 @@ booksHaloTex.wrapS = booksHaloTex.wrapT = THREE.ClampToEdgeWrapping; booksHaloTe
 MATS.booksHalo = new THREE.MeshBasicMaterial({ map: booksHaloTex, color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
 const booksHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1), MATS.booksHalo); booksHalo.renderOrder = 2;
 const booksLed = new THREE.Mesh(new THREE.BoxGeometry(0.01, 1, 0.003), MATS.booksLed);
-booksLight.visible = booksWash.visible = false;
 scene.add(booksLight, booksWash, booksHalo, booksLed);
 const BOOK_COLS = ['#1f2a44', '#7a2e2a', '#2f4a3a', '#c9b48a', '#e8e2d4', '#3a3a3a', '#b5651d', '#5d6d7e', '#d8c9a3', '#2c5d63', '#a39171', '#151515', '#efe9dc', '#6b4f3a', '#c44536', '#9fb1a0', '#e3b448', '#f2efe8', '#3e5c8a', '#8a8f5a', '#d97a52', '#1d1d1d', '#b9c4cc', '#6d2f4f'];
 function booksRange() {
@@ -418,8 +417,8 @@ const booksMover = {
 };
 LIGHTS.books = { name: 'Book tower', room: 'living', model: 'Philips Hue Lightstrip Plus 2 m, vertical behind the book tower', on: false, bri: 0.7, ct: 2700, mode: 'ct', color: '#ff7a45',
   apply: (L, rgb, lv) => {
-    booksLight.color.copy(rgb); booksLight.intensity = 22 * lv; booksLight.visible = lv > 0;
-    booksWash.color.copy(rgb); booksWash.intensity = 0.35 * lv; booksWash.visible = lv > 0;
+    booksLight.color.copy(rgb); booksLight.intensity = 22 * lv;
+    booksWash.color.copy(rgb); booksWash.intensity = 0.35 * lv;
     MATS.booksLed.emissive.copy(rgb); MATS.booksLed.emissiveIntensity = 1.6 * lv;
     MATS.booksHalo.color.copy(rgb).multiplyScalar(0.2 * lv); booksHalo.visible = lv > 0;
   } };
@@ -490,7 +489,7 @@ function buildPlant(tryPos, tryAngle) {
   plant.pos = [cx, cy]; plant.angle = tryAngle ?? plant.angle;
   if (plant.group) { scene.remove(plant.group); dropParts(plant.parts); plant.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); plant.group = null; }
   if (plant.removed) {                                    // the book tower took its corner (Gianluca: then the plant goes)
-    plantDims.clear(); plantLed.visible = plantHalo.visible = plantLight.visible = plantWash.visible = false;
+    plantDims.clear(); plantLed.visible = plantHalo.visible = false;
     if (LIGHTS.plant && LIGHTS.plant.on) { LIGHTS.plant.on = false; applyLights(); }
     const di = doors.findIndex((d) => d.kind === 'swap' && d.label === 'Plant'); if (di >= 0) doors.splice(di, 1); return ok; }
   const S = PLANTS[plant.kind], PT = POTS[plant.pot], r = rng(17 + plant.kind * 101);
@@ -600,7 +599,7 @@ MATS.plantLed = new THREE.MeshStandardMaterial({ color: 0xf6f1e8, emissive: 0xff
 MATS.plantHalo = new THREE.MeshBasicMaterial({ map: booksHaloTex, color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
 const plantHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1), MATS.plantHalo); plantHalo.renderOrder = 2;
 const plantLed = new THREE.Mesh(new THREE.BoxGeometry(0.01, 1, 0.003), MATS.plantLed);
-plantLight.visible = plantWash.visible = plantHalo.visible = false;
+plantHalo.visible = false;
 scene.add(plantLight, plantWash, plantHalo, plantLed);
 function placePlantStrip() {
   const g = plant.group; if (!g) return;
@@ -624,8 +623,8 @@ function placePlantStrip() {
 }
 LIGHTS.plant = { name: 'Plant', room: 'living', model: 'Philips Hue Lightstrip Plus 2 m, vertical on the wall behind the plant', on: false, bri: 0.7, ct: 2700, mode: 'ct', color: '#7cff8a',
   apply: (L, rgb, lv) => {
-    plantLight.color.copy(rgb); plantLight.intensity = 22 * lv; plantLight.visible = lv > 0;
-    plantWash.color.copy(rgb); plantWash.intensity = 0.4 * lv; plantWash.visible = lv > 0;
+    plantLight.color.copy(rgb); plantLight.intensity = 22 * lv;
+    plantWash.color.copy(rgb); plantWash.intensity = 0.4 * lv;
     MATS.plantLed.emissive.copy(rgb); MATS.plantLed.emissiveIntensity = 1.6 * lv;
     MATS.plantHalo.color.copy(rgb).multiplyScalar(0.2 * lv); plantHalo.visible = lv > 0;
   } };

@@ -136,12 +136,12 @@ function updateDoors(dt) {
     else d.group.position.copy(d.base).addScaledVector(d.dirV, d.travel * e);
   }
   updateDoors.k = ((updateDoors.k || 0) + 1) % 4;
-  doorNear = started && $('lightbox').hidden ? hud.focusDoor : null;       // the interaction point nearest the centre of view (E / Space)
+  doorNear = started && $('lightbox').hidden ? hud.focusDoor : null;       // the interaction point nearest the centre of view (Space)
   $('doorTip').hidden = true;
 }
 addEventListener('keydown', (e) => {
   if (e.repeat || e.target.tagName === 'INPUT' || !$('lightbox').hidden) return;
-  if ((e.code === 'KeyE' || e.code === 'Space') && doorNear) { e.preventDefault(); toggleDoor(doorNear); }
+  if (e.code === 'Space' && doorNear) { e.preventDefault(); toggleDoor(doorNear); }
 });
 $('doorTip').addEventListener('click', () => { if (doorNear) toggleDoor(doorNear); });
 // doors, cabinets, switches and the TV are opened only through their interaction points (see the world HUD below);
