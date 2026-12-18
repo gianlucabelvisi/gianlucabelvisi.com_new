@@ -28,7 +28,6 @@ export interface Project {
 const allProjects: Project[] = [
   {
     slug: 'apartment',
-    unlisted: true,
     href: '/apartment',
     title: 'Our Copenhagen apartment',
     shortTitle: 'Apartment',

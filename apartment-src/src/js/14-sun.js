@@ -141,6 +141,7 @@ for (const id of ['p1Gap','p1Height','p1Show']) $(id).onchange=()=>{
   if (!$(id).validity.valid || !$(id).value) $(id).value=$(id).defaultValue;
   applyP1(); showExposure();
 };
+$('blogProject').hidden = location.protocol !== 'file:';
 $('compareSun').onclick=()=>{closeMenu(); PLAN_UI.tab='sun'; setPlan(true);};
 for (const [id,target,pitch] of [['p1View',[6,27],-0.16],['streetView',[-14,20],-0.29],['turnView',[5,19],-0.84]]) {
   $(id).onclick=()=>{

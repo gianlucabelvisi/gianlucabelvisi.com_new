@@ -291,6 +291,7 @@ function setMoonPhase(illum, fv) {
 function updateNight() {
   const night = THREE.MathUtils.clamp((0.6 - dayLevel) / 0.45, 0, 1);
   const tier = windowTier(clockHour);
+  p1Lights.forEach((m,i) => { m.emissiveIntensity = i >= tier ? night * [0.85,0.65,0.45][i] : 0; });
   for (const m of NIGHT_MATS) { m.emissiveIntensity = 1.1 * night; const t = m.userData.litTiers && m.userData.litTiers[tier]; if (t && m.emissiveMap !== t) m.emissiveMap = t; }
   MATS.lampLens.color.setRGB(0.23 + 2.2 * night, 0.23 + 1.7 * night, 0.22 + 0.9 * night);
   MATS.lampPool.opacity = night;

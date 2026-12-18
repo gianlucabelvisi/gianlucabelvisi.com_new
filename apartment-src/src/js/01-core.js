@@ -78,25 +78,20 @@ sky.material.uniforms.mieDirectionalG.value = 0.8;
 // deeper, bluer daytime sky: tone the physical sky down a touch and push its saturation (the raw shader washes out to white under ACES)
 sky.material.uniforms.skyGain = { value: 0.56 };
 sky.material.fragmentShader = sky.material.fragmentShader.replace('varying vec3 vWorldPosition;', 'varying vec3 vWorldPosition;\nuniform float skyGain;')
-  .replace(/gl_FragColor = vec4\( (\w+), 1\.0 \);/, (m, v) => `vec3 sc = mix( vec3( dot( ${v}, vec3( 0.3333 ) ) ), ${v}, 1.7 ); gl_FragColor = vec4( max( sc, 0.0 ) * skyGain, 1.0 );`);
+  // One HDR source for the photosphere and halo. Alpha-blending a white sprite
+  // over the brighter sky disc made the centre look grey after tone mapping.
+  .replace(/float sundisk\s*=\s*[^;]+;/, 'float sundisk = 0.0;')
+  .replace(/gl_FragColor = vec4\( (\w+), 1\.0 \);/, (m, v) => `
+    vec3 sc = mix(vec3(dot(${v}, vec3(0.3333))), ${v}, 1.7);
+    // Chord length at a solar radius of 0.266 degrees, softened by one pixel.
+    float radius = length(direction - vSunDirection) / 0.004643;
+    float edge = max(0.015, 0.5 * fwidth(radius));
+    float disc = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, radius);
+    float halo = 0.85 * exp(-0.54 * radius) + 0.12 * exp(-0.14 * radius);
+    vec3 sunlight = vec3(1.0, 0.84, 0.60) * (12.0 * disc + halo);
+    gl_FragColor = vec4(max(sc, 0.0) * skyGain + sunlight * smoothstep(-0.005, 0.005, vSunDirection.y), 1.0);`);
 sky.material.needsUpdate = true;
 scene.add(sky);
-// Keep the low Sun readable against the bright sky. One solar radius is ~0.266°.
-// Render behind the neighbourhood, so the disc still disappears behind a real roof.
-const solarDisc = (() => {
-  const c=document.createElement('canvas'); c.width=c.height=256;
-  const g=c.getContext('2d'), glow=g.createRadialGradient(128,128,0,128,128,128);
-  for(const [at,color] of [[0,'#ffffff'],[0.077,'#fffde5'],[0.083,'#ffeeb9aa'],[0.18,'#ffde8a60'],[0.48,'#ffd58224'],[1,'#ffcd7000']])
-    glow.addColorStop(at,color);
-  g.fillStyle=glow; g.fillRect(0,0,256,256);
-  const texture=new THREE.CanvasTexture(c);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthWrite:false,toneMapped:false,fog:false}));
-  sprite.scale.setScalar(2*900*Math.tan(0.266*Math.PI/180)/0.08);
-  sprite.renderOrder=-1;
-  scene.add(sprite);
-  return sprite;
-})();
 const skyScene = new THREE.Scene();
 const skyForEnv = new Sky();
 skyForEnv.scale.setScalar(4000);
@@ -563,7 +558,6 @@ function updateSun(h, rebuildEnv) {
   }
   hemi.intensity = 0.06 + 0.42 * dusk * (0.55 + 0.45 * lift); hemi.userData.base = hemi.intensity; hemi.userData.dirty = true;
   hemi.color.set(dusk < 0.5 ? 0x5a6a90 : 0xc6d2e4); hemi.groundColor.set(dusk < 0.5 ? 0x3a3028 : 0xd6ac7c);   // softer sky blue above, warmer oak bounce below (2026-11-18: interiors read too cold)
-  solarDisc.visible = el > 0;
   sky.visible = el > -10;
   scene.background = sky.visible ? null : new THREE.Color(0x05070f);
   renderer.toneMappingExposure = 0.84 + 0.86 * (1 - dusk);
@@ -610,11 +604,12 @@ if (!lite) {
   // otherwise each sprite shows up as a dark square around the icon
   const gtaoRender = gtao.render.bind(gtao);
   gtao.render = (...args) => {
-    const groups = [window.__overlays || []].flat();
+    // The normal override ignores texture alpha and otherwise silhouettes the entire sky card.
+    const groups = [...new Set([...(window.__overlays || []), moon])];
     const was = groups.map((g) => g.visible);
     groups.forEach((g) => { g.visible = false; });
-    gtaoRender(...args);
-    groups.forEach((g, i) => { g.visible = was[i]; });
+    try { gtaoRender(...args); }
+    finally { groups.forEach((g, i) => { g.visible = was[i]; }); }
   };
   bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.45, 0.97); bloom.enabled = false; composer.addPass(bloom);
   composer.addPass(new OutputPass());

@@ -2,6 +2,9 @@
 // P2 corner (586,459), P1 (610,479)–(540,585). Local +X follows P2 at 209°.
 // Preliminary TRUST illustration and 2026 dispensation S2025-3185. Rear elevation inferred.
 const p1Block = new THREE.Group(), approach = new THREE.Group(), oppositeBlocks = [];
+// Both panes of each room share a schedule. Keep the pattern stable when scrubbing time.
+const p1Lights = [0xffc482,0xffdfb6,0xffb76b].map((emissive,i)=>
+  std({color:[0x526372,0x80919a,0x504e49][i],roughness:0.24,emissive,emissiveIntensity:0}));
 function buildP1(put) {
   scene.add(p1Block);
   p1Block.rotation.y = -5 * D2R;
@@ -9,6 +12,11 @@ function buildP1(put) {
     std({map:facadeTex({brick:color, mortar:'#d1beb0', vary:0.14, windows:false, seed:81+i}), roughness:0.88}));
   const metal = std({color:0x493a33}), stone = std({color:0xc2ad97});
   const panes = [0x526372,0x80919a,0x504e49,0x9c9081].map(color=>std({color,roughness:0.24}));
+  const occupancy = rng(62125);
+  function roomGlass(unlit) {
+    const n = occupancy();
+    return n < 0.06 ? p1Lights[2] : n < 0.19 ? p1Lights[1] : n < 0.47 ? p1Lights[0] : unlit;
+  }
   const box = (m,x,y,z,w,h,d) => put(p1Block,boxUV(w,h,d),m,x,y,z);
   // 20 bays, a taller ground floor and four residential levels. Local z=0 faces P2.
   for (let i=0;i<20;i++) {
@@ -18,14 +26,16 @@ function buildP1(put) {
     if (i!==9 && i!==10 && i!==19) {
       box(m,x,0,-8.5,4,4.4,17);
       box(metal,x,0.12,0.04,3,3.55,0.12);
-      for (const dx of [-0.7,0.7]) box(panes[0],x+dx,0.2,0.11,1.31,3.3,0.04);
+      const groundGlass = roomGlass(panes[0]);
+      for (const dx of [-0.7,0.7]) box(groundGlass,x+dx,0.2,0.11,1.31,3.3,0.04);
     }
     for (let j=0;j<4;j++) {
       const y=5.1+j*3.5;
       for (const side of [-1,1]) {
         const z=side===1?0:-17;
         box(metal,x,y,z+side*0.04,2.1,2.15,0.12);
-        for (const dx of [-0.49,0.49]) box(panes[(i*7+j*j+j*i)%4],x+dx,y+0.08,z+side*0.11,0.91,1.98,0.04);
+        const glass = roomGlass(panes[(i*7+j*j+j*i)%4]);
+        for (const dx of [-0.49,0.49]) box(glass,x+dx,y+0.08,z+side*0.11,0.91,1.98,0.04);
         box(stone,x,y-0.09,z+side*0.12,2.24,0.1,0.3);
       }
     }
@@ -34,7 +44,7 @@ function buildP1(put) {
   for (const x of [36,44,77,79]) box(metal,x,0,-1,0.32,4.4,0.32);
   for (let j=0;j<4;j++) for (const z of [-3,-8.5,-14]) {
     box(metal,-0.36,5+j*3.5,z,0.75,2.3,2.3);
-    box(panes[j],-0.75,5.1+j*3.5,z,0.05,2.1,2.1);
+    box(roomGlass(panes[j]),-0.75,5.1+j*3.5,z,0.05,2.1,2.1);
   }
   // Plan 621 pp. 34, 41, 48, 56–58, 65. Keep the 19 m parapet as the shadow envelope.
   const sedum = std({map:canvasTex(512,512,(g,w)=>{
