@@ -8,8 +8,8 @@
     --line: rgba(242, 237, 228, 0.14);
     --oak: #cf9152;
     --oak-dim: rgba(207, 145, 82, 0.28);
-    --ui: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --ui: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
     --safe-t: env(safe-area-inset-top, 0px);
     --safe-b: env(safe-area-inset-bottom, 0px);
     --gut: 16px;

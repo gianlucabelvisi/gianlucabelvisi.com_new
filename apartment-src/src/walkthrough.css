@@ -8,6 +8,11 @@
 #tourTop{position:absolute;top:calc(22px + var(--safe-t));left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 #tourTop>div{display:flex;gap:7px}
 #tourTop>div button,#tour .roomStep{border:1px solid #fff4;color:white;border-radius:28px;backdrop-filter:blur(16px);background:#212721a8;font-size:14px}
+#tourTop>div{flex:none}
+#tourTop #tourLights{width:44px;padding:0}
+#tourTop #tourLights.lit{color:#ffdc91}
+#tourLights.lit path:first-child{fill:currentColor}
+@media(max-width:375px){#roomPicker small{display:none}#tourTop>div{gap:4px}#tour #tourName{font-size:19px}}
 #tourClock svg{color:#ffdc91}
 #tour #roomPicker{text-align:left;padding:0;gap:14px;min-width:0;text-shadow:0 1px 9px #1119}
 #roomPicker span{min-width:0}
@@ -32,15 +37,18 @@
 #tourContent img{width:100%;aspect-ratio:1.65;object-fit:cover;border-radius:8px}
 #tourContent h3,#tourContent p{grid-column:1/-1;color:#56665b;margin:10px 0 0}
 #tourContent p{font-size:12px;line-height:1.55}
-body:is(.photo,.placing,.focus,.plan,.flying,.cleanView,.studying) #tour,body:has(#mover:not([hidden])) #tour,
+body:is(.photo,.placing,.focus,.plan,.flying,.cleanView) #tour,
+body.studying:has(#timePop:not(.compact)) #tour,body:has(#mover:not([hidden],.allRooms)) #tour,
+body:has(#mover.allRooms:not([hidden]),#timePop.compact:not([hidden])) #tour>:not(#tourTop),
+body:has(#mover.allRooms:not([hidden])) :is(#joyBase,#hud3d,#doorTip,#mapwrap,#undoChip,#measureOut,#pinTip,#cross),
 body:is(.cleanView,.studying,.sheetOpen) :is(#joyBase,#hud3d,#doorTip,#mapwrap,#undoChip,#measureOut,#pinTip,#cross),
 body:is(.moving,.sheetOpen) .roomStep,body:not(.moving,.focus) #hud3d .finfo{display:none!important}
 #mapwrap,#joyBase{bottom:var(--dock-gap)}
 #doorTip,#undoChip,#measureOut{bottom:var(--dock-gap);top:auto}
 body.cleanView #toast{display:none!important}
 #toast{top:auto;z-index:14;bottom:calc(var(--dock-gap) + 10px);pointer-events:none}
-#timePop{--oak:var(--gold);--ink:#f7f8f6;--muted:#b7c5c2;--line:#ffffff21;top:0;bottom:0;right:0;width:min(380px,48vw);border:0;border-radius:0;max-height:none;display:block;padding:0 20px calc(22px + var(--safe-b));background:var(--coal);color:var(--ink);box-shadow:var(--shadow);overscroll-behavior:contain;scrollbar-width:thin}
-#studioTitle{padding:calc(17px + var(--safe-t)) 0 12px;position:sticky;top:0;background:var(--coal);z-index:1}
+#timePop{--oak:var(--pine);--ink:#202e27;--muted:#53635b;--line:#213c3024;top:0;bottom:0;right:0;width:min(380px,48vw);border:0;border-radius:0;max-height:none;display:block;padding:0 20px calc(22px + var(--safe-b));background:var(--paper);color:var(--ink);box-shadow:var(--shadow);overscroll-behavior:contain;scrollbar-width:thin}
+#studioTitle{padding:calc(17px + var(--safe-t)) 0 12px;position:sticky;top:0;background:var(--paper);z-index:1}
 #studioTitle small{color:var(--muted);font-size:9px}
 #studioTitle strong{display:block;font-size:24px;font-weight:550;letter-spacing:-.6px}
 #timePop #studioClose,#timePop #studioFold{background:#ffffff0b;min-width:44px}
@@ -49,21 +57,21 @@ body.cleanView #toast{display:none!important}
 #timePop .sunmarks{padding-right:102px}
 #timePop #sunlabel{display:block;font:12px/1.5 var(--ui);color:var(--muted);margin:7px 0 0}
 #timePop #sunrange{height:38px;min-width:0;margin:0}
-#timePop input:not([type=range]),#studyArea{color-scheme:dark;font:13px var(--ui);color:var(--ink);background:#303838;border:1px solid var(--line);border-radius:9px;padding:6px;min-width:0;min-height:42px}
+#timePop input:not([type=range]),#studyArea{color-scheme:light;font:13px var(--ui);color:var(--ink);background:#eff0e9;border:1px solid var(--line);border-radius:9px;padding:6px;min-width:0;min-height:42px}
 #studyArea{flex:1}
 #timePop #studyBody{display:grid;gap:12px}
-#timePop .views,#timePop #seasons{display:flex;gap:4px;padding:3px;border-radius:12px;background:#11171888;flex-wrap:nowrap}
+#timePop .views,#timePop #seasons{display:flex;gap:4px;padding:3px;border-radius:12px;background:#21362e0c;flex-wrap:nowrap}
 #timePop button{font-size:12px;line-height:1.25;padding:6px 5px;flex:1;min-width:0;border-radius:9px}
 #timePop .tourRow button{flex:none}
 #timePop button:hover{background:#ffffff19}
-#timePop button[aria-pressed=true]{background:#424d4d;color:white}
-#timePop #seasons button[aria-pressed=true],#timePop #compareSun{background:var(--gold);color:#22241e;font-weight:650}
+#timePop button[aria-pressed=true]{background:var(--pine);color:white}
+#timePop #seasons button[aria-pressed=true],#timePop #compareSun{background:var(--pine);color:white;font-weight:650}
 #studyBars{font-size:13px;font-variant-numeric:tabular-nums;padding-top:12px;border-top:1px solid var(--line)}
 #studyBars .tourRow{margin-top:7px}
 #studyBars .tourRow span:last-child{text-align:right}
 #studyBars strong{font-size:32px;font-weight:500;letter-spacing:-1px}
 #studyBars em{font-size:12px;font-style:normal;color:var(--gold);background:#ffbf6514;border-radius:7px;padding:6px}
-#studyBars .track{height:9px;border-radius:4px;background:#3e4748;position:relative;margin:7px 0 12px}
+#studyBars .track{height:9px;border-radius:4px;background:#21362e13;position:relative;margin:7px 0 12px}
 .track i{position:absolute;inset-block:0;border-radius:2px;background:#adbcba}
 .track:last-child i{background:var(--gold)}
 #timePop small,#timePop details{color:var(--muted);font-size:12px;line-height:1.5}
@@ -122,7 +130,6 @@ body.cleanView #toast{display:none!important}
 #timePop.compact #studioTitle{position:static;order:2;gap:4px;padding:0}
 #timePop.compact #studioTitle>div,#timePop.compact #studyBody,#timePop.compact #sunlabel,#timePop.compact .sunmarks{display:none}
 #timePop.compact #timeControls{flex:1;min-width:0;padding:0;margin:0;border:0}
-#timePop.compact #sun{grid-template-columns:minmax(0,1fr) auto;gap:8px}
 #timePop.compact #sunrange{height:44px;touch-action:pan-y}
 @media(max-width:500px){
   #timePop.compact{gap:5px;padding:6px 6px 6px 12px;width:calc(100vw - 12px)}
@@ -163,4 +170,64 @@ body.cleanView #toast{display:none!important}
 @media(max-width:520px){
   #mover.roomLights .hk{grid-template-columns:minmax(0,1fr)}
   #mover.roomLights .hk-auto{justify-content:center}
+}
+
+/* Furnishing, layouts and photo controls share the room picker's palette. */
+#mover:not(.roomLights),#plan,#lightbox .bar{
+  --ink:#202e27;--muted:#52645a;--oak:var(--pine);--line:#213c3026;--mono:var(--ui);
+  color-scheme:light;color:var(--ink);background:var(--paper);box-shadow:var(--shadow);
+  border:0;border-radius:22px;font:14px/1.45 var(--ui);text-shadow:none
+}
+#mover:not(.roomLights){padding:0 18px 16px;gap:12px;grid-template-columns:minmax(0,1fr);align-content:start}
+#mover:not(.roomLights) .mvtop{background:var(--paper);padding:12px 0 6px;gap:10px}
+#mover .mvtop #mvName,#lightbox .title{font:normal 25px/1.12 Georgia,serif;letter-spacing:-.65px;overflow-wrap:anywhere}
+#mover #mvDone,#plan .pl-btn.pri,#plan .pl-tabs button[aria-selected=true],#lightbox .bar button:is(.primary,[aria-pressed=true]){
+  background:var(--pine);color:white;border:0;border-radius:22px;min-height:44px;padding:0 17px;font:600 14px var(--ui)}
+#mover.roomLights #mvDone{background:var(--paper);color:var(--pine)}
+#mover.roomLights .mvtop #mvName{font-size:21px}
+#mover:not(.roomLights) .mvrow{display:flex}
+#mover .mvrow .mvarrow{display:none!important}
+#mover .mvrow button,#mvSelects select,#mvOrientation{width:100%;min-height:44px;background:#eff0e9;border:1px solid transparent;color:var(--ink);border-radius:12px}
+#mover #mvSelects{gap:12px}
+#mover #mvSelects label{opacity:1;font:600 13px/1.4 var(--ui);gap:5px}
+#mover #mvSelects select{font:500 15px var(--ui);padding:0 10px;cursor:pointer}
+#mover #mvSelects :is(option,optgroup){background:var(--paper);color:var(--ink)}
+#mvOrientation{display:flex;gap:4px;padding:3px}
+#mover #mvOrientation button{flex:1;background:transparent;border:0;color:var(--muted);border-radius:10px;min-height:44px}
+#mover #mvOrientation button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #15291b19;color:var(--pine)}
+#mover #mvInfo{font:400 13px/1.55 var(--ui);color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+#mover #mvInfo:empty,#mover .mvlinks:not(:has(a:not([hidden]))){display:none}
+#mover .mvlinks{order:5;gap:0;border-top:1px solid var(--line);padding-top:4px}
+#mover .mvlinks a{width:100%;display:flex;align-items:center;min-height:44px;color:var(--pine);font:600 14px/1.3 var(--ui);text-decoration:none}
+#mover .mvlinks a:hover{text-decoration:underline}
+#mover:not(.roomLights) .hk{background:var(--coal);--ink:white;--muted:#cedad3;color:white;padding:10px;border-radius:14px}
+#plan .pl-tabs button,#plan .pl-x,#plan .pl-btn,#lightbox .bar button{min-height:44px;font:600 13px var(--ui)}
+#plan .pl-tabs button[aria-selected=true]{font-size:13px;padding:0 12px}
+#plan .pl-item.dec .nm,#plan .pl-sum b.dec,#plan .pl-sun td b{color:var(--pine)}
+#plan .pl-item .ab{color:white}
+#plan .pl-item input[type=checkbox]{accent-color:var(--pine)}
+#plan .pl-in{background:white;min-height:44px}
+#lightbox .bar{box-sizing:border-box;padding:12px 16px}
+#lightbox .title{font-size:22px}
+#lightbox .bar button{color:var(--ink)}
+@media(max-width:740px),(pointer:coarse){
+  #mover:not(.roomLights).docked{padding:0 15px calc(12px + var(--safe-b));border-radius:22px 22px 0 0}
+  #mover #mvSelects select,#plan .pl-in{font-size:16px}
+  #plan{border-radius:22px 22px 0 0}
+}
+#hud3d .marr,#hud3d .finfo.on{background:var(--paper);color:var(--pine);box-shadow:0 2px 8px #1114}
+#hud3d .finfo.on,#hud3d .marr:active{background:var(--pine);color:white;border:1px solid #fff9}
+@media(pointer:coarse){#hud3d .marr,#hud3d .finfo.on{width:44px;height:44px}}
+
+#timePop #sun{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+#timePop #liveNow{min-width:44px}
+#timePop #liveNow[aria-pressed=true]{color:#b4edc7;background:#27483c}
+#timePop .sunmarks{padding-left:52px}
+#tour #finishMove{display:none;position:absolute;bottom:calc(16px + var(--safe-b));left:50%;transform:translateX(-50%);background:var(--pine);color:white;box-shadow:var(--shadow);border-radius:26px;padding:0 20px}
+body.moving:not(.sheetOpen) #tour #finishMove{display:flex}
+body.moving:not(.sheetOpen) #tourDock{display:none}
+@media(prefers-reduced-motion:no-preference){
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:180ms;animation-timing-function:ease-out}
+  #tour #finishMove,body.moving #hud3d .marr{animation:moveIn .16s ease-out}
+  @keyframes moveIn{from{opacity:0}}
 }

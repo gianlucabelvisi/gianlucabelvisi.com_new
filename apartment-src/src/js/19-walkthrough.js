@@ -10,6 +10,12 @@ const walkUI = { sheet:'', room:null, split:false, capture:'', studyKey:'', drag
 const pressed = (el,on) => el.setAttribute('aria-pressed',String(on));
 const studioOpen = () => !$('timePop').hidden;
 const bodyClass = (name,on) => document.body.classList.toggle(name,on);
+const poses = {
+  Walk:'M14 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 1 1 0 3 M5 13l2-4 5-2 3 4 4 1 M12 7l-2 7 5 3 1 5 M10 14l-2 5-4 3',
+  Run:'M16 5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 1 1 0 3 M5 10l4-4 5 2 3 4 4-3 M14 8l-5 6 6 2-1 6 M9 14l-3 4-4-1',
+  Crawl:'M20 11a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 1 1 0 3.6 M2 18h6l-2-6 3-2 7 2 1 6h4 M13 12l-2 6'
+};
+const movementName=()=>crawl.on?'Crawl':running?'Run':'Walk';
 function syncTour() {
   if (!started) return;
   const title = mode==='over' ? 'Floor plan' : tourRooms.find(([id])=>id===currentRoom)?.[1] || $('roomEn').textContent;
@@ -18,6 +24,18 @@ function syncTour() {
     $('tourName').textContent=title;
     $('miniPlan').innerHTML=PLAN.rooms.filter(r=>r.id!=='stair').map(r=>
       `<polygon points="${r.poly.map(([x,y])=>x+','+(-y)).join(' ')}" fill="${r.id===currentRoom?'#ffd18a':'#ffffff21'}" stroke="white" stroke-width=".115"/>`).join('');
+  }
+  const movement=$('movementMode'), current=movementName();
+  movement.hidden=mode!=='walk';
+  if(movement.dataset.pose!==current){
+    movement.dataset.pose=current;
+    movement.querySelector('span').textContent=current;
+    movement.querySelector('path').setAttribute('d',poses[current]);
+    movement.setAttribute('aria-label','Movement, '+current);
+    if(walkUI.sheet==='movement') for(const b of $('tourContent').querySelectorAll('button')){
+      const active=b.textContent===current;
+      b.classList.toggle('active',active);pressed(b,active);
+    }
   }
   const time=$('tourClock').querySelector('span');
   if(time.textContent!==$('sunout').value) time.textContent=$('sunout').value;
@@ -41,6 +59,7 @@ function closeSheet() {
   for(const b of document.querySelectorAll('[data-sheet]')) b.setAttribute('aria-expanded','false');
 }
 function openSheet(name) {
+  closeTopPanel();
   if(walkUI.sheet===name){closeSheet();return;}
   if(document.pointerLockElement) document.exitPointerLock();
   autoTarget=null;
@@ -50,7 +69,8 @@ function openSheet(name) {
   for(const b of document.querySelectorAll('[data-sheet]')) b.setAttribute('aria-expanded',String(b.dataset.sheet===name));
   const content=$('tourContent');
   content.replaceChildren();
-  $('tourTitle').textContent={rooms:'Go to a room',views:'Views & tools',furnish:'Furnish'}[name];
+  content.dataset.page=name;
+  $('tourTitle').textContent={rooms:'Rooms',movement:'Movement',views:'Views & tools',furnish:'Furnish'}[name];
   function section(title) {
     const h=document.createElement('h3'); h.textContent=title; content.append(h);
   }
@@ -60,27 +80,56 @@ function openSheet(name) {
     if(active) b.classList.add('active');
     content.append(b); return b;
   }
-  const tool=(label,id)=>action(label,()=>$(id).click(),$(id).getAttribute('aria-pressed')==='true');
+  const glyphs={
+    qView:'M3 3h18v18H3z M3 12h7V3 M15 12h6 M10 17v4',
+    tMap:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16',
+    qRenders:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2z M3 16l5-5 5 5 3-3 5 5 M15 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+    p1View:'M2 21h20 M5 21V4h10v17 M15 10h5v11 M8 8h4 M8 12h4 M8 16h4',
+    streetView:'M3 21L8 3 M21 21L16 3 M12 4v3 M12 11v3 M12 18v3',
+    turnView:'M6 21V9a6 6 0 1 1 12 0v7 M14 12l4 4 4-4',
+    qTape:'M2 8h20v8H2z M6 8v4 M10 8v2 M14 8v4 M18 8v2',
+    qDims:'M3 5v14 M21 5v14 M6 12h12 M9 9l-3 3 3 3 M15 9l3 3-3 3',
+    qPlugs:'M8 3v5 M16 3v5 M5 8h14v2a7 7 0 0 1-14 0z M12 17v4',
+    qPins:'M12 22S4.5 14 4.5 9.5a7.5 7.5 0 1 1 15 0C19.5 14 12 22 12 22Z M9.5 9a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+    qPlan:'M9 6h12 M9 12h12 M9 18h12 M3 6h1 M3 12h1 M3 18h1',
+    qSite:'M4 20L20 4 M7 4h13v13',
+    qMove:'M12 2v20 M2 12h20 M9 5l3-3 3 3 M9 19l3 3 3-3 M5 9l-3 3 3 3 M19 9l3 3-3 3'
+  };
+  function tool(label,id,fn=()=>$(id).click()){
+    const b=action(label,fn,$(id)?.getAttribute('aria-pressed')==='true');
+    b.insertAdjacentHTML('afterbegin',`<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[id]}"/></svg>`);
+  }
   if(name==='rooms') {
     for(const [id,label,shot] of tourRooms){
       const b=action(label,()=>visitRoom(id),currentRoom===id);
       const img=new Image(); img.alt=''; img.src=MEDIA+shot+'_t.jpg'; img.onerror=()=>img.remove(); b.prepend(img);
     }
     tool(mode==='over'?'Pick a spot':'Floor plan','qView');
+  } else if(name==='movement') {
+    for(const [choice,path] of Object.entries(poses)){
+      const b=action(choice,()=>{
+        if(choice===movementName())return;
+        if(choice==='Crawl'){setCrawl(true);return;}
+        if(crawl.on)setCrawl(false);
+        if(!crawl.on && running!==(choice==='Run'))setRun(choice==='Run');
+      },choice===movementName());
+      b.insertAdjacentHTML('afterbegin',`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`);
+      pressed(b,choice===movementName());
+    }
   } else if(name==='views') {
     tool(mode==='over'?'Pick a spot':'Floor plan','qView');
     tool('Mini map','tMap'); tool('Room photos','qRenders');
     tool('Face P1','p1View');tool('Street','streetView');tool('Turning area','turnView');
-    section('Walk & explore');
-    tool('Lights','qLights'); tool('Run','qRun'); tool('Crawl','qCrawl');
     section('Tools');
     tool('Tape','qTape'); tool('Sizes','qDims'); tool('Sockets','qPlugs');
     tool('Photo pins','qPins');tool('Layouts & list','qPlan');
     if(document.body.classList.contains('covered')) tool('Blog menu','qSite');
-    else action('Blog ↗',()=>window.open('https://gianlucabelvisi.com/apartment','_blank','noopener'));
+    else tool('Blog','qSite',()=>window.open('https://gianlucabelvisi.com/apartment','_blank','noopener'));
     const hint=document.createElement('p');
     hint.textContent=coarse?'Swipe to look around. Tap the floor to walk or tap a piece to edit it.':'Drag to look · WASD to walk or pan from above · Q/E to turn · H for sunlight · V for floor plan · B to hide controls · Esc to return';
-    content.append(hint);
+    const help=document.createElement('details');
+    help.innerHTML='<summary>Navigation tips</summary>';
+    help.append(hint);content.append(help);
   } else {
     tool('Move mode','qMove');tool('Sizes','qDims');tool('Layouts & list','qPlan');
     section('Choose a piece');
@@ -98,10 +147,27 @@ for(const b of document.querySelectorAll('[data-sheet]')) b.onclick=()=>openShee
 $('tourClose').onclick=closeSheet;
 document.querySelector('.roomStep.prev').onclick=()=>roomStep(-1);
 document.querySelector('.roomStep.next').onclick=()=>roomStep(1);
-$('tourClock').onclick=()=>openStudio();
+const apartmentLights = {
+  name:'Entire apartment', anchor:()=>null, lights:Object.keys(LIGHTS), info:()=>''
+};
+function closeTopPanel(){
+  if(selected===apartmentLights) selectFurniture(null);
+  if(studioOpen() && $('timePop').classList.contains('compact')) closeStudio();
+}
+$('tourLights').onclick=()=>{
+  if(selected===apartmentLights){closeTopPanel();return;}
+  closeStudio();closeSheet();
+  autoTarget=null;
+  selectFurniture(apartmentLights);
+};
+$('tourClock').onclick=()=>{
+  if(studioOpen()){closeStudio();return;}
+  openStudio();
+};
 $('studioBtn').onclick=()=>openStudio();
 $('clearView').onclick=()=>hideTour();
 function hideTour() {
+  closeTopPanel();
   if(!started||selected||place.on||PLAN_UI.open||PHOTO.on)return;
   closeSheet();closeStudio();
   const hide=!document.body.classList.contains('cleanView');
@@ -118,13 +184,15 @@ function toggleStudySize() {
 $('studioFold').onclick=toggleStudySize;
 $('studioClose').onclick=()=>closeStudio();
 function openStudio(index) {
+  if(selected===apartmentLights)selectFurniture(null);
   if(!started||camTween||selected||PLAN_UI.open||PHOTO.on)return;
   if(place.on)stopPlacing();
   if(document.pointerLockElement)document.exitPointerLock();
   bodyClass('cleanView',false);closeSheet();autoTarget=null;
-  if(mode==='over')visitRoom('bal');
+  if(mode==='over' && index!=null)visitRoom('bal');
   $('studyArea').value=String(index??({bed:3,vaer:2}[currentRoom]??0));
   $('timePop').hidden=false;
+  $('tourClock').setAttribute('aria-expanded','true');
   if($('timePop').classList.contains('compact') !== (index == null))toggleStudySize();
   $('timePop').scrollTop=0;
   pressed($('qTime'),true);
@@ -135,6 +203,7 @@ function closeStudio(){
   if(!studioOpen())return;
   setSplit(false);
   $('timePop').hidden=true;
+  $('tourClock').setAttribute('aria-expanded','false');
   pressed($('qTime'),false);
   bodyClass('studying',false);
   camera.clearViewOffset();
@@ -142,10 +211,12 @@ function closeStudio(){
 function frameStudy(){
   if(!studioOpen())return;
   const r=$('timePop').getBoundingClientRect();
-  const below=$('timePop').classList.contains('compact') || r.width>innerWidth*0.85;
-  const w=below?innerWidth:r.left, h=below?r.top:innerHeight;
+  const compact=$('timePop').classList.contains('compact');
+  const below=r.width>innerWidth*0.85;
+  const w=compact||below?innerWidth:r.left, h=!compact&&below?r.top:innerHeight;
   // Offset the optical axis into the unobscured region. Three.js uses a top-left view origin.
-  camera.setViewOffset(innerWidth,innerHeight,(innerWidth-w)/2,(innerHeight-h)/2,innerWidth,innerHeight);
+  if(compact) camera.clearViewOffset();
+  else camera.setViewOffset(innerWidth,innerHeight,(innerWidth-w)/2,(innerHeight-h)/2,innerWidth,innerHeight);
   $('wipe').style.width=w+'px';$('wipe').style.height=h+'px';
   walkUI.capture='';shadowDirty=true;moveSplit();
 }
@@ -238,7 +309,7 @@ let swallowTourTap=false;
 canvas.addEventListener('pointerdown',e=>{
   if(!started||locked||PHOTO.on||place.on||camTween||e.button!==0)return;
   swallowTourTap=false;
-  if(document.body.classList.contains('cleanView')||walkUI.sheet){
+  if(selected===apartmentLights||document.body.classList.contains('cleanView')||walkUI.sheet){
     swallowTourTap=true;
     return;
   }
@@ -271,6 +342,11 @@ function releaseTourDrag(e){
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,releaseTourDrag,true);
 canvas.addEventListener('click',e=>{
+  if(selected===apartmentLights || (studioOpen() && $('timePop').classList.contains('compact'))){
+    e.stopImmediatePropagation();swallowTourTap=false;
+    if(Math.hypot(e.clientX-clickDown.x,e.clientY-clickDown.y)<8) closeTopPanel();
+    return;
+  }
   if(!started||locked||PHOTO.on||place.on||measuring)return;
   if(swallowTourTap||studioOpen()){
     e.stopImmediatePropagation();swallowTourTap=false;

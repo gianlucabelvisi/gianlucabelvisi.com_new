@@ -126,6 +126,7 @@ function renderSun(box) {
     '<p class="pl-note">Estimates from plan 621 and the model. Surrounding heights and P1 geometry are approximate. Change the date and dimensions with H.</p>';
 }
 function changeSkyDate() {
+  pauseClock();
   if (!$('skyDate').value || !$('skyDate').validity.valid) $('skyDate').value=cphDay.format(new Date());
   DAYLIGHT.res=null;
   refreshStudy();
@@ -170,6 +171,7 @@ function aimAtSky(moonTarget,first) {
     for(let m=0;m<1440;m+=2){
       const {alt,az}=ephSky(cphUTC(m/60)).sun;
       if(alt<=0 || !visible(altAzVec(alt,az))) continue;
+      pauseClock();
       $('sunrange').value=m/60;
       updateSun(m/60,true);
       found=true;

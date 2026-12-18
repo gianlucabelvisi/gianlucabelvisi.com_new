@@ -353,8 +353,6 @@ function applyViewOffset(k = 1) {
 }
 // camera flights: position along a gentle arc, orientation slerped (no orbit-control fighting), the panel offset eased in/out,
 // ceiling + upper floors shown or hidden at the moment the camera passes the ceiling, so nothing pops
-const _m4 = new THREE.Matrix4();
-const lookQuat = (pos, tgt) => new THREE.Quaternion().setFromRotationMatrix(_m4.lookAt(pos, tgt, UP));
 function camTo(pos, q1, dur, opts = {}) {
   const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), p1 = pos.clone();
   const lift = opts.lift ?? 0;                                   // extra height at mid-flight (an arc instead of a straight line)
@@ -385,42 +383,81 @@ function focusView(d, from) {
   const R = Math.max(size.x, size.z) / 2, dist = THREE.MathUtils.clamp(2.4 + R * 1.5, 3.0, 7.0) * (innerWidth <= 640 ? 1.45 : 1);   // phones: the sheet takes the lower half
   return { pos: C.clone().addScaledVector(dir, -dist * 0.55).add(new THREE.Vector3(0, dist * 0.84, 0)), tgt: C };
 }
-function focusFurniture(d) {
-  if (focus && focus.door === d) { selectFurniture(null); return; }
-  if (focus) {                                                   // hop from one piece to another without leaving the close-up
-    focus.switching = true; selectFurniture(null); d.swap(); focus.switching = false;
-    if (!selected) { exitFocus(); return; }
-    focus.door = d; focus.mover = selected; hud.vsig = '';
-    const v = focusView(d, camera.position); camTo(v.pos, lookQuat(v.pos, v.tgt), 900, { tgt: v.tgt, off: [1, 1] }); return;
+// Crossfade complete views, so no frame travels through a wall or a ceiling.
+function changePlacement(change) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    change(); return;
   }
-  const prev = { mode, cam: camera.position.clone(), tgt: orbit.target.clone(), yaw: player.yaw, pitch: player.pitch };
-  if (selected) selectFurniture(null);
-  d.swap(); if (!selected) return;
-  focus = { door: d, mover: selected, prev };
-  document.body.classList.add('focus'); $('mover').classList.add('docked');
-  const startCam = camera.position.clone(), startQ = camera.quaternion.clone(), wasWalk = mode === 'walk';
-  if (mode !== 'over') setMode('over', true);
-  camera.position.copy(startCam); camera.quaternion.copy(startQ);      // fly from exactly where you were looking
-  if (wasWalk) setUpperVisible(true);
-  hud.vsig = 'tween';
-  const v = focusView(d, startCam);
-  camTo(v.pos, lookQuat(v.pos, v.tgt), 1150, { tgt: v.tgt, off: [0, 1], lift: wasWalk ? 0.25 : 0, done: () => { hud.vsig = ''; } });
+  document.startViewTransition(() => {
+    change();
+    camera.updateMatrixWorld();
+    updateRoom(); hudUpdate(); syncTour(); bathMirrorTick();
+    renderer.shadowMap.needsUpdate = true;
+    drawScene();
+  });
 }
-function endFocusLook(keepOffset) { if (!keepOffset) camera.clearViewOffset(); hud.vsig = ''; document.body.classList.remove('focus'); $('mover').classList.remove('docked'); }
+function focusFurniture(d) {
+  changePlacement(() => {
+    if (focus?.door === d) { selectFurniture(null); return; }
+    const from = camera.position.clone();
+    const prev = focus?.prev || { mode, cam: from, tgt: orbit.target.clone(), yaw: player.yaw, pitch: player.pitch, crawl: crawl.on };
+    if (focus) focus.switching = true;
+    if (selected) selectFurniture(null);
+    d.swap();
+    if (!selected) { if (focus) exitFocus(); return; }
+    autoTarget = null;
+    frame.vel?.set(0,0,0);
+    focus = { door: d, mover: selected, prev };
+    document.body.classList.add('focus');
+    $('mover').classList.add('docked');
+    if (mode !== 'over') setMode('over', true);
+    const v = focusView(d, from);
+    framePlacement(v.pos, v.tgt);
+    applyViewOffset();
+  });
+}
+function framePlacement(pos, target) {
+  // Clear residual mouse or touch momentum before restoring a saved viewpoint.
+  const damping = orbit.enableDamping;
+  orbit.enableDamping = false;
+  orbit.update();
+  orbit.enableDamping = damping;
+  camera.position.copy(pos);
+  orbit.target.copy(target);
+  orbit.update();
+  shadowDirty = true;
+}
+function endFocusLook() {
+  camera.clearViewOffset(); hud.vsig = '';
+  document.body.classList.remove('focus'); $('mover').classList.remove('docked');
+}
 function exitFocus() {
   if (!focus) return;
-  const f = focus; focus = null; endFocusLook(true);               // the framing offset eases out during the flight back
-  if (f.prev.mode === 'walk') {
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(f.prev.pitch, f.prev.yaw, 0));
-    camTo(f.prev.cam, q, 1000, { off: [1, 0], lift: 0.2, done: () => { camera.clearViewOffset(); if (!focus) setMode('walk', true); } });
-  } else camTo(f.prev.cam, lookQuat(f.prev.cam, f.prev.tgt), 900, { off: [1, 0], tgt: f.prev.tgt, done: () => camera.clearViewOffset() });
+  const {prev} = focus;
+  focus = null; endFocusLook();
+  if (prev.mode === 'walk') {
+    player.yaw = prev.yaw; player.pitch = prev.pitch;
+    crawl.on = prev.crawl; $('qCrawl').setAttribute('aria-pressed',String(crawl.on));
+    setMode('walk', true);
+    camera.position.copy(prev.cam);
+  } else framePlacement(prev.cam, prev.tgt);
+}
+function finishPlacement() {
+  if (focus) changePlacement(() => selectFurniture(null));
+  else selectFurniture(null);
 }
 // ---- Move layer (quick bar G)
-function setMoveLayer(on) { moveLayer = on; document.body.classList.toggle('moving',on); $('qMove').setAttribute('aria-pressed', String(on)); showToast(on ? 'Move: use the arrows around each piece (hold to keep moving)' : 'Move arrows off'); }
+function setMoveLayer(on) {
+  moveLayer = on;
+  document.body.classList.toggle('moving',on);
+  $('qMove').setAttribute('aria-pressed',String(on));
+}
+$('finishMove').onclick=()=>setMoveLayer(false);
 $('qMove').addEventListener('click', () => setMoveLayer(!moveLayer));
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey || e.repeat || !$('lightbox').hidden) return;
-  if (e.code === 'KeyG') setMoveLayer(!moveLayer);
+  if (e.code === 'Escape' && moveLayer && !focus && !selected) setMoveLayer(false);
+  else if (e.code === 'KeyG') setMoveLayer(!moveLayer);
   else if (e.code === 'KeyL') toggleAllLights();
 });
 $('qLights').addEventListener('click', () => toggleAllLights());

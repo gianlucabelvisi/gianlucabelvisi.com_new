@@ -1,0 +1,59 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delta HF Integrale · Sprite lab</title>
+<style>
+*{box-sizing:border-box}body{background:#101622;color:#faf7ed;font:14px monospace;margin:auto;width:min(94%,900px);padding:5vh 0}
+header,footer,label{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:italic 900 clamp(28px,5vw,52px) Arial;letter-spacing:-.055em;margin:8px 0}
+small{letter-spacing:.14em;color:#a6bad1}b{display:inline-block;background:linear-gradient(90deg,#3262af 25%,#72ceef 25% 40%,#ed3840 40% 60%,#72ceef 60% 75%,#3262af 75%);transform:skew(-22deg);width:60px;height:12px}
+canvas{width:100%;image-rendering:pixelated;touch-action:none;cursor:grab;background:radial-gradient(#36475e 1px,transparent 1px) center/22px 22px,#1b2636;border-radius:10px;margin:20px 0}
+button,a{color:inherit;background:#28374c;padding:12px;border:0;border-radius:5px;font:inherit;cursor:pointer;text-decoration:none}
+input{accent-color:#69cee9;width:115px}p{color:#a6bad1}
+</style>
+<header><div><small>LANCIA &nbsp; / &nbsp; 04</small><h1>Delta HF Integrale</h1></div><b></b></header>
+<canvas id="view" width="480" height="320"></canvas>
+<footer><button id="spin">Spin</button><label>Elevation<input type="range" id="tilt" min="0" max="90" value="24"></label><label>Separate<input type="range" id="gap" min="0" max="100" value="0"></label><a href="stack.png" download>PNG ↓</a></footer>
+<p>Drag to rotate · Double-click to reset · <span id="count"></span></p>
+<script>
+const ctx=view.getContext('2d'),img=new Image()
+let angle=-.64,playing=false,start,last=0
+function draw(){
+ const w=img.width,h=HEIGHT,n=img.height/h,t=tilt.value*Math.PI/180
+ const step=Math.cos(t)+gap.value*.065,scale=Math.min(360/Math.hypot(w,h),280/(n*step+Math.hypot(w,h)*Math.sin(t)))
+ ctx.resetTransform()
+ ctx.clearRect(0,0,480,320)
+ ctx.imageSmoothingEnabled=false
+ ctx.translate(240,160+n*step*scale/2)
+ ctx.scale(scale,scale)
+ ctx.fillStyle='#080e1999'
+ ctx.beginPath()
+ ctx.ellipse(0,0,w*.45,h*.45*Math.sin(t)+2,Math.atan2(Math.sin(angle)*Math.sin(t),Math.cos(angle)),0,7)
+ ctx.fill()
+ for(let z=0;z<n;z++){
+  ctx.save()
+  ctx.translate(0,-z*step)
+  ctx.scale(1,Math.max(.012,Math.sin(t)))
+  ctx.rotate(angle)
+  ctx.drawImage(img,0,z*h,w,h,-w/2,-h/2,w,h)
+  ctx.restore()
+  if(!+gap.value && step>.1){
+   ctx.save()
+   ctx.translate(0,-z*step)
+   ctx.scale(1,Math.max(.012,Math.sin(t)))
+   ctx.rotate(angle)
+   ctx.drawImage(img,0,z*h,w,h,-w/2,-h/2,w,h)
+   ctx.restore()
+  }
+ }
+ count.textContent=n+' layers / '+w+' × '+h+' px'
+}
+function play(on){playing=on;spin.textContent=on?'Pause':'Spin'}
+function tick(time){if(playing){angle+=Math.min(time-last,50)*.00055;draw()}last=time;requestAnimationFrame(tick)}
+spin.onclick=()=>play(!playing)
+view.onpointerdown=e=>{play(false);start=e.clientX;view.setPointerCapture(e.pointerId)}
+view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId)){angle+=(e.clientX-start)*.012;start=e.clientX;draw()}}
+view.ondblclick=()=>{angle=-.64;gap.value=0;tilt.value=24;draw()}
+gap.oninput=tilt.oninput=draw
+img.onload=()=>{draw();requestAnimationFrame(tick)}
+img.src='stack.png'
+</script>

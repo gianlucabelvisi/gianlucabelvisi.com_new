@@ -134,9 +134,13 @@ const bedMover = {
 function selectFurniture(m) {
   if (focus && m !== focus.mover && !focus.switching) exitFocus();
   selected = m; lightPanelSync = null;
-  const lighting = m === livingLights || Object.values(roomLightMovers).includes(m);
+  const whole = m === apartmentLights;
+  const lighting = whole || m === livingLights || Object.values(roomLightMovers).includes(m);
   $('mover').classList.toggle('roomLights', lighting);
-  $('mover').setAttribute('aria-label', lighting ? 'Room lights' : 'Move furniture');
+  $('mover').classList.toggle('allRooms', whole);
+  $('tourLights').setAttribute('aria-expanded', String(whole));
+  $('mover').setAttribute('role', lighting ? 'dialog' : 'group');
+  $('mover').setAttribute('aria-label', lighting ? m.name : 'Move furniture');
   $('mover').hidden = !m;
   if (m) {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -145,7 +149,9 @@ function selectFurniture(m) {
     $('mvRow2').hidden = !m.variant2; $('mvUp').style.visibility = $('mvDown').style.visibility = 'hidden';
     $('mvVar2').hidden = !m.variant2;
     $('mvRow3').hidden = true;
-    $('mvRow1').hidden = !m.variant;
+    $('mover').scrollTop = 0;
+    $('mvOrientation').hidden = m !== tvMover;
+    $('mvRow1').hidden = !m.variant || m === tvMover;
     $('mvLeft').style.visibility = $('mvRight').style.visibility = 'hidden';
     buildMoverSelects(m);
     updateMoverInfo();
@@ -168,7 +174,19 @@ function buildMoverSelects(m) {
     lab.appendChild(el); box.appendChild(lab);
   }
 }
-function updateMoverInfo() { if (!selected) return; shadowDirty = true;     // a choice or a move just changed the piece if (selected.title) $('mvName').textContent = selected.title();
+const orientations = [...$('mvOrientation').children];
+orientations.forEach((button, index) => {
+  button.onclick = () => {
+    if (selected === tvMover && Boolean(index) !== tv.portrait) $('mvVar').click();
+  };
+});
+function updateMoverInfo() {
+  if (!selected) return;
+  shadowDirty = true;
+  if (selected === tvMover) {
+    $('mvName').textContent = `The Frame ${FRAME_SIZES[tv.size].inch}″`;
+    orientations.forEach((button, index) => button.setAttribute('aria-pressed', String(Boolean(index) === tv.portrait)));
+  }
   const lk = $('mvLink'), lk2 = $('mvLink2'); lk.hidden = !selected.link; lk2.hidden = true;
   if (selected.link) { const L = selected.link(); lk.href = L.href; lk.textContent = L.text; if (L.href2) { lk2.hidden = false; lk2.href = L.href2; lk2.textContent = L.text2; } }
   if (selected.rotate) $('mvAng').textContent = `${Math.round((((selected.angle ? selected.angle() : dining.angle) * 180 / Math.PI) % 360 + 360) % 360)}°`; $('mvInfo').textContent = selected.info();
@@ -197,7 +215,7 @@ $('mvUp').addEventListener('click', () => moveSel('v', 1));
 $('mvDown').addEventListener('click', () => moveSel('v', -1));
 $('mvVar').addEventListener('click', () => { if (selected && selected.variant) { selected.variant.run(); updateMoverInfo(); } });
 $('mvVar2').addEventListener('click', () => { if (selected && selected.variant2) { selected.variant2.run(); updateMoverInfo(); } });
-$('mvDone').addEventListener('click', () => selectFurniture(null));
+$('mvDone').addEventListener('click', () => finishPlacement());
 $('mvRotL').addEventListener('click', () => { if (selected && selected.rotate) { selected.rotate(1); updateMoverInfo(); } });
 $('mvRotR').addEventListener('click', () => { if (selected && selected.rotate) { selected.rotate(-1); updateMoverInfo(); } });
 addEventListener('keydown', (e) => {
@@ -208,7 +226,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Minus') $('mvDown').click();
   else if (e.code === 'KeyQ' && selected.rotate) $('mvRotL').click();
   else if (e.code === 'KeyR' && selected.rotate) $('mvRotR').click();
-  else if (e.code === 'Escape') selectFurniture(null);
+  else if (e.code === 'Escape') finishPlacement();
 });
 // desktop: grab the panel by its title bar and park it anywhere; it stays there (also for the next piece of furniture)
 // until you drag it again. Double-click the title bar to let it follow the furniture again.
@@ -749,7 +767,7 @@ const tvMover = {
   info: () => { const [W, H] = tvSize(); const w = bed.wall, sC = (w.sDoor + w.sEnd) / 2 + bed.offset;
     const head = w.W.clone().addScaledVector(w.u3, sC); const rel = tv.group.position.clone().sub(head); const mis = rel.dot(w.u3);
     const F = FRAME_SIZES[tv.size], free = tv.room.dPos + tv.room.dNeg, fits = free - W > 0.1;
-    return `${F.note} · ${F.price} · ${fits ? '' : `⚠ only ${free.toFixed(2)} m of free wall · `}${tv.portrait ? 'portrait' : 'landscape'} · ${Math.abs(mis) < 0.025 ? 'centred on the bed' : `${Math.abs(mis * 100).toFixed(0)} cm off the bed centre`} · ${(rel.dot(w.n3) - 0.3).toFixed(1)} m from the pillows`; },
+    return `${fits ? '' : `⚠ Only ${free.toFixed(2)} m of free wall\n`}${Math.abs(mis) < 0.025 ? 'Centred on the bed' : `${Math.abs(mis * 100).toFixed(0)} cm off the bed centre`} · ${(rel.dot(w.n3) - 0.3).toFixed(1)} m from the pillows\n${F.note} · ${F.price}`; },
   variant: { label: () => (tv.portrait ? 'Landscape' : 'Portrait'), run: () => { tv.portrait = !tv.portrait; buildTV(); showToast(tv.portrait ? 'TV in portrait' : 'TV in landscape'); } },
   selects: [
     { id: 'fsize', label: 'Size', options: () => FRAME_SIZES.map((f) => ({ label: `${f.inch}" · ${(f.W * 100).toFixed(1)} × ${(f.H * 100).toFixed(1)} cm` })), get: () => tv.size,

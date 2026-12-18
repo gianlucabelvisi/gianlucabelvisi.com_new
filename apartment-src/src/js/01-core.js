@@ -405,7 +405,7 @@ function onModel(gltf) {
   $('go').disabled = false;
   $('go').textContent = 'Start walking';
   setTimeout(() => { if (window.__onModelReady) window.__onModelReady(); }, 0);
-  updateSun(+$('sunrange').value, true);
+  followCopenhagen();
 }
 
 // ------------------------------------------------------------ sun (balcony faces east; plan top = east)
@@ -511,6 +511,30 @@ const stars = (() => {
 const cphZone = 'Europe/Copenhagen';
 const cphDay = new Intl.DateTimeFormat('sv-SE',{timeZone:cphZone});
 const cphOffset = new Intl.DateTimeFormat('en',{timeZone:cphZone,timeZoneName:'shortOffset'});
+const cphTime = new Intl.DateTimeFormat('en-GB',{timeZone:cphZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+let liveClock = true, liveTimer;
+function pauseClock(){
+  liveClock = false;
+  clearTimeout(liveTimer);
+  $('liveNow').setAttribute('aria-pressed','false');
+}
+function followCopenhagen(){
+  clearTimeout(liveTimer);
+  liveClock = true;
+  const now = new Date(), day = cphDay.format(now);
+  const [hour,minute] = cphTime.format(now).split(':').map(Number);
+  const changed = $('skyDate').value !== day;
+  $('skyDate').value = day;
+  $('sunrange').value = hour + minute/60;
+  $('liveNow').setAttribute('aria-pressed','true');
+  updateSun(+$('sunrange').value, true, new Date(Math.floor(now.getTime()/60000)*60000));
+  if(changed){ DAYLIGHT.res=null; refreshStudy(); }
+  liveTimer = setTimeout(()=>{if(!document.hidden) followCopenhagen();},60020 - Date.now()%60000);
+}
+$('liveNow').onclick=followCopenhagen;
+document.addEventListener('visibilitychange',()=>{if(started && liveClock && !document.hidden) followCopenhagen();});
+for(const event of ['input','change']) $('sunrange').addEventListener(event,pauseClock);
+$('sunout').addEventListener('input',pauseClock);
 $('skyDate').value = cphDay.format(new Date());
 function cphUTC(h, day = $('skyDate').value || cphDay.format(new Date())) {
   const local = Date.parse(day+'T00:00:00Z') + Math.round(h*60)*60000;
@@ -519,8 +543,8 @@ function cphUTC(h, day = $('skyDate').value || cphDay.format(new Date())) {
   return cphOffset.format(summer).endsWith('GMT+2') ? summer : new Date(local-3600000);
 }
 const MOON = new THREE.Vector3(0, 1, 0), SUN_REAL = new THREE.Vector3();
-function updateSky(h) {
-  const date = cphUTC(h), sig = date.toISOString().slice(0, 16); if (sig === skyNow.sig) return; skyNow.sig = sig; skyNow.date = date;
+function updateSky(h, date = cphUTC(h)) {
+  const sig = date.toISOString().slice(0, 16); if (sig === skyNow.sig) return; skyNow.sig = sig; skyNow.date = date;
   const E = ephSky(date), d = E.d, P = stars.geometry.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < NSTAR; i++) { const h2 = ephAltAz(STAR_DATA[i * 4] / 10, STAR_DATA[i * 4 + 1] / 10, d); altAzVec(h2.alt, h2.az, v).multiplyScalar(1500); P.setXYZ(i, v.x, v.y, v.z); }
   const S = stars.geometry.attributes.aSize, B = stars.geometry.attributes.aBri, C = stars.geometry.attributes.aCol;
@@ -539,10 +563,10 @@ function updateSky(h) {
   if (typeof setMoonPhase === 'function') setMoonPhase(E.moon.illum, E.moon.phaseAngle);
 }
 let dayLevel = 1;
-function updateSun(h, rebuildEnv) {
+function updateSun(h, rebuildEnv, instant) {
   clockHour = h;
   shadowDirty = true;
-  updateSky(h);
+  updateSky(h, instant);
   const v = SUN_REAL, el = skyNow.sun.alt;
   const lift = THREE.MathUtils.clamp(el / 12, 0, 1);            // full daylight above ~12°
   const dusk = THREE.MathUtils.clamp((el + 8) / 10, 0, 1);      // 0 = deep night, 1 = day

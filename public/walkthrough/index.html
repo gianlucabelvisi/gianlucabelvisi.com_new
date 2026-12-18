@@ -1,8 +1,6 @@
 <!doctype html>
 <html lang="en" style="background:#0f0e0c"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Copenhagen Apartment 3D</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
   :root {
     color-scheme: dark;
@@ -14,8 +12,8 @@
     --line: rgba(242, 237, 228, 0.14);
     --oak: #cf9152;
     --oak-dim: rgba(207, 145, 82, 0.28);
-    --ui: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --ui: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
     --safe-t: env(safe-area-inset-top, 0px);
     --safe-b: env(safe-area-inset-bottom, 0px);
     --gut: 16px;
@@ -488,6 +486,11 @@ body.covered #qSite { display: flex !important; }
 #tourTop{position:absolute;top:calc(22px + var(--safe-t));left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 #tourTop>div{display:flex;gap:7px}
 #tourTop>div button,#tour .roomStep{border:1px solid #fff4;color:white;border-radius:28px;backdrop-filter:blur(16px);background:#212721a8;font-size:14px}
+#tourTop>div{flex:none}
+#tourTop #tourLights{width:44px;padding:0}
+#tourTop #tourLights.lit{color:#ffdc91}
+#tourLights.lit path:first-child{fill:currentColor}
+@media(max-width:375px){#roomPicker small{display:none}#tourTop>div{gap:4px}#tour #tourName{font-size:19px}}
 #tourClock svg{color:#ffdc91}
 #tour #roomPicker{text-align:left;padding:0;gap:14px;min-width:0;text-shadow:0 1px 9px #1119}
 #roomPicker span{min-width:0}
@@ -512,15 +515,18 @@ body.covered #qSite { display: flex !important; }
 #tourContent img{width:100%;aspect-ratio:1.65;object-fit:cover;border-radius:8px}
 #tourContent h3,#tourContent p{grid-column:1/-1;color:#56665b;margin:10px 0 0}
 #tourContent p{font-size:12px;line-height:1.55}
-body:is(.photo,.placing,.focus,.plan,.flying,.cleanView,.studying) #tour,body:has(#mover:not([hidden])) #tour,
+body:is(.photo,.placing,.focus,.plan,.flying,.cleanView) #tour,
+body.studying:has(#timePop:not(.compact)) #tour,body:has(#mover:not([hidden],.allRooms)) #tour,
+body:has(#mover.allRooms:not([hidden]),#timePop.compact:not([hidden])) #tour>:not(#tourTop),
+body:has(#mover.allRooms:not([hidden])) :is(#joyBase,#hud3d,#doorTip,#mapwrap,#undoChip,#measureOut,#pinTip,#cross),
 body:is(.cleanView,.studying,.sheetOpen) :is(#joyBase,#hud3d,#doorTip,#mapwrap,#undoChip,#measureOut,#pinTip,#cross),
 body:is(.moving,.sheetOpen) .roomStep,body:not(.moving,.focus) #hud3d .finfo{display:none!important}
 #mapwrap,#joyBase{bottom:var(--dock-gap)}
 #doorTip,#undoChip,#measureOut{bottom:var(--dock-gap);top:auto}
 body.cleanView #toast{display:none!important}
 #toast{top:auto;z-index:14;bottom:calc(var(--dock-gap) + 10px);pointer-events:none}
-#timePop{--oak:var(--gold);--ink:#f7f8f6;--muted:#b7c5c2;--line:#ffffff21;top:0;bottom:0;right:0;width:min(380px,48vw);border:0;border-radius:0;max-height:none;display:block;padding:0 20px calc(22px + var(--safe-b));background:var(--coal);color:var(--ink);box-shadow:var(--shadow);overscroll-behavior:contain;scrollbar-width:thin}
-#studioTitle{padding:calc(17px + var(--safe-t)) 0 12px;position:sticky;top:0;background:var(--coal);z-index:1}
+#timePop{--oak:var(--pine);--ink:#202e27;--muted:#53635b;--line:#213c3024;top:0;bottom:0;right:0;width:min(380px,48vw);border:0;border-radius:0;max-height:none;display:block;padding:0 20px calc(22px + var(--safe-b));background:var(--paper);color:var(--ink);box-shadow:var(--shadow);overscroll-behavior:contain;scrollbar-width:thin}
+#studioTitle{padding:calc(17px + var(--safe-t)) 0 12px;position:sticky;top:0;background:var(--paper);z-index:1}
 #studioTitle small{color:var(--muted);font-size:9px}
 #studioTitle strong{display:block;font-size:24px;font-weight:550;letter-spacing:-.6px}
 #timePop #studioClose,#timePop #studioFold{background:#ffffff0b;min-width:44px}
@@ -529,21 +535,21 @@ body.cleanView #toast{display:none!important}
 #timePop .sunmarks{padding-right:102px}
 #timePop #sunlabel{display:block;font:12px/1.5 var(--ui);color:var(--muted);margin:7px 0 0}
 #timePop #sunrange{height:38px;min-width:0;margin:0}
-#timePop input:not([type=range]),#studyArea{color-scheme:dark;font:13px var(--ui);color:var(--ink);background:#303838;border:1px solid var(--line);border-radius:9px;padding:6px;min-width:0;min-height:42px}
+#timePop input:not([type=range]),#studyArea{color-scheme:light;font:13px var(--ui);color:var(--ink);background:#eff0e9;border:1px solid var(--line);border-radius:9px;padding:6px;min-width:0;min-height:42px}
 #studyArea{flex:1}
 #timePop #studyBody{display:grid;gap:12px}
-#timePop .views,#timePop #seasons{display:flex;gap:4px;padding:3px;border-radius:12px;background:#11171888;flex-wrap:nowrap}
+#timePop .views,#timePop #seasons{display:flex;gap:4px;padding:3px;border-radius:12px;background:#21362e0c;flex-wrap:nowrap}
 #timePop button{font-size:12px;line-height:1.25;padding:6px 5px;flex:1;min-width:0;border-radius:9px}
 #timePop .tourRow button{flex:none}
 #timePop button:hover{background:#ffffff19}
-#timePop button[aria-pressed=true]{background:#424d4d;color:white}
-#timePop #seasons button[aria-pressed=true],#timePop #compareSun{background:var(--gold);color:#22241e;font-weight:650}
+#timePop button[aria-pressed=true]{background:var(--pine);color:white}
+#timePop #seasons button[aria-pressed=true],#timePop #compareSun{background:var(--pine);color:white;font-weight:650}
 #studyBars{font-size:13px;font-variant-numeric:tabular-nums;padding-top:12px;border-top:1px solid var(--line)}
 #studyBars .tourRow{margin-top:7px}
 #studyBars .tourRow span:last-child{text-align:right}
 #studyBars strong{font-size:32px;font-weight:500;letter-spacing:-1px}
 #studyBars em{font-size:12px;font-style:normal;color:var(--gold);background:#ffbf6514;border-radius:7px;padding:6px}
-#studyBars .track{height:9px;border-radius:4px;background:#3e4748;position:relative;margin:7px 0 12px}
+#studyBars .track{height:9px;border-radius:4px;background:#21362e13;position:relative;margin:7px 0 12px}
 .track i{position:absolute;inset-block:0;border-radius:2px;background:#adbcba}
 .track:last-child i{background:var(--gold)}
 #timePop small,#timePop details{color:var(--muted);font-size:12px;line-height:1.5}
@@ -602,7 +608,6 @@ body.cleanView #toast{display:none!important}
 #timePop.compact #studioTitle{position:static;order:2;gap:4px;padding:0}
 #timePop.compact #studioTitle>div,#timePop.compact #studyBody,#timePop.compact #sunlabel,#timePop.compact .sunmarks{display:none}
 #timePop.compact #timeControls{flex:1;min-width:0;padding:0;margin:0;border:0}
-#timePop.compact #sun{grid-template-columns:minmax(0,1fr) auto;gap:8px}
 #timePop.compact #sunrange{height:44px;touch-action:pan-y}
 @media(max-width:500px){
   #timePop.compact{gap:5px;padding:6px 6px 6px 12px;width:calc(100vw - 12px)}
@@ -644,10 +649,243 @@ body.cleanView #toast{display:none!important}
   #mover.roomLights .hk{grid-template-columns:minmax(0,1fr)}
   #mover.roomLights .hk-auto{justify-content:center}
 }
+
+/* Furnishing, layouts and photo controls share the room picker's palette. */
+#mover:not(.roomLights),#plan,#lightbox .bar{
+  --ink:#202e27;--muted:#52645a;--oak:var(--pine);--line:#213c3026;--mono:var(--ui);
+  color-scheme:light;color:var(--ink);background:var(--paper);box-shadow:var(--shadow);
+  border:0;border-radius:22px;font:14px/1.45 var(--ui);text-shadow:none
+}
+#mover:not(.roomLights){padding:0 18px 16px;gap:12px;grid-template-columns:minmax(0,1fr);align-content:start}
+#mover:not(.roomLights) .mvtop{background:var(--paper);padding:12px 0 6px;gap:10px}
+#mover .mvtop #mvName,#lightbox .title{font:normal 25px/1.12 Georgia,serif;letter-spacing:-.65px;overflow-wrap:anywhere}
+#mover #mvDone,#plan .pl-btn.pri,#plan .pl-tabs button[aria-selected=true],#lightbox .bar button:is(.primary,[aria-pressed=true]){
+  background:var(--pine);color:white;border:0;border-radius:22px;min-height:44px;padding:0 17px;font:600 14px var(--ui)}
+#mover.roomLights #mvDone{background:var(--paper);color:var(--pine)}
+#mover.roomLights .mvtop #mvName{font-size:21px}
+#mover:not(.roomLights) .mvrow{display:flex}
+#mover .mvrow .mvarrow{display:none!important}
+#mover .mvrow button,#mvSelects select,#mvOrientation{width:100%;min-height:44px;background:#eff0e9;border:1px solid transparent;color:var(--ink);border-radius:12px}
+#mover #mvSelects{gap:12px}
+#mover #mvSelects label{opacity:1;font:600 13px/1.4 var(--ui);gap:5px}
+#mover #mvSelects select{font:500 15px var(--ui);padding:0 10px;cursor:pointer}
+#mover #mvSelects :is(option,optgroup){background:var(--paper);color:var(--ink)}
+#mvOrientation{display:flex;gap:4px;padding:3px}
+#mover #mvOrientation button{flex:1;background:transparent;border:0;color:var(--muted);border-radius:10px;min-height:44px}
+#mover #mvOrientation button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #15291b19;color:var(--pine)}
+#mover #mvInfo{font:400 13px/1.55 var(--ui);color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+#mover #mvInfo:empty,#mover .mvlinks:not(:has(a:not([hidden]))){display:none}
+#mover .mvlinks{order:5;gap:0;border-top:1px solid var(--line);padding-top:4px}
+#mover .mvlinks a{width:100%;display:flex;align-items:center;min-height:44px;color:var(--pine);font:600 14px/1.3 var(--ui);text-decoration:none}
+#mover .mvlinks a:hover{text-decoration:underline}
+#mover:not(.roomLights) .hk{background:var(--coal);--ink:white;--muted:#cedad3;color:white;padding:10px;border-radius:14px}
+#plan .pl-tabs button,#plan .pl-x,#plan .pl-btn,#lightbox .bar button{min-height:44px;font:600 13px var(--ui)}
+#plan .pl-tabs button[aria-selected=true]{font-size:13px;padding:0 12px}
+#plan .pl-item.dec .nm,#plan .pl-sum b.dec,#plan .pl-sun td b{color:var(--pine)}
+#plan .pl-item .ab{color:white}
+#plan .pl-item input[type=checkbox]{accent-color:var(--pine)}
+#plan .pl-in{background:white;min-height:44px}
+#lightbox .bar{box-sizing:border-box;padding:12px 16px}
+#lightbox .title{font-size:22px}
+#lightbox .bar button{color:var(--ink)}
+@media(max-width:740px),(pointer:coarse){
+  #mover:not(.roomLights).docked{padding:0 15px calc(12px + var(--safe-b));border-radius:22px 22px 0 0}
+  #mover #mvSelects select,#plan .pl-in{font-size:16px}
+  #plan{border-radius:22px 22px 0 0}
+}
+#hud3d .marr,#hud3d .finfo.on{background:var(--paper);color:var(--pine);box-shadow:0 2px 8px #1114}
+#hud3d .finfo.on,#hud3d .marr:active{background:var(--pine);color:white;border:1px solid #fff9}
+@media(pointer:coarse){#hud3d .marr,#hud3d .finfo.on{width:44px;height:44px}}
+
+#timePop #sun{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+#timePop #liveNow{min-width:44px}
+#timePop #liveNow[aria-pressed=true]{color:#b4edc7;background:#27483c}
+#timePop .sunmarks{padding-left:52px}
+#tour #finishMove{display:none;position:absolute;bottom:calc(16px + var(--safe-b));left:50%;transform:translateX(-50%);background:var(--pine);color:white;box-shadow:var(--shadow);border-radius:26px;padding:0 20px}
+body.moving:not(.sheetOpen) #tour #finishMove{display:flex}
+body.moving:not(.sheetOpen) #tourDock{display:none}
+@media(prefers-reduced-motion:no-preference){
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:180ms;animation-timing-function:ease-out}
+  #tour #finishMove,body.moving #hud3d .marr{animation:moveIn .16s ease-out}
+  @keyframes moveIn{from{opacity:0}}
+}
+/* System typography and adaptive materials shared by the viewer's controls. */
+:root{
+  --paper:#fbf9f3;--pine:#214d40;--coal:#202024;--gold:#ffbf47;
+  --glass:rgba(251,249,243,.95);--chrome:rgba(30,30,34,.64);
+  --tile:#20352c0a;--quiet:#53635b;--label:#202e27;
+  --shadow:0 10px 38px #0002,0 1px 5px #0001,inset 0 0 0 1px #ffffff61;
+  --blur:saturate(170%) blur(26px);
+}
+#tourDock,#tourSheet,#tourTop #roomPicker,#tourTop>div,#mover,#plan,#lightbox .bar,#timePop{
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)
+}
+#tour{background:none}
+#tourTop{align-items:center}
+#tourTop #roomPicker,#tourTop>div,#tour .roomStep{
+  background:var(--chrome);box-shadow:0 2px 12px #0002,inset 0 0 0 1px #ffffff40;border-radius:32px
+}
+#tourTop #roomPicker{padding:0 14px;min-height:48px;gap:8px;text-shadow:none}
+#miniPlan{width:24px;height:26px}
+#tour #tourName{font:600 17px/1.2 var(--ui);letter-spacing:-.4px}
+#tourTop>div{gap:0;padding:2px}
+#tourTop>div button{background:none;border:none;backdrop-filter:none;padding:0 9px;font-size:15px;font-variant-numeric:tabular-nums}
+#tourTop #tourClock{gap:6px;position:relative}
+#tourClock svg{color:white;width:17px}
+#tourTop #tourLights.lit{color:#ffda64}
+#tour .roomStep{border:none}
+#tour #tourDock,#tour #tourSheet,#mover:not(.roomLights),#plan,#lightbox .bar{
+  --ink:var(--label);--muted:var(--quiet);--line:#3c3c431f;color:var(--label);
+  background:var(--glass);box-shadow:var(--shadow);border-radius:26px
+}
+#tour #tourDock{width:min(380px,calc(100vw - 24px));padding:5px;border-radius:36px;gap:0;bottom:calc(12px + var(--safe-b))}
+#tour #tourDock button{flex:1;flex-direction:column;gap:3px;height:56px;padding:0 5px;border-radius:29px;font-size:11px;letter-spacing:.02px;font-weight:600}
+#tourDock svg{width:23px;height:23px;stroke-width:1.9}
+#tour #tourDock button[aria-expanded=true]{background:#214d401a;color:var(--pine)}
+#tour #tourSheet{padding:14px 16px 18px;width:min(464px,94vw);scrollbar-width:thin}
+#tourTitle,#mover .mvtop #mvName,#lightbox .title,#studioTitle strong{
+  font:650 23px/1.15 var(--ui);letter-spacing:-.7px
+}
+#tour #tourClose{padding:0;min-width:44px;background:radial-gradient(circle,#76768020 51%,transparent 53%)}
+#tourClose svg{width:17px}
+#tourContent{gap:8px}
+#tourContent button{background:var(--tile);border-radius:16px;box-shadow:0 1px 3px #00000008;padding:9px 5px;font:550 13px/1.18 var(--ui);letter-spacing:-.2px;gap:7px}
+#tourContent button svg{color:var(--pine)}
+#tourContent button.active{background:var(--pine);color:white}
+#tourContent button.active svg{color:white}
+#tourContent[data-page=rooms] button:has(img){padding:4px 4px 10px}
+#tourContent img{border-radius:12px}
+#tourContent h3,#tourContent p,#tourContent details{grid-column:1/-1;color:var(--quiet);font:500 13px/1.45 var(--ui);text-transform:none;letter-spacing:0;margin:6px 3px 0}
+#tourContent summary{cursor:pointer;color:var(--pine);padding:8px 0}
+#tourContent[data-page=furnish] button:not(:has(svg)){min-height:54px}
+#mover:not(.roomLights) .mvtop{background:var(--paper);margin:0 -18px;padding:14px 18px 10px}
+#mover:not(.roomLights) #mvSelects select,#plan .pl-in,#mover .mvrow button{background:var(--tile);border:0;border-radius:12px;font-weight:450}
+#mover:not(.roomLights) #mvOrientation{background:#76768020}
+#mover #mvOrientation button[aria-pressed=true]{color:var(--label)}
+#mover #mvDone,#plan .pl-btn.pri,#lightbox .bar button.primary{background:var(--pine);color:white}
+#mover .mvlinks a{font-weight:500}
+#mover #mvInfo{font-size:14px}
+#mover.roomLights,#timePop,#rendersPop,#measurePop,#measureOut,#placeBar,#zoomWalk,#doorTip,#pinTip,#toast,#undoChip{
+  --ink:var(--label);--muted:var(--quiet);--oak:var(--pine);--oak-dim:#214d4014;--line:#213c3024;
+  color-scheme:light;background:var(--glass);color:var(--label);border:0;box-shadow:var(--shadow);
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)
+}
+#mover.roomLights{width:min(600px,calc(100vw - 20px));padding:0 16px 16px;max-height:calc(78dvh - var(--safe-b));border-radius:28px}
+#mover.roomLights .mvtop{position:sticky;top:0;padding:12px 0 4px;z-index:2;background:var(--paper);box-shadow:0 0 0 5px var(--paper)}
+#mover.roomLights #mvName{font:650 21px/1.2 var(--ui);letter-spacing:-.55px}
+#mover.roomLights #mvDone{background:var(--pine);color:white}
+#mover.roomLights .hk{gap:10px;grid-template-columns:1fr}
+#mover.roomLights .hk-head{grid-column:1/-1}
+#mover.roomLights .hk-sum{font-size:15px}
+#mover.roomLights .hk .hk-all{font-size:14px;padding:0 16px;background:var(--pine);color:white}
+#mover.roomLights .hk .hk-all.on{background:var(--pine);color:white}
+#mover.roomLights .hk-master{display:flex;align-items:center;gap:10px}
+.hk-master label{flex:1;display:flex!important;align-items:center;gap:10px;font-size:14px!important;opacity:1!important}
+.hk-master input{flex:1;min-width:0;height:44px;accent-color:var(--pine);margin:0}
+.hk-master output{font-variant-numeric:tabular-nums;min-width:40px;text-align:right}
+#mover .hk .hk-master button{background:#214d4012;min-height:44px;padding:0 12px;border-radius:24px;font-size:14px}
+#mover.roomLights .hk .hk-auto{order:6;justify-content:space-between;flex-direction:row-reverse;margin:0;opacity:1;font-size:14px;font-weight:450}
+#mover.roomLights .hk .hk-auto i{width:46px;height:28px}
+#mover.roomLights .hk .hk-auto i::after{width:24px;height:24px;top:2px;left:2px}
+#mover.roomLights .hk .hk-auto.on i::after{transform:translateX(18px)}
+#mover.roomLights .hk-scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#mover.roomLights .hk .hk-scenes button{flex-direction:column;padding:10px 2px;justify-content:center;min-height:64px;border-radius:16px;font-size:12px}
+#mover.roomLights .hk-scenes i{width:24px;height:24px}
+#mover.roomLights .hk-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-template-columns:none;grid-auto-columns:minmax(152px,1fr);scroll-snap-type:x proximity;scrollbar-width:thin}
+#mover.roomLights .hk-tile{scroll-snap-align:start;gap:7px;border-radius:18px}
+#mover.roomLights .hk-tx b{font:600 13px/1.2 var(--ui)}
+#mover.roomLights .hk .hk-ic{height:44px}
+#mover.roomLights .hk .hk-ic[aria-pressed=true]{background:var(--lc);color:#171717}
+#timePop.compact{border-radius:34px}
+#timePop #liveNow[aria-pressed=true]{background:var(--pine);color:white}
+#timePop #sunrange{accent-color:var(--pine)}
+#timePop #sunout,#timePop button,#timePop #studyArea,#timePop #skyDate{border-radius:14px}
+#timePop #studioTitle{background:var(--paper)}
+#timePop.compact #studioTitle{background:none}
+@media(max-width:640px){
+ #tourTop #roomPicker{padding:0 10px;gap:3px}
+ #tourTop>div button{padding:0 5px;font-size:14px}
+ #tourTop #tourClock svg{display:none}
+ #tour #tourName{font-size:15px}
+ #tour #tourSheet{padding:9px 12px 14px}
+ #tourContent button{font-size:12px}
+ #mover:not(.roomLights).docked,#plan{border-radius:26px 26px 0 0}
+ #mover:not(.roomLights) .mvtop{margin-inline:-15px;padding-inline:15px}
+ #mover.roomLights{padding-inline:12px}
+ #mover.roomLights .hk-grid{grid-auto-columns:minmax(140px,48%)}
+}
+@media(prefers-reduced-transparency:reduce){:root{--glass:#f4f4f6;--chrome:#29292c}}
+@media(prefers-reduced-motion:no-preference){
+ #tour button,#mover button{transition:background-color .15s,scale .15s}
+ #tour button:active,#mover button:active{scale:.97}
+ #tourSheet:not([hidden]),#mover:not([hidden]){animation:sheetEnter .2s ease-out}
+ @keyframes sheetEnter{from{opacity:0;translate:0 8px}}
+}
+#mover:not(.roomLights) .hk{background:var(--tile);--ink:var(--label);--muted:var(--quiet);color:var(--ink)}
+#mover .hk .hk-auto i{background:#76768042}
+#mover .hk .hk-auto.on i{background:#279550}
+#mover .hk .hk-scenes button,#mover .hk .hk-tile,#mover .hk .hk-seg,#mover .hk .hk-x,#mover .hk .hk-bri{background:#21362e0f;color:var(--label)}
+#mover .hk .hk-tile.on,#mover .hk .hk-seg button.on{background:white;box-shadow:0 1px 5px #14271a12}
+#mover .hk .hk-tile:not(.on) .hk-ic,#mover .hk:has(.hk-bri.off) .hk-pow{color:var(--quiet);background:#21362e12}
+#mover .hk .hk-seg button{min-height:44px}
+#mover .hk .hk-pre button{width:29px;height:29px}
+#mover .hk .hk-dh small{font-size:12px}
+#mover .hk .hk-scenes button[aria-pressed=true]{background:var(--pine);color:white}
+#timePop #sunout,#timePop #studyArea,#timePop input:not([type=range]),#timePop #studioFold,#timePop #studioClose,#timePop #liveNow[aria-pressed=false],#timePop .views,#timePop #seasons{
+  background:#21362e0c;color:var(--label);color-scheme:light;border-color:transparent
+}
+#timePop .views button[aria-pressed=true],#timePop #seasons button[aria-pressed=true],#timePop #compareSun,#placeBar .primary{background:var(--pine);color:white}
+#timePop #studyBars em{background:#a85c0010;color:#855209}
+#timePop #studyBars .track{background:#21362e13}
+#timePop #studyBars .track i{background:#84998f}
+#timePop #studyBars .track:last-child i{background:#c47a12}
+#timePop input[type=range]{accent-color:var(--pine)}
+#rendersPop{border-radius:24px;padding:18px}
+#rendersPop .rp-head b{font-size:21px;letter-spacing:-.6px}
+#measurePop button{min-height:44px}
+#measurePop button::after{background:radial-gradient(circle at 7px 50%,white 5px,transparent 5.5px),#76768055}
+#measurePop button[aria-pressed=true]::after{background:radial-gradient(circle at 19px 50%,white 5px,transparent 5.5px),var(--pine)}
+#undoChip:hover,#doorTip:hover{background:white;color:var(--pine)}
+#mover.roomLights .hk-tx b{white-space:normal;overflow-wrap:anywhere;line-height:1.15}
+#mover.roomLights .hk-tile{min-height:66px}
+#mover.roomLights .hk .hk-auto{margin:0}
+#mover.roomLights .hk .hk-ic{box-shadow:inset 0 0 0 1px #0001}
+#mover.roomLights .hk-tile.on .hk-ic{background:var(--lc);color:#24231f}
+#mover.roomLights .hk .hk-dh{padding-bottom:6px}
+#timePop #sunrange{color-scheme:light}
+#timePop .views button:hover:not([aria-pressed=true]),#timePop #seasons button:hover:not([aria-pressed=true]){background:white}
+#tour #tourDock:has(#movementMode:not([hidden])){width:min(440px,calc(100vw - 20px))}
+#tour #tourDock button{min-width:0}
+#tour #tourSheet:has([data-page=movement]){width:min(340px,94vw)}
+#tourContent[data-page=movement] button{min-height:76px;font-size:14px}
+@media(max-width:365px){#tour #tourDock button{padding-inline:1px;font-size:10px}}
+
+/* The top bar stays available while adjusting the clock or apartment lights. */
+:root{--top-gap:22px;--side-gap:24px;--bar-bottom:calc(var(--safe-t) + var(--top-gap) + 48px + 10px)}
+@media(max-width:740px),(pointer:coarse){:root{--top-gap:12px;--side-gap:13px}}
+#tourTop{top:calc(var(--safe-t) + var(--top-gap));right:max(var(--side-gap),env(safe-area-inset-right))}
+#tour #tourTop>div button[aria-expanded=true]{background:var(--paper);color:var(--pine)}
+#tourTop #tourClock[aria-expanded=true] svg,#tourTop #tourLights.lit[aria-expanded=true]{color:var(--pine)}
+#mover.roomLights.allRooms,#timePop.compact{
+  --inset-end:max(var(--side-gap),env(safe-area-inset-right));
+  inset:var(--bar-bottom) var(--inset-end) auto auto!important;
+  transform:none!important;
+  width:min(464px,calc(100vw - var(--inset-end) - max(var(--side-gap),env(safe-area-inset-left))));
+  max-height:calc(100dvh - var(--bar-bottom) - var(--safe-b) - 12px);
+  transform-origin:top right;overflow:auto
+}
+#timePop.compact{border-radius:24px;padding:8px 10px 8px 12px;gap:6px}
+#timePop.compact #studioTitle{flex:none}
+@media(max-width:365px){
+  #timePop.compact{flex-wrap:wrap;padding:6px 12px}
+  #timePop.compact #timeControls{flex-basis:100%}
+  #timePop.compact #studioTitle{margin-left:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+  #mover.roomLights.allRooms:not([hidden]),#timePop.compact:not([hidden]){animation:popoverIn .16s ease-out}
+  @keyframes popoverIn{from{opacity:0;translate:0 -6px;scale:.98}}
+}
 </style>
-<!-- fonts load without blocking: the page is styled from the first paint, the type swaps in when it arrives (2026-11-17: on iOS the
-     pending font sheet held back the inline styles, so the page showed unstyled while loading) -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
 
 </head><body style="margin:0;background:#0f0e0c">
 <div id="hud3d" aria-label="Interaction points"></div>
@@ -668,8 +906,9 @@ body.cleanView #toast{display:none!important}
 <div id="tour" hidden>
   <div id="tourTop">
     <button id="roomPicker" data-sheet="rooms" aria-label="Choose room"><svg id="miniPlan" viewBox="-1 -11 11.7 11" aria-hidden="true"></svg>
-      <span><small>Elmeholm · 03</small><strong id="tourName">Living room</strong></span><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
-    <div><button id="tourClock" aria-label="Sunlight and time"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg><span></span></button>
+      <span><strong id="tourName">Living room</strong></span><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+    <div><button id="tourLights" aria-controls="mover" aria-label="Apartment lighting" aria-haspopup="dialog" aria-expanded="false" title="Apartment lighting · L toggles all lights"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 16c0-3-4-3.5-4-8a7 7 0 0 1 14 0c0 4.5-4 5-4 8Z"/><path d="M9 19h6m-5 3h4"/></svg></button>
+    <button id="tourClock" aria-controls="timePop" aria-expanded="false" aria-label="Sunlight and time"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg><span></span></button>
     <button id="clearView" aria-label="Hide controls" title="Hide controls (B)"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg></button></div>
   </div>
   <button class="roomStep prev" aria-label="Previous room"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
@@ -678,8 +917,12 @@ body.cleanView #toast{display:none!important}
     <div class="tourRow"><strong id="tourTitle"></strong><button id="tourClose" aria-label="Close"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div>
     <div id="tourContent"></div>
   </section>
+  <button id="finishMove">Done moving</button>
   <nav id="tourDock" aria-label="Apartment controls">
     <button data-sheet="rooms"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg> Rooms</button>
+    <button id="movementMode" data-sheet="movement" aria-label="Movement" title="Movement">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path/></svg><span>Walk</span>
+    </button>
     <button data-sheet="views"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg> Views</button>
     <button data-sheet="furnish"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg> Furnish</button>
     <button id="studioBtn"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg> Sunlight</button>
@@ -765,6 +1008,9 @@ body.cleanView #toast{display:none!important}
   <div class="mvrow" id="mvRow1"><button id="mvLeft" aria-label="Move 5 cm left" title="5 cm left" class="mvarrow">◀</button><button id="mvVar">Try 180 cm</button><button id="mvRight" aria-label="Move 5 cm right" title="5 cm right" class="mvarrow">▶</button></div>
   <div class="mvrow" id="mvRow2" hidden><button id="mvUp" aria-label="Move 5 cm up on screen" title="5 cm up" class="mvarrow">▲</button><button id="mvVar2">Flip</button><button id="mvDown" aria-label="Move 5 cm down on screen" title="5 cm down" class="mvarrow">▼</button></div>
   <div class="mvrow" id="mvRow3" hidden><button id="mvRotL" aria-label="Rotate 15 degrees anticlockwise" title="Rotate 15°" class="mvarrow">⟲</button><span id="mvAng"></span><button id="mvRotR" aria-label="Rotate 15 degrees clockwise" title="Rotate 15°" class="mvarrow">⟳</button></div>
+  <div id="mvOrientation" hidden role="group" aria-label="Screen orientation">
+    <button type="button">Landscape</button><button type="button">Portrait</button>
+  </div>
   <div id="mvSelects" hidden></div>
   <div class="mvlinks"><a id="mvLink" target="_blank" rel="noopener" hidden></a><a id="mvLink2" target="_blank" rel="noopener" hidden></a></div>
   <small id="mvInfo"></small>
@@ -790,6 +1036,7 @@ body.cleanView #toast{display:none!important}
     <section>
       <h3>Time of day</h3>
       <div id="sun">
+        <button id="liveNow" type="button" aria-pressed="true" title="Follow Copenhagen time">Live</button>
         <input id="sunrange" type="range" min="0" max="23.9833333334" step="0.016666666666666666" value="9" aria-label="Time of day">
         <input type="text" inputmode="numeric" maxlength="5" aria-label="Copenhagen time, HHMM or HH:MM" id="sunout" value="09:00">
       </div>
@@ -1270,7 +1517,7 @@ function onModel(gltf) {
   $('go').disabled = false;
   $('go').textContent = 'Start walking';
   setTimeout(() => { if (window.__onModelReady) window.__onModelReady(); }, 0);
-  updateSun(+$('sunrange').value, true);
+  followCopenhagen();
 }
 
 // ------------------------------------------------------------ sun (balcony faces east; plan top = east)
@@ -1376,6 +1623,30 @@ const stars = (() => {
 const cphZone = 'Europe/Copenhagen';
 const cphDay = new Intl.DateTimeFormat('sv-SE',{timeZone:cphZone});
 const cphOffset = new Intl.DateTimeFormat('en',{timeZone:cphZone,timeZoneName:'shortOffset'});
+const cphTime = new Intl.DateTimeFormat('en-GB',{timeZone:cphZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+let liveClock = true, liveTimer;
+function pauseClock(){
+  liveClock = false;
+  clearTimeout(liveTimer);
+  $('liveNow').setAttribute('aria-pressed','false');
+}
+function followCopenhagen(){
+  clearTimeout(liveTimer);
+  liveClock = true;
+  const now = new Date(), day = cphDay.format(now);
+  const [hour,minute] = cphTime.format(now).split(':').map(Number);
+  const changed = $('skyDate').value !== day;
+  $('skyDate').value = day;
+  $('sunrange').value = hour + minute/60;
+  $('liveNow').setAttribute('aria-pressed','true');
+  updateSun(+$('sunrange').value, true, new Date(Math.floor(now.getTime()/60000)*60000));
+  if(changed){ DAYLIGHT.res=null; refreshStudy(); }
+  liveTimer = setTimeout(()=>{if(!document.hidden) followCopenhagen();},60020 - Date.now()%60000);
+}
+$('liveNow').onclick=followCopenhagen;
+document.addEventListener('visibilitychange',()=>{if(started && liveClock && !document.hidden) followCopenhagen();});
+for(const event of ['input','change']) $('sunrange').addEventListener(event,pauseClock);
+$('sunout').addEventListener('input',pauseClock);
 $('skyDate').value = cphDay.format(new Date());
 function cphUTC(h, day = $('skyDate').value || cphDay.format(new Date())) {
   const local = Date.parse(day+'T00:00:00Z') + Math.round(h*60)*60000;
@@ -1384,8 +1655,8 @@ function cphUTC(h, day = $('skyDate').value || cphDay.format(new Date())) {
   return cphOffset.format(summer).endsWith('GMT+2') ? summer : new Date(local-3600000);
 }
 const MOON = new THREE.Vector3(0, 1, 0), SUN_REAL = new THREE.Vector3();
-function updateSky(h) {
-  const date = cphUTC(h), sig = date.toISOString().slice(0, 16); if (sig === skyNow.sig) return; skyNow.sig = sig; skyNow.date = date;
+function updateSky(h, date = cphUTC(h)) {
+  const sig = date.toISOString().slice(0, 16); if (sig === skyNow.sig) return; skyNow.sig = sig; skyNow.date = date;
   const E = ephSky(date), d = E.d, P = stars.geometry.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < NSTAR; i++) { const h2 = ephAltAz(STAR_DATA[i * 4] / 10, STAR_DATA[i * 4 + 1] / 10, d); altAzVec(h2.alt, h2.az, v).multiplyScalar(1500); P.setXYZ(i, v.x, v.y, v.z); }
   const S = stars.geometry.attributes.aSize, B = stars.geometry.attributes.aBri, C = stars.geometry.attributes.aCol;
@@ -1404,10 +1675,10 @@ function updateSky(h) {
   if (typeof setMoonPhase === 'function') setMoonPhase(E.moon.illum, E.moon.phaseAngle);
 }
 let dayLevel = 1;
-function updateSun(h, rebuildEnv) {
+function updateSun(h, rebuildEnv, instant) {
   clockHour = h;
   shadowDirty = true;
-  updateSky(h);
+  updateSky(h, instant);
   const v = SUN_REAL, el = skyNow.sun.alt;
   const lift = THREE.MathUtils.clamp(el / 12, 0, 1);            // full daylight above ~12°
   const dusk = THREE.MathUtils.clamp((el + 8) / 10, 0, 1);      // 0 = deep night, 1 = day
@@ -2604,9 +2875,13 @@ const bedMover = {
 function selectFurniture(m) {
   if (focus && m !== focus.mover && !focus.switching) exitFocus();
   selected = m; lightPanelSync = null;
-  const lighting = m === livingLights || Object.values(roomLightMovers).includes(m);
+  const whole = m === apartmentLights;
+  const lighting = whole || m === livingLights || Object.values(roomLightMovers).includes(m);
   $('mover').classList.toggle('roomLights', lighting);
-  $('mover').setAttribute('aria-label', lighting ? 'Room lights' : 'Move furniture');
+  $('mover').classList.toggle('allRooms', whole);
+  $('tourLights').setAttribute('aria-expanded', String(whole));
+  $('mover').setAttribute('role', lighting ? 'dialog' : 'group');
+  $('mover').setAttribute('aria-label', lighting ? m.name : 'Move furniture');
   $('mover').hidden = !m;
   if (m) {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -2615,7 +2890,9 @@ function selectFurniture(m) {
     $('mvRow2').hidden = !m.variant2; $('mvUp').style.visibility = $('mvDown').style.visibility = 'hidden';
     $('mvVar2').hidden = !m.variant2;
     $('mvRow3').hidden = true;
-    $('mvRow1').hidden = !m.variant;
+    $('mover').scrollTop = 0;
+    $('mvOrientation').hidden = m !== tvMover;
+    $('mvRow1').hidden = !m.variant || m === tvMover;
     $('mvLeft').style.visibility = $('mvRight').style.visibility = 'hidden';
     buildMoverSelects(m);
     updateMoverInfo();
@@ -2638,7 +2915,19 @@ function buildMoverSelects(m) {
     lab.appendChild(el); box.appendChild(lab);
   }
 }
-function updateMoverInfo() { if (!selected) return; shadowDirty = true;     // a choice or a move just changed the piece if (selected.title) $('mvName').textContent = selected.title();
+const orientations = [...$('mvOrientation').children];
+orientations.forEach((button, index) => {
+  button.onclick = () => {
+    if (selected === tvMover && Boolean(index) !== tv.portrait) $('mvVar').click();
+  };
+});
+function updateMoverInfo() {
+  if (!selected) return;
+  shadowDirty = true;
+  if (selected === tvMover) {
+    $('mvName').textContent = `The Frame ${FRAME_SIZES[tv.size].inch}″`;
+    orientations.forEach((button, index) => button.setAttribute('aria-pressed', String(Boolean(index) === tv.portrait)));
+  }
   const lk = $('mvLink'), lk2 = $('mvLink2'); lk.hidden = !selected.link; lk2.hidden = true;
   if (selected.link) { const L = selected.link(); lk.href = L.href; lk.textContent = L.text; if (L.href2) { lk2.hidden = false; lk2.href = L.href2; lk2.textContent = L.text2; } }
   if (selected.rotate) $('mvAng').textContent = `${Math.round((((selected.angle ? selected.angle() : dining.angle) * 180 / Math.PI) % 360 + 360) % 360)}°`; $('mvInfo').textContent = selected.info();
@@ -2667,7 +2956,7 @@ $('mvUp').addEventListener('click', () => moveSel('v', 1));
 $('mvDown').addEventListener('click', () => moveSel('v', -1));
 $('mvVar').addEventListener('click', () => { if (selected && selected.variant) { selected.variant.run(); updateMoverInfo(); } });
 $('mvVar2').addEventListener('click', () => { if (selected && selected.variant2) { selected.variant2.run(); updateMoverInfo(); } });
-$('mvDone').addEventListener('click', () => selectFurniture(null));
+$('mvDone').addEventListener('click', () => finishPlacement());
 $('mvRotL').addEventListener('click', () => { if (selected && selected.rotate) { selected.rotate(1); updateMoverInfo(); } });
 $('mvRotR').addEventListener('click', () => { if (selected && selected.rotate) { selected.rotate(-1); updateMoverInfo(); } });
 addEventListener('keydown', (e) => {
@@ -2678,7 +2967,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Minus') $('mvDown').click();
   else if (e.code === 'KeyQ' && selected.rotate) $('mvRotL').click();
   else if (e.code === 'KeyR' && selected.rotate) $('mvRotR').click();
-  else if (e.code === 'Escape') selectFurniture(null);
+  else if (e.code === 'Escape') finishPlacement();
 });
 // desktop: grab the panel by its title bar and park it anywhere; it stays there (also for the next piece of furniture)
 // until you drag it again. Double-click the title bar to let it follow the furniture again.
@@ -3219,7 +3508,7 @@ const tvMover = {
   info: () => { const [W, H] = tvSize(); const w = bed.wall, sC = (w.sDoor + w.sEnd) / 2 + bed.offset;
     const head = w.W.clone().addScaledVector(w.u3, sC); const rel = tv.group.position.clone().sub(head); const mis = rel.dot(w.u3);
     const F = FRAME_SIZES[tv.size], free = tv.room.dPos + tv.room.dNeg, fits = free - W > 0.1;
-    return `${F.note} · ${F.price} · ${fits ? '' : `⚠ only ${free.toFixed(2)} m of free wall · `}${tv.portrait ? 'portrait' : 'landscape'} · ${Math.abs(mis) < 0.025 ? 'centred on the bed' : `${Math.abs(mis * 100).toFixed(0)} cm off the bed centre`} · ${(rel.dot(w.n3) - 0.3).toFixed(1)} m from the pillows`; },
+    return `${fits ? '' : `⚠ Only ${free.toFixed(2)} m of free wall\n`}${Math.abs(mis) < 0.025 ? 'Centred on the bed' : `${Math.abs(mis * 100).toFixed(0)} cm off the bed centre`} · ${(rel.dot(w.n3) - 0.3).toFixed(1)} m from the pillows\n${F.note} · ${F.price}`; },
   variant: { label: () => (tv.portrait ? 'Landscape' : 'Portrait'), run: () => { tv.portrait = !tv.portrait; buildTV(); showToast(tv.portrait ? 'TV in portrait' : 'TV in landscape'); } },
   selects: [
     { id: 'fsize', label: 'Size', options: () => FRAME_SIZES.map((f) => ({ label: `${f.inch}" · ${(f.W * 100).toFixed(1)} × ${(f.H * 100).toFixed(1)} cm` })), get: () => tv.size,
@@ -4618,7 +4907,9 @@ function hueLights() {
 function applyLights() {
   for (const L of Object.values(LIGHTS)) L.apply(L, lightRGB(L), L.on ? Math.pow(L.bri, 1.6) : 0);   // Hue dimming feels ~perceptual
   lightingRevision++;
-  const q = document.getElementById('qLights'); if (q) q.setAttribute('aria-pressed', String(Object.values(LIGHTS).some(L => L.on)));
+  const anyOn = Object.values(LIGHTS).some(L => L.on);
+  $('qLights').setAttribute('aria-pressed', String(anyOn));
+  $('tourLights').classList.toggle('lit',anyOn);
 }
 function applyLightsSoon() { if (!lightRaf) lightRaf = requestAnimationFrame(() => { lightRaf = 0; applyLights(); }); }
 function setAllLights(on, ids = Object.keys(LIGHTS)) {
@@ -4646,22 +4937,54 @@ function lightCss(L) { return L.mode === 'ct' ? '#' + kelvinRGB(L.ct).getHexStri
 const BULB_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const STRIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 7l1 1.5M12 6v2M18 7l-1 1.5M6 17l1-1.5M12 18v-2M18 17l-1-1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 const POWER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.6a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-function applyLightScene(S, ids = Object.keys(LIGHTS)) {
+function applyLightScene(S, ids = Object.keys(LIGHTS), boost = 0) {
   const m = S.set();
-  for (const id of ids) { const v = m[id] || m['*'], L = LIGHTS[id]; if (!v) { L.on = false; continue; } L.on = !!v[0]; L.bri = v[1]; L.mode = v[2]; if (v[2] === 'ct') L.ct = v[3]; else L.color = v[3]; }
+  for (const id of ids) { const v = m[id] || m['*'], L = LIGHTS[id]; if (!v) { L.on = false; continue; } L.on = !!v[0]; L.bri = Math.min(1, v[1] + boost); L.mode = v[2]; if (v[2] === 'ct') L.ct = v[3]; else L.color = v[3]; }
   applyLights();
 }
 function buildLightControls(box, ids) {
+  const whole = selected === apartmentLights;
   const root = document.createElement('div'); root.className = 'hk';
   root.innerHTML = `<div class="hk-head"><span class="hk-sum"></span><button type="button" class="hk-all"></button></div>
-    <button type="button" class="hk-auto" aria-pressed="false"><i></i><span>Auto: on at dusk, off at 01:00</span></button>
+    <div class="hk-master"><label>Brightness<input type="range" min="1" max="100" step="1"><output></output></label><button type="button">Colour</button></div>
+    <button type="button" class="hk-auto" aria-pressed="false"><i></i><span>On at dusk, off at 01:00</span></button>
     <div class="hk-scenes">${LIGHT_SCENES.map((s, i) => `<button type="button" data-s="${i}"><i style="background:${s.sw}"></i>${s.name}</button>`).join('')}</div>
     <div class="hk-grid"></div><div class="hk-det" hidden></div>`;
   const grid = root.querySelector('.hk-grid'), det = root.querySelector('.hk-det'), sum = root.querySelector('.hk-sum'), all = root.querySelector('.hk-all');
   const single = ids.length === 1;                       // a piece with its own light (book tower): just that light's controls
   let open = single ? ids[0] : null;
   if (single) { root.querySelector('.hk-head').hidden = root.querySelector('.hk-scenes').hidden = grid.hidden = true; }
-  const auto = root.querySelector('.hk-auto'); if (single) auto.hidden = true;
+  const auto = root.querySelector('.hk-auto'); auto.hidden = !whole;
+  const master = root.querySelector('.hk-master'), slider=master.querySelector('input');
+  master.hidden = single;
+  const lamps = ids.map(id=>LIGHTS[id]);
+  function averageBrightness(){
+    const on=lamps.filter(l=>l.on);
+    return on.length ? on.reduce((n,l)=>n+l.bri,0)/on.length : 0;
+  }
+  slider.oninput = () => {
+    for(const lamp of lamps){lamp.bri=slider.valueAsNumber/100;lamp.on=true;}
+    applyLightsSoon();syncAll();
+  };
+  master.querySelector('button').onclick=()=>{open='group';renderDetail();syncAll();};
+  // The shared colour picker writes only the edited property, preserving the
+  // brightness differences in a scene when the user changes its colour.
+  const group = {
+    name:whole?'All lights':'Room lights',model:'Applies to every light in this group',
+    get on(){return lamps.some(l=>l.on);},
+    set on(value){for(const lamp of lamps)lamp.on=value;},
+    get bri(){return averageBrightness() || lamps[0].bri;},
+    set bri(value){for(const lamp of lamps)lamp.bri=value;}
+  };
+  for(const key of ['mode','ct','color','ctx']){
+    Object.defineProperty(group,key,{
+      get:()=>lamps[0][key],
+      set(value){for(const lamp of lamps){
+        lamp[key]=value;
+        if(key==='ct'||key==='color')lamp.mode=key;
+      }}
+    });
+  }
   auto.addEventListener('click', () => { setAutoLights(!autoLightsCfg.on); syncAll(); });
   const tiles = {};
   for (const id of ids) {
@@ -4675,6 +4998,7 @@ function buildLightControls(box, ids) {
   }
   function syncTile(id) {
     const L = LIGHTS[id], t = tiles[id], c = lightCss(L);
+    t.querySelector('.hk-ic').setAttribute('aria-pressed',String(L.on));
     t.classList.toggle('on', L.on); t.classList.toggle('open', open === id);
     t.style.setProperty('--lc', c);
     t.querySelector('.hk-tx span').textContent = L.on ? `${Math.round(L.bri * 100)}%` : 'Off';
@@ -4683,7 +5007,7 @@ function buildLightControls(box, ids) {
   let dSync = null;
   function renderDetail() {
     det.innerHTML = ''; det.hidden = !open; dSync = null; if (!open) return;
-    const L = LIGHTS[open];
+    const L = open==='group' ? group : LIGHTS[open];
     det.innerHTML = `<div class="hk-dh"><span><b>${L.name}</b><small>${L.model}</small></span><button type="button" class="hk-x" aria-label="Close">✕</button></div>
       <div class="hk-body">
         <div class="hk-bri" role="slider" tabindex="0" aria-label="Brightness" aria-valuemin="1" aria-valuemax="100"><div class="hk-fill"></div><span class="hk-pct"></span></div><button type="button" class="hk-pow" aria-label="On or off">${POWER_SVG}</button>
@@ -4750,6 +5074,18 @@ function buildLightControls(box, ids) {
   }
   function syncAll() {
     for (const id of ids) syncTile(id);
+    for(const button of root.querySelectorAll('.hk-scenes button')){
+      const values = LIGHT_SCENES[+button.dataset.s].set();
+      const matches = ids.some(id=>LIGHTS[id].on) && ids.every(id=>{
+        const lamp=LIGHTS[id], preset=values[id] || values['*'];
+        if(!preset) return !lamp.on;
+        return lamp.on && lamp.bri===preset[1] && lamp.mode===preset[2] && lamp[lamp.mode]===preset[3];
+      });
+      button.setAttribute('aria-pressed',String(matches));
+    }
+    const level=Math.round(averageBrightness()*100);
+    slider.value=String(level || 1);
+    master.querySelector('output').textContent=level+'%';
     const n = ids.filter((id) => LIGHTS[id].on).length;
     sum.textContent = n ? `${n} of ${ids.length} on` : 'All off';
     all.textContent = n ? 'Turn all off' : 'Turn all on'; all.classList.toggle('on', !!n);
@@ -4759,7 +5095,7 @@ function buildLightControls(box, ids) {
   all.addEventListener('click', () => { const n = ids.some((id) => LIGHTS[id].on); setAllLights(!n, ids); });
   root.querySelectorAll('.hk-scenes button').forEach((b) => b.addEventListener('click', () => {
     const S = LIGHT_SCENES[+b.dataset.s];
-    applyLightScene(S, ids); syncAll(); showToast(`Scene: ${S.name}`);
+    applyLightScene(S, ids); syncAll();
   }));
   for (const inp of root.querySelectorAll('button,[tabindex]')) inp.addEventListener('keydown', (e) => { if (e.key !== 'Tab' && e.key !== 'Escape') e.stopPropagation(); });
   box.appendChild(root); if (single) renderDetail(); syncAll();
@@ -5749,43 +6085,110 @@ const p1Lights = [0xffc482,0xffdfb6,0xffb76b].map((emissive,i)=>
 function buildP1(put) {
   scene.add(p1Block);
   p1Block.rotation.y = -5 * D2R;
-  const brick = ['#d3b798','#b78d70','#966044','#b77a55'].map((color, i) =>
-    std({map:facadeTex({brick:color, mortar:'#d1beb0', vary:0.14, windows:false, seed:81+i}), roughness:0.88}));
-  const metal = std({color:0x493a33}), stone = std({color:0xc2ad97});
-  const panes = [0x526372,0x80919a,0x504e49,0x9c9081].map(color=>std({color,roughness:0.24}));
-  const occupancy = rng(62125);
-  function roomGlass(unlit) {
-    const n = occupancy();
-    return n < 0.06 ? p1Lights[2] : n < 0.19 ? p1Lights[1] : n < 0.47 ? p1Lights[0] : unlit;
+  // TRUST disposition illustration, 17 April 2024. The visible elevation has paired
+  // window bays, brick pilasters and an open colonnade below the projecting gable.
+  // Detail dimensions and the continuation on the far face are inferred.
+  const brick = ['#e4d7c6','#c9ad93','#b28b70','#985f46'].map((color,i)=>
+    std({map:facadeTex({brick:color,mortar:['#e3dbcf','#cfbfb0','#c3a995','#bb9681'][i],vary:0.11,windows:false,seed:81+i}),roughness:0.9}));
+  const metal=std({color:0x44332d,roughness:0.53}), stone=std({color:0xd9cdbf});
+  const cap=std({color:0xf2eee6}), reveal=std({color:0x72594d}), recess=std({color:0x59483f});
+  const panes=[0x899597,0x69787e,0x8e8276,0xb7b2a5].map(color=>std({color,roughness:0.25}));
+  const occupancy=rng(62125);
+  function roomGlass(unlit){
+    const n=occupancy();
+    return n<0.06?p1Lights[2]:n<0.19?p1Lights[1]:n<0.47?p1Lights[0]:unlit;
   }
-  const box = (m,x,y,z,w,h,d) => put(p1Block,boxUV(w,h,d),m,x,y,z);
-  // 20 bays, a taller ground floor and four residential levels. Local z=0 faces P2.
-  for (let i=0;i<20;i++) {
-    const x=2+4*i, m=brick[[0,1,1,2,2,3,3,2,1,0][i%10]];
-    box(m,x,4.4,-8.5,4,14,17);
-    box(stone,x,18.4,-8.5,4,0.45,17);
-    if (i!==9 && i!==10 && i!==19) {
-      box(m,x,0,-8.5,4,4.4,17);
-      box(metal,x,0.12,0.04,3,3.55,0.12);
-      const groundGlass = roomGlass(panes[0]);
-      for (const dx of [-0.7,0.7]) box(groundGlass,x+dx,0.2,0.11,1.31,3.3,0.04);
+  const box=(m,x,y,z,w,h,d)=>put(p1Block,boxUV(w,h,d),m,x,y,z);
+  // One continuous backing wall. Build the reveals out to z=0, keeping the
+  // street-facing brick piers on the original building line.
+  box(brick[0],40,4.4,-8.5,80,14,16.46);
+  const bay=80/24;
+  const palette=[0,0,1,1,2,2,3,2,1,1,2,2,3,3,2,2,1,1,2,2,3,3,0,0];
+  const windowUnit=(x,y,z,side,j,i)=>{
+    const glass=roomGlass(panes[(i*3+j*j+j*i)%4]);
+    const front=(mat,dx,dy,w,h,depth,t)=>box(mat,x+dx,y+dy,z+side*depth,w,h,t);
+    front(metal,0,0,2.18,2.27,0,0.12);
+    front(glass,0,0.075,2.03,2.12,0.069,0.025);
+    // Narrow opening light with a lower crossbar and a fixed picture pane.
+    const hand=i%2===0?1:-1;
+    front(metal,hand*0.36,0.06,0.055,2.15,0.093,0.048);
+    front(metal,hand*0.7,0.59,0.67,0.055,0.093,0.048);
+    front(stone,0,-0.075,2.27,0.08,0.122,0.28);
+    front(reveal,0,2.27,2.25,0.068,0.115,0.25);
+  };
+  for(let i=0;i<24;i++){
+    const x=(i+0.5)*bay, m=brick[palette[i]];
+    for(const side of [1,-1]){
+      const z=side===1?0:-17;
+      const wall=(mat,dx,y,w,h,depth)=>box(mat,x+dx,y,z-side*depth/2,w,h,depth);
+      const cheek=(bay-2.22)/2;
+      for(const sign of [-1,1]) wall(m,sign*(bay-cheek)/2,4.4,cheek,13.68,0.29);
+      for(let j=0;j<4;j++){
+        const base=4.4+j*3.42;
+        wall(m,0,base,2.22,0.52,0.29);
+        wall(m,0,base+2.86,2.22,0.56,0.29);
+        windowUnit(x,base+0.58,z-side*0.205,side,j,i);
+        wall(brick[Math.min(3,palette[i]+1)],0,base+3.36,bay,0.06,0.31);
+      }
+      // Full-height vertical shadow gaps separate pairs of residential windows.
+      if(i%2===0 && i>0){
+        box(reveal,x-bay/2,4.4,z+side*0.045,0.2,13.68,0.12);
+        box(m,x-bay/2+0.16,4.4,z+side*0.115,0.22,13.68,0.25);
+      }
+      wall(brick[Math.min(3,palette[i]+1)],0,18.08,bay,0.33,0.36);
     }
-    for (let j=0;j<4;j++) {
-      const y=5.1+j*3.5;
-      for (const side of [-1,1]) {
+  }
+  // Light parapet over a recessed shadow line, wrapping around both ends.
+  box(reveal,40,18.41,-8.5,80,0.08,17);
+  box(cap,40,18.49,-8.5,80,0.36,17);
+  for(const z of [-0.14,-16.86])box(cap,40,18.85,z,80,0.15,0.28);
+  for(const x of [0.14,79.86])box(cap,x,18.85,-8.5,0.28,0.15,17);
+  // Glazed street level, deep corner recesses and the centre cycle passage.
+  box(stone,40,4.13,-8.5,80,0.27,17);
+  for(let k=0;k<12;k++){
+    const x=(k+0.5)*2*bay, m=brick[palette[2*k]];
+    const left=Math.max(k*2*bay,k>=6?44:0),right=Math.min((k+1)*2*bay,k<6?36:80);
+    const corner=k===0||k===11;
+    const cx=(left+right)/2;
+    if(right>left){
+      const inset=corner?3.2:0.55;
+      const end=corner?(k===0?2:-2):0;
+      box(recess,cx+end/2,0,-8.5,right-left-Math.abs(end),4.13,17-2*inset);
+      for(const side of [1,-1]){
         const z=side===1?0:-17;
-        box(metal,x,y,z+side*0.04,2.1,2.15,0.12);
-        const glass = roomGlass(panes[(i*7+j*j+j*i)%4]);
-        for (const dx of [-0.49,0.49]) box(glass,x+dx,y+0.08,z+side*0.11,0.91,1.98,0.04);
-        box(stone,x,y-0.09,z+side*0.12,2.24,0.1,0.3);
+        const w=right-left-Math.abs(end)-0.58;
+        const centre=cx+end/2;
+        box(metal,centre,0.04,z-side*(inset-0.045),w,3.54,0.11);
+        const glass=roomGlass(panes[k%3]);
+        for(let l=0;l<4;l++){
+          const xx=centre+w*(l-1.5)/4;
+          box(glass,xx,0.12,z-side*(inset-0.112),w/4-0.07,2.48,0.035);
+          box(glass,xx,2.68,z-side*(inset-0.112),w/4-0.07,0.82,0.035);
+        }
+        box(m,centre,3.58,z-side*inset/2,w+0.12,0.55,inset);
+        if(!corner)for(const edge of [left+0.15,right-0.15])
+          box(m,edge,0,z-side*0.24,0.3,4.13,0.52);
       }
     }
-    box(m,x-1.86,4.4,0.1,0.28,14,0.24);
+    if(corner)for(const z of [-0.48,-5.7,-11.3,-16.52])
+      for(const dx of [-2.84,2.84])box(metal,x+dx,0,z,0.26,4.13,0.26);
   }
-  for (const x of [36,44,77,79]) box(metal,x,0,-1,0.32,4.4,0.32);
-  for (let j=0;j<4;j++) for (const z of [-3,-8.5,-14]) {
-    box(metal,-0.36,5+j*3.5,z,0.75,2.3,2.3);
-    box(roomGlass(panes[j]),-0.75,5.1+j*3.5,z,0.05,2.1,2.1);
+  for(const x of [35.8,44.2])box(brick[2],x,0,-8.5,0.4,4.13,17);
+  // Projecting box windows at the street corner. The other two gable bays are inset.
+  for(const end of [-1,1]){
+    const x=end===-1?0:80;
+    for(let j=0;j<4;j++){
+      const y=4.98+j*3.42;
+      box(reveal,x,4.4+j*3.42,-8.5,0.065,0.06,17);
+      for(const z of [-2.15,-8.5,-14.85]){
+        const projection=z===-2.15?0.86:0.12, glass=roomGlass(panes[(j+1)%4]);
+        box(metal,x+end*(projection/2-0.01),y,z,projection+0.03,2.3,2.32);
+        box(glass,x+end*(projection+0.02),y+0.1,z,0.04,2.1,2.12);
+        box(metal,x+end*(projection+0.05),y+0.08,z+0.29,0.04,2.14,0.065);
+        if(projection>0.5)for(const face of [-1,1])
+          box(glass,x+end*0.43,y+0.1,z+face*1.17,0.67,2.1,0.03);
+      }
+    }
   }
   // Plan 621 pp. 34, 41, 48, 56–58, 65. Keep the 19 m parapet as the shadow envelope.
   const sedum = std({map:canvasTex(512,512,(g,w)=>{
@@ -5797,8 +6200,6 @@ function buildP1(put) {
     }
   },[3,3]),roughness:1});
   box(sedum,40,18.85,-8.5,78.6,0.12,15.6);
-  for(const x of [0.14,79.86]) box(metal,x,18.85,-8.5,0.28,0.15,17);
-  for(const z of [-0.14,-16.86]) box(metal,40,18.85,z,80,0.15,0.28);
   // Separate at-grade objects from the vertical roof adjustment.
   scene.add(approach);
   const road = std({color:0x736e67}), cycle = std({color:0x875e4c}), line = std({color:0xe6dfcd});
@@ -7295,12 +7696,12 @@ const skaenkMover = {
   info: () => `177 × 42 × 61 cm + 14 cm legs = 75 cm high (sofa back 82) · along the sofa's ${Math.round((skaenk.R || 1.92) * 100)} cm end, fronts to the kitchen · ◀▶ slide it along · Gianluca: "a shade of marble or blue-grey", Mint is the closest Mistral colour`,
 };
 // ------------------------------------------------------------ room lights: entrance, bedroom (over the nightstands), værelse, bathroom
-// All Philips Hue like the living room. Perf: the new fixtures don't each get a three.js light. A fixed pool of 4 point lights
+// All Philips Hue like the living room. Perf: the new fixtures don't each get a three.js light. A fixed pool of 6 point lights
 // (always present, so the shader light count never changes) is handed every frame-or-so to the lit fixtures nearest you,
 // preferring the room you're in; every fixture's own glow (emissive) is always right.
 const FX = [];                                          // { id: LIGHTS id, pos: Vector3 (light source), room, power, dist }
 const LPOOL = [];
-for (let i = 0; i < 4; i++) { const L = new THREE.PointLight(0xffd6a8, 0, 4, 2); L.userData.pool = true; scene.add(L); LPOOL.push(L); }
+for (let i = 0; i < 6; i++) { const L = new THREE.PointLight(0xffd6a8, 0, 4, 2); L.userData.pool = true; scene.add(L); LPOOL.push(L); }
 let fxSig = '';
 // light bouncing off walls and ceiling: a warm ambient fill that follows the lamps that are on in the room you're in (so faces
 // turned away from every lamp aren't pitch black at night). Ambient lights add no shader cost.
@@ -7352,7 +7753,7 @@ MATS.fxCove = new THREE.MeshStandardMaterial({ color: 0xf6f1e8, emissive: 0xffb0
 MATS.fxCoveHalo = new THREE.MeshBasicMaterial({ map: booksHaloTex, color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
 const fxWhite = stdc({ color: 0xf2f2ef, roughness: 0.4 });
 Object.assign(LIGHTS, {
-  hall: { name: 'Entrance spots', room: 'hall', model: '6 × Philips Hue recessed spots, flush with the ceiling (White & Color Ambiance)', on: false, bri: 0.6, ct: 2900, mode: 'ct', color: '#ffd9a0',
+  hall: { name: 'Entrance spots', room: 'hall', model: '6 recessed Philips Hue spots · two rows of three', on: false, bri: 0.6, ct: 2900, mode: 'ct', color: '#ffd9a0',
     apply: (L, rgb, lv) => { fxGlow(MATS.fxHall, L, rgb, lv, 2.4); fxAssign(true); } },
   bedA: { name: 'Bedside · door', room: 'bed', model: 'Philips Hue E27 globe in an opal-glass pendant over the nightstand', on: false, bri: 0.55, ct: 2400, mode: 'ct', color: '#ffb36b',
     apply: (L, rgb, lv) => { fxGlow(MATS.fxBedA, L, rgb, lv, 1.6); fxAssign(true); } },
@@ -7365,8 +7766,9 @@ Object.assign(LIGHTS, {
 });
 function buildRoomFixtures() {
   const g = new THREE.Group(); scene.add(g); const CEIL = 2.6;
-  // entrance (2026-11-16, Gianluca): six recessed spots flush with the ceiling along the hall, soft and fairly dim overall
-  for (const [x, y] of [[6.1, 0.8], [6.1, 1.55], [6.1, 2.3], [6.05, 3.0], [5.9, 3.65], [5.75, 4.3]]) {
+  // Estimated two rows of three along the entrance, clear of the utility doors at x=5.33.
+  // Keep the lenses and light sources on the same grid.
+  for (const x of [5.8, 6.6]) for (const y of [1.12, 2.44, 3.76]) {
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.004, 24), fxWhite); rim.position.copy(b2t(x, y, CEIL - 0.002)); g.add(rim);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.028, 20), MATS.fxHall); lens.rotation.x = Math.PI / 2; lens.position.copy(b2t(x, y, CEIL - 0.005)); g.add(lens);
     FX.push({ id: 'hall', room: 'hall', pos: b2t(x, y, CEIL - 0.25), power: 0.55, dist: 3 });
@@ -7403,7 +7805,7 @@ function placeBedPendants(spots) {
 }
 // wall switches: one by each room's door, opening that room's Hue panel (like the kitchen/living one)
 const roomLightMovers = {
-  hall: { name: 'Lights · entrance', title: () => 'Lights · entrance', lights: ['hall'], info: () => '6 Philips Hue recessed spots along the hall, flush with the ceiling, soft light. Comes on by itself at dusk.' },
+  hall: { name: 'Lights · entrance', title: () => 'Lights · entrance', lights: ['hall'], info: () => '6 Philips Hue recessed spots in two rows of three, flush with the ceiling, soft light. Comes on by itself at dusk.' },
   bed: { name: 'Lights · bedroom', title: () => 'Lights · bedroom', lights: ['bedA', 'bedB'], info: () => 'No ceiling light here: two opal pendants over the nightstands, 2400 K for reading.' },
   vaer: { name: 'Lights · værelse', title: () => 'Lights · værelse', lights: ['vaer'], info: () => 'A hidden Lightstrip high on the wall washes the ceiling: soft, no fixture in sight.' },
   bath: { name: 'Lights · bathroom', title: () => 'Lights · bathroom', lights: ['bath'], info: () => 'Two flush recessed spots.' },
@@ -7444,7 +7846,7 @@ function autoLightTick(h, dusk, force) {
   const want = dusk < 0.3 && !(h >= 1 && h < 6.5);
   if (!force && want === autoLightsCfg.last) return; autoLightsCfg.last = want;
   if (!autoLightsCfg.on) return;
-  if (want) applyLightScene(LIGHT_SCENES.find(scene => scene.name === 'Relax'));
+  if (want) applyLightScene(LIGHT_SCENES.find(scene => scene.name === 'Relax'), Object.keys(LIGHTS), 0.07);
   else setAllLights(false);
   if (lightPanelSync) lightPanelSync();
 }
@@ -7736,32 +8138,39 @@ function buildBathroomFinish() {
 // (x, y → how much sky/environment fill reaches that spot): 1 in the rooms with windows, ~0.5 in the hall, ~0.4 in the bathroom, softened at the
 // doorways. It depends on where the surface is, not where you stand, so a room looks the same from inside and from next door. Walk mode only
 // (from above, with the roof off, the rooms are lit from above anyway).
-const AMB = { x0: -1, y0: -1, size: 12, k: { hall: 0.5, bath: 0.4 }, on: { value: 0 }, tex: null, sig: 0 };
+const AMB = { x0: -1, y0: -1, size: 12, k: { living: 1, vaer: 1, bed: 1, tek: 1, hall: 0.5, bath: 0.4 }, evening: { value: 0 }, on: { value: 0 }, tex: null, sig: 0 };
 AMB.tex = canvasTex(512, 512, (g, W) => {
   const px = (x, y) => [(x - AMB.x0) / AMB.size * W, W - (y - AMB.y0) / AMB.size * W];
-  g.fillStyle = '#fff'; g.fillRect(0, 0, W, W); g.filter = 'blur(1px)'; g.lineJoin = 'round';
+  // Red controls daylight attenuation. Green identifies the interior for soft night fill.
+  g.fillStyle = '#f00'; g.fillRect(0, 0, W, W); g.filter = 'blur(1px)'; g.lineJoin = 'round';
   for (const [id, k] of Object.entries(AMB.k)) { const r = ROOM_BY_ID[id]; if (!r) continue; const v = Math.round(k * 255);
-    g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); r.poly.forEach(([x, y], i) => { const [u, w] = px(x, y); if (i) g.lineTo(u, w); else g.moveTo(u, w); }); g.closePath(); g.fill();
+    g.fillStyle = `rgb(${v},255,0)`; g.beginPath(); r.poly.forEach(([x, y], i) => { const [u, w] = px(x, y); if (i) g.lineTo(u, w); else g.moveTo(u, w); }); g.closePath(); g.fill();
     g.strokeStyle = g.fillStyle; g.lineWidth = 0.14 / AMB.size * W; g.stroke(); }
-  { const v = Math.round(AMB.k.hall * 255), [u0, w0] = px(5.4, 0.47), [u1, w1] = px(6.55, -0.05); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(u0, w0, u1 - u0, w1 - w0); }   // the front door in its deep reveal   // the polygons are the inner wall faces: grow them ~7 cm so the walls themselves are inside
+  { const v = Math.round(AMB.k.hall * 255), [u0, w0] = px(5.4, 0.47), [u1, w1] = px(6.55, -0.05); g.fillStyle = `rgb(${v},255,0)`; g.fillRect(u0, w0, u1 - u0, w1 - w0); }   // the front door in its deep reveal   // the polygons are the inner wall faces: grow them ~7 cm so the walls themselves are inside
 }, [1, 1], false);
 AMB.tex.wrapS = AMB.tex.wrapT = THREE.ClampToEdgeWrapping; AMB.tex.repeat.set(1, 1);
 function ambPatch(m) {
   if (!m || !m.isMeshStandardMaterial || m.userData.amb) return; m.userData.amb = true;
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r);
-    sh.uniforms.ambMask = { value: AMB.tex }; sh.uniforms.ambOn = AMB.on;
+    sh.uniforms.ambMask = { value: AMB.tex }; sh.uniforms.ambOn = AMB.on; sh.uniforms.eveningFill = AMB.evening;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAmbW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvAmbW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAmbW; uniform sampler2D ambMask; uniform float ambOn;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAmbW; uniform sampler2D ambMask; uniform float ambOn; uniform float eveningFill;')
       .replace('#include <lights_fragment_end>', `{ vec2 auv = vec2((vAmbW.x - (${AMB.x0.toFixed(1)})) / ${AMB.size.toFixed(1)}, (-vAmbW.z - (${AMB.y0.toFixed(1)})) / ${AMB.size.toFixed(1)});
-        float af = mix(1.0, texture2D(ambMask, auv).r, ambOn); irradiance *= af; iblIrradiance *= af; radiance *= min(1.0, af + 0.15); }
+        vec2 roomMask = texture2D(ambMask, auv).rg;
+        float af = mix(1.0, roomMask.r, ambOn);
+        irradiance *= af;
+        float inside = roomMask.g * step(-0.02, vAmbW.y) * step(vAmbW.y, 2.65);
+        irradiance += vec3(0.055, 0.046, 0.039) * eveningFill * inside;
+        iblIrradiance *= af; radiance *= min(1.0, af + 0.15); }
       #include <lights_fragment_end>`); };
   m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|amb'; };
   m.needsUpdate = true;
 }
 function ambPatchScene() { scene.traverse((o) => { if (!o.isMesh || !o.material || o === bathFx.mirror) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) ambPatch(m); }); }
 function bathMirrorTick() {                                   // the reflection costs a second render: only while you're in (or looking into) the bathroom
+  AMB.evening.value = 1 - dayLevel;
   AMB.on.value = mode === 'walk' ? 1 : 0;
   if (++AMB.sig % 90 === 1) ambPatchScene();                  // furniture rebuilt since gets patched too
   // a Hue motion sensor: the bathroom spots come on as you come into the hall or the bathroom (so the room already looks right from the
@@ -7918,7 +8327,7 @@ function layoutApply(S) {
     buildPetra, buildBooks, buildPlant, buildArt, buildConsole, buildAlcove, buildDesk, buildHolm, buildSkaenk, buildCoffeeTable, buildRug, buildRoomFurniture];
   for (const f of steps) { try { f(); } catch (e) { console.warn('layout rebuild', f.name, e); } }
   if (typeof S.h === 'number') { const r = $('sunrange'); r.value = S.h; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); }
-  autoLightsCfg.last = null; applyLights(); if (lightPanelSync) lightPanelSync();
+  autoLightsCfg.last = dayLevel < 0.3 && !(clockHour >= 1 && clockHour < 6.5); applyLights(); if (lightPanelSync) lightPanelSync();
   if (furn.gianluca || furn.svetlanaInfo) try { furnitureDims(); } catch (_) { /* ok */ }
   shadowDirty = true;
   return true;
@@ -7992,7 +8401,7 @@ function lastClear() { try { localStorage.removeItem(LAST_KEY); } catch (_) { /*
 async function layoutBoot() {       // furnish() done: open the layout in the link, if any; otherwise your last setup in this browser
   setInterval(() => { if (started && !camTween) lastSave(); }, 4000);
   const m = location.hash.match(/[#&]s=([A-Za-z0-9_-]+)/);
-  if (!m) { try { const L = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); if (L && L.v === LAST_VER && layoutApply(JSON.parse(L.s))) { lastSave.prev = L.s; showToast('Your last setup is back · Plan → Layouts to reset'); } } catch (e) { console.warn(e); } return; }
+  if (!m) { try { const L = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); if (L && L.v === LAST_VER && layoutApply({...JSON.parse(L.s), h:undefined, ...(autoLightsCfg.on ? {l:undefined} : {})})) { lastSave.prev = L.s; showToast('Your last setup is back · Plan → Layouts to reset'); } } catch (e) { console.warn(e); } return; }
   try { const S = await layoutDecode(m[1]); if (layoutApply(S)) showToast('Opened the shared layout'); }
   catch (e) { console.warn(e); showToast('That layout link looks broken'); }
 }
@@ -8225,6 +8634,7 @@ function renderSun(box) {
     '<p class="pl-note">Estimates from plan 621 and the model. Surrounding heights and P1 geometry are approximate. Change the date and dimensions with H.</p>';
 }
 function changeSkyDate() {
+  pauseClock();
   if (!$('skyDate').value || !$('skyDate').validity.valid) $('skyDate').value=cphDay.format(new Date());
   DAYLIGHT.res=null;
   refreshStudy();
@@ -8269,6 +8679,7 @@ function aimAtSky(moonTarget,first) {
     for(let m=0;m<1440;m+=2){
       const {alt,az}=ephSky(cphUTC(m/60)).sun;
       if(alt<=0 || !visible(altAzVec(alt,az))) continue;
+      pauseClock();
       $('sunrange').value=m/60;
       updateSun(m/60,true);
       found=true;
@@ -8646,7 +9057,8 @@ function enterApp() {
   $('intro').hidden = true; started = true;
   $('tour').hidden = false;
   visitRoom('living');
-  if (location.hash === '#relax' || document.body.hasAttribute('data-relax')) {
+  if (location.hash === '#relax') {
+    pauseClock();
     $('sunrange').value = 22.5;
     updateSun(22.5, true);
     applyLightScene(LIGHT_SCENES.find(scene => scene.name === 'Relax'));
@@ -9360,8 +9772,6 @@ function applyViewOffset(k = 1) {
 }
 // camera flights: position along a gentle arc, orientation slerped (no orbit-control fighting), the panel offset eased in/out,
 // ceiling + upper floors shown or hidden at the moment the camera passes the ceiling, so nothing pops
-const _m4 = new THREE.Matrix4();
-const lookQuat = (pos, tgt) => new THREE.Quaternion().setFromRotationMatrix(_m4.lookAt(pos, tgt, UP));
 function camTo(pos, q1, dur, opts = {}) {
   const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), p1 = pos.clone();
   const lift = opts.lift ?? 0;                                   // extra height at mid-flight (an arc instead of a straight line)
@@ -9392,42 +9802,81 @@ function focusView(d, from) {
   const R = Math.max(size.x, size.z) / 2, dist = THREE.MathUtils.clamp(2.4 + R * 1.5, 3.0, 7.0) * (innerWidth <= 640 ? 1.45 : 1);   // phones: the sheet takes the lower half
   return { pos: C.clone().addScaledVector(dir, -dist * 0.55).add(new THREE.Vector3(0, dist * 0.84, 0)), tgt: C };
 }
-function focusFurniture(d) {
-  if (focus && focus.door === d) { selectFurniture(null); return; }
-  if (focus) {                                                   // hop from one piece to another without leaving the close-up
-    focus.switching = true; selectFurniture(null); d.swap(); focus.switching = false;
-    if (!selected) { exitFocus(); return; }
-    focus.door = d; focus.mover = selected; hud.vsig = '';
-    const v = focusView(d, camera.position); camTo(v.pos, lookQuat(v.pos, v.tgt), 900, { tgt: v.tgt, off: [1, 1] }); return;
+// Crossfade complete views, so no frame travels through a wall or a ceiling.
+function changePlacement(change) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    change(); return;
   }
-  const prev = { mode, cam: camera.position.clone(), tgt: orbit.target.clone(), yaw: player.yaw, pitch: player.pitch };
-  if (selected) selectFurniture(null);
-  d.swap(); if (!selected) return;
-  focus = { door: d, mover: selected, prev };
-  document.body.classList.add('focus'); $('mover').classList.add('docked');
-  const startCam = camera.position.clone(), startQ = camera.quaternion.clone(), wasWalk = mode === 'walk';
-  if (mode !== 'over') setMode('over', true);
-  camera.position.copy(startCam); camera.quaternion.copy(startQ);      // fly from exactly where you were looking
-  if (wasWalk) setUpperVisible(true);
-  hud.vsig = 'tween';
-  const v = focusView(d, startCam);
-  camTo(v.pos, lookQuat(v.pos, v.tgt), 1150, { tgt: v.tgt, off: [0, 1], lift: wasWalk ? 0.25 : 0, done: () => { hud.vsig = ''; } });
+  document.startViewTransition(() => {
+    change();
+    camera.updateMatrixWorld();
+    updateRoom(); hudUpdate(); syncTour(); bathMirrorTick();
+    renderer.shadowMap.needsUpdate = true;
+    drawScene();
+  });
 }
-function endFocusLook(keepOffset) { if (!keepOffset) camera.clearViewOffset(); hud.vsig = ''; document.body.classList.remove('focus'); $('mover').classList.remove('docked'); }
+function focusFurniture(d) {
+  changePlacement(() => {
+    if (focus?.door === d) { selectFurniture(null); return; }
+    const from = camera.position.clone();
+    const prev = focus?.prev || { mode, cam: from, tgt: orbit.target.clone(), yaw: player.yaw, pitch: player.pitch, crawl: crawl.on };
+    if (focus) focus.switching = true;
+    if (selected) selectFurniture(null);
+    d.swap();
+    if (!selected) { if (focus) exitFocus(); return; }
+    autoTarget = null;
+    frame.vel?.set(0,0,0);
+    focus = { door: d, mover: selected, prev };
+    document.body.classList.add('focus');
+    $('mover').classList.add('docked');
+    if (mode !== 'over') setMode('over', true);
+    const v = focusView(d, from);
+    framePlacement(v.pos, v.tgt);
+    applyViewOffset();
+  });
+}
+function framePlacement(pos, target) {
+  // Clear residual mouse or touch momentum before restoring a saved viewpoint.
+  const damping = orbit.enableDamping;
+  orbit.enableDamping = false;
+  orbit.update();
+  orbit.enableDamping = damping;
+  camera.position.copy(pos);
+  orbit.target.copy(target);
+  orbit.update();
+  shadowDirty = true;
+}
+function endFocusLook() {
+  camera.clearViewOffset(); hud.vsig = '';
+  document.body.classList.remove('focus'); $('mover').classList.remove('docked');
+}
 function exitFocus() {
   if (!focus) return;
-  const f = focus; focus = null; endFocusLook(true);               // the framing offset eases out during the flight back
-  if (f.prev.mode === 'walk') {
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(f.prev.pitch, f.prev.yaw, 0));
-    camTo(f.prev.cam, q, 1000, { off: [1, 0], lift: 0.2, done: () => { camera.clearViewOffset(); if (!focus) setMode('walk', true); } });
-  } else camTo(f.prev.cam, lookQuat(f.prev.cam, f.prev.tgt), 900, { off: [1, 0], tgt: f.prev.tgt, done: () => camera.clearViewOffset() });
+  const {prev} = focus;
+  focus = null; endFocusLook();
+  if (prev.mode === 'walk') {
+    player.yaw = prev.yaw; player.pitch = prev.pitch;
+    crawl.on = prev.crawl; $('qCrawl').setAttribute('aria-pressed',String(crawl.on));
+    setMode('walk', true);
+    camera.position.copy(prev.cam);
+  } else framePlacement(prev.cam, prev.tgt);
+}
+function finishPlacement() {
+  if (focus) changePlacement(() => selectFurniture(null));
+  else selectFurniture(null);
 }
 // ---- Move layer (quick bar G)
-function setMoveLayer(on) { moveLayer = on; document.body.classList.toggle('moving',on); $('qMove').setAttribute('aria-pressed', String(on)); showToast(on ? 'Move: use the arrows around each piece (hold to keep moving)' : 'Move arrows off'); }
+function setMoveLayer(on) {
+  moveLayer = on;
+  document.body.classList.toggle('moving',on);
+  $('qMove').setAttribute('aria-pressed',String(on));
+}
+$('finishMove').onclick=()=>setMoveLayer(false);
 $('qMove').addEventListener('click', () => setMoveLayer(!moveLayer));
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey || e.repeat || !$('lightbox').hidden) return;
-  if (e.code === 'KeyG') setMoveLayer(!moveLayer);
+  if (e.code === 'Escape' && moveLayer && !focus && !selected) setMoveLayer(false);
+  else if (e.code === 'KeyG') setMoveLayer(!moveLayer);
   else if (e.code === 'KeyL') toggleAllLights();
 });
 $('qLights').addEventListener('click', () => toggleAllLights());
@@ -9447,6 +9896,12 @@ const walkUI = { sheet:'', room:null, split:false, capture:'', studyKey:'', drag
 const pressed = (el,on) => el.setAttribute('aria-pressed',String(on));
 const studioOpen = () => !$('timePop').hidden;
 const bodyClass = (name,on) => document.body.classList.toggle(name,on);
+const poses = {
+  Walk:'M14 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 1 1 0 3 M5 13l2-4 5-2 3 4 4 1 M12 7l-2 7 5 3 1 5 M10 14l-2 5-4 3',
+  Run:'M16 5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 1 1 0 3 M5 10l4-4 5 2 3 4 4-3 M14 8l-5 6 6 2-1 6 M9 14l-3 4-4-1',
+  Crawl:'M20 11a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 1 1 0 3.6 M2 18h6l-2-6 3-2 7 2 1 6h4 M13 12l-2 6'
+};
+const movementName=()=>crawl.on?'Crawl':running?'Run':'Walk';
 function syncTour() {
   if (!started) return;
   const title = mode==='over' ? 'Floor plan' : tourRooms.find(([id])=>id===currentRoom)?.[1] || $('roomEn').textContent;
@@ -9455,6 +9910,18 @@ function syncTour() {
     $('tourName').textContent=title;
     $('miniPlan').innerHTML=PLAN.rooms.filter(r=>r.id!=='stair').map(r=>
       `<polygon points="${r.poly.map(([x,y])=>x+','+(-y)).join(' ')}" fill="${r.id===currentRoom?'#ffd18a':'#ffffff21'}" stroke="white" stroke-width=".115"/>`).join('');
+  }
+  const movement=$('movementMode'), current=movementName();
+  movement.hidden=mode!=='walk';
+  if(movement.dataset.pose!==current){
+    movement.dataset.pose=current;
+    movement.querySelector('span').textContent=current;
+    movement.querySelector('path').setAttribute('d',poses[current]);
+    movement.setAttribute('aria-label','Movement, '+current);
+    if(walkUI.sheet==='movement') for(const b of $('tourContent').querySelectorAll('button')){
+      const active=b.textContent===current;
+      b.classList.toggle('active',active);pressed(b,active);
+    }
   }
   const time=$('tourClock').querySelector('span');
   if(time.textContent!==$('sunout').value) time.textContent=$('sunout').value;
@@ -9478,6 +9945,7 @@ function closeSheet() {
   for(const b of document.querySelectorAll('[data-sheet]')) b.setAttribute('aria-expanded','false');
 }
 function openSheet(name) {
+  closeTopPanel();
   if(walkUI.sheet===name){closeSheet();return;}
   if(document.pointerLockElement) document.exitPointerLock();
   autoTarget=null;
@@ -9487,7 +9955,8 @@ function openSheet(name) {
   for(const b of document.querySelectorAll('[data-sheet]')) b.setAttribute('aria-expanded',String(b.dataset.sheet===name));
   const content=$('tourContent');
   content.replaceChildren();
-  $('tourTitle').textContent={rooms:'Go to a room',views:'Views & tools',furnish:'Furnish'}[name];
+  content.dataset.page=name;
+  $('tourTitle').textContent={rooms:'Rooms',movement:'Movement',views:'Views & tools',furnish:'Furnish'}[name];
   function section(title) {
     const h=document.createElement('h3'); h.textContent=title; content.append(h);
   }
@@ -9497,27 +9966,56 @@ function openSheet(name) {
     if(active) b.classList.add('active');
     content.append(b); return b;
   }
-  const tool=(label,id)=>action(label,()=>$(id).click(),$(id).getAttribute('aria-pressed')==='true');
+  const glyphs={
+    qView:'M3 3h18v18H3z M3 12h7V3 M15 12h6 M10 17v4',
+    tMap:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16',
+    qRenders:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2z M3 16l5-5 5 5 3-3 5 5 M15 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+    p1View:'M2 21h20 M5 21V4h10v17 M15 10h5v11 M8 8h4 M8 12h4 M8 16h4',
+    streetView:'M3 21L8 3 M21 21L16 3 M12 4v3 M12 11v3 M12 18v3',
+    turnView:'M6 21V9a6 6 0 1 1 12 0v7 M14 12l4 4 4-4',
+    qTape:'M2 8h20v8H2z M6 8v4 M10 8v2 M14 8v4 M18 8v2',
+    qDims:'M3 5v14 M21 5v14 M6 12h12 M9 9l-3 3 3 3 M15 9l3 3-3 3',
+    qPlugs:'M8 3v5 M16 3v5 M5 8h14v2a7 7 0 0 1-14 0z M12 17v4',
+    qPins:'M12 22S4.5 14 4.5 9.5a7.5 7.5 0 1 1 15 0C19.5 14 12 22 12 22Z M9.5 9a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+    qPlan:'M9 6h12 M9 12h12 M9 18h12 M3 6h1 M3 12h1 M3 18h1',
+    qSite:'M4 20L20 4 M7 4h13v13',
+    qMove:'M12 2v20 M2 12h20 M9 5l3-3 3 3 M9 19l3 3 3-3 M5 9l-3 3 3 3 M19 9l3 3-3 3'
+  };
+  function tool(label,id,fn=()=>$(id).click()){
+    const b=action(label,fn,$(id)?.getAttribute('aria-pressed')==='true');
+    b.insertAdjacentHTML('afterbegin',`<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[id]}"/></svg>`);
+  }
   if(name==='rooms') {
     for(const [id,label,shot] of tourRooms){
       const b=action(label,()=>visitRoom(id),currentRoom===id);
       const img=new Image(); img.alt=''; img.src=MEDIA+shot+'_t.jpg'; img.onerror=()=>img.remove(); b.prepend(img);
     }
     tool(mode==='over'?'Pick a spot':'Floor plan','qView');
+  } else if(name==='movement') {
+    for(const [choice,path] of Object.entries(poses)){
+      const b=action(choice,()=>{
+        if(choice===movementName())return;
+        if(choice==='Crawl'){setCrawl(true);return;}
+        if(crawl.on)setCrawl(false);
+        if(!crawl.on && running!==(choice==='Run'))setRun(choice==='Run');
+      },choice===movementName());
+      b.insertAdjacentHTML('afterbegin',`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`);
+      pressed(b,choice===movementName());
+    }
   } else if(name==='views') {
     tool(mode==='over'?'Pick a spot':'Floor plan','qView');
     tool('Mini map','tMap'); tool('Room photos','qRenders');
     tool('Face P1','p1View');tool('Street','streetView');tool('Turning area','turnView');
-    section('Walk & explore');
-    tool('Lights','qLights'); tool('Run','qRun'); tool('Crawl','qCrawl');
     section('Tools');
     tool('Tape','qTape'); tool('Sizes','qDims'); tool('Sockets','qPlugs');
     tool('Photo pins','qPins');tool('Layouts & list','qPlan');
     if(document.body.classList.contains('covered')) tool('Blog menu','qSite');
-    else action('Blog ↗',()=>window.open('https://gianlucabelvisi.com/apartment','_blank','noopener'));
+    else tool('Blog','qSite',()=>window.open('https://gianlucabelvisi.com/apartment','_blank','noopener'));
     const hint=document.createElement('p');
     hint.textContent=coarse?'Swipe to look around. Tap the floor to walk or tap a piece to edit it.':'Drag to look · WASD to walk or pan from above · Q/E to turn · H for sunlight · V for floor plan · B to hide controls · Esc to return';
-    content.append(hint);
+    const help=document.createElement('details');
+    help.innerHTML='<summary>Navigation tips</summary>';
+    help.append(hint);content.append(help);
   } else {
     tool('Move mode','qMove');tool('Sizes','qDims');tool('Layouts & list','qPlan');
     section('Choose a piece');
@@ -9535,10 +10033,27 @@ for(const b of document.querySelectorAll('[data-sheet]')) b.onclick=()=>openShee
 $('tourClose').onclick=closeSheet;
 document.querySelector('.roomStep.prev').onclick=()=>roomStep(-1);
 document.querySelector('.roomStep.next').onclick=()=>roomStep(1);
-$('tourClock').onclick=()=>openStudio();
+const apartmentLights = {
+  name:'Entire apartment', anchor:()=>null, lights:Object.keys(LIGHTS), info:()=>''
+};
+function closeTopPanel(){
+  if(selected===apartmentLights) selectFurniture(null);
+  if(studioOpen() && $('timePop').classList.contains('compact')) closeStudio();
+}
+$('tourLights').onclick=()=>{
+  if(selected===apartmentLights){closeTopPanel();return;}
+  closeStudio();closeSheet();
+  autoTarget=null;
+  selectFurniture(apartmentLights);
+};
+$('tourClock').onclick=()=>{
+  if(studioOpen()){closeStudio();return;}
+  openStudio();
+};
 $('studioBtn').onclick=()=>openStudio();
 $('clearView').onclick=()=>hideTour();
 function hideTour() {
+  closeTopPanel();
   if(!started||selected||place.on||PLAN_UI.open||PHOTO.on)return;
   closeSheet();closeStudio();
   const hide=!document.body.classList.contains('cleanView');
@@ -9555,13 +10070,15 @@ function toggleStudySize() {
 $('studioFold').onclick=toggleStudySize;
 $('studioClose').onclick=()=>closeStudio();
 function openStudio(index) {
+  if(selected===apartmentLights)selectFurniture(null);
   if(!started||camTween||selected||PLAN_UI.open||PHOTO.on)return;
   if(place.on)stopPlacing();
   if(document.pointerLockElement)document.exitPointerLock();
   bodyClass('cleanView',false);closeSheet();autoTarget=null;
-  if(mode==='over')visitRoom('bal');
+  if(mode==='over' && index!=null)visitRoom('bal');
   $('studyArea').value=String(index??({bed:3,vaer:2}[currentRoom]??0));
   $('timePop').hidden=false;
+  $('tourClock').setAttribute('aria-expanded','true');
   if($('timePop').classList.contains('compact') !== (index == null))toggleStudySize();
   $('timePop').scrollTop=0;
   pressed($('qTime'),true);
@@ -9572,6 +10089,7 @@ function closeStudio(){
   if(!studioOpen())return;
   setSplit(false);
   $('timePop').hidden=true;
+  $('tourClock').setAttribute('aria-expanded','false');
   pressed($('qTime'),false);
   bodyClass('studying',false);
   camera.clearViewOffset();
@@ -9579,10 +10097,12 @@ function closeStudio(){
 function frameStudy(){
   if(!studioOpen())return;
   const r=$('timePop').getBoundingClientRect();
-  const below=$('timePop').classList.contains('compact') || r.width>innerWidth*0.85;
-  const w=below?innerWidth:r.left, h=below?r.top:innerHeight;
+  const compact=$('timePop').classList.contains('compact');
+  const below=r.width>innerWidth*0.85;
+  const w=compact||below?innerWidth:r.left, h=!compact&&below?r.top:innerHeight;
   // Offset the optical axis into the unobscured region. Three.js uses a top-left view origin.
-  camera.setViewOffset(innerWidth,innerHeight,(innerWidth-w)/2,(innerHeight-h)/2,innerWidth,innerHeight);
+  if(compact) camera.clearViewOffset();
+  else camera.setViewOffset(innerWidth,innerHeight,(innerWidth-w)/2,(innerHeight-h)/2,innerWidth,innerHeight);
   $('wipe').style.width=w+'px';$('wipe').style.height=h+'px';
   walkUI.capture='';shadowDirty=true;moveSplit();
 }
@@ -9675,7 +10195,7 @@ let swallowTourTap=false;
 canvas.addEventListener('pointerdown',e=>{
   if(!started||locked||PHOTO.on||place.on||camTween||e.button!==0)return;
   swallowTourTap=false;
-  if(document.body.classList.contains('cleanView')||walkUI.sheet){
+  if(selected===apartmentLights||document.body.classList.contains('cleanView')||walkUI.sheet){
     swallowTourTap=true;
     return;
   }
@@ -9708,6 +10228,11 @@ function releaseTourDrag(e){
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,releaseTourDrag,true);
 canvas.addEventListener('click',e=>{
+  if(selected===apartmentLights || (studioOpen() && $('timePop').classList.contains('compact'))){
+    e.stopImmediatePropagation();swallowTourTap=false;
+    if(Math.hypot(e.clientX-clickDown.x,e.clientY-clickDown.y)<8) closeTopPanel();
+    return;
+  }
   if(!started||locked||PHOTO.on||place.on||measuring)return;
   if(swallowTourTap||studioOpen()){
     e.stopImmediatePropagation();swallowTourTap=false;

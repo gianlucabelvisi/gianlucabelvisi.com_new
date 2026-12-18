@@ -283,32 +283,39 @@ function buildBathroomFinish() {
 // (x, y → how much sky/environment fill reaches that spot): 1 in the rooms with windows, ~0.5 in the hall, ~0.4 in the bathroom, softened at the
 // doorways. It depends on where the surface is, not where you stand, so a room looks the same from inside and from next door. Walk mode only
 // (from above, with the roof off, the rooms are lit from above anyway).
-const AMB = { x0: -1, y0: -1, size: 12, k: { hall: 0.5, bath: 0.4 }, on: { value: 0 }, tex: null, sig: 0 };
+const AMB = { x0: -1, y0: -1, size: 12, k: { living: 1, vaer: 1, bed: 1, tek: 1, hall: 0.5, bath: 0.4 }, evening: { value: 0 }, on: { value: 0 }, tex: null, sig: 0 };
 AMB.tex = canvasTex(512, 512, (g, W) => {
   const px = (x, y) => [(x - AMB.x0) / AMB.size * W, W - (y - AMB.y0) / AMB.size * W];
-  g.fillStyle = '#fff'; g.fillRect(0, 0, W, W); g.filter = 'blur(1px)'; g.lineJoin = 'round';
+  // Red controls daylight attenuation. Green identifies the interior for soft night fill.
+  g.fillStyle = '#f00'; g.fillRect(0, 0, W, W); g.filter = 'blur(1px)'; g.lineJoin = 'round';
   for (const [id, k] of Object.entries(AMB.k)) { const r = ROOM_BY_ID[id]; if (!r) continue; const v = Math.round(k * 255);
-    g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); r.poly.forEach(([x, y], i) => { const [u, w] = px(x, y); if (i) g.lineTo(u, w); else g.moveTo(u, w); }); g.closePath(); g.fill();
+    g.fillStyle = `rgb(${v},255,0)`; g.beginPath(); r.poly.forEach(([x, y], i) => { const [u, w] = px(x, y); if (i) g.lineTo(u, w); else g.moveTo(u, w); }); g.closePath(); g.fill();
     g.strokeStyle = g.fillStyle; g.lineWidth = 0.14 / AMB.size * W; g.stroke(); }
-  { const v = Math.round(AMB.k.hall * 255), [u0, w0] = px(5.4, 0.47), [u1, w1] = px(6.55, -0.05); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(u0, w0, u1 - u0, w1 - w0); }   // the front door in its deep reveal   // the polygons are the inner wall faces: grow them ~7 cm so the walls themselves are inside
+  { const v = Math.round(AMB.k.hall * 255), [u0, w0] = px(5.4, 0.47), [u1, w1] = px(6.55, -0.05); g.fillStyle = `rgb(${v},255,0)`; g.fillRect(u0, w0, u1 - u0, w1 - w0); }   // the front door in its deep reveal   // the polygons are the inner wall faces: grow them ~7 cm so the walls themselves are inside
 }, [1, 1], false);
 AMB.tex.wrapS = AMB.tex.wrapT = THREE.ClampToEdgeWrapping; AMB.tex.repeat.set(1, 1);
 function ambPatch(m) {
   if (!m || !m.isMeshStandardMaterial || m.userData.amb) return; m.userData.amb = true;
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r);
-    sh.uniforms.ambMask = { value: AMB.tex }; sh.uniforms.ambOn = AMB.on;
+    sh.uniforms.ambMask = { value: AMB.tex }; sh.uniforms.ambOn = AMB.on; sh.uniforms.eveningFill = AMB.evening;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAmbW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvAmbW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAmbW; uniform sampler2D ambMask; uniform float ambOn;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAmbW; uniform sampler2D ambMask; uniform float ambOn; uniform float eveningFill;')
       .replace('#include <lights_fragment_end>', `{ vec2 auv = vec2((vAmbW.x - (${AMB.x0.toFixed(1)})) / ${AMB.size.toFixed(1)}, (-vAmbW.z - (${AMB.y0.toFixed(1)})) / ${AMB.size.toFixed(1)});
-        float af = mix(1.0, texture2D(ambMask, auv).r, ambOn); irradiance *= af; iblIrradiance *= af; radiance *= min(1.0, af + 0.15); }
+        vec2 roomMask = texture2D(ambMask, auv).rg;
+        float af = mix(1.0, roomMask.r, ambOn);
+        irradiance *= af;
+        float inside = roomMask.g * step(-0.02, vAmbW.y) * step(vAmbW.y, 2.65);
+        irradiance += vec3(0.055, 0.046, 0.039) * eveningFill * inside;
+        iblIrradiance *= af; radiance *= min(1.0, af + 0.15); }
       #include <lights_fragment_end>`); };
   m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|amb'; };
   m.needsUpdate = true;
 }
 function ambPatchScene() { scene.traverse((o) => { if (!o.isMesh || !o.material || o === bathFx.mirror) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) ambPatch(m); }); }
 function bathMirrorTick() {                                   // the reflection costs a second render: only while you're in (or looking into) the bathroom
+  AMB.evening.value = 1 - dayLevel;
   AMB.on.value = mode === 'walk' ? 1 : 0;
   if (++AMB.sig % 90 === 1) ambPatchScene();                  // furniture rebuilt since gets patched too
   // a Hue motion sensor: the bathroom spots come on as you come into the hall or the bathroom (so the room already looks right from the

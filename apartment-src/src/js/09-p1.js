@@ -8,43 +8,110 @@ const p1Lights = [0xffc482,0xffdfb6,0xffb76b].map((emissive,i)=>
 function buildP1(put) {
   scene.add(p1Block);
   p1Block.rotation.y = -5 * D2R;
-  const brick = ['#d3b798','#b78d70','#966044','#b77a55'].map((color, i) =>
-    std({map:facadeTex({brick:color, mortar:'#d1beb0', vary:0.14, windows:false, seed:81+i}), roughness:0.88}));
-  const metal = std({color:0x493a33}), stone = std({color:0xc2ad97});
-  const panes = [0x526372,0x80919a,0x504e49,0x9c9081].map(color=>std({color,roughness:0.24}));
-  const occupancy = rng(62125);
-  function roomGlass(unlit) {
-    const n = occupancy();
-    return n < 0.06 ? p1Lights[2] : n < 0.19 ? p1Lights[1] : n < 0.47 ? p1Lights[0] : unlit;
+  // TRUST disposition illustration, 17 April 2024. The visible elevation has paired
+  // window bays, brick pilasters and an open colonnade below the projecting gable.
+  // Detail dimensions and the continuation on the far face are inferred.
+  const brick = ['#e4d7c6','#c9ad93','#b28b70','#985f46'].map((color,i)=>
+    std({map:facadeTex({brick:color,mortar:['#e3dbcf','#cfbfb0','#c3a995','#bb9681'][i],vary:0.11,windows:false,seed:81+i}),roughness:0.9}));
+  const metal=std({color:0x44332d,roughness:0.53}), stone=std({color:0xd9cdbf});
+  const cap=std({color:0xf2eee6}), reveal=std({color:0x72594d}), recess=std({color:0x59483f});
+  const panes=[0x899597,0x69787e,0x8e8276,0xb7b2a5].map(color=>std({color,roughness:0.25}));
+  const occupancy=rng(62125);
+  function roomGlass(unlit){
+    const n=occupancy();
+    return n<0.06?p1Lights[2]:n<0.19?p1Lights[1]:n<0.47?p1Lights[0]:unlit;
   }
-  const box = (m,x,y,z,w,h,d) => put(p1Block,boxUV(w,h,d),m,x,y,z);
-  // 20 bays, a taller ground floor and four residential levels. Local z=0 faces P2.
-  for (let i=0;i<20;i++) {
-    const x=2+4*i, m=brick[[0,1,1,2,2,3,3,2,1,0][i%10]];
-    box(m,x,4.4,-8.5,4,14,17);
-    box(stone,x,18.4,-8.5,4,0.45,17);
-    if (i!==9 && i!==10 && i!==19) {
-      box(m,x,0,-8.5,4,4.4,17);
-      box(metal,x,0.12,0.04,3,3.55,0.12);
-      const groundGlass = roomGlass(panes[0]);
-      for (const dx of [-0.7,0.7]) box(groundGlass,x+dx,0.2,0.11,1.31,3.3,0.04);
+  const box=(m,x,y,z,w,h,d)=>put(p1Block,boxUV(w,h,d),m,x,y,z);
+  // One continuous backing wall. Build the reveals out to z=0, keeping the
+  // street-facing brick piers on the original building line.
+  box(brick[0],40,4.4,-8.5,80,14,16.46);
+  const bay=80/24;
+  const palette=[0,0,1,1,2,2,3,2,1,1,2,2,3,3,2,2,1,1,2,2,3,3,0,0];
+  const windowUnit=(x,y,z,side,j,i)=>{
+    const glass=roomGlass(panes[(i*3+j*j+j*i)%4]);
+    const front=(mat,dx,dy,w,h,depth,t)=>box(mat,x+dx,y+dy,z+side*depth,w,h,t);
+    front(metal,0,0,2.18,2.27,0,0.12);
+    front(glass,0,0.075,2.03,2.12,0.069,0.025);
+    // Narrow opening light with a lower crossbar and a fixed picture pane.
+    const hand=i%2===0?1:-1;
+    front(metal,hand*0.36,0.06,0.055,2.15,0.093,0.048);
+    front(metal,hand*0.7,0.59,0.67,0.055,0.093,0.048);
+    front(stone,0,-0.075,2.27,0.08,0.122,0.28);
+    front(reveal,0,2.27,2.25,0.068,0.115,0.25);
+  };
+  for(let i=0;i<24;i++){
+    const x=(i+0.5)*bay, m=brick[palette[i]];
+    for(const side of [1,-1]){
+      const z=side===1?0:-17;
+      const wall=(mat,dx,y,w,h,depth)=>box(mat,x+dx,y,z-side*depth/2,w,h,depth);
+      const cheek=(bay-2.22)/2;
+      for(const sign of [-1,1]) wall(m,sign*(bay-cheek)/2,4.4,cheek,13.68,0.29);
+      for(let j=0;j<4;j++){
+        const base=4.4+j*3.42;
+        wall(m,0,base,2.22,0.52,0.29);
+        wall(m,0,base+2.86,2.22,0.56,0.29);
+        windowUnit(x,base+0.58,z-side*0.205,side,j,i);
+        wall(brick[Math.min(3,palette[i]+1)],0,base+3.36,bay,0.06,0.31);
+      }
+      // Full-height vertical shadow gaps separate pairs of residential windows.
+      if(i%2===0 && i>0){
+        box(reveal,x-bay/2,4.4,z+side*0.045,0.2,13.68,0.12);
+        box(m,x-bay/2+0.16,4.4,z+side*0.115,0.22,13.68,0.25);
+      }
+      wall(brick[Math.min(3,palette[i]+1)],0,18.08,bay,0.33,0.36);
     }
-    for (let j=0;j<4;j++) {
-      const y=5.1+j*3.5;
-      for (const side of [-1,1]) {
+  }
+  // Light parapet over a recessed shadow line, wrapping around both ends.
+  box(reveal,40,18.41,-8.5,80,0.08,17);
+  box(cap,40,18.49,-8.5,80,0.36,17);
+  for(const z of [-0.14,-16.86])box(cap,40,18.85,z,80,0.15,0.28);
+  for(const x of [0.14,79.86])box(cap,x,18.85,-8.5,0.28,0.15,17);
+  // Glazed street level, deep corner recesses and the centre cycle passage.
+  box(stone,40,4.13,-8.5,80,0.27,17);
+  for(let k=0;k<12;k++){
+    const x=(k+0.5)*2*bay, m=brick[palette[2*k]];
+    const left=Math.max(k*2*bay,k>=6?44:0),right=Math.min((k+1)*2*bay,k<6?36:80);
+    const corner=k===0||k===11;
+    const cx=(left+right)/2;
+    if(right>left){
+      const inset=corner?3.2:0.55;
+      const end=corner?(k===0?2:-2):0;
+      box(recess,cx+end/2,0,-8.5,right-left-Math.abs(end),4.13,17-2*inset);
+      for(const side of [1,-1]){
         const z=side===1?0:-17;
-        box(metal,x,y,z+side*0.04,2.1,2.15,0.12);
-        const glass = roomGlass(panes[(i*7+j*j+j*i)%4]);
-        for (const dx of [-0.49,0.49]) box(glass,x+dx,y+0.08,z+side*0.11,0.91,1.98,0.04);
-        box(stone,x,y-0.09,z+side*0.12,2.24,0.1,0.3);
+        const w=right-left-Math.abs(end)-0.58;
+        const centre=cx+end/2;
+        box(metal,centre,0.04,z-side*(inset-0.045),w,3.54,0.11);
+        const glass=roomGlass(panes[k%3]);
+        for(let l=0;l<4;l++){
+          const xx=centre+w*(l-1.5)/4;
+          box(glass,xx,0.12,z-side*(inset-0.112),w/4-0.07,2.48,0.035);
+          box(glass,xx,2.68,z-side*(inset-0.112),w/4-0.07,0.82,0.035);
+        }
+        box(m,centre,3.58,z-side*inset/2,w+0.12,0.55,inset);
+        if(!corner)for(const edge of [left+0.15,right-0.15])
+          box(m,edge,0,z-side*0.24,0.3,4.13,0.52);
       }
     }
-    box(m,x-1.86,4.4,0.1,0.28,14,0.24);
+    if(corner)for(const z of [-0.48,-5.7,-11.3,-16.52])
+      for(const dx of [-2.84,2.84])box(metal,x+dx,0,z,0.26,4.13,0.26);
   }
-  for (const x of [36,44,77,79]) box(metal,x,0,-1,0.32,4.4,0.32);
-  for (let j=0;j<4;j++) for (const z of [-3,-8.5,-14]) {
-    box(metal,-0.36,5+j*3.5,z,0.75,2.3,2.3);
-    box(roomGlass(panes[j]),-0.75,5.1+j*3.5,z,0.05,2.1,2.1);
+  for(const x of [35.8,44.2])box(brick[2],x,0,-8.5,0.4,4.13,17);
+  // Projecting box windows at the street corner. The other two gable bays are inset.
+  for(const end of [-1,1]){
+    const x=end===-1?0:80;
+    for(let j=0;j<4;j++){
+      const y=4.98+j*3.42;
+      box(reveal,x,4.4+j*3.42,-8.5,0.065,0.06,17);
+      for(const z of [-2.15,-8.5,-14.85]){
+        const projection=z===-2.15?0.86:0.12, glass=roomGlass(panes[(j+1)%4]);
+        box(metal,x+end*(projection/2-0.01),y,z,projection+0.03,2.3,2.32);
+        box(glass,x+end*(projection+0.02),y+0.1,z,0.04,2.1,2.12);
+        box(metal,x+end*(projection+0.05),y+0.08,z+0.29,0.04,2.14,0.065);
+        if(projection>0.5)for(const face of [-1,1])
+          box(glass,x+end*0.43,y+0.1,z+face*1.17,0.67,2.1,0.03);
+      }
+    }
   }
   // Plan 621 pp. 34, 41, 48, 56–58, 65. Keep the 19 m parapet as the shadow envelope.
   const sedum = std({map:canvasTex(512,512,(g,w)=>{
@@ -56,8 +123,6 @@ function buildP1(put) {
     }
   },[3,3]),roughness:1});
   box(sedum,40,18.85,-8.5,78.6,0.12,15.6);
-  for(const x of [0.14,79.86]) box(metal,x,18.85,-8.5,0.28,0.15,17);
-  for(const z of [-0.14,-16.86]) box(metal,40,18.85,z,80,0.15,0.28);
   // Separate at-grade objects from the vertical roof adjustment.
   scene.add(approach);
   const road = std({color:0x736e67}), cycle = std({color:0x875e4c}), line = std({color:0xe6dfcd});

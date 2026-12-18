@@ -112,7 +112,8 @@ function enterApp() {
   $('intro').hidden = true; started = true;
   $('tour').hidden = false;
   visitRoom('living');
-  if (location.hash === '#relax' || document.body.hasAttribute('data-relax')) {
+  if (location.hash === '#relax') {
+    pauseClock();
     $('sunrange').value = 22.5;
     updateSun(22.5, true);
     applyLightScene(LIGHT_SCENES.find(scene => scene.name === 'Relax'));

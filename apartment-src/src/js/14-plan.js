@@ -140,7 +140,7 @@ function layoutApply(S) {
     buildPetra, buildBooks, buildPlant, buildArt, buildConsole, buildAlcove, buildDesk, buildHolm, buildSkaenk, buildCoffeeTable, buildRug, buildRoomFurniture];
   for (const f of steps) { try { f(); } catch (e) { console.warn('layout rebuild', f.name, e); } }
   if (typeof S.h === 'number') { const r = $('sunrange'); r.value = S.h; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); }
-  autoLightsCfg.last = null; applyLights(); if (lightPanelSync) lightPanelSync();
+  autoLightsCfg.last = dayLevel < 0.3 && !(clockHour >= 1 && clockHour < 6.5); applyLights(); if (lightPanelSync) lightPanelSync();
   if (furn.gianluca || furn.svetlanaInfo) try { furnitureDims(); } catch (_) { /* ok */ }
   shadowDirty = true;
   return true;
@@ -214,7 +214,7 @@ function lastClear() { try { localStorage.removeItem(LAST_KEY); } catch (_) { /*
 async function layoutBoot() {       // furnish() done: open the layout in the link, if any; otherwise your last setup in this browser
   setInterval(() => { if (started && !camTween) lastSave(); }, 4000);
   const m = location.hash.match(/[#&]s=([A-Za-z0-9_-]+)/);
-  if (!m) { try { const L = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); if (L && L.v === LAST_VER && layoutApply(JSON.parse(L.s))) { lastSave.prev = L.s; showToast('Your last setup is back · Plan → Layouts to reset'); } } catch (e) { console.warn(e); } return; }
+  if (!m) { try { const L = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); if (L && L.v === LAST_VER && layoutApply({...JSON.parse(L.s), h:undefined, ...(autoLightsCfg.on ? {l:undefined} : {})})) { lastSave.prev = L.s; showToast('Your last setup is back · Plan → Layouts to reset'); } } catch (e) { console.warn(e); } return; }
   try { const S = await layoutDecode(m[1]); if (layoutApply(S)) showToast('Opened the shared layout'); }
   catch (e) { console.warn(e); showToast('That layout link looks broken'); }
 }

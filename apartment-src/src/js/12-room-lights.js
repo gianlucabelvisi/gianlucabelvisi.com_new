@@ -1,10 +1,10 @@
 // ------------------------------------------------------------ room lights: entrance, bedroom (over the nightstands), værelse, bathroom
-// All Philips Hue like the living room. Perf: the new fixtures don't each get a three.js light. A fixed pool of 4 point lights
+// All Philips Hue like the living room. Perf: the new fixtures don't each get a three.js light. A fixed pool of 6 point lights
 // (always present, so the shader light count never changes) is handed every frame-or-so to the lit fixtures nearest you,
 // preferring the room you're in; every fixture's own glow (emissive) is always right.
 const FX = [];                                          // { id: LIGHTS id, pos: Vector3 (light source), room, power, dist }
 const LPOOL = [];
-for (let i = 0; i < 4; i++) { const L = new THREE.PointLight(0xffd6a8, 0, 4, 2); L.userData.pool = true; scene.add(L); LPOOL.push(L); }
+for (let i = 0; i < 6; i++) { const L = new THREE.PointLight(0xffd6a8, 0, 4, 2); L.userData.pool = true; scene.add(L); LPOOL.push(L); }
 let fxSig = '';
 // light bouncing off walls and ceiling: a warm ambient fill that follows the lamps that are on in the room you're in (so faces
 // turned away from every lamp aren't pitch black at night). Ambient lights add no shader cost.
@@ -56,7 +56,7 @@ MATS.fxCove = new THREE.MeshStandardMaterial({ color: 0xf6f1e8, emissive: 0xffb0
 MATS.fxCoveHalo = new THREE.MeshBasicMaterial({ map: booksHaloTex, color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
 const fxWhite = stdc({ color: 0xf2f2ef, roughness: 0.4 });
 Object.assign(LIGHTS, {
-  hall: { name: 'Entrance spots', room: 'hall', model: '6 × Philips Hue recessed spots, flush with the ceiling (White & Color Ambiance)', on: false, bri: 0.6, ct: 2900, mode: 'ct', color: '#ffd9a0',
+  hall: { name: 'Entrance spots', room: 'hall', model: '6 recessed Philips Hue spots · two rows of three', on: false, bri: 0.6, ct: 2900, mode: 'ct', color: '#ffd9a0',
     apply: (L, rgb, lv) => { fxGlow(MATS.fxHall, L, rgb, lv, 2.4); fxAssign(true); } },
   bedA: { name: 'Bedside · door', room: 'bed', model: 'Philips Hue E27 globe in an opal-glass pendant over the nightstand', on: false, bri: 0.55, ct: 2400, mode: 'ct', color: '#ffb36b',
     apply: (L, rgb, lv) => { fxGlow(MATS.fxBedA, L, rgb, lv, 1.6); fxAssign(true); } },
@@ -69,8 +69,9 @@ Object.assign(LIGHTS, {
 });
 function buildRoomFixtures() {
   const g = new THREE.Group(); scene.add(g); const CEIL = 2.6;
-  // entrance (2026-11-16, Gianluca): six recessed spots flush with the ceiling along the hall, soft and fairly dim overall
-  for (const [x, y] of [[6.1, 0.8], [6.1, 1.55], [6.1, 2.3], [6.05, 3.0], [5.9, 3.65], [5.75, 4.3]]) {
+  // Estimated two rows of three along the entrance, clear of the utility doors at x=5.33.
+  // Keep the lenses and light sources on the same grid.
+  for (const x of [5.8, 6.6]) for (const y of [1.12, 2.44, 3.76]) {
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.004, 24), fxWhite); rim.position.copy(b2t(x, y, CEIL - 0.002)); g.add(rim);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.028, 20), MATS.fxHall); lens.rotation.x = Math.PI / 2; lens.position.copy(b2t(x, y, CEIL - 0.005)); g.add(lens);
     FX.push({ id: 'hall', room: 'hall', pos: b2t(x, y, CEIL - 0.25), power: 0.55, dist: 3 });
@@ -107,7 +108,7 @@ function placeBedPendants(spots) {
 }
 // wall switches: one by each room's door, opening that room's Hue panel (like the kitchen/living one)
 const roomLightMovers = {
-  hall: { name: 'Lights · entrance', title: () => 'Lights · entrance', lights: ['hall'], info: () => '6 Philips Hue recessed spots along the hall, flush with the ceiling, soft light. Comes on by itself at dusk.' },
+  hall: { name: 'Lights · entrance', title: () => 'Lights · entrance', lights: ['hall'], info: () => '6 Philips Hue recessed spots in two rows of three, flush with the ceiling, soft light. Comes on by itself at dusk.' },
   bed: { name: 'Lights · bedroom', title: () => 'Lights · bedroom', lights: ['bedA', 'bedB'], info: () => 'No ceiling light here: two opal pendants over the nightstands, 2400 K for reading.' },
   vaer: { name: 'Lights · værelse', title: () => 'Lights · værelse', lights: ['vaer'], info: () => 'A hidden Lightstrip high on the wall washes the ceiling: soft, no fixture in sight.' },
   bath: { name: 'Lights · bathroom', title: () => 'Lights · bathroom', lights: ['bath'], info: () => 'Two flush recessed spots.' },
@@ -148,7 +149,7 @@ function autoLightTick(h, dusk, force) {
   const want = dusk < 0.3 && !(h >= 1 && h < 6.5);
   if (!force && want === autoLightsCfg.last) return; autoLightsCfg.last = want;
   if (!autoLightsCfg.on) return;
-  if (want) applyLightScene(LIGHT_SCENES.find(scene => scene.name === 'Relax'));
+  if (want) applyLightScene(LIGHT_SCENES.find(scene => scene.name === 'Relax'), Object.keys(LIGHTS), 0.07);
   else setAllLights(false);
   if (lightPanelSync) lightPanelSync();
 }

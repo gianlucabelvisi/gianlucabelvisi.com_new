@@ -475,7 +475,9 @@ function hueLights() {
 function applyLights() {
   for (const L of Object.values(LIGHTS)) L.apply(L, lightRGB(L), L.on ? Math.pow(L.bri, 1.6) : 0);   // Hue dimming feels ~perceptual
   lightingRevision++;
-  const q = document.getElementById('qLights'); if (q) q.setAttribute('aria-pressed', String(Object.values(LIGHTS).some(L => L.on)));
+  const anyOn = Object.values(LIGHTS).some(L => L.on);
+  $('qLights').setAttribute('aria-pressed', String(anyOn));
+  $('tourLights').classList.toggle('lit',anyOn);
 }
 function applyLightsSoon() { if (!lightRaf) lightRaf = requestAnimationFrame(() => { lightRaf = 0; applyLights(); }); }
 function setAllLights(on, ids = Object.keys(LIGHTS)) {
@@ -503,22 +505,54 @@ function lightCss(L) { return L.mode === 'ct' ? '#' + kelvinRGB(L.ct).getHexStri
 const BULB_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const STRIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 7l1 1.5M12 6v2M18 7l-1 1.5M6 17l1-1.5M12 18v-2M18 17l-1-1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 const POWER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.6a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-function applyLightScene(S, ids = Object.keys(LIGHTS)) {
+function applyLightScene(S, ids = Object.keys(LIGHTS), boost = 0) {
   const m = S.set();
-  for (const id of ids) { const v = m[id] || m['*'], L = LIGHTS[id]; if (!v) { L.on = false; continue; } L.on = !!v[0]; L.bri = v[1]; L.mode = v[2]; if (v[2] === 'ct') L.ct = v[3]; else L.color = v[3]; }
+  for (const id of ids) { const v = m[id] || m['*'], L = LIGHTS[id]; if (!v) { L.on = false; continue; } L.on = !!v[0]; L.bri = Math.min(1, v[1] + boost); L.mode = v[2]; if (v[2] === 'ct') L.ct = v[3]; else L.color = v[3]; }
   applyLights();
 }
 function buildLightControls(box, ids) {
+  const whole = selected === apartmentLights;
   const root = document.createElement('div'); root.className = 'hk';
   root.innerHTML = `<div class="hk-head"><span class="hk-sum"></span><button type="button" class="hk-all"></button></div>
-    <button type="button" class="hk-auto" aria-pressed="false"><i></i><span>Auto: on at dusk, off at 01:00</span></button>
+    <div class="hk-master"><label>Brightness<input type="range" min="1" max="100" step="1"><output></output></label><button type="button">Colour</button></div>
+    <button type="button" class="hk-auto" aria-pressed="false"><i></i><span>On at dusk, off at 01:00</span></button>
     <div class="hk-scenes">${LIGHT_SCENES.map((s, i) => `<button type="button" data-s="${i}"><i style="background:${s.sw}"></i>${s.name}</button>`).join('')}</div>
     <div class="hk-grid"></div><div class="hk-det" hidden></div>`;
   const grid = root.querySelector('.hk-grid'), det = root.querySelector('.hk-det'), sum = root.querySelector('.hk-sum'), all = root.querySelector('.hk-all');
   const single = ids.length === 1;                       // a piece with its own light (book tower): just that light's controls
   let open = single ? ids[0] : null;
   if (single) { root.querySelector('.hk-head').hidden = root.querySelector('.hk-scenes').hidden = grid.hidden = true; }
-  const auto = root.querySelector('.hk-auto'); if (single) auto.hidden = true;
+  const auto = root.querySelector('.hk-auto'); auto.hidden = !whole;
+  const master = root.querySelector('.hk-master'), slider=master.querySelector('input');
+  master.hidden = single;
+  const lamps = ids.map(id=>LIGHTS[id]);
+  function averageBrightness(){
+    const on=lamps.filter(l=>l.on);
+    return on.length ? on.reduce((n,l)=>n+l.bri,0)/on.length : 0;
+  }
+  slider.oninput = () => {
+    for(const lamp of lamps){lamp.bri=slider.valueAsNumber/100;lamp.on=true;}
+    applyLightsSoon();syncAll();
+  };
+  master.querySelector('button').onclick=()=>{open='group';renderDetail();syncAll();};
+  // The shared colour picker writes only the edited property, preserving the
+  // brightness differences in a scene when the user changes its colour.
+  const group = {
+    name:whole?'All lights':'Room lights',model:'Applies to every light in this group',
+    get on(){return lamps.some(l=>l.on);},
+    set on(value){for(const lamp of lamps)lamp.on=value;},
+    get bri(){return averageBrightness() || lamps[0].bri;},
+    set bri(value){for(const lamp of lamps)lamp.bri=value;}
+  };
+  for(const key of ['mode','ct','color','ctx']){
+    Object.defineProperty(group,key,{
+      get:()=>lamps[0][key],
+      set(value){for(const lamp of lamps){
+        lamp[key]=value;
+        if(key==='ct'||key==='color')lamp.mode=key;
+      }}
+    });
+  }
   auto.addEventListener('click', () => { setAutoLights(!autoLightsCfg.on); syncAll(); });
   const tiles = {};
   for (const id of ids) {
@@ -532,6 +566,7 @@ function buildLightControls(box, ids) {
   }
   function syncTile(id) {
     const L = LIGHTS[id], t = tiles[id], c = lightCss(L);
+    t.querySelector('.hk-ic').setAttribute('aria-pressed',String(L.on));
     t.classList.toggle('on', L.on); t.classList.toggle('open', open === id);
     t.style.setProperty('--lc', c);
     t.querySelector('.hk-tx span').textContent = L.on ? `${Math.round(L.bri * 100)}%` : 'Off';
@@ -540,7 +575,7 @@ function buildLightControls(box, ids) {
   let dSync = null;
   function renderDetail() {
     det.innerHTML = ''; det.hidden = !open; dSync = null; if (!open) return;
-    const L = LIGHTS[open];
+    const L = open==='group' ? group : LIGHTS[open];
     det.innerHTML = `<div class="hk-dh"><span><b>${L.name}</b><small>${L.model}</small></span><button type="button" class="hk-x" aria-label="Close">✕</button></div>
       <div class="hk-body">
         <div class="hk-bri" role="slider" tabindex="0" aria-label="Brightness" aria-valuemin="1" aria-valuemax="100"><div class="hk-fill"></div><span class="hk-pct"></span></div><button type="button" class="hk-pow" aria-label="On or off">${POWER_SVG}</button>
@@ -607,6 +642,18 @@ function buildLightControls(box, ids) {
   }
   function syncAll() {
     for (const id of ids) syncTile(id);
+    for(const button of root.querySelectorAll('.hk-scenes button')){
+      const values = LIGHT_SCENES[+button.dataset.s].set();
+      const matches = ids.some(id=>LIGHTS[id].on) && ids.every(id=>{
+        const lamp=LIGHTS[id], preset=values[id] || values['*'];
+        if(!preset) return !lamp.on;
+        return lamp.on && lamp.bri===preset[1] && lamp.mode===preset[2] && lamp[lamp.mode]===preset[3];
+      });
+      button.setAttribute('aria-pressed',String(matches));
+    }
+    const level=Math.round(averageBrightness()*100);
+    slider.value=String(level || 1);
+    master.querySelector('output').textContent=level+'%';
     const n = ids.filter((id) => LIGHTS[id].on).length;
     sum.textContent = n ? `${n} of ${ids.length} on` : 'All off';
     all.textContent = n ? 'Turn all off' : 'Turn all on'; all.classList.toggle('on', !!n);
@@ -616,7 +663,7 @@ function buildLightControls(box, ids) {
   all.addEventListener('click', () => { const n = ids.some((id) => LIGHTS[id].on); setAllLights(!n, ids); });
   root.querySelectorAll('.hk-scenes button').forEach((b) => b.addEventListener('click', () => {
     const S = LIGHT_SCENES[+b.dataset.s];
-    applyLightScene(S, ids); syncAll(); showToast(`Scene: ${S.name}`);
+    applyLightScene(S, ids); syncAll();
   }));
   for (const inp of root.querySelectorAll('button,[tabindex]')) inp.addEventListener('keydown', (e) => { if (e.key !== 'Tab' && e.key !== 'Escape') e.stopPropagation(); });
   box.appendChild(root); if (single) renderDetail(); syncAll();
