@@ -7,7 +7,7 @@
 #tour svg{flex:none}
 #tourTop{position:absolute;top:calc(22px + var(--safe-t));left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 #tourTop>div{display:flex;gap:7px}
-#tourTop>div button,#tour .roomStep{border:1px solid #fff4;color:white;border-radius:28px;backdrop-filter:blur(16px);background:#212721a8;font-size:14px}
+#tourTop>div button{border:1px solid #fff4;color:white;border-radius:28px;backdrop-filter:blur(16px);background:#212721a8;font-size:14px}
 #tourTop>div{flex:none}
 #tourTop #tourLights{width:44px;padding:0}
 #tourTop #tourLights.lit{color:#ffdc91}
@@ -19,15 +19,13 @@
 #miniPlan{width:55px;height:60px;filter:drop-shadow(0 1px 3px #0004)}
 #tourName,#tourTitle{display:block;font:normal 32px/1.15 Georgia,serif;letter-spacing:-.7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #roomPicker small,#studioTitle small,#tourContent h3{display:block;font:600 10px/1.5 var(--ui);text-transform:uppercase;letter-spacing:1.75px;margin:0 0 3px}
-#tour .roomStep{position:absolute;top:48%;width:44px;padding:0;background:#20251e70}
-.prev{left:max(22px,env(safe-area-inset-left))}.next{right:max(22px,env(safe-area-inset-right))}
 #tourDock,#tourSheet{position:absolute;left:50%;transform:translateX(-50%);box-shadow:var(--shadow);background:var(--paper);color:#242e29;pointer-events:auto}
 #tourDock{bottom:calc(22px + var(--safe-b));display:flex;gap:3px;border-radius:40px;padding:6px;max-width:96vw}
 #tourDock button{height:50px;border-radius:29px;padding:0 21px;white-space:nowrap}
 #tour button[aria-expanded=true]:not(#roomPicker),#tourContent button.active{background:var(--pine);color:white}
 @media(hover:hover){
   #tour button:hover,#tourContent button:hover{background:#82827733}
-  #tourTop>div button:hover,#tour .roomStep:hover{background:#181b18bf}
+  #tourTop>div button:hover{background:#181b18bf}
 }
 #tourSheet{width:min(510px,94vw);padding:17px 20px 21px;border-radius:22px;bottom:var(--dock-gap);max-height:calc(100dvh - var(--dock-gap) - var(--safe-t) - 12px);overflow:auto;overscroll-behavior:contain}
 .tourRow{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -42,7 +40,7 @@ body.studying:has(#timePop:not(.compact)) #tour,body:has(#mover:not([hidden],.al
 body:has(#mover.allRooms:not([hidden]),#timePop.compact:not([hidden])) #tour>:not(#tourTop),
 body:has(#mover.allRooms:not([hidden])) :is(#joyBase,#hud3d,#doorTip,#mapwrap,#undoChip,#measureOut,#pinTip,#cross),
 body:is(.cleanView,.studying,.sheetOpen) :is(#joyBase,#hud3d,#doorTip,#mapwrap,#undoChip,#measureOut,#pinTip,#cross),
-body:is(.moving,.sheetOpen) .roomStep,body:not(.moving,.focus) #hud3d .finfo{display:none!important}
+body:not(.moving,.focus) #hud3d .finfo{display:none!important}
 #mapwrap,#joyBase{bottom:var(--dock-gap)}
 #doorTip,#undoChip,#measureOut{bottom:var(--dock-gap);top:auto}
 body.cleanView #toast{display:none!important}
@@ -97,8 +95,6 @@ body.cleanView #toast{display:none!important}
   #tourSheet{padding:10px 13px 15px}
   #tourContent button{font-size:12px;padding:5px}
   #tourTitle{font-size:23px}
-  #tour .roomStep.prev{left:max(10px,env(safe-area-inset-left))}
-  #tour .roomStep.next{right:max(10px,env(safe-area-inset-right))}
   #joyBase{width:96px;height:96px;left:max(13px,env(safe-area-inset-left))}
   #doorTip{bottom:calc(var(--dock-gap) + 108px)}
   #timePop input:not([type=range]),#studyArea,#mover select{font-size:16px}

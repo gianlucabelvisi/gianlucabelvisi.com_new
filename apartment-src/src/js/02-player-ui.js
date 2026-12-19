@@ -813,11 +813,25 @@ let occTick = 0;
 let _occ = null, _occN = -1, _occT = 0;
 function ensureBVH(o) { const g = o.geometry; if (g && !g.boundsTree && g.computeBoundsTree && g.attributes.position && g.attributes.position.count > 300) g.computeBoundsTree(); }
 function occluders() { if (_occN !== collidables.length || ++_occT % 15 === 0) { _occ = collidables.filter((o) => o.material !== MATS.glass); _occN = collidables.length; for (const o of _occ) ensureBVH(o); } return _occ; }
+// Visibility needs one blocker, so stop at the first hit and skip sorting all hits.
+const blockerHits = [];
+function sightBlocked(raycaster, objects, own) {
+  raycaster.firstHitOnly = true;
+  for (const object of objects) {
+    if (own && own.includes(object)) continue;
+    raycaster.intersectObject(object, false, blockerHits);
+    if (blockerHits.length) {
+      blockerHits.length = 0;
+      return true;
+    }
+  }
+  return false;
+}
 function updateOcclusion() {
   if (occTick++ % 4) return;
-  const occ = occluders();
+  let occ;
   for (const sp of occludable) {
-    if (!sp.parent) continue;
+    if (!sp.parent || !sp.parent.visible) continue;
     if (mode !== 'walk') { sp.visible = true; continue; }
     sp.getWorldPosition(occV);
     const d = occV.distanceTo(camera.position);
@@ -825,7 +839,8 @@ function updateOcclusion() {
     occD.copy(occV).sub(camera.position).normalize();
     occRay.set(camera.position, occD);
     occRay.far = Math.max(0.01, d - 0.15);
-    sp.visible = occRay.intersectObjects(occ, false).length === 0;
+    occ ??= occluders();
+    sp.visible = !sightBlocked(occRay, occ);
   }
 }
 

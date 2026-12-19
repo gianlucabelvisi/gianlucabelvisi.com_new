@@ -126,13 +126,15 @@ function frame() {
   // standing still with nothing animating: render at ~10 fps instead of 60 (saves battery; clouds and fades still move)
   const now = performance.now(), q = camera.quaternion, cp = camera.position;
   const sig = cp.x * 1.3 + cp.y * 7.1 + cp.z * 13.7 + q.x * 17 + q.y * 19 + q.z * 23 + q.w * 29;
-  const busy = shadowDirty || camTween || frame.lightRevision !== lightingRevision || selected || measuring || mode !== 'walk' || tvState.on || lift.moving || lift.after || lift.open.some((o) => o > 0 && o < 1) || hintArrow.on || Math.abs(sig - (frame.sig ?? 0)) > 1e-6;
+  const busy = shadowDirty || camTween || frame.lightRevision !== lightingRevision || selected || measuring || mode !== frame.mode || camera.zoom !== frame.zoom || tvState.on || lift.moving || lift.after || lift.open.some((o) => o > 0 && o < 1) || hintArrow.on || Math.abs(sig - (frame.sig ?? 0)) > 1e-6;
+  frame.mode = mode; frame.zoom = camera.zoom;
   frame.sig = sig; if (busy) frame.busyAt = now;
   const idle = now - (frame.busyAt ?? 0) > 900;
   if (shadowDirty || frame.n % 600 === 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
   xrayTick(); bathMirrorTick(); photoTick(dt); dimsDeclutter(); canalTick(dt);
   syncTour();
-  if (!idle || frame.n % 6 === 0) {
+  if (!idle || now - (frame.lastDraw ?? -Infinity) >= 99) {
+    frame.lastDraw = now;
     renderComparison();
     drawScene();
     frame.lightRevision = lightingRevision;
@@ -215,7 +217,7 @@ function hudVisible(key, from, to, own, every = 4) {     // cached line-of-sight
   if (c && hud.n - c.n < every) return c.v;
   const dir = _hq.copy(to).sub(from), dist = dir.length(); dir.normalize();
   hudRay.set(from, dir); hudRay.far = Math.max(0.01, dist - 0.06);
-  const v = !hudRay.intersectObjects(occluders(), false).some((h) => !(own && own.includes(h.object)));
+  const v = !sightBlocked(hudRay, occluders(), own);
   hud.occ.set(key, { n: hud.n, v }); return v;
 }
 // a piece's own parts for the line-of-sight test: its body plus the hinged leaves (closet doors, flaps) that sit in its box,

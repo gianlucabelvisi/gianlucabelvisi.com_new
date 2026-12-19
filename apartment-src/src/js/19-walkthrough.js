@@ -48,10 +48,6 @@ function visitRoom(id) {
   else { spawn(id); setMode('walk'); }
   updateRoom();
 }
-function roomStep(step) {
-  const idx=Math.max(0,tourRooms.findIndex(([id])=>id===currentRoom));
-  visitRoom(tourRooms[(idx+step+tourRooms.length)%tourRooms.length][0]);
-}
 function closeSheet() {
   walkUI.sheet='';
   $('tourSheet').hidden=true;
@@ -145,8 +141,6 @@ function openSheet(name) {
 }
 for(const b of document.querySelectorAll('[data-sheet]')) b.onclick=()=>openSheet(b.dataset.sheet);
 $('tourClose').onclick=closeSheet;
-document.querySelector('.roomStep.prev').onclick=()=>roomStep(-1);
-document.querySelector('.roomStep.next').onclick=()=>roomStep(1);
 const apartmentLights = {
   name:'Entire apartment', anchor:()=>null, lights:Object.keys(LIGHTS), info:()=>''
 };

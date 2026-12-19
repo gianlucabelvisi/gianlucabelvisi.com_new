@@ -485,7 +485,7 @@ body.covered #qSite { display: flex !important; }
 #tour svg{flex:none}
 #tourTop{position:absolute;top:calc(22px + var(--safe-t));left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 #tourTop>div{display:flex;gap:7px}
-#tourTop>div button,#tour .roomStep{border:1px solid #fff4;color:white;border-radius:28px;backdrop-filter:blur(16px);background:#212721a8;font-size:14px}
+#tourTop>div button{border:1px solid #fff4;color:white;border-radius:28px;backdrop-filter:blur(16px);background:#212721a8;font-size:14px}
 #tourTop>div{flex:none}
 #tourTop #tourLights{width:44px;padding:0}
 #tourTop #tourLights.lit{color:#ffdc91}
@@ -497,15 +497,13 @@ body.covered #qSite { display: flex !important; }
 #miniPlan{width:55px;height:60px;filter:drop-shadow(0 1px 3px #0004)}
 #tourName,#tourTitle{display:block;font:normal 32px/1.15 Georgia,serif;letter-spacing:-.7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #roomPicker small,#studioTitle small,#tourContent h3{display:block;font:600 10px/1.5 var(--ui);text-transform:uppercase;letter-spacing:1.75px;margin:0 0 3px}
-#tour .roomStep{position:absolute;top:48%;width:44px;padding:0;background:#20251e70}
-.prev{left:max(22px,env(safe-area-inset-left))}.next{right:max(22px,env(safe-area-inset-right))}
 #tourDock,#tourSheet{position:absolute;left:50%;transform:translateX(-50%);box-shadow:var(--shadow);background:var(--paper);color:#242e29;pointer-events:auto}
 #tourDock{bottom:calc(22px + var(--safe-b));display:flex;gap:3px;border-radius:40px;padding:6px;max-width:96vw}
 #tourDock button{height:50px;border-radius:29px;padding:0 21px;white-space:nowrap}
 #tour button[aria-expanded=true]:not(#roomPicker),#tourContent button.active{background:var(--pine);color:white}
 @media(hover:hover){
   #tour button:hover,#tourContent button:hover{background:#82827733}
-  #tourTop>div button:hover,#tour .roomStep:hover{background:#181b18bf}
+  #tourTop>div button:hover{background:#181b18bf}
 }
 #tourSheet{width:min(510px,94vw);padding:17px 20px 21px;border-radius:22px;bottom:var(--dock-gap);max-height:calc(100dvh - var(--dock-gap) - var(--safe-t) - 12px);overflow:auto;overscroll-behavior:contain}
 .tourRow{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -520,7 +518,7 @@ body.studying:has(#timePop:not(.compact)) #tour,body:has(#mover:not([hidden],.al
 body:has(#mover.allRooms:not([hidden]),#timePop.compact:not([hidden])) #tour>:not(#tourTop),
 body:has(#mover.allRooms:not([hidden])) :is(#joyBase,#hud3d,#doorTip,#mapwrap,#undoChip,#measureOut,#pinTip,#cross),
 body:is(.cleanView,.studying,.sheetOpen) :is(#joyBase,#hud3d,#doorTip,#mapwrap,#undoChip,#measureOut,#pinTip,#cross),
-body:is(.moving,.sheetOpen) .roomStep,body:not(.moving,.focus) #hud3d .finfo{display:none!important}
+body:not(.moving,.focus) #hud3d .finfo{display:none!important}
 #mapwrap,#joyBase{bottom:var(--dock-gap)}
 #doorTip,#undoChip,#measureOut{bottom:var(--dock-gap);top:auto}
 body.cleanView #toast{display:none!important}
@@ -575,8 +573,6 @@ body.cleanView #toast{display:none!important}
   #tourSheet{padding:10px 13px 15px}
   #tourContent button{font-size:12px;padding:5px}
   #tourTitle{font-size:23px}
-  #tour .roomStep.prev{left:max(10px,env(safe-area-inset-left))}
-  #tour .roomStep.next{right:max(10px,env(safe-area-inset-right))}
   #joyBase{width:96px;height:96px;left:max(13px,env(safe-area-inset-left))}
   #doorTip{bottom:calc(var(--dock-gap) + 108px)}
   #timePop input:not([type=range]),#studyArea,#mover select{font-size:16px}
@@ -722,7 +718,7 @@ body.moving:not(.sheetOpen) #tourDock{display:none}
 }
 #tour{background:none}
 #tourTop{align-items:center}
-#tourTop #roomPicker,#tourTop>div,#tour .roomStep{
+#tourTop #roomPicker,#tourTop>div{
   background:var(--chrome);box-shadow:0 2px 12px #0002,inset 0 0 0 1px #ffffff40;border-radius:32px
 }
 #tourTop #roomPicker{padding:0 14px;min-height:48px;gap:8px;text-shadow:none}
@@ -733,7 +729,6 @@ body.moving:not(.sheetOpen) #tourDock{display:none}
 #tourTop #tourClock{gap:6px;position:relative}
 #tourClock svg{color:white;width:17px}
 #tourTop #tourLights.lit{color:#ffda64}
-#tour .roomStep{border:none}
 #tour #tourDock,#tour #tourSheet,#mover:not(.roomLights),#plan,#lightbox .bar{
   --ink:var(--label);--muted:var(--quiet);--line:#3c3c431f;color:var(--label);
   background:var(--glass);box-shadow:var(--shadow);border-radius:26px
@@ -911,8 +906,6 @@ body.moving:not(.sheetOpen) #tourDock{display:none}
     <button id="tourClock" aria-controls="timePop" aria-expanded="false" aria-label="Sunlight and time"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg><span></span></button>
     <button id="clearView" aria-label="Hide controls" title="Hide controls (B)"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg></button></div>
   </div>
-  <button class="roomStep prev" aria-label="Previous room"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-  <button class="roomStep next" aria-label="Next room"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
   <section id="tourSheet" hidden aria-labelledby="tourTitle">
     <div class="tourRow"><strong id="tourTitle"></strong><button id="tourClose" aria-label="Close"><svg aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="20" width="20" xmlns="http://www.w3.org/2000/svg"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div>
     <div id="tourContent"></div>
@@ -2570,11 +2563,25 @@ let occTick = 0;
 let _occ = null, _occN = -1, _occT = 0;
 function ensureBVH(o) { const g = o.geometry; if (g && !g.boundsTree && g.computeBoundsTree && g.attributes.position && g.attributes.position.count > 300) g.computeBoundsTree(); }
 function occluders() { if (_occN !== collidables.length || ++_occT % 15 === 0) { _occ = collidables.filter((o) => o.material !== MATS.glass); _occN = collidables.length; for (const o of _occ) ensureBVH(o); } return _occ; }
+// Visibility needs one blocker, so stop at the first hit and skip sorting all hits.
+const blockerHits = [];
+function sightBlocked(raycaster, objects, own) {
+  raycaster.firstHitOnly = true;
+  for (const object of objects) {
+    if (own && own.includes(object)) continue;
+    raycaster.intersectObject(object, false, blockerHits);
+    if (blockerHits.length) {
+      blockerHits.length = 0;
+      return true;
+    }
+  }
+  return false;
+}
 function updateOcclusion() {
   if (occTick++ % 4) return;
-  const occ = occluders();
+  let occ;
   for (const sp of occludable) {
-    if (!sp.parent) continue;
+    if (!sp.parent || !sp.parent.visible) continue;
     if (mode !== 'walk') { sp.visible = true; continue; }
     sp.getWorldPosition(occV);
     const d = occV.distanceTo(camera.position);
@@ -2582,7 +2589,8 @@ function updateOcclusion() {
     occD.copy(occV).sub(camera.position).normalize();
     occRay.set(camera.position, occD);
     occRay.far = Math.max(0.01, d - 0.15);
-    sp.visible = occRay.intersectObjects(occ, false).length === 0;
+    occ ??= occluders();
+    sp.visible = !sightBlocked(occRay, occ);
   }
 }
 
@@ -9545,13 +9553,15 @@ function frame() {
   // standing still with nothing animating: render at ~10 fps instead of 60 (saves battery; clouds and fades still move)
   const now = performance.now(), q = camera.quaternion, cp = camera.position;
   const sig = cp.x * 1.3 + cp.y * 7.1 + cp.z * 13.7 + q.x * 17 + q.y * 19 + q.z * 23 + q.w * 29;
-  const busy = shadowDirty || camTween || frame.lightRevision !== lightingRevision || selected || measuring || mode !== 'walk' || tvState.on || lift.moving || lift.after || lift.open.some((o) => o > 0 && o < 1) || hintArrow.on || Math.abs(sig - (frame.sig ?? 0)) > 1e-6;
+  const busy = shadowDirty || camTween || frame.lightRevision !== lightingRevision || selected || measuring || mode !== frame.mode || camera.zoom !== frame.zoom || tvState.on || lift.moving || lift.after || lift.open.some((o) => o > 0 && o < 1) || hintArrow.on || Math.abs(sig - (frame.sig ?? 0)) > 1e-6;
+  frame.mode = mode; frame.zoom = camera.zoom;
   frame.sig = sig; if (busy) frame.busyAt = now;
   const idle = now - (frame.busyAt ?? 0) > 900;
   if (shadowDirty || frame.n % 600 === 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
   xrayTick(); bathMirrorTick(); photoTick(dt); dimsDeclutter(); canalTick(dt);
   syncTour();
-  if (!idle || frame.n % 6 === 0) {
+  if (!idle || now - (frame.lastDraw ?? -Infinity) >= 99) {
+    frame.lastDraw = now;
     renderComparison();
     drawScene();
     frame.lightRevision = lightingRevision;
@@ -9634,7 +9644,7 @@ function hudVisible(key, from, to, own, every = 4) {     // cached line-of-sight
   if (c && hud.n - c.n < every) return c.v;
   const dir = _hq.copy(to).sub(from), dist = dir.length(); dir.normalize();
   hudRay.set(from, dir); hudRay.far = Math.max(0.01, dist - 0.06);
-  const v = !hudRay.intersectObjects(occluders(), false).some((h) => !(own && own.includes(h.object)));
+  const v = !sightBlocked(hudRay, occluders(), own);
   hud.occ.set(key, { n: hud.n, v }); return v;
 }
 // a piece's own parts for the line-of-sight test: its body plus the hinged leaves (closet doors, flaps) that sit in its box,
@@ -9934,10 +9944,6 @@ function visitRoom(id) {
   else { spawn(id); setMode('walk'); }
   updateRoom();
 }
-function roomStep(step) {
-  const idx=Math.max(0,tourRooms.findIndex(([id])=>id===currentRoom));
-  visitRoom(tourRooms[(idx+step+tourRooms.length)%tourRooms.length][0]);
-}
 function closeSheet() {
   walkUI.sheet='';
   $('tourSheet').hidden=true;
@@ -10031,8 +10037,6 @@ function openSheet(name) {
 }
 for(const b of document.querySelectorAll('[data-sheet]')) b.onclick=()=>openSheet(b.dataset.sheet);
 $('tourClose').onclick=closeSheet;
-document.querySelector('.roomStep.prev').onclick=()=>roomStep(-1);
-document.querySelector('.roomStep.next').onclick=()=>roomStep(1);
 const apartmentLights = {
   name:'Entire apartment', anchor:()=>null, lights:Object.keys(LIGHTS), info:()=>''
 };

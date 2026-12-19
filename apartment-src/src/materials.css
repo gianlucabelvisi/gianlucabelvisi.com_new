@@ -11,7 +11,7 @@
 }
 #tour{background:none}
 #tourTop{align-items:center}
-#tourTop #roomPicker,#tourTop>div,#tour .roomStep{
+#tourTop #roomPicker,#tourTop>div{
   background:var(--chrome);box-shadow:0 2px 12px #0002,inset 0 0 0 1px #ffffff40;border-radius:32px
 }
 #tourTop #roomPicker{padding:0 14px;min-height:48px;gap:8px;text-shadow:none}
@@ -22,7 +22,6 @@
 #tourTop #tourClock{gap:6px;position:relative}
 #tourClock svg{color:white;width:17px}
 #tourTop #tourLights.lit{color:#ffda64}
-#tour .roomStep{border:none}
 #tour #tourDock,#tour #tourSheet,#mover:not(.roomLights),#plan,#lightbox .bar{
   --ink:var(--label);--muted:var(--quiet);--line:#3c3c431f;color:var(--label);
   background:var(--glass);box-shadow:var(--shadow);border-radius:26px
