@@ -8,6 +8,7 @@ Outputs (prep/): grid.npz (height grid in local metres), terrain.png (colour tex
 Local frame: transverse Mercator centred on the island, x = east, y = north, z = up (metres). Blender uses it as is.
 """
 import json, math, os, sys
+from road_survey import corrected_ways
 import numpy as np
 import rasterio
 from pyproj import Transformer
@@ -162,7 +163,11 @@ ROADW = {'trunk': 8, 'primary': 7.5, 'secondary': 7, 'tertiary': 6, 'unclassifie
          'steps': 1.6, 'cycleway': 2}
 roads = []
 SURF = json.load(open(os.path.join(D, 'road_surface.json'))) if os.path.exists(os.path.join(D, 'road_surface.json')) else {}
-for e in json.load(open(os.path.join(D, 'osm_roads.json')))['elements']:
+with open('road_survey.json') as f:
+    survey = json.load(f)
+with open(os.path.join(D, 'osm_roads.json')) as f:
+    road_elements = corrected_ways(json.load(f)['elements'], survey)
+for e in road_elements:
     t = e['tags']; hw = t.get('highway')
     if hw not in ROADW or e['type'] != 'way': continue
     pts = geom(e)
