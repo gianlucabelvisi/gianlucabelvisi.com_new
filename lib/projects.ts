@@ -27,6 +27,18 @@ export interface Project {
 
 const allProjects: Project[] = [
   {
+    slug: 'tornante',
+    publishedAt: '2026-12-20',
+    href: '/tornante',
+    title: 'Tornante',
+    shortTitle: 'Tornante',
+    kicker: 'Rally prototype',
+    blurb: 'Pick a rally car and race three rivals over asphalt and gravel at Passo Verde. Three laps, four cars, one very slippery hairpin.',
+    image: '/projects/tornante.jpg',
+    verbs: ['Choose a car', 'Race', 'Drift'],
+    enter: 'Enter the rally',
+  },
+  {
     slug: 'apartment',
     href: '/apartment',
     title: 'Our Copenhagen apartment',

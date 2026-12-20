@@ -1,0 +1,359 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+:root {
+  --ink: #082e29;
+  --cream: #fff2cd;
+  --gold: #ffbf40;
+  --red: #e74723;
+}
+body {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  background: #061e1b;
+  color: var(--cream);
+  font:
+    600 15px system-ui,
+    sans-serif;
+}
+main {
+  width: min(1120px, 96%, 155vh);
+  margin: 2vh auto;
+  background: var(--ink);
+  box-shadow: 0 20px 70px #0005;
+}
+button {
+  color: inherit;
+  background: #ffffff10;
+  border: none;
+  font: inherit;
+  padding: 12px 18px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover {
+  background: #ffffff25;
+}
+button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+button:disabled {
+  opacity: 0.55;
+}
+.primary {
+  background: var(--gold);
+  color: var(--ink);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font: italic 900 18px Arial;
+  padding: 16px 30px;
+}
+.primary:hover {
+  background: #ffda69;
+}
+#splash {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  background: var(--cream);
+  color: var(--ink);
+}
+.cover {
+  padding: clamp(24px, 4vw, 60px);
+  align-self: center;
+}
+#posterArt {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+.eyebrow,
+header span:not(#info) {
+  font: bold 12px monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+i {
+  display: inline-block;
+  width: 42px;
+  height: 10px;
+  background: linear-gradient(90deg, #32805d 33%, #fff 33% 66%, var(--red) 66%);
+  transform: skew(-16deg);
+}
+h1,
+strong,
+h2 {
+  font-family: Arial, sans-serif;
+  font-style: italic;
+  font-weight: 1000;
+}
+h1 {
+  font-size: min(6.7vw, 80px, 10.5vh);
+  letter-spacing: -0.075em;
+  transform: scaleX(0.83);
+  transform-origin: left;
+  white-space: nowrap;
+  line-height: 0.81;
+  margin: 0.3em 0 0.18em -0.05em;
+  -webkit-text-stroke: 0.025em;
+}
+em {
+  color: var(--red);
+}
+.cover p {
+  margin: 22px 0 32px;
+  font-size: clamp(12px, 1.1vw, 15px);
+}
+.cover .notice {
+  font-size: 14px;
+  line-height: 1.45;
+  border-left: 3px solid #c63818;
+  padding-left: 12px;
+}
+#blogMenu {
+  display: block;
+  margin: 0;
+  font-size: 14px;
+  padding: 10px 16px;
+  background: var(--ink);
+  color: var(--cream);
+}
+#enterGarage {
+  width: 100%;
+  background: #c63818;
+  color: white;
+}
+#enterGarage:hover {
+  background: #ad2c10;
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+strong {
+  font-size: 23px;
+  letter-spacing: -0.06em;
+}
+strong em {
+  color: var(--gold);
+}
+footer span {
+  font-size: 13px;
+  font-weight: 400;
+}
+#studio {
+  position: relative;
+  text-align: center;
+  background: #695b46 url("workshop.webp") center center / cover no-repeat;
+  color: var(--ink);
+  overflow: hidden;
+}
+#turntable {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  height: auto;
+  min-height: 290px;
+  touch-action: none;
+  cursor: grab;
+}
+#studio button {
+  position: absolute;
+  background: #082e29e0;
+  color: var(--cream);
+}
+#studio button:hover {
+  color: var(--ink);
+  background: var(--gold);
+}
+#previous,
+#nextCar {
+  top: 60%;
+  transform: translateY(-50%);
+  font: 44px/1 Arial;
+  width: 52px;
+  height: 52px;
+  padding: 0 0 6px;
+  border-radius: 50%;
+}
+#previous {
+  left: 1%;
+}
+#nextCar {
+  right: 1%;
+}
+#spinCar {
+  bottom: 12px;
+  right: 12px;
+  font-size: 12px;
+}
+h2 {
+  font-size: clamp(22px, 3vw, 40px);
+  margin: 0;
+  letter-spacing: -0.04em;
+}
+#carName {
+  font-size: clamp(22px, 3vw, 34px);
+  margin-bottom: 3px;
+}
+#showroom footer span {
+  color: #d2dfcd;
+}
+#info {
+  font-variant-numeric: tabular-nums;
+}
+#stage {
+  position: relative;
+}
+#game {
+  display: block;
+  width: 100%;
+}
+
+#signal {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  transform: translateX(-50%);
+  background: #082e29e8;
+  color: var(--gold);
+  padding: 6px 20px;
+  font: bold italic clamp(20px, 4vw, 48px) Arial;
+}
+#signal:empty,
+#pad {
+  display: none;
+}
+#results {
+  position: absolute;
+  inset: 0;
+  background: #061e1be8;
+  text-align: center;
+  overflow: auto;
+  padding: 5% 2%;
+  font-variant-numeric: tabular-nums;
+}
+#order {
+  max-width: 410px;
+  margin: 12px auto;
+}
+#order div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px;
+  border-bottom: 1px solid #ffffff30;
+}
+.you {
+  color: var(--gold);
+}
+#pad button {
+  touch-action: none;
+  user-select: none;
+  flex: 1;
+  padding: 14px 5px;
+}
+@media (pointer: coarse), (max-width: 740px) {
+  #pad {
+    display: flex;
+    gap: 3px;
+  }
+}
+@media (max-width: 740px) {
+  main {
+    width: 100%;
+    margin: 0;
+  }
+  #splash {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  #posterArt {
+    height: 32vh;
+    object-position: 50% 62%;
+  }
+  .cover {
+    width: min(100%, 480px);
+    padding: 24px;
+  }
+  h1 {
+    font-size: min(19vw, 90px);
+    white-space: nowrap;
+  }
+  .cover p {
+    margin: 16px 0 20px;
+  }
+  header,
+  footer {
+    padding: 10px;
+  }
+  #showroom header {
+    font-size: 12px;
+  }
+  #showroom header button {
+    padding: 9px;
+  }
+  #showroom strong {
+    font-size: 18px;
+  }
+  #showroom header span {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #studio #previous,
+  #studio #nextCar {
+    width: 36px;
+    height: 36px;
+    font-size: 31px;
+    padding: 0 0 4px;
+  }
+  #spinCar {
+    padding: 7px;
+    bottom: 5px;
+    right: 5px;
+  }
+  #info {
+    order: 4;
+    width: 100%;
+    text-align: center;
+    font-size: 13px;
+  }
+  #showroom footer .primary {
+    width: 100%;
+  }
+  #results {
+    padding: 5px;
+    font-size: 12px;
+  }
+  #order {
+    margin: 3px auto;
+  }
+  #order div {
+    padding: 3px;
+  }
+  #results button {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  #tip {
+    margin: 4px;
+  }
+  #previous,
+  #nextCar {
+    padding: 4px;
+  }
+}
+
+h1 span {
+  color: #c63818;
+}

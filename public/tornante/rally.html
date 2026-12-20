@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tornante · Passo Verde</title>
+    <link rel="stylesheet" href="rally.css?v=1" />
+  </head>
+  <body>
+    <main>
+      <button hidden id="blogMenu">☰ Menu</button>
+      <section id="splash" aria-label="Tornante title screen">
+        <div class="cover">
+          <div class="eyebrow"><i></i> Passo Verde &nbsp; / &nbsp; Italy</div>
+          <h1>TOR<span>NANTE</span></h1>
+          <p>3 laps &nbsp; · &nbsp; 4 cars &nbsp; · &nbsp; Asphalt & gravel</p>
+          <p class="notice">
+            <b>Prototype</b> · I’m still tuning the handling and the rival
+            drivers. Expect a few rough edges.
+          </p>
+          <button class="primary" id="enterGarage" disabled>
+            Loading garage…
+          </button>
+        </div>
+        <img
+          id="posterArt"
+          src="poster.webp"
+          alt="A Lancia drifting through the Dolomites"
+        />
+      </section>
+      <section id="showroom" hidden>
+        <header>
+          <button id="backHome">← Title</button
+          ><strong>TOR<em>NANTE</em></strong
+          ><span id="carNumber"></span>
+        </header>
+        <div id="studio">
+          <canvas
+            id="turntable"
+            aria-label="Selected car. Drag to rotate."
+          ></canvas>
+          <button id="previous" aria-label="Previous car">‹</button
+          ><button id="nextCar" aria-label="Next car">›</button>
+          <button id="spinCar">Pause rotation</button>
+        </div>
+
+        <footer>
+          <div>
+            <h2 id="carName" aria-live="polite"></h2>
+            <span>Drag to rotate · ← → to choose</span>
+          </div>
+          <button class="primary" id="mode">Start race →</button>
+        </footer>
+      </section>
+      <section id="raceView" hidden>
+        <header>
+          <strong>TOR<em>NANTE</em></strong
+          ><span id="info"></span><button id="pause">Pause</button>
+        </header>
+        <div id="stage">
+          <canvas id="game" width="480" height="270"></canvas>
+          <div id="signal"></div>
+          <section id="results" hidden>
+            <h2 id="outcome"></h2>
+            <div id="order"></div>
+            <p id="tip"></p>
+            <button id="change">Garage</button>
+            <button id="again" class="primary">Race again</button>
+          </section>
+        </div>
+        <div id="pad">
+          <button data-k="a">◀</button><button data-k="d">▶</button
+          ><button data-k=" ">Drift</button><button data-k="s">Brake</button
+          ><button data-k="w">Gas</button>
+        </div>
+        <footer>
+          <span
+            >WASD / arrows · Space for handbrake · R to recover · P to
+            pause</span
+          ><button id="reset">Exit to garage</button>
+        </footer>
+      </section>
+    </main>
+    <script src="scenery.js?v=tornante"></script>
+    <script src="race.js?v=1"></script>
+    <script src="rally.js?v=1"></script>
+  </body>
+</html>
