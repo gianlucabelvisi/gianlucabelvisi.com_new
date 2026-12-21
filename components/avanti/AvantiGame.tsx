@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { FiX, FiSettings, FiMenu, FiLock, FiCheck, FiBookOpen, FiEdit3, FiInfo, FiStar, FiZap, FiMusic, FiVolumeX, FiCloud, FiCloudOff, FiRefreshCw, FiCopy } from 'react-icons/fi'
+import { chaptersIn, examText, gradeExam, makeExam, required } from '../../lib/avanti/exam'
+import { FiMap, FiAward, FiArrowRight, FiX, FiSettings, FiMenu, FiLock, FiCheck, FiBookOpen, FiEdit3, FiInfo, FiStar, FiZap, FiMusic, FiVolumeX, FiCloud, FiCloudOff, FiRefreshCw, FiCopy } from 'react-icons/fi'
 import { Listen } from './Listen'
 import { review, situations } from '../../lib/avanti/practice'
 import { CHAPTERS } from '../../lib/avanti/lessons'
@@ -29,10 +30,10 @@ const html = (s: string) => ({ __html: s })
 /** Unit numbers the Roman way, as on a plaque */
 const ROMAN: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
 const roman = (n: number) => { let s = '', left = n; for (const [v, r] of ROMAN) while (left >= v) { s += r; left -= v } return s }
-const unitVars = (n: number) => ({ ['--unit' as string]: unitOf(n).color, ['--unitShade' as string]: unitOf(n).shade })
+const unitVars = (n: number) => ({ ['--unit' as string]: unitOf(n).color, ['--unitShade' as string]: unitOf(n).shade, ['--view' as string]: `url(/avanti/avanti-${unitOf(n).scene}.webp)` })
 
-type Sheet = { kind: 'chapter'; n: number } | { kind: 'locked'; n: number } | { kind: 'settings' } | null
-type Screen = { name: 'map' } | { name: 'play'; n: number; step: Step; key: number } | { name: 'avatar' }
+type Sheet = { kind: 'cities' | 'exam'; n: number } | { kind: 'chapter'; n: number } | { kind: 'locked'; n: number } | { kind: 'settings' } | null
+type Screen = { name: 'map' } | { name: 'play'; n: number; step: Step; exam?: ReturnType<typeof makeExam>; key: number } | { name: 'avatar' }
 let keySeq = 0
 
 /* ------------------------------------------------------------------ text pieces */
@@ -136,7 +137,7 @@ function BlockView({ b, lang, always, pronunciation }: { pronunciation: boolean;
 
 /* ------------------------------------------------------------------ the player */
 
-type Item = { t: 'card'; card: Card; idx: number; total: number } | { t: 'q'; q: Question; key: string; prompt?: Txt; quick?: boolean; retry?: boolean }
+type Item = { t: 'card'; card: Card; idx: number; total: number } | { t: 'q'; q: Question; key: string; source?: number; prompt?: Txt; quick?: boolean; retry?: boolean }
 
 /** The lesson: its cards, with a quick check (taken from the chapter's exercises) after every second card and at the end */
 function lessonItems(c: Chapter): Item[] {
@@ -158,16 +159,18 @@ function lessonItems(c: Chapter): Item[] {
 
 interface Result { kind: 'lesson' | 'set'; first: number; total: number; xp: number }
 
-function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, onNext, hasNext, nextLabel }: {
-  chapter: Chapter; step: Step; lang: Lang; always: boolean; avatar: AvatarSpec; name: string
-  onQuit: () => void; onFinish: (r: Result) => void; onNext: () => void; hasNext: boolean
+function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFinish, onNext, hasNext, nextLabel }: {
+  exam?: ReturnType<typeof makeExam>; chapter: Chapter; step: Step; lang: Lang; always: boolean; avatar: AvatarSpec; name: string
+  onQuit: (passed?: boolean) => void; onFinish: (r: Result) => void; onNext: (failed: boolean) => void; hasNext: boolean
   /** The next button's label when it leads on to the map (the chapter is finished) */
   nextLabel?: string
 }) {
   const t = UI[lang]
-  const initial = useMemo<Item[]>(() => step.kind === 'lesson'
+  const x = examText[lang]
+  const [missed, setMissed] = useState<number[]>([])
+  const initial = useMemo<Item[]>(() => exam ? exam.map(q => ({ ...q, t: 'q' })) : step.kind === 'lesson'
     ? lessonItems(chapter)
-    : chapter.sets[step.i].q.map((q, qi) => ({ t: 'q', q, key: `${chapter.id}-${step.i}-${qi}` })), [chapter, step])
+    : chapter.sets[step.i].q.map((q, qi) => ({ t: 'q', q, key: `${chapter.id}-${step.i}-${qi}` })), [chapter, step, exam])
   const [items, setItems] = useState<Item[]>(initial)
   const [pos, setPos] = useState(0)
   const [picked, setPicked] = useState<string | null>(null)
@@ -180,7 +183,7 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
   const [leaving, setLeaving] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   const item = items[pos]
-  const total = step.kind === 'set' ? chapter.sets[step.i].q.length : 0
+  const total = exam ? exam.length : step.kind === 'set' ? chapter.sets[step.i].q.length : 0
 
   useEffect(() => { body.current?.scrollTo({ top: 0 }) }, [pos])
 
@@ -190,14 +193,18 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
 
   const finish = useCallback((firstOk: number) => {
     const r: Result = step.kind === 'lesson' ? { kind: 'lesson', first: firstOk, total: 0, xp: 10 } : { kind: 'set', first: firstOk, total, xp: 5 + firstOk * 2 }
+    if (exam && firstOk < required(total)) {
+      setResult({ ...r, xp: 0 })
+      return
+    }
     setResult(r)
     onFinish(r)
     sfx('complete')
     setCheer(c => c + 1)
-  }, [step, total, onFinish])
+  }, [step, total, onFinish, exam])
 
   useEffect(() => {
-    if (result?.kind !== 'set') return
+    if (result?.kind !== 'set' || !result.xp) return
     const timers = Array.from({ length: starsFor(result.first / result.total) }, (_, k) =>
       setTimeout(() => sfx('star', k), 700 + k * 260))
     return () => timers.forEach(timer => clearTimeout(timer))
@@ -214,6 +221,7 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
     let nextItems = items, firstOk = first
     if (item.t === 'q' && checked) {
       if (picked === right) { if (!item.retry && !item.quick) firstOk++ }
+      else if (item.source) setMissed(old => [...new Set([...old, item.source!])])
       else if (!item.retry) {
         const used = new Set(items.flatMap(i => i.t === 'q' && (i.quick || i.retry) ? [i.q] : []))
         used.add(item.q)
@@ -236,7 +244,12 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (result || leaving) return
-      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); primary() }
+      if (e.key === 'Enter' && !e.isComposing) {
+        // A clicked option retains focus. Enter should check it, not click it again.
+        if (e.target instanceof HTMLButtonElement && !(e.target.hasAttribute('data-answer') && picked)) return
+        e.preventDefault()
+        if (!e.repeat) primary()
+      }
       if (item?.t === 'q' && !checked && /^[1-9]$/.test(e.key)) { const o = opts[+e.key - 1]; if (o) { sfx('select'); setPicked(o) } }
     }
     window.addEventListener('keydown', onKey)
@@ -246,23 +259,25 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
   const progress = result ? 1 : pos / items.length
 
   if (result) {
+    const failed = !!exam && result.first < required(result.total)
     const score = result.total ? result.first / result.total : 1
     const stars = result.kind === 'set' ? starsFor(score) : 0
     return (
       <div className={styles.player} style={unitVars(chapter.n)}>
         <div className={styles.result}>
-          <div className={styles.resultStage}><Avatar3D spec={avatar} pose="cheer" cheer={cheer} /></div>
-          <p className={styles.kicker}>{t.chapter} {chapter.n} · {step.kind === 'lesson' ? t.lesson : `${t.exercise} ${step.i + 1}`}</p>
-          <h2>{stars === 3 || result.kind === 'lesson' ? `Fantastico, ${name}!` : stars === 2 ? `Ottimo lavoro, ${name}!` : `Avanti così, ${name}!`}</h2>
-          <p className={styles.dim}>{result.kind === 'lesson' ? t.lessonDone : t.setDone}</p>
-          {result.kind === 'set' && <div className={styles.bigStars} aria-label={`${stars}/3`}>{[1, 2, 3].map(s => <FiStar key={s} data-on={s <= stars || undefined} />)}</div>}
+          <div className={styles.resultStage}><Avatar3D spec={avatar} pose={failed ? 'idle' : 'cheer'} cheer={cheer} /></div>
+          <p className={styles.kicker}>{exam ? unitOf(chapter.n).place : t.chapter + ' ' + chapter.n} · {exam ? x.exam : step.kind === 'lesson' ? t.lesson : `${t.exercise} ${step.i + 1}`}</p>
+          <h2>{exam ? failed ? x.retry : x.pass : stars === 3 || result.kind === 'lesson' ? `Fantastico, ${name}!` : stars === 2 ? `Ottimo lavoro, ${name}!` : `Avanti così, ${name}!`}</h2>
+          <p className={styles.dim}>{exam ? x.need + ' · ' + required(total) + '/' + total : result.kind === 'lesson' ? t.lessonDone : t.setDone}</p>
+          {!!missed.length && <p>{x.missed} · {missed.map(n => byN(n).it).join(', ')}</p>}
+          {!failed && result.kind === 'set' && <div className={styles.bigStars} aria-label={`${stars}/3`}>{[1, 2, 3].map(s => <FiStar key={s} data-on={s <= stars || undefined} />)}</div>}
           <div className={styles.resultStats}>
             {result.kind === 'set' && <div><b>{result.first}/{result.total}</b><span>{t.firstTry}</span></div>}
             <div><b>+{result.xp}</b><span>{t.xp}</span></div>
           </div>
           <div className={styles.resultBtns}>
-            {hasNext && <button type="button" className={styles.btn} onClick={() => { sfx('open'); onNext() }} autoFocus>{nextLabel ?? t.nextStep}</button>}
-            <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => { sfx('tap'); onQuit() }}>{t.toMap}</button>
+            {(hasNext || failed) && <button type="button" className={styles.btn} onClick={() => { sfx('open'); onNext(failed) }} autoFocus>{failed ? x.retry : nextLabel ?? t.nextStep}</button>}
+            <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => { sfx('tap'); onQuit(!!exam && !failed) }}>{t.toMap}</button>
           </div>
         </div>
       </div>
@@ -274,10 +289,12 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
       <div className={styles.playerTop}>
         <button type="button" className={styles.iconBtn} onClick={() => { sfx('tap'); setLeaving(true) }} aria-label={t.quit}><FiX /></button>
         <div className={styles.bar}><i style={{ width: `${progress * 100}%` }} /></div>
+        <strong className={styles.count}>{pos + 1}/{items.length}</strong>
         {combo >= 2 && <span className={styles.combo} key={combo}><FiZap />{combo} {t.inARow}</span>}
       </div>
       <div className={styles.playerBody} ref={body}>
         <div className={styles.playerInner} key={pos}>
+          <div className={styles.postmark}><FiMap /> {unitOf(chapter.n).place} · {t.chapter} {item.t === 'q' && item.source || chapter.n}</div>
           {item.t === 'card' ? (
             <>
               <p className={styles.kicker}>{t.chapter} {chapter.n} · {t.lesson} · {item.idx + 1}/{item.total}</p>
@@ -298,9 +315,9 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
               <div className={styles.qHead}>
                 <div className={styles.qStage}><Avatar3D spec={avatar} pose={pose} framing="bust" /></div>
                 <div>
-                  <p className={styles.kicker}>{item.prompt ? unitOf(chapter.n).place : item.quick ? t.quickCheck : `${t.exercise} ${step.kind === 'set' ? step.i + 1 : ''}`}{item.retry ? ` · ${t.retry}` : ''}</p>
+                  <p className={styles.kicker}>{exam ? x.exam + ' · ' + unitOf(chapter.n).place : item.prompt ? unitOf(chapter.n).place : item.quick ? t.quickCheck : `${t.exercise} ${step.kind === 'set' ? step.i + 1 : ''}`}{item.retry ? ` · ${t.retry}` : ''}</p>
                   {item.prompt && <p className={styles.instr}>{tx(item.prompt, lang)}</p>}
-                  {step.kind === 'set' && <p className={styles.instr}>{tx(chapter.sets[step.i].tr, lang)}</p>}
+                  {!exam && step.kind === 'set' && <p className={styles.instr}>{tx(chapter.sets[step.i].tr, lang)}</p>}
                 </div>
               </div>
               <p className={styles.sentence}>
@@ -311,7 +328,7 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
               </p>
               <div className={styles.options}>
                 {opts.map((o, i) => (
-                  <button key={o} type="button" className={styles.option} disabled={checked} aria-pressed={picked === o}
+                  <button key={o} type="button" data-answer className={styles.option} disabled={checked} aria-pressed={picked === o}
                     data-result={checked ? (o === right ? 'right' : o === picked ? 'wrong' : undefined) : undefined}
                     onClick={() => { sfx('select'); setPicked(o) }}>
                     <kbd>{i + 1}</kbd>{o}
@@ -330,12 +347,12 @@ function Player({ chapter, step, lang, always, avatar, name, onQuit, onFinish, o
               <div>
                 <b>{ok ? (combo >= 3 ? 'Perfetto!' : 'Giusto!') : 'Quasi!'}</b>
                 {!ok && <p>{t.right}: <strong>{right}</strong></p>}
-                {item.q.why && <p dangerouslySetInnerHTML={html(tx(item.q.why, lang))} />}
+                {!exam && item.q.why && <p dangerouslySetInnerHTML={html(tx(item.q.why, lang))} />}
               </div>
             </div>
           )}
-          <button type="button" className={styles.btn} disabled={item.t === 'q' && !checked && !picked} onClick={primary}>
-            {item.t === 'q' && !checked ? t.check : t.continue}
+          <button type="button" className={`${styles.btn} ${styles.advance}`} disabled={item.t === 'q' && !checked && !picked} onClick={primary}>
+            {item.t === 'q' && !checked ? <>{t.check} <FiCheck /></> : <>Avanti! <FiArrowRight /></>}
           </button>
         </div>
       </div>
@@ -364,6 +381,15 @@ const currentOf = (p: Progress) => BY_ID.get(currentChapter(p, id => chapterDone
 export default function AvantiGame() {
   // client-only component (dynamic import with ssr: false), so localStorage can be read right away
   const [p, setP] = useState<Progress>(loadProgress)
+  const [route, setRoute] = useState(() => {
+    try { return BY_ID.get(localStorage.getItem('avanti-route') ?? '')?.n }
+    catch { return undefined }
+  })
+  const current = route ?? currentOf(p)
+  const navigate = (n: number) => {
+    setRoute(n)
+    try { localStorage.setItem('avanti-route', byN(n).id) } catch { /* session only */ }
+  }
   const [screen, setScreen] = useState<Screen>({ name: 'map' })
   const [sheet, setSheet] = useState<Sheet>(null)
   const [sure, setSure] = useState(false)
@@ -406,14 +432,14 @@ export default function AvantiGame() {
     if (!hasBackend() || !p.ready) return
     const timer = setTimeout(() => {
       setStatus('syncing')
-      void pushProgress(code, p, byN(currentOf(p)).id).then(r => {
+      void pushProgress(code, p, byN(current).id).then(r => {
         if (r === 'error') { setStatus('offline'); return }
         absorb(r)
         setStatus('synced')
       })
     }, 1200)
     return () => clearTimeout(timer)
-  }, [p, code, absorb])
+  }, [p, code, absorb, current])
 
   /** Continue with another device's code: its progress and profile, plus anything done here */
   const adopt = useCallback(async (typed: string): Promise<AdoptResult> => {
@@ -423,6 +449,8 @@ export default function AvantiGame() {
     if (r === 'error') return 'error'
     if (!r || !r.ready) return 'missing'
     setPlayerCode(c)
+    setRoute(undefined)
+    try { localStorage.removeItem('avanti-route') } catch { /* session only */ }
     setCode(c)
     update(cur => {
       const m = mergeProgress(cur, r)
@@ -442,7 +470,7 @@ export default function AvantiGame() {
   useEffect(() => { setMusic(p.music); setSfx(p.sfx) }, [p.music, p.sfx])
   useEffect(() => { setScene(screen.name === 'play' ? 'lesson' : sheet || screen.name !== 'map' ? 'menu' : 'map') }, [screen, sheet])
 
-  const current = useMemo(() => currentOf(p), [p])
+
 
   // ---- the other learners on the map (convex/avanti.ts crowd): fetched on the map, again every minute and when the tab comes back
   const [others, setOthers] = useState<Neighbour[]>([])
@@ -461,7 +489,7 @@ export default function AvantiGame() {
   // chapter, the walk, welcomes at the new one.
   // A finished chapter adds a celebration first ('party': the tile pops and the region's confetti flies) and, when the
   // learner pressed "next", ends by going straight into the new chapter.
-  const [trip, setTrip] = useState<{ from: number; to: number; stage: 'party' | 'bye' | 'walk' | 'hello'; start?: { x: number; y: number }; enter?: boolean } | null>(null)
+  const [trip, setTrip] = useState<{ from: number; to: number; stage: 'party' | 'bye' | 'walk' | 'hello'; start?: { x: number; y: number }; enter?: boolean; lapEnd?: number } | null>(null)
   /** Set when leaving a lesson: the chapter just finished, and whether to carry on into the next one after the walk */
   const finished = useRef<{ n: number; enter: boolean } | null>(null)
   /** Opens a chapter at its first step not done yet; kept current below, for the end of a trip */
@@ -474,27 +502,39 @@ export default function AvantiGame() {
   useEffect(() => {
     if (!onMapNow || trip) return
     const done = finished.current
-    finished.current = null
+
     // you were at the chapter you just played; otherwise wherever the map last showed you
     const from = done ? done.n : tripFrom()
     if (from == null || (from === current && !done)) { markAt(byN(current).id); return }
     const party = !!done && done.n === from
-    const timer = setTimeout(() => setTrip({ from, to: current, stage: party ? 'party' : 'bye', enter: done?.enter && from !== current }), 50)
+    const timer = setTimeout(() => { finished.current = null; setTrip({ from, to: current, stage: party ? 'party' : 'bye', enter: done?.enter && from !== current }) }, 50)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tripFrom reads `current` and storage
   }, [onMapNow, current, trip])
   useEffect(() => {
     if (!trip) return
+    if (trip.lapEnd && trip.stage === 'party') {
+      // Start on the first tile even if the player came from a distant city.
+      if (trip.from === unitOf(trip.from).from) {
+        pathRef.current?.querySelector(`[data-node="${trip.from}"]`)?.scrollIntoView({ block: 'center', behavior: 'instant' })
+      }
+      sfx('star', (trip.from - unitOf(trip.from).from) % 3)
+      const timer = setTimeout(() => {
+        if (trip.from === trip.to) setTrip({ ...trip, stage: 'hello' })
+        else setTrip({ ...trip, stage: 'bye' })
+      }, trip.from === unitOf(trip.from).from ? 850 : 480)
+      return () => clearTimeout(timer)
+    }
     if (trip.stage === 'party') {
       document.querySelector(`[data-node="${trip.from}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       const t1 = setTimeout(() => sfx('complete'), 250)
       const t2 = setTimeout(() => {
         if (trip.from === trip.to) { markAt(byN(trip.to).id); setTrip(null) } else setTrip(t => t && { ...t, stage: 'bye' })
-      }, 1600)
+      }, 800)
       return () => { clearTimeout(t1); clearTimeout(t2) }
     }
     if (trip.stage === 'bye') {
-      document.querySelector(`[data-node="${trip.from}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      if (!trip.lapEnd) document.querySelector(`[data-node="${trip.from}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       // set off from where your figure stands (or, if it isn't drawn yet, from just under the chapter's tile)
       const timer = setTimeout(() => {
         const path = pathRef.current
@@ -504,7 +544,7 @@ export default function AvantiGame() {
           if (tile) start = { x: tile.right - p0.left + 34, y: tile.bottom - p0.top }
         }
         setTrip(t => t && (start ? { ...t, stage: 'walk', start } : { ...t, stage: 'hello' }))
-      }, 1300)
+      }, trip.lapEnd ? 0 : 600)
       return () => clearTimeout(timer)
     }
     if (trip.stage === 'hello') {
@@ -513,11 +553,17 @@ export default function AvantiGame() {
         markAt(byN(trip.to).id); setTrip(null)
         // carry on: into the new chapter, at its first step not done yet
         if (trip.enter) enterNext.current(trip.to)
-      }, 1500)
+      }, 650)
       return () => clearTimeout(timer)
     }
   }, [trip])
-  const arrive = useCallback(() => setTrip(t => t && { ...t, stage: 'hello' }), [])
+  const arrive = useCallback(() => setTrip(t => {
+    if (!t) return null
+    if (t.lapEnd && t.to <= t.lapEnd) {
+      return { ...t, from: t.to, to: Math.min(t.to + 1, CHAPTERS.length), stage: 'party', start: undefined }
+    }
+    return { ...t, stage: 'hello' }
+  }), [])
 
   /** Who stands at each chapter: the others where their devices last saved, and you where you are now (or were) */
   const crowd = useMemo(() => {
@@ -525,11 +571,20 @@ export default function AvantiGame() {
     const add = (n: number, who: Person) => m.set(n, [...(m.get(n) ?? []), who])
     for (const o of others) { const c = BY_ID.get(o.at); if (c) add(c.n, o) }
     for (const l of LOCALS) { const c = BY_ID.get(l.at); if (c) add(c.n, { id: l.id, name: l.name, avatar: l.avatar, local: true }) }
-    if (p.ready) add(trip?.stage === 'bye' || trip?.stage === 'party' ? trip.from : current, { id: 'me', name: p.name, avatar: p.avatar, me: true, ghost: trip?.stage === 'walk' })
+    if (p.ready) add(trip?.stage === 'bye' || trip?.stage === 'party' ? trip.from : trip?.to ?? current, { id: 'me', name: p.name, avatar: p.avatar, me: true, ghost: trip?.stage === 'walk' })
     return m
   }, [others, current, p.ready, p.name, p.avatar, trip])
   /** What everyone says during a trip: goodbyes where you leave, welcomes where you arrive */
   const script = useMemo<Script | undefined>(() => {
+    if (trip?.lapEnd) {
+      const cheers = ['Bravo!', 'Evviva!', 'Grandioso!', 'Olè!', 'Bravissimo!', 'Che classe!']
+      const out: Script = { me: trip.stage === 'hello' ? 'Grazie!' : 'Andiamo!' }
+      for (const [n, people] of crowd) {
+        if (n < unitOf(trip.lapEnd).from || n > trip.lapEnd + 1) continue
+        people.forEach((person, i) => { if (!person.me) out[person.id] = cheers[(n + i) % cheers.length] })
+      }
+      return out
+    }
     if (!trip || trip.stage === 'walk' || trip.stage === 'party') return undefined
     const here = (crowd.get(trip.stage === 'bye' ? trip.from : trip.to) ?? []).filter(x => !x.me)
     const lines = trip.stage === 'bye' ? ['Ciao!', 'A presto!', 'Buon viaggio!', 'Ciao ciao!'] : [`Ciao, ${p.name}!`, 'Eccoti!', 'Che piacere!', 'Finalmente!']
@@ -554,9 +609,14 @@ export default function AvantiGame() {
     const c = byN(n), cp = p.ch[c.id]
     return chapterSteps(c).find(s => (s.kind === 'lesson' ? !cp?.lesson : cp?.sets[s.i] == null)) ?? null
   }
-  const play = (n: number, step: Step) => { setSheet(null); setScreen({ name: 'play', n, step, key: ++keySeq }) }
+  const startExam = (n: number) => {
+    setSheet(null)
+    setTrip(null)
+    setScreen({ name: 'play', n, step: { kind: 'set', i: 0 }, exam: makeExam(unitOf(n), String(Date.now())), key: ++keySeq })
+  }
+  const play = (n: number, step: Step) => { navigate(n); markAt(byN(n).id); setTrip(null); setSheet(null); setScreen({ name: 'play', n, step, key: ++keySeq }) }
   useEffect(() => { enterNext.current = n => play(n, nextStep(n) ?? { kind: 'lesson' }) })
-  const openNode = (n: number) => { const open = isUnlocked(p, byN(n).id); sfx(open ? 'open' : 'tap'); setSheet(open ? { kind: 'chapter', n } : { kind: 'locked', n }) }
+  const openNode = (n: number) => { setTrip(null); const open = isUnlocked(p, byN(n).id); sfx(open ? 'open' : 'tap'); setSheet(open ? { kind: 'chapter', n } : { kind: 'locked', n }) }
   const menu = () => window.postMessage({ type: 'project:menu' }, window.location.origin)
   const after = (n: number, step: Step): { n: number; step: Step } | null => {
     const steps = chapterSteps(byN(n))
@@ -566,10 +626,12 @@ export default function AvantiGame() {
   }
   const closeSheet = () => { setSheet(null); setSure(false) }
 
+  const x = examText[lang]
+  const city = unitOf(current)
   let content: ReactNode
   if (title) {
     content = (
-      <Title lang={lang} name={p.name} avatar={p.avatar} ready={onboarded} started={doneSteps > 0} music={p.music}
+      <Title lang={lang} name={p.name} avatar={p.avatar} ready={onboarded} music={p.music}
         onMusic={() => updateProfile(o => ({ ...o, music: !o.music }))} onMenu={menu}
         onPlay={() => { sfx('open'); scrolled.current = false; setTitle(false) }} />
     )
@@ -583,15 +645,37 @@ export default function AvantiGame() {
       />
     )
   } else if (screen.name === 'play') {
-    const c = byN(screen.n), nx = after(screen.n, screen.step), step = screen.step
+    const c = byN(screen.n), { exam, step } = screen
+    const unit = unitOf(c.n)
+    const nx = exam ? unit.to < CHAPTERS.length ? { n: unit.to + 1, step: { kind: 'lesson' as const } } : null : after(c.n, step)
+    const destination = nx?.n ?? (exam ? unit.to : c.n)
+    const victoryLap = (enter: boolean) => {
+      scrolled.current = true
+      setTrip({ from: unit.from, to: Math.min(unit.from + 1, destination), lapEnd: unit.to, stage: 'party', enter: enter && !!nx })
+      setScreen({ name: 'map' })
+    }
     content = (
       <Player
-        key={screen.key} chapter={c} step={step} lang={lang} always={p.showTr} avatar={p.avatar} name={p.name}
-        onQuit={() => { if (chapterDone(p, c)) finished.current = { n: c.n, enter: false }; scrolled.current = false; setScreen({ name: 'map' }) }}
-        onFinish={r => update(old => addXp(step.kind === 'lesson' ? finishLesson(old, c.id) : finishSet(old, c.id, step.i, r.first / r.total), r.xp))}
-        hasNext={!!nx}
-        nextLabel={nx && nx.n !== c.n ? 'Avanti!' : undefined}
-        onNext={() => {
+        key={screen.key} exam={exam} chapter={c} step={step} lang={lang} always={p.showTr} avatar={p.avatar} name={p.name}
+        onQuit={passed => {
+          if (passed) { victoryLap(false); return }
+          if (!exam && (chapterDone(p, c) || current !== c.n)) finished.current = { n: c.n, enter: false }
+          scrolled.current = false
+          setScreen({ name: 'map' })
+        }}
+        onFinish={r => {
+          update(old => {
+            const progress = exam ? gradeExam(old, unit, r.first, r.total)
+              : step.kind === 'lesson' ? finishLesson(old, c.id) : finishSet(old, c.id, step.i, r.first / r.total)
+            return addXp(progress, r.xp)
+          })
+          if (exam || (step.kind === 'set' && step.i === c.sets.length - 1)) navigate(destination)
+        }}
+        hasNext={!!nx || !!exam}
+        nextLabel={exam || (nx && nx.n !== c.n) ? 'Avanti!' : undefined}
+        onNext={failed => {
+          if (failed) { startExam(unit.from); return }
+          if (exam) { victoryLap(true); return }
           if (!nx) return
           if (nx.n === c.n) { play(nx.n, nx.step); return }
           // the chapter is done: back to the map for the celebration, the walk, the welcome, then on into the next one
@@ -621,9 +705,10 @@ export default function AvantiGame() {
       <>
         <header className={styles.topbar}>
           <button type="button" className={`${styles.iconBtn} ${styles.menuBtn}`} onClick={menu} aria-label={t.menu}><FiMenu /></button>
-          <button type="button" className={styles.me} onClick={() => { sfx('open'); setSheet({ kind: 'settings' }) }} aria-label={t.profile}>
+          <button type="button" className={styles.me} onClick={() => { sfx('open'); setTrip(null); setSheet({ kind: 'settings' }) }} aria-label={t.profile}>
             <Portrait spec={p.avatar} size={36} /><span>{p.name}</span>
           </button>
+          <button type="button" className={styles.cities} onClick={() => { setTrip(null); setSheet({ kind: 'cities', n: current }) }}><FiMap />{x.cities}</button>
           <span className={styles.spacer} />
           {status !== 'local' && (
             <span className={styles.syncIcon} data-status={status} title={status === 'synced' ? t.synced : status === 'offline' ? t.offline : t.syncing}>
@@ -635,16 +720,16 @@ export default function AvantiGame() {
           <button type="button" className={styles.iconBtn} onClick={() => updateProfile(o => ({ ...o, music: !o.music }))} aria-label={t.music} aria-pressed={p.music}>
             {p.music ? <FiMusic /> : <FiVolumeX />}
           </button>
-          <button type="button" className={styles.iconBtn} onClick={() => { sfx('open'); setSheet({ kind: 'settings' }) }} aria-label={t.settings}><FiSettings /></button>
+          <button type="button" className={styles.iconBtn} onClick={() => { sfx('open'); setTrip(null); setSheet({ kind: 'settings' }) }} aria-label={t.settings}><FiSettings /></button>
         </header>
 
         <main className={styles.home}>
           <section className={styles.hero}>
-            <div className={styles.heroStage}><Avatar3D spec={p.avatar} turntable /></div>
+            <div className={styles.heroStage} style={{ backgroundImage: `url(/avanti/avanti-${city.scene}.webp)` }}><Avatar3D spec={p.avatar} turntable /></div>
             <div className={styles.heroText}>
               <p className={styles.kicker}>Ciao, {p.name}!</p>
-              <h1>Avanti<em>!</em></h1>
-              <p className={styles.heroSub}>{t.tagline}</p>
+              <h1>{city.place}<em>!</em></h1>
+              <p className={styles.heroSub}>{byN(current).it}</p>
               <div className={styles.heroBar}><i style={{ width: `${(doneSteps / totalSteps) * 100}%` }} /></div>
               <p className={styles.dim}>{doneSteps} {t.of} {totalSteps} {t.steps} · {st} {t.streak}</p>
               <button type="button" className={styles.btn} style={unitVars(current)} onClick={() => { const s = nextStep(current); if (s) { sfx('open'); play(current, s) } else openNode(current) }}>
@@ -653,7 +738,7 @@ export default function AvantiGame() {
             </div>
           </section>
 
-          <div className={styles.path} ref={pathRef}>
+          <div className={styles.path} data-lap={trip?.lapEnd} ref={pathRef}>
             {UNITS.map(u => {
               const chs = CHAPTERS.filter(c => c.n >= u.from && c.n <= u.to)
               const done = chs.filter(c => chapterDone(p, c)).length
@@ -668,6 +753,7 @@ export default function AvantiGame() {
                       <span className={styles.flourish} aria-hidden="true" />
                       <h2>{u.it}</h2>
                       <p className={styles.unitSub}>{u.tr[lang]} · {done}/{chs.length}</p>
+                      <button type="button" className={styles.exam} onClick={() => { setTrip(null); setSheet({ kind: 'exam', n: u.from }) }}><FiAward />{x.exam}<FiArrowRight /></button>
                     </div>
                   </div>
                   <ol className={styles.nodes}>
@@ -696,10 +782,18 @@ export default function AvantiGame() {
                 </section>
               )
             })}
-            {trip?.stage === 'walk' && trip.start && <Traveller who={{ id: 'me', name: p.name, avatar: p.avatar, me: true }} from={trip.start} toN={trip.to} onArrive={arrive} />}
+            {trip?.stage === 'walk' && trip.start && <Traveller sprint={!!trip.lapEnd} who={{ id: 'me', name: p.name, avatar: p.avatar, me: true }} from={trip.start} toN={trip.to} onArrive={arrive} />}
             <p className={styles.pathEnd}>{t.end}</p>
           </div>
         </main>
+        {trip?.lapEnd && (
+          <button type="button" className={styles.skipLap} onClick={() => {
+            markAt(byN(current).id)
+            setTrip(null)
+            if (trip.enter) enterNext.current(current)
+            else pathRef.current?.querySelector(`[data-node="${current}"]`)?.scrollIntoView({ block: 'center' })
+          }}>{unitOf(trip.lapEnd).place} · {trip.from - unitOf(trip.lapEnd).from + 1}/{unitOf(trip.lapEnd).ids.length} <span>Avanti! »</span></button>
+        )}
       </>
     )
   }
@@ -713,6 +807,28 @@ export default function AvantiGame() {
           <div className={styles.sheet} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()} style={sheet.kind !== 'settings' ? unitVars(sheet.n) : undefined}>
             <button type="button" className={`${styles.iconBtn} ${styles.sheetClose}`} onClick={closeSheet} aria-label={t.close}><FiX /></button>
 
+            {sheet.kind === 'cities' && <>
+              <h2 className={styles.sheetTitle}>{x.cities}</h2>
+              {UNITS.map(u => <button type="button" className={styles.city} key={u.id} onClick={() => {
+                closeSheet()
+                pathRef.current?.querySelector(`[data-scene="${u.scene}"] [data-sign]`)?.scrollIntoView({ block: 'start' })
+              }}>
+                <span style={{ backgroundImage: `url(/avanti/avanti-${u.scene}.webp)` }} />
+                <div><b>{u.place} · {u.from}–{u.to}</b><small>{u.tr[lang]}</small></div>
+                {chaptersIn(u).filter(c => chapterDone(p, c)).length}/{u.ids.length}
+              </button>)}
+            </>}
+            {sheet.kind === 'exam' && (() => {
+              const u = unitOf(sheet.n)
+              const total = chaptersIn(u).reduce((sum, c) => sum + c.sets.length, 0)
+              return <>
+                <p className={styles.kicker}>{x.exam} · {u.from}–{u.to}</p>
+                <h2 className={styles.sheetTitle}>{u.place}</h2>
+                <p>{x.rules}</p>
+                <p className={styles.dim}>{x.need} · {required(total)}/{total}</p>
+                <button type="button" className={styles.btn} onClick={() => startExam(u.from)}>{t.begin} →</button>
+              </>
+            })()}
             {sheet.kind === 'chapter' && (() => {
               const c = byN(sheet.n), cp = p.ch[c.id], nx = nextStep(c.n)
               return (
@@ -811,7 +927,7 @@ export default function AvantiGame() {
                       <p>{t.resetSure}</p>
                       <div className={styles.rowBtns}>
                         <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setSure(false)}>{t.cancel}</button>
-                        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => { update(resetProgress); closeSheet() }}>{t.yes}</button>
+                        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => { navigate(1); markAt(byN(1).id); update(resetProgress); closeSheet() }}>{t.yes}</button>
                       </div>
                     </>
                   )}

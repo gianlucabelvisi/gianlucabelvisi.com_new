@@ -234,7 +234,7 @@ export function Piazza({ scene, groups, script }: { scene: string; groups: { n: 
  * out of your way and back. At a brisk pace, with footsteps, while the map scrolls to keep you in the middle of the
  * screen. Then it calls onArrive.
  */
-export function Traveller({ who, from, toN, onArrive }: { who: Person; from: Spot; toN: number; onArrive: () => void }) {
+export function Traveller({ who, from, toN, onArrive, sprint }: { sprint: boolean; who: Person; from: Spot; toN: number; onArrive: () => void }) {
   const el = useRef<HTMLDivElement>(null)
   const [img] = useMemo(() => { try { return [avatarFigure(who.avatar, 'idle')] } catch { return [''] } }, [who.avatar])
   const done = useRef(onArrive)
@@ -248,9 +248,10 @@ export function Traveller({ who, from, toN, onArrive }: { who: Person; from: Spo
     const begin = () => {
       const ghost = path.querySelector('[data-person="me"]')
       if (!ghost && tries++ < 60) { raf = requestAnimationFrame(begin); return }
-      cleanup = walk(me, path, ghost, from, toN, done)
+      cleanup = walk(me, path, ghost, from, toN, done, sprint)
     }
-    raf = requestAnimationFrame(begin)
+    // Let the destination Piazza's ResizeObserver place the ghost before measuring it.
+    raf = requestAnimationFrame(() => { raf = requestAnimationFrame(begin) })
     return () => { cancelAnimationFrame(raf); cleanup() }
     // the walk is planned once, when it starts
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -346,7 +347,7 @@ function route(path: HTMLElement, a: Spot, b: Spot): Spot[] {
       if (ng < g[nk]) { g[nk] = ng; prev[nk] = k; push(ng + Math.hypot(ec - nc, er - nr), nk) }
     }
   }
-  if (prev[end] < 0 && end !== start) return [a, b]
+  if (start === end || prev[end] < 0) return [a, b]
   const cells: Spot[] = []
   for (let k = end; k >= 0; k = prev[k]) { cells.unshift(at(k % cols, Math.floor(k / cols))); if (k === start) break }
   cells[0] = a; cells[cells.length - 1] = b
@@ -372,7 +373,7 @@ function route(path: HTMLElement, a: Spot, b: Spot): Spot[] {
 }
 
 /** The walk itself: plan the route, then move `me` along it frame by frame. Returns how to stop it. */
-function walk(me: HTMLDivElement, path: HTMLElement, ghost: Element | null, from: Spot, toN: number, done: { current: () => void }): () => void {
+function walk(me: HTMLDivElement, path: HTMLElement, ghost: Element | null, from: Spot, toN: number, done: { current: () => void }, sprint: boolean): () => void {
   const box = path.getBoundingClientRect()
   const g = ghost?.getBoundingClientRect() ?? path.querySelector(`[data-node="${toN}"] [data-tile]`)?.getBoundingClientRect()
   if (!g) { done.current(); return () => {} }
@@ -380,7 +381,7 @@ function walk(me: HTMLDivElement, path: HTMLElement, ghost: Element | null, from
   const pts = route(path, from, to)
   const lens = pts.slice(1).map((q, i) => Math.hypot(q.x - pts[i].x, q.y - pts[i].y))
   const total = lens.reduce((x, y) => x + y, 0) || 1
-  const ms = Math.min(4500, Math.max(1000, (total / 170) * 1000))
+  const ms = sprint ? Math.min(1300, Math.max(650, total * 2.4)) : Math.min(4500, Math.max(1000, (total / 170) * 1000))
   // the map's scroller: the nearest ancestor that scrolls
   let scroller: HTMLElement | null = path.parentElement
   while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement

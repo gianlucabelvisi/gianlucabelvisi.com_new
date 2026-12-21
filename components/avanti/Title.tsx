@@ -66,8 +66,8 @@ function Journey({ lang }: { lang: Lang }) {
   )
 }
 
-export function Title({ lang, name, avatar, ready, started, music, onMusic, onMenu, onPlay }: {
-  lang: Lang; name: string; avatar: AvatarSpec; ready: boolean; started: boolean; music: boolean
+export function Title({ lang, name, avatar, ready, music, onMusic, onMenu, onPlay }: {
+  lang: Lang; name: string; avatar: AvatarSpec; ready: boolean; music: boolean
   onMusic: () => void; onMenu: () => void; onPlay: () => void
 }) {
   const t = UI[lang]
@@ -79,24 +79,20 @@ export function Title({ lang, name, avatar, ready, started, music, onMusic, onMe
         {music ? <FiMusic /> : <FiVolumeX />}
       </button>
       <div className={styles.titleInner}>
-        <div className={styles.unitBanner} style={{ ['--unit' as string]: '#f2784b', ['--unitShade' as string]: '#b4431d' }}>
-          <span className={styles.ribbon} aria-hidden="true" />
-          <div className={`${styles.plaque} ${styles.titlePlaque}`}>
-            <p className={styles.unitNum}>Italiano · città per città</p>
-            <h1 className={styles.titleLogo}>Avanti<em>!</em></h1>
+        <h1 className={styles.titleSign}>
+          <button type="button" className={styles.titleBtn} onClick={onPlay} aria-label="Avanti!">
+            <span className={styles.unitNum}>Italiano · città per città</span>
+            <span className={styles.titleLogo}>Avanti<em>!</em><FiPlay aria-hidden="true" fill="currentColor" /></span>
             <span className={styles.flourish} aria-hidden="true" />
-            <p className={styles.titleTag}>{t.tagline}</p>
-          </div>
-        </div>
+            <span className={styles.titleTag}>{t.tagline}</span>
+          </button>
+        </h1>
         {ready && (
           <div className={styles.titleYou}>
             <Portrait spec={avatar} size={46} />
             <p className={styles.titleHello}>Ciao, {name}!</p>
           </div>
         )}
-        <button type="button" className={`${styles.btn} ${styles.titleBtn}`} onClick={onPlay}>
-          {!ready ? 'Inizia' : started ? 'Continua' : 'Andiamo!'}
-        </button>
       </div>
     </div>
   )
