@@ -86,3 +86,17 @@ export async function pullCrowd(code: string): Promise<Neighbour[] | null> {
     return null
   }
 }
+
+export interface Leader { id: string; rank: number; name: string; avatar: AvatarSpec; at: string; xp: number; chapters: number; me: boolean }
+
+/** The leaderboard (convex/avanti.ts `leaderboard`), or null when it can't be reached */
+export async function pullLeaders(code: string): Promise<Leader[] | null> {
+  if (!convex) return null
+  try {
+    const list = await convex.query(api.avanti.leaderboard, { player: code })
+    return list.map(l => ({ ...l, avatar: cleanAvatar(l.avatar) }))
+  } catch (e) {
+    console.warn('[avanti] could not load the leaderboard', e)
+    return null
+  }
+}

@@ -1,31 +1,32 @@
+function material(col, row, size) {
+  const image = terrain;
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = size * 2;
+  const ctx = tile.getContext("2d"),
+    w = image.width / 2,
+    h = image.height / 2;
+  for (const dx of [1, -1])
+    for (const dy of [1, -1]) {
+      ctx.setTransform(dx, 0, 0, dy, size, size);
+      ctx.drawImage(
+        image,
+        col * w + 20,
+        row * h + 20,
+        w - 40,
+        h - 40,
+        0,
+        0,
+        size,
+        size,
+      );
+    }
+  return m.createPattern(tile, "repeat");
+}
 // Bake the circuit once. All distances use the same ground plane as the car.
-function paintStage(image) {
+function paintStage() {
   const ground = map.getContext("2d"),
     objects = props.getContext("2d");
   let m = ground;
-  function material(col, row, size) {
-    const tile = document.createElement("canvas");
-    tile.width = tile.height = size * 2;
-    const ctx = tile.getContext("2d"),
-      w = image.width / 2,
-      h = image.height / 2;
-    for (const dx of [1, -1])
-      for (const dy of [1, -1]) {
-        ctx.setTransform(dx, 0, 0, dy, size, size);
-        ctx.drawImage(
-          image,
-          col * w + 20,
-          row * h + 20,
-          w - 40,
-          h - 40,
-          0,
-          0,
-          size,
-          size,
-        );
-      }
-    return ground.createPattern(tile, "repeat");
-  }
   const asphalt = material(0, 0, 480),
     grit = material(1, 0, 410);
   const grass = material(0, 1, 580),
@@ -156,12 +157,112 @@ function paintStage(image) {
   for (let i = 0; i < 115; i++) {
     const x = rand() * 1780,
       y = 2150 + rand() * 630;
-    if (nearest(x, y)[1] > 122) add((i % 2) + 30, x, y, 9 + rand() * 10);
+    if (x < 540 && nearest(x, y)[1] > 122)
+      add((i % 2) + 30, x, y, 9 + rand() * 10);
   }
-  for (let x = 720, j = 0; x < 1780; x += 146, j++) {
-    add(j % 4, x, 2285 - rand() * 12, 115 + rand() * 19);
-    add((j + 2) % 4, x + 40, 2790 + rand() * 13, 121 + rand() * 12);
+  // Two lanes meet the course at the gap between the spectator pens.
+  // Facades face the camera, with their thresholds on the south edge.
+  m = ground;
+  function lane(width, points) {
+    m.save();
+    m.lineCap = m.lineJoin = "round";
+    m.beginPath();
+    for (const [x, y] of points) m.lineTo(x, y);
+    for (const [extra, color] of [
+      [10, "#78684980"],
+      [4, "#e3ce9f"],
+      [0, grit],
+    ]) {
+      m.lineWidth = width + extra;
+      m.strokeStyle = color;
+      m.stroke();
+    }
+    m.restore();
   }
+  lane(50, [
+    [1170, 2450],
+    [1170, 2310],
+    [1120, 2185],
+    [1160, 1950],
+  ]);
+  lane(39, [
+    [615, 2210],
+    [830, 2275],
+    [1148, 2260],
+    [1440, 2180],
+    [1820, 2160],
+    [1890, 1990],
+  ]);
+  lane(53, [
+    [1170, 2450],
+    [1170, 2650],
+    [1260, 2800],
+    [1270, 3010],
+  ]);
+  lane(37, [
+    [520, 2670],
+    [820, 2725],
+    [1195, 2690],
+    [1510, 2780],
+    [1760, 2740],
+    [1930, 2880],
+  ]);
+  const homes = [
+    [2, 745, 2200, 152, 2250],
+    [0, 939, 2222, 169, 2270],
+    [1, 1000, 2040, 136, 2240],
+    [3, 1260, 2170, 148, 2227],
+    [0, 1435, 2115, 160, 2180],
+    [2, 1700, 2120, 155, 2165],
+    [1, 1580, 2280, 134, 2180],
+    [3, 1785, 2290, 128, 2160],
+    [1, 689, 2840, 139, 2700],
+    [0, 884, 2875, 175, 2720],
+    [3, 1080, 2810, 148, 2700],
+    [2, 1455, 2910, 161, 2770],
+    [0, 1660, 2885, 145, 2760],
+    [3, 1570, 2700, 134, 2770],
+  ];
+  for (const [id, x, y, size, street] of homes) {
+    const edge = street > y ? y : y - size * 0.54;
+    lane(19, [
+      [x, edge],
+      [x, street],
+    ]);
+    box(
+      m,
+      "#d4bf96b0",
+      x - size * 0.55,
+      y - size * 0.64,
+      size * 1.1,
+      size * 0.75,
+    );
+    box(
+      m,
+      "#66553852",
+      x - size * 0.41,
+      y - size * 0.54,
+      size * 0.96,
+      size * 0.6,
+    );
+    add(id, x, y, size);
+  }
+  for (const [x, y, size] of [
+    [840, 2160, 84],
+    [1038, 2190, 76],
+    [1338, 2090, 95],
+    [1480, 2290, 72],
+    [1630, 2090, 94],
+    [815, 2820, 78],
+    [985, 2900, 95],
+    [1380, 2710, 84],
+    [1780, 2890, 101],
+    [1330, 2850, 75],
+  ]) {
+    scenery.push({ x, y, id: 6 + Math.floor(rand() * 3), size });
+    oval(objects, "#24382152", x + 10, y - 4, size * 0.36, size * 0.22);
+  }
+  m = objects;
   m.globalCompositeOperation = "destination-out";
   line(m, 0, N, 213, "black");
   m.globalCompositeOperation = "source-over";
@@ -274,6 +375,7 @@ function paintStage(image) {
   for (const s of [-1, 1]) {
     for (let x = 1980; x < 2580; x += 43) add(26, x, 2450 + s * 96, 48);
     for (let x = 700; x < 1710; x += 40) {
+      if (x >= 1120 && x <= 1220) continue;
       const yy = 2450 + s * 118;
       add(24, x, yy, 45);
       if (rand() < 0.18) continue;
@@ -284,6 +386,7 @@ function paintStage(image) {
       }
     }
   }
+  waterline = lake;
   scenery.sort((a, b) => a.y - b.y);
   m = ground;
   for (let j = 0; j < 20; j++)
@@ -347,9 +450,9 @@ function projection(item) {
 }
 function drawScenery(X, Y, halfW, halfH, foreground) {
   const bob = Math.sin(performance.now() * 0.0017) * 0.85;
-  for (const item of scenery) {
+  for (const item of coastal ? coastProps : scenery) {
     const { x: tx, y: ty, size, id, prop, angle } = item;
-    if (ty > Y + halfH + 210) break;
+    if (ty > Y + halfH + 300) break;
     if (
       ty > y !== foreground ||
       abs(tx - X) > halfW + size * 0.6 ||
@@ -378,5 +481,71 @@ function drawScenery(X, Y, halfW, halfH, foreground) {
     } else c.transform(1, 0, -(tx - X) * 0.00024, 1, 0, 0);
     c.drawImage(sprite.canvas, -size / 2, -sprite.base * size, size, size);
     c.restore();
+  }
+}
+
+// Resolve only nearby solid footprints. The bridge deck overrides the inlet.
+const obstacles = new Map();
+let waterline;
+function indexObstacles() {
+  obstacles.clear();
+  function insert(x, y, r) {
+    const key = Math.floor(y / 128) * 256 + Math.floor(x / 128);
+    if (!obstacles.has(key)) obstacles.set(key, []);
+    obstacles.get(key).push({ x, y, r });
+  }
+  for (const { x, y, id, prop, size, angle } of coastal
+    ? coastProps
+    : scenery) {
+    if (!prop) insert(x, y, 7);
+    else if (id < 4) {
+      for (const side of [-1, 1])
+        insert(x + size * 0.19 * side, y - size * 0.27, size * 0.25);
+    } else if (id < 8) insert(x, y - size * 0.18, size * 0.3);
+    else if (id >= 24 && id < 28) {
+      const count = Math.ceil(size / 14);
+      for (let j = 0; j <= count; j++) {
+        const t = size * (j / count - 0.5);
+        insert(x + cos(angle) * t, y + sin(angle) * t, 3);
+      }
+    }
+  }
+}
+function terrainContact(d, oldX, oldY) {
+  const key = Math.floor(d.y / 128) * 256 + Math.floor(d.x / 128);
+  for (let row = -1; row <= 1; row++)
+    for (let col = -1; col <= 1; col++) {
+      const nearby = obstacles.get(key + 256 * row + col);
+      if (!nearby) continue;
+      for (const obstacle of nearby) {
+        const dx = d.x - obstacle.x,
+          dy = d.y - obstacle.y,
+          r = obstacle.r + 13;
+        if (dx * dx + dy * dy >= r * r) continue;
+        const dist = hypot(dx, dy) || 1,
+          nx = dx / dist,
+          ny = dy / dist;
+        d.x += nx * (r - dist);
+        d.y += ny * (r - dist);
+        const impact = min(0, d.vx * nx + d.vy * ny);
+        d.vx -= 1.18 * impact * nx;
+        d.vy -= 1.18 * impact * ny;
+      }
+    }
+  if (
+    d.x < 18 ||
+    d.y < 18 ||
+    d.x > (coastal ? coastWidth : map.width) - 18 ||
+    d.y > (coastal ? coastHeight : map.height) - 18 ||
+    (coastal
+      ? d.y > seaLevel(d.x) - 8
+      : d.distance > 100 &&
+        (m.isPointInPath(waterline, d.x, d.y) ||
+          hypot((d.x - 2270) / 226, (d.y - 2490) / 620) < 1))
+  ) {
+    d.x = oldX;
+    d.y = oldY;
+    d.vx *= -0.35;
+    d.vy *= -0.35;
   }
 }

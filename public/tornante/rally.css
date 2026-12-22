@@ -357,3 +357,89 @@ h2 {
 h1 span {
   color: #c63818;
 }
+.arrivo #signal {
+  white-space: nowrap;
+  top: 7%;
+  color: var(--ink);
+  background: var(--gold);
+  border-inline: 6px solid var(--cream);
+  transform: translateX(-50%) skewX(-9deg);
+  text-transform: uppercase;
+  animation: flag-in 0.38s ease-out;
+}
+@keyframes flag-in {
+  from {
+    opacity: 0;
+    transform: translateX(-85%) skewX(-9deg);
+  }
+}
+.classification {
+  display: inline-block;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font: 700 clamp(10px, 1.3vw, 14px) monospace;
+  border-top: 5px solid;
+  border-image: repeating-conic-gradient(#fff2cd 0 25%, #082e29 0 50%) 5;
+  padding: 6px 0;
+}
+#outcome {
+  color: var(--gold);
+  font-size: clamp(23px, 5vw, 62px);
+  text-transform: uppercase;
+}
+#results {
+  background: linear-gradient(105deg, #041d1bf7, #083d34ed 60%, #041d1bcb);
+}
+#order .you {
+  background: #ffbf4020;
+  border-left: 3px solid var(--gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #results {
+    animation: classify 0.45s ease-out;
+  }
+  #order div {
+    animation: classify 0.36s ease-out both;
+  }
+  #order div:nth-child(2) {
+    animation-delay: 0.09s;
+  }
+  #order div:nth-child(3) {
+    animation-delay: 0.18s;
+  }
+  #order div:nth-child(4) {
+    animation-delay: 0.27s;
+  }
+}
+@keyframes classify {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.routes {
+  display: flex;
+  margin-top: 26px;
+  border: 2px solid var(--ink);
+}
+.routes button {
+  flex: 1;
+  background: transparent;
+  padding: 12px 0;
+  font-size: clamp(12px, 1.25vw, 16px);
+  color: var(--ink);
+}
+.routes button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--cream);
+}
+.routes button:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 3px;
+}
+#routeDetails {
+  margin: 12px 0 20px;
+}
+.spain i {
+  background: linear-gradient(#b42516 25%, #ffbe39 25% 75%, #b42516 75%);
+}

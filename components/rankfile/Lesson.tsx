@@ -59,7 +59,7 @@ const BLITZ_MS = 60_000
  * One game: LESSON_LENGTH prompts with three hearts (lesson), every prompt with no hearts (scored),
  * or as many as fit in a minute (blitz). The board is driven imperatively (Board3D); the rest is React state.
  */
-export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPieceStyle, avatar, world, title, exercises, fast, color, seconds = SECONDS, xpMult = 1, mode = 'lesson', badge, onDone, onQuit }: {
+export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPieceStyle, avatar, world, title, exercises, fast, color, seconds = SECONDS, xpMult = 1, mode = 'lesson', relaxed = false, badge, onDone, onQuit }: {
   pieces3D: boolean
   askPieceStyle: boolean
   onPieceStyle: (pieces3D: boolean) => void
@@ -74,6 +74,8 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
   xpMult?: number
   color: string
   mode?: LessonMode
+  /** no clock and no hearts on show: a visitor's first squares */
+  relaxed?: boolean
   /** a label in the top bar, e.g. "Daily #12" */
   courseId?: string
   boss?: Boss
@@ -137,12 +139,14 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
     if (e.lead?.move) {
       await wait(600)
       if (!alive()) return
+      sfx(e.lead.move.capturedAt ? 'capture' : 'move')
       await b.playMove(e.lead.move)
       if (!alive()) return
       b.mark(e.lead.move.from,'from')
       b.mark(e.lead.move.to,'to')
       await wait(500)
       if (!alive()) return
+      if (e.kind === 'name-move') b.clearMarks()
     }
     if (e.recall && e.steps) {
       onWatch()
@@ -344,7 +348,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
       if (ex.kind === 'follow' && ex.path) ex.path.filter(s=>s!==ex.square).forEach(sq => b?.mark(sq, 'trail'))
       b?.glow(null)
       b?.mark(ex.square, 'ok')
-      advanceTimer.current = setTimeout(next, blitz ? 380 : note ? 1900 : 1500)
+      advanceTimer.current = setTimeout(next, blitz ? 380 : ex.story ? 5200 : note ? 1900 : 1500)
     } else {
       comboRef.current = 0
       setCombo(0)
@@ -367,7 +371,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
         b?.mark(ex.square, 'hint')
       }
       if (mode === 'lesson') { livesRef.current -= 1; setLives(livesRef.current) }
-      advanceTimer.current = setTimeout(next, blitz ? 1200 : 2800)
+      advanceTimer.current = setTimeout(next, blitz ? 1200 : ex.story ? 6500 : 2800)
     }
   }, [boss, blitz, ex, mode, next, phase, LIMIT, xpMult, i])
   useEffect(() => { submitRef.current = submit }, [submit])
@@ -511,7 +515,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
           data-low={blitz && blitzLeft < 10_000 ? '1' : undefined}>
           <div style={{ width: `${progress * 100}%` }} />
         </div>}
-        {mode === 'lesson' ? (
+        {relaxed ? null : mode === 'lesson' ? (
           <div className={styles.hearts} aria-label={`${lives} hearts left`}>
             {Array.from({ length: LIVES }, (_, k) => <Icon key={k} name="heart" className={k < lives ? styles.heart : styles.heartGone} />)}
           </div>
@@ -567,13 +571,14 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
               <span className={styles.companion} data-reaction={reaction}>
                 <Figurine spec={player} reaction={reaction} />
               </span>
-              {!blitz && <span className={styles.clockRing} data-duel={duel} role="timer" data-low={secs <= 3 && phase === 'answer' || undefined}
+              {!blitz && !relaxed && <span className={styles.clockRing} data-duel={duel} role="timer" data-low={secs <= 3 && phase === 'answer' || undefined}
                 style={{ ['--remaining' as string]: `${left / budget * 100}%` }}>
                 <b>{boss ? Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0') : phase === 'answer' ? secs+'s' : phase === 'feedback' ? (feedback?.ok ? '✓' : feedback?.typed === null ? '0s' : '×') : '…'}</b>
               </span>}
             </div>
+            {ex?.again && <p className={styles.again}><Icon name="replay" /> You missed this one before</p>}
             {ex?.score && courseId==='openings' && <p className={styles.dim}>{ex.score}</p>}
-            {ex?.kind === 'name-square' && <><p className={styles.kicker}>Which square is glowing?</p><h2>Type its name</h2></>}
+            {ex?.kind === 'name-square' && <><p className={styles.kicker}>Which square is glowing?</p><h2>Type its name</h2>{ex.coach && <p>{ex.coach}</p>}</>}
             {ex?.kind === 'find-square' && <><p className={styles.kicker}>Tap this square</p><h2 className={styles.bigSquare}>{ex.square}</h2></>}
             {ex?.kind === 'name-piece' && <><p className={styles.kicker}>Which piece is on the gold square?</p><h2>Press its letter</h2></>}
             {ex?.kind === 'find-piece' && ex.piece && (
@@ -648,6 +653,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
                   <b>{feedback.ok ? (combo >= 3 ? `${combo} in a row!` : 'Correct!') : feedback.typed === null ? 'Time’s up' : 'Not quite'}</b>
                   <p>{feedback.ok ? <><code>{feedback.ex.answer}</code> +{mode === 'lesson' ? feedback.xp + ' XP' : feedback.pts + ' pts'}</> : explain(feedback)}</p>
                   {feedback.ok && feedback.note && <p>{feedback.note}</p>}
+                  {feedback.ex.story && <p>{feedback.ex.story}</p>}
                 </div>
                 {!blitz && <button className={styles.feedbackNext} onClick={e => { e.stopPropagation(); next() }}>Continue</button>}
               </div>
@@ -660,7 +666,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
         <div className={styles.modalWrap} onClick={() => setConfirmQuit(false)}>
           <div className={styles.modal} onClick={e => e.stopPropagation()}>
             <h3>Quit?</h3>
-            <p className={styles.dim}>{mode === 'lesson' ? 'You’ll lose this lesson’s progress, and it won’t count towards your streak.' : 'This round won’t be scored.'}</p>
+            <p className={styles.dim}>{relaxed ? 'Only a couple of squares to go.' : mode === 'lesson' ? 'You’ll lose this lesson’s progress, and it won’t count towards your streak.' : 'This round won’t be scored.'}</p>
             <div className={styles.row}>
               <button className={styles.btn} onClick={() => setConfirmQuit(false)}>Keep going</button>
               <button className={styles.btnGhost} onClick={onQuit}>Quit</button>

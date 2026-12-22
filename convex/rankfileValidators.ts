@@ -25,4 +25,6 @@ export const rankfileProfile = v.object({
     combo: v.number(), quick: v.number(), blitz: v.number(), blitzOk: v.number(), dailies: v.number(), lastDaily: v.string(), sent: v.number(), friends: v.number(),
   })),
   avatar: v.optional(v.union(v.null(), rankfileAvatar)),
+  skills: v.optional(v.record(v.string(), v.object({ ok: v.number(), bad: v.number() }))),
+  review: v.optional(v.array(v.object({ id: v.string(), box: v.number(), due: v.string(), at: v.number() }))),
 })

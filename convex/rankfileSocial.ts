@@ -2,7 +2,8 @@ import { ConvexError, v } from 'convex/values'
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
 import { LEVELS, UNITS } from '../lib/rankfile/levels'
-import { cleanName, runKey } from '../lib/rankfile/profile'
+import { cleanName, runKey, sanitizeProfile } from '../lib/rankfile/profile'
+import { boardOpen, earnableXp, plausible, type Score } from '../lib/rankfile/scoring'
 import { publicName } from '../lib/rankfile/names'
 import { rankfileAvatar } from './rankfileValidators'
 
@@ -14,8 +15,8 @@ import { rankfileAvatar } from './rankfileValidators'
  * their progress, lib/rankfile/storage.ts). Other people only ever see a separate 8-character public id, made
  * here on first contact. Invite and challenge links carry the public id or a challenge code, never the secret.
  *
- * Scores are trusted from the client, as for Tetratro: this is a blog game among friends; the checks keep the
- * tables tidy, not cheat-proof.
+ * Rounds are played and counted in the browser. lib/rankfile/scoring.ts turns away scores and weekly XP that no
+ * round could have produced; someone determined can still send a believable one.
  */
 
 const CODE = /^[A-Z0-9]{10}$/
@@ -83,16 +84,15 @@ export const hello = mutation({
   handler: async (ctx, a) => {
     const publicId = await ensureId(ctx, a.player)
     const card = await cardOf(ctx, publicId)
-    const saved = a.listed && a.avatar && cleanName(a.name)
-      ? await ctx.db.query('rankfilePlayers').withIndex('by_player', q => q.eq('player', a.player)).unique()
-      : null
-    const profile = saved?.profile
+    const saved = await ctx.db.query('rankfilePlayers').withIndex('by_player', q => q.eq('player', a.player)).unique()
+    const earnable = saved ? earnableXp(sanitizeProfile(saved.profile), a.week) : 0
+    const profile = a.listed && a.avatar && cleanName(a.name) ? saved?.profile : undefined
     const completed = new Set(profile?.levels.filter(l => l.stars > 0).map(l => l.id))
     const stop = profile && (LEVELS.find(l => !completed.has(runKey(l.id, profile.prestige ?? 0))) ?? LEVELS[LEVELS.length - 1])
     const fields = {
       mapUnit: stop?.unit, mapLevel: stop?.n,
       name: cleanName(a.name), avatar: a.avatar, prestige: num(a.prestige, 99), xp: num(a.xp, 1e9), streak: num(a.streak, 1e5),
-      week: /^\d{4}-W\d\d$/.test(a.week) ? a.week : '', weekXp: num(a.weekXp, 1e7), listed: a.listed, updated: Date.now(),
+      week: /^\d{4}-W\d\d$/.test(a.week) ? a.week : '', weekXp: num(a.weekXp, earnable), listed: a.listed, updated: Date.now(),
     }
     if (card) await ctx.db.patch(card._id, fields)
     else await ctx.db.insert('rankfileCards', { publicId, ...fields })
@@ -208,9 +208,11 @@ export const removeFriend = mutation({
 const scoreArgs = { score: v.number(), ok: v.number(), tot: v.number(), ms: v.number(), grid: v.string() }
 const scoreRow = v.object({ rank: v.number(), card: cardOut, score: v.number(), ok: v.number(), tot: v.number(), ms: v.number(), grid: v.string(), me: v.boolean() })
 
-function cleanScore(a: { score: number; ok: number; tot: number; ms: number; grid: string }) {
-  return { score: num(a.score, 1e6), ok: num(a.ok, 1000), tot: num(a.tot, 1000), ms: num(a.ms, 1e8), grid: a.grid.replace(/[^01]/g, '').slice(0, 120) }
-}
+type Mode = (typeof MODES)[number]
+const isMode = (m: string): m is Mode => (MODES as readonly string[]).includes(m)
+const scoreOf = ({ score, ok, tot, ms, grid }: Score): Score => ({ score, ok, tot, ms, grid })
+/** Rows from before the checks existed: impossible ones stay off the boards */
+const honest = (r: Doc<'rankfileScores'>) => isMode(r.mode) && plausible(r.mode, r, false)
 
 /**
  * Record a score. Daily challenge and friend challenges keep your first attempt only (so a replay can't
@@ -220,23 +222,28 @@ export const submitScore = mutation({
   args: { player: v.string(), mode: v.string(), key: v.string(), ...scoreArgs },
   returns: v.object({ rank: v.number(), total: v.number(), counted: v.boolean(), best: v.number() }),
   handler: async (ctx, a) => {
-    if (!(MODES as readonly string[]).includes(a.mode)) throw new ConvexError('Unknown mode')
-    if (!/^[A-Za-z0-9-]{1,16}$/.test(a.key)) throw new ConvexError('Invalid key')
+    if (!isMode(a.mode)) throw new ConvexError('Unknown mode')
+    let rules = a.mode
+    if (a.mode === 'challenge') {
+      const c = await ctx.db.query('rankfileChallenges').withIndex('by_code', q => q.eq('code', a.key)).unique()
+      if (!c) throw new ConvexError('Unknown challenge')
+      if (c.levelId === 'blitz') rules = 'blitz'
+    } else if (!boardOpen(a.mode, a.key, Date.now())) throw new ConvexError('That board is closed')
+    if (!plausible(rules, a)) throw new ConvexError('That score isn’t possible')
     const publicId = await ensureId(ctx, a.player)
-    const s = cleanScore(a)
+    const s = scoreOf(a)
     const existing = await ctx.db.query('rankfileScores').withIndex('by_player', q => q.eq('mode', a.mode).eq('key', a.key).eq('publicId', publicId)).unique()
     let counted = false
     if (!existing) {
       await ctx.db.insert('rankfileScores', { mode: a.mode, key: a.key, publicId, ...s, at: Date.now() })
       counted = true
-    } else if (a.mode === 'blitz' && s.score > existing.score) {
+    } else if (a.mode === 'blitz' && (s.score > existing.score || !honest(existing))) {
       await ctx.db.patch(existing._id, { ...s, at: Date.now() })
       counted = true
     }
-    const best = Math.max(s.score, existing?.score ?? 0)
-    const better = await ctx.db.query('rankfileScores').withIndex('by_key', q => q.eq('mode', a.mode).eq('key', a.key).gt('score', best)).take(1000)
-    const total = (await ctx.db.query('rankfileScores').withIndex('by_key', q => q.eq('mode', a.mode).eq('key', a.key)).take(5000)).length
-    return { rank: better.length + 1, total, counted, best }
+    const best = counted ? s.score : existing!.score
+    const all = (await ctx.db.query('rankfileScores').withIndex('by_key', q => q.eq('mode', a.mode).eq('key', a.key)).take(5000)).filter(honest)
+    return { rank: all.filter(r => r.score > best).length + 1, total: all.length, counted, best }
   },
 })
 
@@ -247,7 +254,7 @@ export const scores = query({
   handler: async (ctx, { mode, key, player, friendsOnly }) => {
     const myId = player ? await publicIdOf(ctx, player) : null
     const circle = friendsOnly && myId ? new Set([myId, ...(await friendIds(ctx, myId))]) : null
-    const rows = await ctx.db.query('rankfileScores').withIndex('by_key', q => q.eq('mode', mode).eq('key', key)).order('desc').take(1000)
+    const rows = (await ctx.db.query('rankfileScores').withIndex('by_key', q => q.eq('mode', mode).eq('key', key)).order('desc').take(1000)).filter(honest)
     const top: (typeof scoreRow.type)[] = []
     let me: typeof scoreRow.type | null = null
     let rank = 0
@@ -270,18 +277,62 @@ export const scores = query({
 
 /* ------------------------------------------------------------------ challenges */
 
-/** Turn a lesson you just played into a challenge link: same level, same seed, your score to beat */
+/** Rounds one friend may have waiting from another */
+const MAX_WAITING = 5
+const TWO_WEEKS = 14 * 864e5
+
+const scoreIn = async (ctx: QueryCtx, code: string, publicId: string) =>
+  (await ctx.db.query('rankfileScores').withIndex('by_player', q => q.eq('mode', 'challenge').eq('key', code).eq('publicId', publicId)).unique())?.score ?? null
+
+/**
+ * Turn a round you just played into a challenge: same level, same seed, your score to beat. Without `to` it is a
+ * link anyone can open; with it, the round goes straight to that friend's inbox as well.
+ */
 export const createChallenge = mutation({
-  args: { player: v.string(), levelId: v.string(), seed: v.string(), ...scoreArgs },
+  args: { player: v.string(), levelId: v.string(), seed: v.string(), to: v.optional(v.string()), ...scoreArgs },
   returns: v.object({ code: v.string() }),
   handler: async (ctx, a) => {
-    const publicId = await ensureId(ctx, a.player)
     if (!/^[a-z-]{1,24}$/.test(a.levelId) || !/^[a-z0-9]{1,16}$/.test(a.seed)) throw new ConvexError('Invalid challenge')
+    if (!plausible(a.levelId === 'blitz' ? 'blitz' : 'challenge', a, false)) throw new ConvexError('That score isn’t possible')
+    const publicId = await ensureId(ctx, a.player)
+    if (a.to) {
+      if (!(await friendIds(ctx, publicId)).includes(a.to)) throw new ConvexError('Not a friend')
+      const recent = await ctx.db.query('rankfileChallenges').withIndex('by_to', q => q.eq('to', a.to).gt('at', Date.now() - TWO_WEEKS)).collect()
+      const mine = recent.filter(c => c.from === publicId)
+      const open = (await Promise.all(mine.map(c => scoreIn(ctx, c.code, a.to!)))).filter(x => x === null)
+      if (open.length >= MAX_WAITING) throw new ConvexError('Enough rounds waiting')
+    }
     let code = randomId(7)
     while (await ctx.db.query('rankfileChallenges').withIndex('by_code', q => q.eq('code', code)).unique()) code = randomId(7)
-    await ctx.db.insert('rankfileChallenges', { code, levelId: a.levelId, seed: a.seed, from: publicId, at: Date.now() })
-    await ctx.db.insert('rankfileScores', { mode: 'challenge', key: code, publicId, ...cleanScore(a), at: Date.now() })
+    await ctx.db.insert('rankfileChallenges', { code, levelId: a.levelId, seed: a.seed, from: publicId, to: a.to, at: Date.now() })
+    await ctx.db.insert('rankfileScores', { mode: 'challenge', key: code, publicId, ...scoreOf(a), at: Date.now() })
     return { code }
+  },
+})
+
+const waiting = v.object({ code: v.string(), levelId: v.string(), seed: v.string(), from: cardOut, fromScore: v.number(), at: v.number() })
+const sent = v.object({ code: v.string(), levelId: v.string(), to: cardOut, mine: v.number(), theirs: v.union(v.null(), v.number()), at: v.number() })
+
+/** Rounds friends sent you that you haven't played, and how the ones you sent turned out (the last two weeks) */
+export const inbox = query({
+  args: { player: v.string() },
+  returns: v.object({ waiting: v.array(waiting), sent: v.array(sent) }),
+  handler: async (ctx, { player }) => {
+    const me = await publicIdOf(ctx, player)
+    if (!me) return { waiting: [], sent: [] }
+    const since = Date.now() - TWO_WEEKS
+    const got = await ctx.db.query('rankfileChallenges').withIndex('by_to', q => q.eq('to', me).gt('at', since)).order('desc').take(30)
+    const gave = await ctx.db.query('rankfileChallenges').withIndex('by_from', q => q.eq('from', me).gt('at', since)).order('desc').take(60)
+    const incoming = await Promise.all(got.map(async c => {
+      const from = await cardOf(ctx, c.from)
+      if (!from || (await scoreIn(ctx, c.code, me)) !== null) return []
+      return [{ code: c.code, levelId: c.levelId, seed: c.seed, from: toCard(from), fromScore: (await scoreIn(ctx, c.code, c.from)) ?? 0, at: c.at }]
+    }))
+    const outgoing = await Promise.all(gave.filter(c => c.to).slice(0, 10).map(async c => {
+      const to = await cardOf(ctx, c.to!)
+      return to ? [{ code: c.code, levelId: c.levelId, to: toCard(to), mine: (await scoreIn(ctx, c.code, me)) ?? 0, theirs: await scoreIn(ctx, c.code, c.to!), at: c.at }] : []
+    }))
+    return { waiting: incoming.flat(), sent: outgoing.flat() }
   },
 })
 
@@ -293,8 +344,7 @@ export const challenge = query({
     const c = await ctx.db.query('rankfileChallenges').withIndex('by_code', q => q.eq('code', code)).unique()
     if (!c) return null
     const from = await cardOf(ctx, c.from)
-    const fromScore = await ctx.db.query('rankfileScores').withIndex('by_player', q => q.eq('mode', 'challenge').eq('key', code).eq('publicId', c.from)).unique()
-    return { code, levelId: c.levelId, seed: c.seed, from: from ? toCard(from) : null, fromScore: fromScore?.score ?? 0, at: c.at }
+    return { code, levelId: c.levelId, seed: c.seed, from: from ? toCard(from) : null, fromScore: (await scoreIn(ctx, code, c.from)) ?? 0, at: c.at }
   },
 })
 

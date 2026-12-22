@@ -1,4 +1,5 @@
 /** Rank & File, browser side: the player code, the local copy of the profile, and small settings */
+import type { OwnGame, Site } from './games'
 import { emptyProfile, sanitizeProfile, type Profile } from './profile'
 
 const KEY_PLAYER = 'rankfile:player'
@@ -76,3 +77,13 @@ export const saveSettings = (s: Settings) => write(KEY_SETTINGS, s)
 /** The public id the server gave this player code (convex/rankfileSocial.ts), cached for invite links */
 export const loadPublicId = (code: string) => { const v = read<{ code: string; id: string }>('rankfile:public'); return v && v.code === code ? v.id : null }
 export const savePublicId = (code: string, id: string) => write('rankfile:public', { code, id })
+
+/** The player's imported games, and the username they were found under: this browser only */
+export const loadOwnGames = () => (read<OwnGame[]>('rankfile:games') ?? []).filter(g => typeof g?.moves === 'string')
+export const saveOwnGames = (g: OwnGame[]) => write('rankfile:games', g)
+export const loadUsername = () => read<{ site: Site; name: string }>('rankfile:username') ?? { site: 'lichess' as Site, name: '' }
+export const saveUsername = (u: { site: Site; name: string }) => write('rankfile:username', u)
+
+/** The last missed day the player was told a freeze had covered */
+export const toldFrozen = () => read<string>('rankfile:frozen') ?? ''
+export const saveToldFrozen = (day: string) => write('rankfile:frozen', day)

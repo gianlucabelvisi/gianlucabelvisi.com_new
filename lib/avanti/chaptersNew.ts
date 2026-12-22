@@ -43,7 +43,7 @@ export const BOOK_TWO: Omit<Chapter, 'n'>[] = [
         'Devant e et i, le h de ch et gh garde simplement le son dur : chi se lit « ki », jamais « tchi ».')),
       H('Gruppi speciali', T('Special letter groups', 'Особые сочетания букв', 'Grupos especiales', 'Groupes spéciaux')),
       TAB([I('lettere', T('letters', 'буквы', 'letras', 'lettres')), I('esempi', T('examples', 'примеры', 'ejemplos', 'exemples')), I('suono', T('sound', 'звук', 'sonido', 'son'))], [
-        ['gn', 'ba<b>gn</b>o, la<b>sagn</b>e', I('', T('like «ny» in «canyon»', 'как «нь»', 'como la ñ', 'comme «gn» dans «montagne»'))],
+        ['gn', 'ba<b>gn</b>o, lasa<b>gn</b>e', I('', T('like «ny» in «canyon»', 'как «нь»', 'como la ñ', 'comme «gn» dans «montagne»'))],
         ['gli', 'fi<b>gli</b>o, fami<b>gli</b>a', I('', T('like «lli» in «million»', 'как мягкое «ль»', 'como «ll» en «calle» (bien suave)', 'comme «lli» dans «million»'))],
         ['sc + e, i', 'pe<b>sc</b>e, <b>sc</b>i', I('', T('like «sh»', 'как «ш»', 'como «sh» en inglés', 'comme «ch»'))],
         ['sc + a, o, u / sch', '<b>sc</b>uola, <b>sch</b>iena', I('', T('[sk]', '[ск]', '[sk]', '[sk]'))],
@@ -789,7 +789,7 @@ export const BOOK_TWO: Omit<Chapter, 'n'>[] = [
           'Il quale, la quale, i quali, le quali могут заменять che или cui, в основном в письменной речи, и согласуются: il signore con il quale ho parlato.',
           'Il quale, la quale, i quali, le quali sustituyen a che o cui, sobre todo por escrito, y concuerdan: il signore con il quale ho parlato.',
           "Il quale, la quale, i quali, le quali remplacent che ou cui, surtout à l'écrit, et s'accordent : il signore con il quale ho parlato.")),
-      NB(I('Chi = la persona che: Chi studia, impara.', T('Chi means «the person who / whoever»: Chi studia, impara (whoever studies, learns).', 'Chi значит «тот, кто»: Chi studia, impara (кто учится, тот учится… и учит!).', 'Chi significa «quien, el que»: Chi studia, impara.', 'Chi veut dire « celui qui » : Chi studia, impara.'))),
+      NB(I('Chi = la persona che: Chi studia, impara.', T('Chi means «the person who / whoever»: Chi studia, impara (whoever studies, learns).', 'Chi значит «тот, кто»: Chi studia, impara (кто учится, тот научится).', 'Chi significa «quien, el que»: Chi studia, impara.', 'Chi veut dire « celui qui » : Chi studia, impara.'))),
     ],
     sets: [
       SET('Che, cui o chi?', T('Che, cui or chi?', 'Che, cui или chi?', '¿Che, cui o chi?', 'Che, cui ou chi ?'), [

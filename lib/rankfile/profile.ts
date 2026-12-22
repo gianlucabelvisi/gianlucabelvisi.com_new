@@ -88,7 +88,25 @@ export interface Profile {
   ach: string[]
   /** personal bests and counters for the modes and achievements */
   best: Bests
+  /** right and wrong answers per notation skill (lib/rankfile/review.ts) */
+  skills: Record<string, SkillStat>
+  /** prompts missed before, and when each should come back */
+  review: ReviewItem[]
 }
+
+export interface SkillStat { ok: number; bad: number }
+/** One missed prompt. `id` holds everything needed to ask it again (lib/rankfile/review.ts). */
+export interface ReviewItem {
+  id: string
+  /** right answers in a row since the last miss; at REVIEW_DONE it is learned and stops coming back */
+  box: number
+  /** the day it is due again, YYYY-MM-DD */
+  due: string
+  /** last answered (ms): the newer copy wins when devices merge */
+  at: number
+}
+export const REVIEW_DONE = 4
+const MAX_REVIEW = 60
 
 export interface Bests {
   /** longest run of right answers */
@@ -129,7 +147,7 @@ export const GOALS = [30, 50, 100, 200]
 const zeros = () => Array.from({ length: 64 }, () => 0)
 
 export function emptyProfile(): Profile {
-  return { v: 1, xp: 0, levels: [], days: [], sq: { ok: zeros(), bad: zeros(), ms: zeros() }, bestStreak: 0, goal: 50, updated: 0, prestige: 0, name: '', avatar: null, ach: [], best: emptyBests() }
+  return { v: 1, xp: 0, levels: [], days: [], sq: { ok: zeros(), bad: zeros(), ms: zeros() }, bestStreak: 0, goal: 50, updated: 0, prestige: 0, name: '', avatar: null, ach: [], best: emptyBests(), skills: {}, review: [] }
 }
 
 /** a1 = 0 … h8 = 63 */
@@ -149,26 +167,44 @@ export function shiftDay(key: string, by: number): string {
   return dayKey(date)
 }
 
-/** Days in a row with at least one finished lesson, ending today (or yesterday: today isn't over yet) */
-export function currentStreak(p: Profile, today = dayKey()): number {
-  const active = new Set(p.days.filter(d => d.n > 0).map(d => d.d))
-  let day = active.has(today) ? today : shiftDay(today, -1)
-  let n = 0
-  while (active.has(day)) { n++; day = shiftDay(day, -1) }
-  return n
+/** A freeze is earned with every seventh day practised in a row, and up to two are kept */
+export const FREEZE_EVERY = 7
+export const MAX_FREEZES = 2
+export interface Streak {
+  days: number
+  /** the longest run in the record */
+  best: number
+  /** freezes in hand */
+  freezes: number
+  /** missed days that a freeze covered */
+  frozen: string[]
+  /** days practised since the last freeze was earned */
+  progress: number
 }
 
-/** The longest run of consecutive days in the record */
-export function longestStreak(p: Profile): number {
-  const days = p.days.filter(d => d.n > 0).map(d => d.d).sort()
-  let best = 0, run = 0, prev = ''
-  for (const d of days) {
-    run = prev && shiftDay(prev, 1) === d ? run + 1 : 1
-    best = Math.max(best, run)
-    prev = d
+/**
+ * The streak, replayed from the calendar: practised days count up, a missed day uses a freeze if there is one
+ * and otherwise ends the run. Nothing about freezes is stored, so every device works out the same answer.
+ * Today only counts once practised: it isn't over yet.
+ */
+export function streakOf(p: Profile, today = dayKey()): Streak {
+  const active = new Set(p.days.filter(d => d.n > 0 && d.d <= today).map(d => d.d))
+  const out: Streak = { days: 0, best: p.bestStreak, freezes: 0, frozen: [], progress: 0 }
+  if (!active.size) return out
+  for (let day = [...active].sort()[0]; day <= today; day = shiftDay(day, 1)) {
+    if (active.has(day)) {
+      out.days++
+      out.best = Math.max(out.best, out.days)
+      if (++out.progress === FREEZE_EVERY) { out.progress = 0; out.freezes = Math.min(MAX_FREEZES, out.freezes + 1) }
+    } else if (day !== today && out.days) {
+      if (out.freezes) { out.freezes--; out.frozen.push(day) }
+      else { out.days = 0; out.progress = 0 }
+    }
   }
-  return Math.max(best, p.bestStreak)
+  return out
 }
+export const currentStreak = (p: Profile, today = dayKey()) => streakOf(p, today).days
+export const longestStreak = (p: Profile) => streakOf(p).best
 
 export const dayStat = (p: Profile, d: string): DayStat => p.days.find(x => x.d === d) ?? { d, xp: 0, n: 0, ok: 0, tot: 0, ms: 0 }
 /**
@@ -235,7 +271,22 @@ export function mergeProfiles(a: Profile, b: Profile): Profile {
     best: mergeBests(a.best, b.best),
     updated: Math.max(a.updated, b.updated),
     prestige: Math.max(a.prestige, b.prestige),
+    skills: Object.fromEntries([...new Set([...Object.keys(a.skills), ...Object.keys(b.skills)])].sort().map(k => [k, {
+      ok: Math.max(a.skills[k]?.ok ?? 0, b.skills[k]?.ok ?? 0), bad: Math.max(a.skills[k]?.bad ?? 0, b.skills[k]?.bad ?? 0),
+    }])),
+    review: tidyReview([...a.review, ...b.review]),
   }
+}
+
+/** One copy of each prompt (the most recently answered), the ones still to learn first */
+export function tidyReview(items: ReviewItem[]): ReviewItem[] {
+  const kept = new Map<string, ReviewItem>()
+  for (const r of items) {
+    const o = kept.get(r.id)
+    if (!o || r.at > o.at || (r.at === o.at && r.box > o.box)) kept.set(r.id, r)
+  }
+  const learned = (r: ReviewItem) => Number(r.box >= REVIEW_DONE)
+  return [...kept.values()].sort((x, y) => learned(x) - learned(y) || y.at - x.at || (x.id < y.id ? -1 : 1)).slice(0, MAX_REVIEW)
 }
 
 /** Repairs anything malformed (an old or hand-edited copy) instead of failing on it */
@@ -264,6 +315,13 @@ export function sanitizeProfile(raw: unknown): Profile {
     avatar: cleanAvatar(r.avatar),
     ach: Array.isArray(r.ach) ? [...new Set(r.ach.filter((x): x is string => typeof x === 'string').map(x => x.slice(0, 32)))].slice(0, 200).sort() : [],
     best: cleanBests(r.best),
+    skills: r.skills && typeof r.skills === 'object'
+      ? Object.fromEntries(Object.entries(r.skills).filter(([k]) => /^[a-z]{1,16}$/.test(k)).slice(0, 40).map(([k, x]) => [k, { ok: num(x?.ok), bad: num(x?.bad) }]))
+      : {},
+    review: Array.isArray(r.review)
+      ? tidyReview(r.review.filter(x => x && typeof x.id === 'string' && x.id.length <= 140 && /^\d{4}-\d\d-\d\d$/.test(x.due))
+        .map(x => ({ id: x.id, box: Math.floor(num(x.box, REVIEW_DONE)), due: x.due, at: num(x.at, 1e15) })))
+      : [],
   }
 }
 

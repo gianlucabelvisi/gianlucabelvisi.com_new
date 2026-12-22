@@ -24,6 +24,7 @@ function driver(model, grid) {
     i,
     progress: i - N,
     finished: 0,
+    splits: [],
     slip: 0,
     mix: 0,
     lane: [-34, 34, -12, 12][grid],
@@ -36,7 +37,7 @@ function locate(d) {
   let best = Infinity,
     index = d.i;
   for (let k = -12; k <= 12; k++) {
-    const i = (d.i + k + N) % N,
+    const i = coastal ? max(0, min(N - 1, d.i + k)) : (d.i + k + N) % N,
       [px, py] = points[i],
       dist = (px - d.x) ** 2 + (py - d.y) ** 2;
     if (dist < best) {
@@ -61,7 +62,7 @@ function recover(d) {
 function drive(d, dt, controls, field) {
   const { i, mix } = d;
   const speed = hypot(d.vx, d.vy);
-  const grass = d.distance > 92;
+  const grass = d.distance > (coastal ? 55 : 92);
   const limit = 340 - 66 * mix;
   const longitudinal = d.vx * cos(d.a) + d.vy * sin(d.a);
   let throttle = 0,
@@ -136,21 +137,15 @@ function drive(d, dt, controls, field) {
   lateral *= ratio;
   d.vx = forward * cos(d.a) - lateral * sin(d.a);
   d.vy = forward * sin(d.a) + lateral * cos(d.a);
+  const oldX = d.x,
+    oldY = d.y;
   d.x += d.vx * dt;
   d.y += d.vy * dt;
   d.slip = max(abs(lateral) / 70, slide ? 1 : 0, throttle < -200 ? 0.75 : 0);
   locate(d);
-  if (d.distance > 111) {
-    // Scrub speed along the verge without resetting the car mid-slide.
-    const [px, py] = pt(d.i);
-    const nx = (d.x - px) / d.distance,
-      ny = (d.y - py) / d.distance;
-    const outward = max(0, d.vx * nx + d.vy * ny);
-    d.x = px + nx * 111;
-    d.y = py + ny * 111;
-    d.vx -= nx * outward;
-    d.vy -= ny * outward;
-    d.distance = 111;
+  if (d.distance > (coastal ? 45 : 70)) {
+    terrainContact(d, oldX, oldY);
+    locate(d);
   }
 }
 // Resolve contact with two small circles along each chassis.
@@ -186,8 +181,21 @@ function standings(field) {
 function advance(field, dt, time, controls) {
   for (const d of field) {
     if (d.finished) continue;
+    const before = d.x;
     drive(d, dt, d === field[0] ? controls : null, field);
-    if (d.progress >= laps * N && d.x >= 950) d.finished = time;
+    if (coastal) {
+      checkStage(d, time);
+      continue;
+    }
+    if (
+      before < 950 &&
+      d.x >= 950 &&
+      d.distance < 106 &&
+      d.progress >= (d.splits.length + 1) * N
+    ) {
+      d.splits.push(time);
+      if (d.splits.length === laps) d.finished = time;
+    }
   }
   for (let i = 0; i < field.length; i++)
     for (let j = i + 1; j < field.length; j++) {

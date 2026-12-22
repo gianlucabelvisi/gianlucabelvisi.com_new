@@ -114,7 +114,7 @@ const allProjects: Project[] = [
 
 export const PROJECTS = allProjects.filter(project => !project.unlisted)
 
-/** The project whose page this is, if any */
+/** The project whose page this is, if any (pages below it, like Rank & File's shared links, count too) */
 export function projectForPath(pathname: string): Project | undefined {
-  return allProjects.find(p => p.href === pathname)
+  return allProjects.find(p => pathname === p.href || pathname.startsWith(`${p.href}/`))
 }

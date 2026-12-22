@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import type { Unit } from '../../lib/avanti/course'
 import { PANEL_THUMBS } from '../../lib/avanti/panelThumbs'
 import styles from './Avanti.module.css'
@@ -19,25 +18,14 @@ export function panelSrc(unit: Unit) {
   return `/avanti/avanti-${unit.scene}.webp`
 }
 
-export function Scenery({ unit }: { unit: Unit }) {
-  const img = useRef<HTMLImageElement>(null)
-  const [ready, setReady] = useState(false)
-  // already in the browser's cache: no fade
-  useEffect(() => {
-    const el = img.current
-    if (!el) return
-    if (el.complete && el.naturalWidth) { const t = setTimeout(() => setReady(true), 0); return () => clearTimeout(t) }
-    const on = () => setReady(true)
-    el.addEventListener('load', on)
-    return () => el.removeEventListener('load', on)
-  }, [])
+export function Scenery({ unit, nearby }: { unit: Unit; nearby: boolean }) {
   const thumb = PANEL_THUMBS[unit.scene]
   return (
     <div className={styles.scenery} aria-hidden="true">
       <div className={styles.painting} style={{ height: `${100 * panelHeight(unit.scene)}%`, backgroundImage: thumb ? `url(${thumb})` : undefined }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a decorative background, loaded lazily */}
-        <img ref={img} className={styles.panel} data-ready={ready || undefined} src={panelSrc(unit)} alt=""
-          loading={unit.id <= 3 ? 'eager' : 'lazy'} fetchPriority={unit.id <= 2 ? 'high' : 'auto'} decoding="async" />
+        <img className={styles.panel} src={panelSrc(unit)} alt=""
+          loading={nearby ? 'eager' : 'lazy'} decoding={nearby ? 'sync' : 'async'} />
       </div>
     </div>
   )

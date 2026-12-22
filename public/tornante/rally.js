@@ -53,28 +53,42 @@ const sectors = [
   [1190, "Vigneti"],
   [1440, "Borgo"],
 ];
-const points = [],
-  N = anchors.length * 60;
-for (let i = 0; i < N; i++) {
-  const j = Math.floor(i / 60),
-    t = i / 60 - j;
-  points.push(
-    [0, 1].map((k) => {
-      const [a, b, d, e] = [-1, 0, 1, 2].map(
-        (q) => anchors[(j + q + anchors.length) % anchors.length][k],
-      );
-      return (
-        b +
-        0.5 *
-          t *
-          (d -
-            a +
-            t * (2 * a - 5 * b + 4 * d - e + t * (3 * b - a - 3 * d + e)))
-      );
-    }),
-  );
+function spline(anchors, open) {
+  const points = [],
+    N = (anchors.length - (open ? 1 : 0)) * 60;
+  for (let i = 0; i < N; i++) {
+    const j = Math.floor(i / 60),
+      t = i / 60 - j;
+    points.push(
+      [0, 1].map((k) => {
+        const [a, b, d, e] = [-1, 0, 1, 2].map(
+          (q) =>
+            anchors[
+              open
+                ? max(0, min(anchors.length - 1, j + q))
+                : (j + q + anchors.length) % anchors.length
+            ][k],
+        );
+        return (
+          b +
+          0.5 *
+            t *
+            (d -
+              a +
+              t * (2 * a - 5 * b + 4 * d - e + t * (3 * b - a - 3 * d + e)))
+        );
+      }),
+    );
+  }
+  if (open) points.push(anchors.at(-1));
+  return points;
 }
-const pt = (i) => points[(i + N) % N],
+const circuitPoints = spline(anchors, false),
+  coastPoints = spline(coastAnchors, true);
+let coastal = false,
+  points = circuitPoints,
+  N = points.length;
+const pt = (i) => points[coastal ? max(0, min(N - 1, i)) : (i + N) % N],
   dirt = (i) => gravel.some(([start, end]) => i >= start && i < end);
 function nearest(x, y) {
   let dist = Infinity,
@@ -114,6 +128,7 @@ props.width = map.width;
 props.height = map.height;
 const terrain = new Image();
 function gravelAmount(i) {
+  if (coastal) return 0;
   let weight = 0;
   for (const [a, b] of gravel) {
     const t = max(0, min(1, 0.5 + min(i - a, b - i) / 26));
@@ -151,8 +166,14 @@ let x,
   particles = [],
   marks = [];
 const camera = { scale: 1.16, leadX: 0, leadY: 0 };
-const timeText = (t) =>
-  Math.floor(t / 60) + ":" + (t % 60).toFixed(2).padStart(5, "0");
+function timeText(seconds) {
+  const ticks = round(seconds * 100);
+  return (
+    Math.floor(ticks / 6000) +
+    ":" +
+    ((ticks % 6000) / 100).toFixed(2).padStart(5, "0")
+  );
+}
 function syncCamera(dt = 0) {
   ({ x, y, vx, vy } = player);
   if (!dt) {
@@ -264,14 +285,20 @@ function screen(name, push = true) {
   keys = {};
   last = 0;
   accumulator = 0;
+  stage.classList.remove("arrivo");
   results.hidden = true;
+  if (name === "splash") chooseRoute(coastal);
   if (name === "race") grid();
   else if (name === "garage") {
     lastModel = null;
     showCar();
   }
 }
-history.replaceState({ page: "splash" }, "", location.pathname);
+history.replaceState(
+  { page: "splash" },
+  "",
+  location.pathname + location.search,
+);
 onpopstate = (e) => {
   if (ready) screen(e.state?.page || "splash", false);
 };
@@ -284,9 +311,11 @@ function grid() {
   phase = "countdown";
   field = [driver(choice, 3)];
   player = field[0];
-  lineup
-    .filter((m) => m !== choice)
-    .forEach((m, i) => field.push(driver(m, i)));
+  startRoute();
+  if (!coastal)
+    lineup
+      .filter((m) => m !== choice)
+      .forEach((m, i) => field.push(driver(m, i)));
   elapsed = -3;
   clock = 0;
   particles = [];
@@ -298,8 +327,72 @@ function grid() {
   hud();
   render();
 }
+let finishAge = 0,
+  finishClock = 0;
+function beginFinish() {
+  phase = "runout";
+  finishAge = 0;
+  finishClock = clock;
+  keys = {};
+  pause.disabled = true;
+  const place = standings(field).indexOf(player) + 1;
+  signal.textContent =
+    place === 1
+      ? "Vittoria!"
+      : "Arrivo · " + ["", "1st", "2nd", "3rd", "4th"][place];
+  if (coastal) signal.textContent = timeText(player.finished);
+  stage.classList.add("arrivo");
+  for (const d of field) {
+    d.coasting = d === player || !d.finished;
+  }
+}
+function runout(dt) {
+  finishAge += dt;
+  const step = dt * (0.31 + 0.35 * min(1, finishAge / 2));
+  clock += step;
+  for (const d of field) {
+    if (!d.coasting) continue;
+    if (!d.finished) {
+      drive(d, step, null, field);
+      if (d.x >= 950 && d.progress >= laps * N && d.distance < 106)
+        d.finished = elapsed + clock - finishClock;
+    } else {
+      d.a += wrapAngle(-d.a) * step * 6;
+      d.vx = max(55, d.vx) * Math.exp(-step * 0.83);
+      d.vy *= Math.exp(-step * 8);
+      d.x += d.vx * step;
+      d.y += d.vy * step;
+    }
+  }
+  for (const p of particles) p.life -= step * 1.6;
+  ({ x, y, vx, vy } = player);
+  camera.scale += (1.68 - camera.scale) * -Math.expm1(-dt * 1.55);
+  camera.leadX *= Math.exp(-dt * 3);
+  camera.leadY *= Math.exp(-dt * 3);
+  if (finishAge >= 2.8) finish();
+}
+function finishEffects() {
+  // Paper streamers launched from both spectator pens.
+  for (let i = 0; i < 115; i++) {
+    const t = finishAge - (i % 19) * 0.024;
+    if (t < 0) continue;
+    const u =
+      (i % 2 ? 480 : 0) + (i % 2 ? -1 : 1) * t * (48 + ((i * 73) % 211));
+    const v = 218 - t * (215 + ((i * 53) % 205)) + t * t * 132;
+    c.save();
+    c.translate(u, v);
+    c.rotate(i + t * 6);
+    box(c, ["#f54229", "#fff3d4", "#ffbf40", "#18936b"][i % 4], 0, 0, 4, 1.8);
+    c.restore();
+  }
+}
 function finish() {
   phase = "finished";
+  stage.classList.remove("arrivo");
+  signal.textContent = "";
+  results.hidden = false;
+  pause.disabled = true;
+  if (coastal) return stageResults();
   const list = standings(field),
     pos = list.indexOf(player) + 1;
   outcome.textContent =
@@ -326,10 +419,11 @@ function finish() {
       "</span>";
     order.append(row);
   }
-  tip.textContent = "Standings at your finish · " + timeText(player.finished);
-  signal.textContent = "";
-  results.hidden = false;
-  pause.disabled = true;
+  const best = min(
+    ...player.splits.map((t, i) => t - (player.splits[i - 1] || 0)),
+  );
+  tip.textContent =
+    "Race " + timeText(player.finished) + " · Best lap " + timeText(best);
 }
 pause.onclick = () => {
   if (!player || phase === "finished") return;
@@ -357,7 +451,7 @@ onkeydown = onkeyup = (e) => {
     if (down && k === "Escape") history.back();
     return;
   }
-  if (phase === "finished") return;
+  if (phase === "finished" || phase === "runout") return;
   if (["w", "a", "s", "d", " "].includes(k)) {
     e.preventDefault();
     keys[k] = down;
@@ -380,7 +474,7 @@ for (const b of document.querySelectorAll("[data-k]")) {
 }
 function traces(d) {
   const speed = hypot(d.vx, d.vy);
-  if (d.finished || speed < 22 || d.distance > 94) {
+  if (d.finished || speed < 22 || d.distance > (coastal ? 57 : 94)) {
     d.trail = null;
     return;
   }
@@ -410,6 +504,7 @@ function traces(d) {
   d.trail = p;
 }
 function update(dt) {
+  if (phase === "runout") return runout(dt);
   elapsed += dt;
   clock += dt;
   if (phase === "countdown") {
@@ -420,24 +515,40 @@ function update(dt) {
   advance(field, dt, elapsed, keys);
   for (const d of field) traces(d);
   for (const p of particles) p.life -= dt * 1.6;
-  if (player.finished) finish();
+  if (player.finished) beginFinish();
   syncCamera(dt);
 }
 function hud() {
+  if (phase === "runout" || phase === "finished") {
+    info.textContent =
+      (coastal ? "Costa Brava · " : "Passo Verde · ") +
+      timeText(player.finished);
+    return;
+  }
   const rank = standings(field).indexOf(player) + 1;
-  const label =
-    "P" +
-    rank +
-    "/4 · LAP " +
-    min(laps, max(1, 1 + Math.floor(player.progress / N))) +
-    "/" +
-    laps +
-    " · " +
-    timeText(max(0, elapsed));
+  const label = coastal
+    ? "S" +
+      min(3, player.splits.length + 1) +
+      "/3 · " +
+      round((100 * coastLength[player.i]) / coastLength[N - 1]) +
+      "% · " +
+      timeText(max(0, elapsed))
+    : "P" +
+      rank +
+      "/4 · LAP " +
+      min(laps, player.splits.length + 1) +
+      "/" +
+      laps +
+      " · " +
+      timeText(max(0, elapsed));
   const messageText =
     label +
     " · " +
-    (player.distance > 92 ? "GRASS" : player.mix > 0.5 ? "DIRT" : "ASPHALT") +
+    (player.distance > (coastal ? 55 : 92)
+      ? "GRASS"
+      : player.mix > 0.5
+        ? "DIRT"
+        : "ASPHALT") +
     " · " +
     round(hypot(vx, vy) * 0.59) +
     " km/h";
@@ -452,7 +563,9 @@ function hud() {
           ? "GO!"
           : wrong
             ? "Wrong way"
-            : ""
+            : coastal && elapsed < splitUntil
+              ? splitMessage
+              : ""
         : "";
   if (signal.textContent !== String(message)) signal.textContent = message;
 }
@@ -508,7 +621,7 @@ function renderDriver(d, X, Y) {
     carFrames.set(key, canvas);
   }
   c.drawImage(canvas, u - 34, v - 40, 68, 64);
-  if (field.length > 1 && d === player) {
+  if (!player.finished && field.length > 1 && d === player) {
     c.fillStyle = "#ffdc45";
     c.beginPath();
     c.moveTo(u - 4, v - 36);
@@ -521,8 +634,14 @@ function render() {
   const scale = camera.scale;
   const halfW = 240 / scale,
     halfH = 135 / (scale * 0.65);
-  const X = max(halfW, min(map.width - halfW, x + camera.leadX)),
-    Y = max(halfH, min(map.height - halfH, y + camera.leadY));
+  const X = max(
+      halfW,
+      min((coastal ? coastWidth : map.width) - halfW, x + camera.leadX),
+    ),
+    Y = max(
+      halfH,
+      min((coastal ? coastHeight : map.height) - halfH, y + camera.leadY),
+    );
   c.imageSmoothingEnabled = true;
   c.fillStyle = "#8f9e63";
   c.fillRect(0, 0, 480, 270);
@@ -530,18 +649,20 @@ function render() {
   c.translate(240, 135);
   c.scale(scale, scale);
   c.translate(-240, -135);
-  for (const layer of [map, props])
-    c.drawImage(
-      layer,
-      X - halfW,
-      Y - halfH,
-      2 * halfW,
-      2 * halfH,
-      240 - halfW,
-      135 - halfH * 0.65,
-      2 * halfW,
-      1.3 * halfH,
-    );
+  if (coastal) drawCoast(X, Y, halfW, halfH);
+  else
+    for (const layer of [map, props])
+      c.drawImage(
+        layer,
+        X - halfW,
+        Y - halfH,
+        2 * halfW,
+        2 * halfH,
+        240 - halfW,
+        135 - halfH * 0.65,
+        2 * halfW,
+        1.3 * halfH,
+      );
   drawMarks(X, Y, halfW, halfH);
   drawScenery(X, Y, halfW, halfH, false);
   for (const p of particles) {
@@ -557,14 +678,19 @@ function render() {
   }
   c.globalAlpha = 1;
   for (const d of field
-    .filter((d) => !d.finished || d === player)
+    .filter((d) => !d.finished || d.coasting || d === player)
     .sort((a, b) => a.y - b.y)) {
     if (abs(d.x - X) < halfW + 45 && abs(d.y - Y) < halfH + 60)
       renderDriver(d, X, Y);
   }
   drawScenery(X, Y, halfW, halfH, true);
   c.restore();
+  if (player.finished) {
+    finishEffects();
+    return;
+  }
   box(c, "#111720cc", 376, 6, 98, 72);
+  if (coastal) return paceMap();
   c.drawImage(minimap, 376, 6, 98, 72);
   for (const d of field.slice(1))
     if (!d.finished)
@@ -589,7 +715,10 @@ function frame(now) {
   if (phase === "garage") {
     if (spinning) rotation += dt * 0.42;
     showCar();
-  } else if (!paused && (phase === "race" || phase === "countdown")) {
+  } else if (
+    !paused &&
+    (phase === "race" || phase === "countdown" || phase === "runout")
+  ) {
     accumulator += dt;
     while (accumulator >= 0.01 && phase !== "finished") {
       update(0.01);
@@ -635,7 +764,6 @@ async function loadRace() {
       img.decode(),
     ),
   );
-  paintStage(terrain);
   ready = true;
   select(choice);
   spin(spinning);
@@ -654,6 +782,9 @@ if (parent !== window) {
     parent.postMessage({ type: "project:menu" }, location.origin);
 }
 
+circuitButton.onclick = () => chooseRoute(false);
+coastButton.onclick = () => chooseRoute(true);
+chooseRoute(new URLSearchParams(location.search).get("stage") === "coast");
 loadRace().catch((error) => {
   console.error(error);
   enterGarage.textContent = "Reload to retry";

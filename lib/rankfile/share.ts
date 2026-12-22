@@ -1,6 +1,7 @@
 /**
- * Rank & File: sharing. The phone's share sheet when there is one, else the clipboard. Links point at
- * /rank-and-file with a query the game reads on load: ?friend=<public id> (an invite) or ?c=<code> (a challenge).
+ * Rank & File: sharing. The phone's share sheet when there is one, else the clipboard. Links go to
+ * /rank-and-file/friend/<public id> (an invite) or /rank-and-file/c/<code> (a challenge): small pages that carry the
+ * preview card and hand over to the game as ?friend= or ?c= (pages/rank-and-file/[kind]/[id].tsx).
  */
 export type Shared = 'shared' | 'copied' | 'failed'
 
@@ -13,8 +14,8 @@ export async function share(text: string, url?: string): Promise<Shared> {
 }
 
 const base = () => `${window.location.origin}/rank-and-file`
-export const inviteLink = (publicId: string) => `${base()}?friend=${publicId}`
-export const challengeLink = (code: string) => `${base()}?c=${code}`
+export const inviteLink = (publicId: string) => `${base()}/friend/${publicId}`
+export const challengeLink = (code: string) => `${base()}/c/${code}`
 export const gameLink = () => base()
 
 /** The day's number, counted from the Daily's first day */

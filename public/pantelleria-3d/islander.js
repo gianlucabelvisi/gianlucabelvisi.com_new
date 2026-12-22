@@ -105,13 +105,14 @@ function ik(root, target, l1, l2, hint) {   // two-bone IK: the joint between ro
 
 // ---------------------------------------------------------------- the islander
 // pose: { ankles: [L, R] Vector3, wrists: [L, R], kneeHint, elbowHint, sit } in the character frame (pelvis at 0, 0.62, 0)
-export function islanderGeo(look, pose = {}) {
+export function islanderGeo(look, pose = {}, opts = {}) {
   const L = cleanLook(look), P = (k) => PAL[COLORS[k]][L[k]];
   const skin = P('skin'), hairC = P('hairCol'), top = P('topCol'), pat = P('patCol'), bot = P('botCol'), shoe = P('shoeCol'), hatC = P('hatCol'), exC = P('extraCol'), neckC = P('neckCol');
   const mixHex = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
   const bx = { slim: 0.88, reg: 1, round: 1.2 }[L.build], belly = L.build === 'round' ? 0.045 : 0, limb = { slim: 0.92, reg: 1, round: 1.12 }[L.build];
   const parts = [], upper = []; let T = parts;   // upper: torso, head, hat… turned forward by pose.lean about the pelvis
-  const add = (...g) => T.push(...g);
+  let BONE = 0;   // which bone a part follows (rig: 0 hips, 1 spine, 2/3 thigh/shin, 4/5, 6/7 upper arm/forearm, 8/9, 10 head)
+  const add = (...g) => { for (const x of g) if (x) x.userData.bone = BONE; T.push(...g); };
   const lean = pose.lean || 0, Rl = new THREE.Matrix4().makeTranslation(0, 0.62, 0).multiply(new THREE.Matrix4().makeRotationX(lean)).multiply(new THREE.Matrix4().makeTranslation(0, -0.62, 0));
   // --- skeleton (standing defaults)
   const hipY = 0.62, hipX = 0.1 * bx, shY = 1.08, shX = 0.24 * bx, l1 = 0.27, l2 = 0.27, a1 = 0.245, a2 = 0.245;
@@ -127,9 +128,13 @@ export function islanderGeo(look, pose = {}) {
   for (let i = 0; i < 2; i++) {
     const thighC = dressLike || skirt ? skin : bot, shinC = dressLike || skirt || shortish ? skin : bot;
     const wide = L.bottom === 'wide' && !dressLike;
+    BONE = 2 + 2 * i;
     add(seg(hips[i], knees[i], legR * (wide ? 1.25 : L.bottom === 'cargo' ? 1.2 : 1), (pose.sit && (skirt || dressLike)) ? (dressLike ? top : bot) : thighC));
+    BONE = 3 + 2 * i;
     if (L.bottom === 'jeans' && !dressLike) { const c0 = ank[i].clone().lerp(knees[i], 0.16); add(seg(c0, ank[i].clone().lerp(knees[i], 0.04), legR * 1.12, mixHex(bot, '#ffffff', 0.35))); }
+    BONE = 2 + 2 * i;
     if (shortish) if (!dressLike) { const m = hips[i].clone().lerp(knees[i], L.bottom === 'swim' ? 0.5 : 0.82); add(seg(hips[i], m, legR * (L.bottom === 'cargo' ? 1.28 : 1.12), bot)); if (L.bottom === 'cargo') add(sph(0.045, hips[i].clone().lerp(knees[i], 0.55).add(V(i ? 0.07 : -0.07, 0, 0)), bot, 0.6, 1.2, 1)); }
+    BONE = 3 + 2 * i;
     add(seg(knees[i], ank[i], legR * 0.92, shinC, wide ? legR * 1.3 : legR * 0.85));
     // shoes: along the facing direction (+z), the sole flat
     const a = ank[i], fz = 0.09, sole = a.y - 0.07;
@@ -142,6 +147,7 @@ export function islanderGeo(look, pose = {}) {
     else { const esp = L.shoes === 'espadrilles'; add(sph(0.07, V(a.x, sole + 0.055, a.z + fz * 0.7), shoe, 0.9, 0.7, 1.55)); add(paintG(new THREE.BoxGeometry(0.125, 0.035, 0.25).translate(a.x, sole + 0.017, a.z + fz * 0.6), esp ? '#d9bf8a' : '#f4f1ea')); }
   }
   T = upper;
+  BONE = 1;
   // --- torso (a lathe, shaped by build; the top's pattern painted by height)
   const tp = [[0.0, 0.53], [0.19, 0.53], [0.215, 0.6], [0.21 + belly, 0.74], [0.205 + belly * 0.6, 0.86], [0.215, 0.98], [0.2, 1.07], [0.13, 1.13], [0.05, 1.15], [0, 1.15]];
   const patFn = (base) => (x, y, z) => {
@@ -160,9 +166,11 @@ export function islanderGeo(look, pose = {}) {
   add(paintG(torso, tcol));
   if (L.top === 'tank') { for (const s of [-1, 1]) add(sph(0.075 * bx, V(s * (shX - 0.02), 1.05, 0), skin, 1, 0.8, 0.9)); }
   T = parts;
+  BONE = 0;
   if (dressLike) { const yb = pose.sit ? 0.5 : L.top === 'kaftan' ? 0.18 : 0.34, dp = [[0.0, yb - 0.001], [0.32 * bx, yb], [0.27 * bx, 0.5], [0.215 * bx, 0.64]]; add(paintG(lathe(dp, 40).scale(1, 1, 0.9), patFn(top))); }
   if (skirt && !pose.sit) { const yb = L.bottom === 'longskirt' ? 0.14 : 0.38; add(paintG(lathe([[0, yb - 0.001], [(L.bottom === 'longskirt' ? 0.27 : 0.3) * bx, yb], [0.26 * bx, 0.48], [0.205 * bx, 0.62]], 36).scale(1, 1, 0.9), bot)); }
   T = upper;
+  BONE = 1;
   if (L.top === 'polo' || L.top === 'shirt' || L.top === 'jacket') { add(paintG(new THREE.TorusGeometry(0.085, 0.022, 6, 16).rotateX(Math.PI / 2 - 0.25).translate(0, 1.13, 0.0), L.top === 'jacket' ? top : patFn(top))); add(sph(0.05, V(0, 1.09, 0.1), skin, 1, 1.3, 0.5)); for (const y of [0.98, 0.9, 0.82]) if (L.top !== 'jacket') add(sph(0.012, V(0, y, 0.175 * 0.82 + 0.005), '#f4f1ea')); }
   if (L.top === 'hoodie') { add(paintG(new THREE.TorusGeometry(0.12, 0.05, 8, 18).rotateX(Math.PI / 2 + 0.5).translate(0, 1.13, -0.07), top)); add(paintG(new THREE.BoxGeometry(0.2 * bx, 0.08, 0.02).translate(0, 0.72, 0.172 * bx + belly * 0.8), C.set(top).multiplyScalar(0.8).getHex())); }
   if (L.top === 'overalls') for (const s of [-1, 1]) add(seg(V(s * 0.09, 1.0, 0.15), V(s * 0.12, 1.12, 0.0), 0.018, bot));
@@ -175,17 +183,21 @@ export function islanderGeo(look, pose = {}) {
   const sleeve = { tee: 0.45, polo: 0.45, tank: 0, shirt: 0.82, sweater: 1, hoodie: 1, dress: 0.3, overalls: 0.45, jacket: 1, blouse: 0.32, cardigan: 1, vest: 0.82, apron: 0.45, puffer: 1, kaftan: 0.62 }[L.top], sleeveR = L.top === 'puffer' ? 1.35 : L.top === 'kaftan' ? 1.3 : 1;
   for (let i = 0; i < 2; i++) {
     const s = shs[i], e = elbows[i], w = wr[i], armTop = L.top === 'overalls' ? patFn(top)(0, 1, 0) : L.top === 'vest' ? pat : top;
+    BONE = 6 + 2 * i;
     add(sph(armR * (L.top === 'blouse' ? 1.75 : 1.12 * sleeveR), s.clone().add(V(0, -0.01, 0)), L.top === 'tank' ? skin : armTop));
     const f = Math.min(1, sleeve * 2), m1 = s.clone().lerp(e, f);
     if (f > 0) add(seg(s, m1, armR * 1.12 * sleeveR, armTop)); if (f < 1) add(seg(m1, e, armR, skin));
+    BONE = 7 + 2 * i;
     const g2 = Math.max(0, sleeve * 2 - 1), m2 = e.clone().lerp(w, g2);
     if (g2 > 0) add(seg(e, m2, armR * 1.08 * sleeveR, armTop, L.top === 'kaftan' ? armR * 1.6 : armR * 1.08 * sleeveR)); if (g2 < 1) add(seg(m2, w, armR * 0.92, skin));
     add(sph(0.06 * limb, w.clone().add(w.clone().sub(e).normalize().multiplyScalar(0.04)), skin));
   }
   T = upper;
   // --- neck + head (face +z)
+  BONE = 1;
   add(seg(V(0, 1.1, 0), V(0, 1.22, 0), 0.055, skin));
   const hr = 0.32, H = V(0, 1.22 + hr * 0.98, 0);
+  BONE = 10;
   add(sph(hr, H, skin, 0.96, 1.0, 0.96, 28, 20));
   for (const s of [-1, 1]) add(sph(0.05, H.clone().add(V(s * hr * 0.93, -0.03, -0.02)), skin, 0.55, 1, 0.9));
   const fz = (x, y) => H.z + Math.sqrt(Math.max(0, (hr * 0.96) ** 2 - x * x - y * y));   // the face surface (front)
@@ -280,6 +292,7 @@ export function islanderGeo(look, pose = {}) {
   // --- earrings
   if (L.ears !== 'none') for (const sx of [-1, 1]) { const ep = H.clone().add(V(sx * hr * 0.95, -0.075, -0.01)); if (L.ears === 'studs') add(sph(0.014, ep, '#f2c879')); else add(paintG(new THREE.TorusGeometry(0.028, 0.006, 5, 14).rotateY(Math.PI / 2).translate(ep.x, ep.y - 0.03, ep.z), '#f2c879')); }
   // --- round the neck (2026-12-12: its own slot)
+  BONE = 1;
   const nk = L.neck;
   if (nk === 'scarf') { add(paintG(new THREE.TorusGeometry(0.1, 0.045, 8, 18).rotateX(Math.PI / 2).translate(0, 1.15, 0), neckC)); add(seg(V(0.06, 1.12, 0.1), V(0.09, 0.9, 0.17), 0.035, neckC, 0.03)); }
   if (nk === 'necklace') { add(paintG(new THREE.TorusGeometry(0.11, 0.007, 5, 20).rotateX(Math.PI / 2 - 0.5).translate(0, 1.08, 0.04), '#f2c879')); add(sph(0.022, V(0, 1.0, 0.17), neckC)); }
@@ -288,22 +301,30 @@ export function islanderGeo(look, pose = {}) {
   if (nk === 'tie') { add(paintG(new THREE.BoxGeometry(0.045, 0.32, 0.015).translate(0, 0.94, 0.178 * bx + belly * 0.4), neckC)); add(sph(0.025, V(0, 1.1, 0.14), neckC, 1, 0.8, 0.6)); }
   if (nk === 'kerchief') { add(paintG(new THREE.TorusGeometry(0.1, 0.022, 6, 18).rotateX(Math.PI / 2).translate(0, 1.14, 0), neckC)); add(paintG(new THREE.ConeGeometry(0.07, 0.14, 3).rotateZ(Math.PI).scale(1, 1, 0.25).translate(0, 1.04, 0.14), neckC)); }
   // --- carried / worn (hand-held ones only when standing)
+  BONE = 1;
   const ex = L.extra, stand = !pose.wrists, rw = wr[1];
   if (ex === 'backpack') { add(paintG(new THREE.BoxGeometry(0.3 * bx, 0.34, 0.14).translate(0, 0.86, -0.2 * bx - 0.04), exC)); add(sph(0.16 * bx, V(0, 1.02, -0.2 * bx - 0.04), exC, 1, 0.3, 0.45)); for (const sx of [-1, 1]) add(seg(V(sx * 0.11, 1.09, -0.06), V(sx * 0.12, 0.75, -0.1), 0.02, exC)); }
   if (ex === 'bag') { add(paintG(new THREE.BoxGeometry(0.07, 0.2, 0.26).translate(0.24 * bx + 0.04, 0.7, 0.02), exC)); add(seg(V(-0.14, 1.11, 0.1), V(0.22 * bx + 0.04, 0.8, 0.1), 0.014, exC)); add(seg(V(-0.14, 1.11, -0.09), V(0.22 * bx + 0.04, 0.8, -0.07), 0.014, exC)); }
   if (ex === 'camera') { add(paintG(new THREE.BoxGeometry(0.15, 0.09, 0.06).translate(0, 0.88, 0.2 * bx + belly), '#2b2420')); add(paintG(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 12).rotateX(Math.PI / 2).translate(0, 0.88, 0.2 * bx + belly + 0.05), '#5b5550')); for (const sx of [-1, 1]) add(seg(V(sx * 0.07, 0.9, 0.2 * bx), V(sx * 0.08, 1.12, 0.03), 0.01, exC)); }
-  if (ex === 'basket' && stand) { add(paintG(new THREE.CylinderGeometry(0.13, 0.1, 0.14, 16, 1, false).translate(rw.x + 0.04, rw.y - 0.1, rw.z + 0.02), '#d9bf8a')); add(paintG(new THREE.TorusGeometry(0.11, 0.012, 5, 16, Math.PI).translate(rw.x + 0.04, rw.y - 0.03, rw.z + 0.02), '#b08a52')); for (const [dx, c] of [[-0.04, '#d9453a'], [0.04, '#e8a33c'], [0, '#a5b54a']]) add(sph(0.04, V(rw.x + 0.04 + dx, rw.y - 0.03, rw.z + 0.03), c)); }
+  if (ex === 'basket' && stand) { BONE = 9; add(paintG(new THREE.CylinderGeometry(0.13, 0.1, 0.14, 16, 1, false).translate(rw.x + 0.04, rw.y - 0.1, rw.z + 0.02), '#d9bf8a')); add(paintG(new THREE.TorusGeometry(0.11, 0.012, 5, 16, Math.PI).translate(rw.x + 0.04, rw.y - 0.03, rw.z + 0.02), '#b08a52')); for (const [dx, c] of [[-0.04, '#d9453a'], [0.04, '#e8a33c'], [0, '#a5b54a']]) add(sph(0.04, V(rw.x + 0.04 + dx, rw.y - 0.03, rw.z + 0.03), c)); }
   if (ex === 'guitar') { add(sph(0.13, V(0.07, 0.74, -0.27 * bx), exC, 1, 1, 0.42)); add(sph(0.1, V(0.03, 0.9, -0.27 * bx), exC, 1, 1, 0.42)); add(sph(0.035, V(0.05, 0.8, -0.27 * bx - 0.055), '#2b2420', 1, 1, 0.3)); add(seg(V(0.0, 0.98, -0.27 * bx), V(-0.16, 1.4, -0.24 * bx), 0.024, '#6b4128')); add(paintG(new THREE.BoxGeometry(0.06, 0.1, 0.03).translate(-0.17, 1.45, -0.24 * bx), '#3b2a22')); add(seg(V(0.2, 0.66, -0.2), V(-0.18, 1.12, -0.02), 0.01, '#2b2420')); }
-  if (ex === 'rod' && stand) { const top2 = rw.clone().add(V(0.22, 1.25, 0.35)); add(seg(rw, top2, 0.012, '#6b4128', 0.006)); add(sph(0.03, rw.clone().add(V(0.02, 0.12, 0.03)), '#5b5550')); add(seg(top2, top2.clone().add(V(0.05, -0.9, 0.12)), 0.003, '#f4f1ea')); add(sph(0.025, top2.clone().add(V(0.05, -0.92, 0.12)), '#d9453a')); }
+  if (ex === 'rod' && stand) { BONE = 9; const top2 = rw.clone().add(V(0.22, 1.25, 0.35)); add(seg(rw, top2, 0.012, '#6b4128', 0.006)); add(sph(0.03, rw.clone().add(V(0.02, 0.12, 0.03)), '#5b5550')); add(seg(top2, top2.clone().add(V(0.05, -0.9, 0.12)), 0.003, '#f4f1ea')); add(sph(0.025, top2.clone().add(V(0.05, -0.92, 0.12)), '#d9453a')); }
   if (ex === 'parrot') { const sp = shs[0].clone().add(V(0, 0.1, 0)); add(sph(0.065, sp, exC, 0.8, 1.15, 0.8)); add(sph(0.05, sp.clone().add(V(0, 0.09, 0.02)), exC)); add(paintG(new THREE.ConeGeometry(0.018, 0.04, 6).rotateX(Math.PI / 2 + 0.5).translate(sp.x, sp.y + 0.08, sp.z + 0.07), '#f2c879')); for (const sx of [-1, 1]) add(sph(0.007, sp.clone().add(V(sx * 0.03, 0.1, 0.05)), '#241b18')); add(seg(sp.clone().add(V(0, -0.04, -0.04)), sp.clone().add(V(0, -0.2, -0.1)), 0.02, mixHex(exC, '#1f6e8c', 0.6), 0.008)); }
-  if (ex === 'parasol' && stand) { const tip = rw.clone().add(V(0, 1.0, 0)); add(seg(rw.clone().add(V(0, -0.05, 0)), tip, 0.012, '#6b4128')); const cn = paintG(new THREE.ConeGeometry(0.62, 0.24, 16, 1, false), (x, y, z) => (Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 8)) % 2 ? exC : '#f4f1ea')); add(cn.translate(tip.x, tip.y - 0.1, tip.z)); add(sph(0.025, tip, exC)); }
-  if (ex === 'icecream' && stand) { add(paintG(new THREE.ConeGeometry(0.045, 0.13, 12).rotateX(Math.PI).translate(rw.x, rw.y + 0.08, rw.z + 0.04), '#d9a35a')); add(sph(0.055, V(rw.x, rw.y + 0.17, rw.z + 0.04), exC)); add(sph(0.04, V(rw.x, rw.y + 0.23, rw.z + 0.04), '#fbe3d2')); }
-  if (ex === 'bouquet' && stand) { add(paintG(new THREE.ConeGeometry(0.08, 0.24, 12, 1, true).rotateX(Math.PI).translate(rw.x, rw.y + 0.06, rw.z + 0.04), exC)); for (const [dx, dz, c] of [[-0.035, 0, '#d9453a'], [0.035, 0.01, '#f2c879'], [0, 0.04, '#e88bb0'], [0, -0.03, '#f4f1ea'], [0.02, 0.0, '#8a5cc4']]) add(sph(0.035, V(rw.x + dx, rw.y + 0.2, rw.z + 0.04 + dz), c)); }
+  if (ex === 'parasol' && stand) { BONE = 9; const tip = rw.clone().add(V(0, 1.0, 0)); add(seg(rw.clone().add(V(0, -0.05, 0)), tip, 0.012, '#6b4128')); const cn = paintG(new THREE.ConeGeometry(0.62, 0.24, 16, 1, false), (x, y, z) => (Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 8)) % 2 ? exC : '#f4f1ea')); add(cn.translate(tip.x, tip.y - 0.1, tip.z)); add(sph(0.025, tip, exC)); }
+  if (ex === 'icecream' && stand) { BONE = 9; add(paintG(new THREE.ConeGeometry(0.045, 0.13, 12).rotateX(Math.PI).translate(rw.x, rw.y + 0.08, rw.z + 0.04), '#d9a35a')); add(sph(0.055, V(rw.x, rw.y + 0.17, rw.z + 0.04), exC)); add(sph(0.04, V(rw.x, rw.y + 0.23, rw.z + 0.04), '#fbe3d2')); }
+  if (ex === 'bouquet' && stand) { BONE = 9; add(paintG(new THREE.ConeGeometry(0.08, 0.24, 12, 1, true).rotateX(Math.PI).translate(rw.x, rw.y + 0.06, rw.z + 0.04), exC)); for (const [dx, dz, c] of [[-0.035, 0, '#d9453a'], [0.035, 0.01, '#f2c879'], [0, 0.04, '#e88bb0'], [0, -0.03, '#f4f1ea'], [0.02, 0.0, '#8a5cc4']]) add(sph(0.035, V(rw.x + dx, rw.y + 0.2, rw.z + 0.04 + dz), c)); }
   for (const g of upper) if (g) g.applyMatrix4(Rl);
-  const g = merge(parts.concat(upper).filter(Boolean));
+  const all = parts.concat(upper).filter(Boolean), g = merge(all);
   const sc = { s: 0.88, m: 0.95, t: 1.03 }[L.height];
   g.scale(sc, sc, sc);
   g.userData = { scale: sc };
+  if (opts.rig) {   // skinning: every vertex follows its part's bone (rigid), joints in the rest pose (2026-12-22)
+    const n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); let o = 0;
+    for (const part of all) { const c = part.attributes.position.count, b = part.userData.bone || 0; for (let k = 0; k < c; k++) { si[(o + k) * 4] = b; sw[(o + k) * 4] = 1; } o += c; }
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    const J = [V(0, 0.62, 0), V(0, 0.62, 0), hips[0], knees[0], hips[1], knees[1], shs[0], elbows[0], shs[1], elbows[1], V(0, 1.2, 0)];
+    g.userData.joints = J.map((v) => v.clone().multiplyScalar(sc)); g.userData.parents = [-1, 0, 0, 2, 0, 4, 1, 6, 1, 8, 1];
+  }
   return g;
 }
 

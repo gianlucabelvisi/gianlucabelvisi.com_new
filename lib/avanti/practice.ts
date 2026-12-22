@@ -38,6 +38,9 @@ const sounds = [
 ]
 const accents = ['Roma è una ___ antica.', '___ sei qui?', 'Un ___ macchiato, grazie.', 'Il museo è chiuso il ___.', 'Il biglietto costa ___ euro.', 'Che ___ prendi al bar?']
 
+/** Minimal pairs: a double consonant changes the word */
+export const PAIRS = ['pala, palla', 'caro, carro', 'sete, sette']
+
 export function review(c: Chapter, q: Question, used: Set<Question>): Question {
   if (q === situations.roma.q) return { s: 'Posso avere un ___ macchiato?', o: ['caffè', 'succo', 'bicchiere'] }
   const set = c.sets.find(s => s.q.includes(q))

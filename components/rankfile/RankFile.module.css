@@ -453,7 +453,7 @@
 }
 
 /* ---------- modes (title + home) ---------- */
-.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; }
 .mode {
   --m: var(--rf-sky); --mShade: var(--rf-skyShade);
   position: relative; display: grid; justify-items: center; gap: 2px; padding: 12px 6px 10px; border: 0; border-radius: 18px;
@@ -469,6 +469,7 @@
 .modeDot { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--mShade); animation: rf-bob 1.6s ease-in-out infinite; }
 .modeDaily { --m: var(--rf-sun); --mShade: var(--rf-sunShade); }
 .modeBlitz { --m: var(--rf-pink); --mShade: var(--rf-pinkShade); }
+.modeGames { --m: var(--rf-mint); --mShade: var(--rf-mintShade); }
 .modeFriends { --m: var(--rf-sky); --mShade: var(--rf-skyShade); }
 
 /* ---------- toasts ---------- */
@@ -1482,3 +1483,76 @@
   .game .resultsCard .btnWide { padding-block:12px !important; }
   .game .streakLine > span:nth-child(2) { flex:1; min-width:65%; }
 }
+
+/* ---------- the Game room ---------- */
+.game .roomIntro { margin: 0; color: var(--rf-dim); font-weight: 700; }
+.famous { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+.famous .card { display: flex; flex-direction: column; gap: 8px; }
+.famous .card h3 { font-size: 1.35rem; }
+.famous p { margin: 0; }
+.gamePlayers { font-weight: 800; line-height: 1.5; }
+.sideDot { display: inline-block; flex: none; width: 13px; height: 13px; margin-right: 7px; border-radius: 50%; background: #fffdf3; border: 2px solid #6b4a36; vertical-align: -1px; }
+.sideDot[data-dark] { background: #432518; border-color: #432518; }
+.famousFoot .starOff { color: #c9a77e; }
+.famousFoot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 8px; }
+.gameList { list-style: none; margin: 0; padding: 0; display: grid; }
+.gameRow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 2px solid var(--rf-panel2); }
+.gameRow:first-child { border-top: 0; }
+.gameNames { flex: 1; min-width: 0; display: grid; }
+.gameNames b { overflow-wrap: anywhere; line-height: 1.25; }
+.gameNames small { color: var(--rf-dim); font-weight: 700; }
+.sides { display: inline-flex; padding: 3px; gap: 3px; border-radius: 13px; background: var(--rf-panel2); }
+.sides button { display: grid; place-items: center; min-width: 40px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--rf-dim); font: 900 0.9rem var(--ui); }
+.gameRow .sides button { display: inline-flex; align-items: center; padding: 0 10px; font-size: 0.85rem; }
+.game .sides button[data-on] { background: #fffdf3; color: var(--rf-text); box-shadow: 0 2px 0 var(--rf-line); }
+.gameRow .removeBtn { min-width: 36px; min-height: 40px; }
+.findRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pasteForm { display: grid; gap: 10px; }
+.pasteForm textarea { width: 100%; resize: vertical; font-size: 1rem; }
+.pasteForm button { justify-self: start; }
+@media (max-width: 520px) {
+  .gameRow { flex-wrap: wrap; }
+  .gameRow:has(.sides) .gameNames { flex-basis: 100%; }
+  .gameRow > .btnSmall { margin-left: auto; }
+}
+
+/* ---------- second chances, streak freezes, boss prizes, rounds between friends ---------- */
+.again { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin: 0 0 4px; padding: 4px 11px; border-radius: 99px; background: #dcebd6; color: #35593a; font: 900 0.8rem var(--ui); }
+.due { margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: #fff9; font-size: 0.78em; white-space: nowrap; }
+.btnGhost .due { background: var(--rf-gold); color: var(--rf-ink); }
+.weekDay[data-frozen] { background: #dbe8f0; }
+.weekDay[data-frozen] b { color: #38627e; }
+.calCell[data-frozen] { background: #a9c8db; }
+.freezeCount { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: #38627e; font-weight: 800; white-space: nowrap; }
+.game .freezes { display: flex; align-items: center; gap: 16px; }
+.freezes > span { display: flex; gap: 6px; }
+.freezes > span svg { width: 42px; height: 42px; padding: 9px; border-radius: 13px; background: var(--rf-panel2); color: #b79d80; }
+.freezes > span svg[data-on] { background: #dbe8f0; color: #38627e; }
+.freezes p { margin: 2px 0 0; }
+.goalChip[data-freeze] { background: #dbe8f0; color: #274b63; }
+.prize { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 14px 8px 6px; border-radius: 18px; background: #fbe6b6; border: 2px solid #e8b95c; text-align: left; }
+.prize > div { flex: 1; min-width: 0; line-height: 1.25; }
+.prize .figure { width: 76px; height: 76px; flex: none; }
+.rankEnd { display: flex; align-items: center; gap: 12px; }
+.duelBtn { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--rf-pink); color: #fff; font-size: 1.1rem; box-shadow: 0 3px 0 var(--rf-pinkShade); transition: transform 0.1s, box-shadow 0.1s; }
+.duelBtn:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--rf-pinkShade); }
+.duelBtn:active { transform: translateY(3px); box-shadow: none; }
+
+/* ---------- weak spots ---------- */
+.cardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.skills { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.skills li { display: grid; grid-template-columns: minmax(0, 15em) minmax(40px, 1fr) 3.2em 6em; gap: 12px; align-items: center; min-height: 38px; }
+.skills b, .skills small { text-align: right; font-variant-numeric: tabular-nums; }
+.skills code { margin-left: 4px; color: var(--rf-dim); font: 700 0.85em var(--mono); }
+.skillBar { height: 10px; border-radius: 99px; background: var(--rf-panel2); overflow: hidden; }
+.skillBar i { display: block; height: 100%; border-radius: inherit; background: #6d9a6c; }
+@media (max-width: 520px) { .skills li { grid-template-columns: minmax(0, 1.5fr) minmax(40px, 1fr) 3em; } .skills small { display: none; } }
+
+/* ---------- boss prizes in the player maker ---------- */
+.makerOption { position: relative; }
+.makerOption[data-locked] > :not(svg:last-child) { opacity: 0.38; filter: grayscale(0.6); }
+.makerOption[data-locked] > svg:last-child { position: absolute; right: 4px; bottom: 4px; width: 22px; height: 22px; padding: 4px; border-radius: 8px; background: var(--rf-ink); color: #ffe3a6; }
+
+.game .social .tabs[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.invite { grid-template-columns: minmax(0, 1fr); }

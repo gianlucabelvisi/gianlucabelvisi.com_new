@@ -35,6 +35,8 @@ export interface Progress {
   opened: string[]
   /** When the profile or a setting last changed (ms); decides which copy's profile wins a merge */
   updatedAt: number
+  /** When progress was last reset (ms); older copies on the server or other devices don't bring it back */
+  resetAt?: number
 }
 
 const KEY = 'avanti-progress'
@@ -76,6 +78,7 @@ export function sanitizeProgress(raw: unknown): Progress {
   }
   const opened = Array.isArray(p.opened) ? byPos(p.opened.map(x => String(x)).filter(id => id in POS)) : []
   const name = typeof p.name === 'string' ? p.name.slice(0, 18) : ''
+  const resetAt = Math.round(num(p.resetAt, 0, 1e15))
   return {
     v: 2,
     ready: bool(p.ready, !!name),
@@ -91,11 +94,17 @@ export function sanitizeProgress(raw: unknown): Progress {
     ch,
     opened,
     updatedAt: Math.round(num(p.updatedAt, 0, 1e15)),
+    ...(resetAt ? { resetAt } : {}),
   }
 }
 
 /** Two copies → one: progress is the union / best of both, the profile comes from the copy changed last */
 export function mergeProgress(a: Progress, b: Progress): Progress {
+  // a reset wins over progress from before it
+  const resetAt = Math.max(a.resetAt ?? 0, b.resetAt ?? 0)
+  // A reset also clears the profile. Never revive a pre-reset name or ready flag.
+  if ((a.resetAt ?? 0) < resetAt) return b
+  if ((b.resetAt ?? 0) < resetAt) return a
   const newer = b.updatedAt > a.updatedAt || (b.updatedAt === a.updatedAt && b.ready && !a.ready) ? b : a
   const days: Record<string, number> = { ...a.days }
   for (const [k, x] of Object.entries(b.days)) days[k] = Math.max(days[k] ?? 0, x)
@@ -123,6 +132,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     ch,
     opened: byPos([...a.opened, ...b.opened]),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
+    ...(resetAt ? { resetAt } : {}),
   }
 }
 
@@ -149,9 +159,9 @@ export function saveProgress(p: Progress) {
   try { localStorage.setItem(KEY, JSON.stringify(p)) } catch { /* storage full or blocked */ }
 }
 
-/** Keeps who you are, forgets what you did */
+/** Start over with only the interface preferences. */
 export const resetProgress = (p: Progress): Progress =>
-  touch({ ...emptyProgress(), ready: p.ready, name: p.name, avatar: p.avatar, lang: p.lang, music: p.music, sfx: p.sfx, onMap: p.onMap, showTr: p.showTr, updatedAt: p.updatedAt })
+  touch({ ...emptyProgress(), lang: p.lang, music: p.music, sfx: p.sfx, onMap: p.onMap, showTr: p.showTr, updatedAt: p.updatedAt, resetAt: Math.max(Date.now(), (p.resetAt ?? 0) + 1) })
 
 export function dayKey(d = new Date()) {
   const m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0')

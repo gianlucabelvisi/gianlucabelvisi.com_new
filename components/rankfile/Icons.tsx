@@ -9,7 +9,7 @@ export type IconName =
   | 'bolt' | 'target' | 'cloud' | 'cloudOff' | 'replay' | 'flip' | 'book' | 'crown' | 'question' | 'cross' | 'plus'
   | 'shuffle' | 'spark' | 'hand' | 'tag' | 'enter' | 'backspace' | 'check' | 'clock'
   | 'king' | 'queen' | 'rook' | 'bishop' | 'knight' | 'pawn' | 'kingDark'
-  | 'calendar' | 'timer' | 'users' | 'swords' | 'eye' | 'eyeOff' | 'path' | 'trophy' | 'share' | 'gear' | 'link' | 'globe' | 'userPlus' | 'medal'
+  | 'calendar' | 'timer' | 'users' | 'swords' | 'eye' | 'eyeOff' | 'path' | 'trophy' | 'share' | 'gear' | 'link' | 'globe' | 'userPlus' | 'medal' | 'snow'
 
 const BASE = <rect x="5" y="19" width="14" height="3" rx="1.5" />
 
@@ -69,6 +69,7 @@ const ICONS: Record<IconName, ReactNode> = {
   link: <path fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" d="M10.5 13.5a4 4 0 0 0 5.7 0l3.2-3.2a4 4 0 0 0-5.7-5.7l-1.2 1.2M13.5 10.5a4 4 0 0 0-5.7 0l-3.2 3.2a4 4 0 0 0 5.7 5.7l1.2-1.2" />,
   globe: <><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" strokeWidth="2.4" /><path d="M2.8 12h18.4M12 2.8c2.6 2.6 3.8 5.7 3.8 9.2S14.6 18.6 12 21.2C9.4 18.6 8.2 15.5 8.2 12S9.4 5.4 12 2.8z" fill="none" stroke="currentColor" strokeWidth="2" /></>,
   medal: <><path d="M7 2h4l2 5H9zM17 2h-4l-2 5h4z" opacity=".7" /><circle cx="12" cy="14.5" r="7" /><path fill="var(--rf-bg, #17123a)" d="M12 10.5l1.2 2.5 2.7.4-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.4z" /></>,
+  snow: <path fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2L3.8 16.8M9.4 3.6L12 6l2.6-2.4M9.4 20.4L12 18l2.6 2.4M3.4 11l3.4-.9-.9-3.4M20.6 13l-3.4.9.9 3.4M20.6 11l-3.4-.9.9-3.4M3.4 13l3.4.9-.9 3.4" />,
   clock: <><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" strokeWidth="2.6" /><path fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" d="M12 7v5.3l3.4 2.2" /></>,
 }
 

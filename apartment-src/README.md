@@ -72,3 +72,21 @@ H → Find Sun or Find Moon aims from your current walking position. First sun h
 Sheet 3b sections B and C distinguish the service street from the shared quay path. The path through P1 is modelled with a 4 m cycle track and 2.5 m footway (§4). Sedum represents the green roof rule for qualifying flat roofs (p. 41). The nine young trees represent planting zone l (pp. 48, 65). No surveyed tree heights or final bridge detail were available. Vegetation is decorative in the exposure calculation.
 
 The bedroom leaf opens into the hallway with the original hinge end. The default bathroom-wall run is two 100 cm frames with four doors. Existing saved layouts can restore a different wardrobe selection.
+
+## Furniture autosave
+
+The /apartment iframe receives NEXT_PUBLIC_CONVEX_URL through data-layout-backend.
+For a standalone export, set the same attribute on the document body when packaging.
+Omit it to keep a build local only. Never embed a deployment key or an edit code.
+The Convex functions and table are in convex/apartment.ts and convex/schema.ts.
+
+The renderer saves the last setup locally under aptLast. Only the furniture snapshot
+(v and f) goes to Convex. A random 256-bit bearer code and a pending write are kept
+in local storage per backend. Anyone with the code can read or change the layout.
+Keep a copy of the code before clearing site storage. Share links open isolated
+previews and contain no code. Named snapshots stay on the device.
+
+To test, move the plant and hide the rug. Check Layouts for the saved status, reload,
+then enter the private code in a separate browser profile. Verify both changes.
+Make independent edits in both profiles before refocusing either. The stale save
+should offer a choice in Layouts. Offline edits should sync on reconnect.

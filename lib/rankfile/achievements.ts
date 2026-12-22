@@ -8,7 +8,7 @@ import { currentStreak, levelStat, runKey, type Profile } from './profile'
 
 export interface GameFacts {
   levelId?: string
-  mode: 'lesson' | 'practice' | 'daily' | 'blitz' | 'challenge'
+  mode: 'lesson' | 'practice' | 'daily' | 'blitz' | 'challenge' | 'game' | 'duel'
   passed: boolean
   mistakes: number
   answers: number
@@ -30,7 +30,7 @@ export interface Achievement {
 
 const starsIn = (p: Profile, ids: string[], min: number) => ids.every(id => levelStat(p, runKey(id, p.prestige)).stars >= min || levelStat(p, id).stars >= min)
 const unitIds = (n: number) => LEVELS.filter(l => l.unit === n).map(l => l.id)
-const threeStarCount = (p: Profile) => p.levels.filter(l => l.stars >= 3).length
+const threeStarCount = (p: Profile) => p.levels.filter(l => l.stars >= 3 && !l.id.startsWith('game:')).length
 const lessons = (p: Profile) => p.days.reduce((s, d) => s + d.n, 0)
 
 const unitDone = (n: number, id: string, title: string, desc: string, icon: string): Achievement => ({

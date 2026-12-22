@@ -1,7 +1,8 @@
 import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
-import { mergeProgress, sanitizeProgress } from '../lib/avanti/progress'
+import { chapterDone, mergeProgress, sanitizeProgress } from '../lib/avanti/progress'
 import { POS, unitOf } from '../lib/avanti/course'
+import { CHAPTERS } from '../lib/avanti/lessons'
 import { avantiAvatar, avantiProgress } from './avantiValidators'
 
 /**
@@ -74,5 +75,33 @@ export const crowd = query({
       out.push({ id: r._id as string, name: p.name, avatar: p.avatar, at, me })
     }
     return out
+  },
+})
+
+/** Rows on the leaderboard at most (the asking player's own row comes on top of that) */
+const LEADERS = 100
+
+/**
+ * The leaderboard: every learner who has earned XP, most first, equal XP sharing a rank. Same privacy as `crowd`:
+ * whoever switched "Show me" off appears only to themselves, and `id` is the row id, never the player code.
+ */
+export const leaderboard = query({
+  args: { player: v.optional(v.string()) },
+  returns: v.array(v.object({
+    id: v.string(), rank: v.number(), name: v.string(), avatar: avantiAvatar, at: v.string(), xp: v.number(), chapters: v.number(), me: v.boolean(),
+  })),
+  handler: async (ctx, { player }) => {
+    const rows = await ctx.db.query('avantiPlayers').take(2000)
+    const all = rows
+      .map(r => ({ r, p: sanitizeProgress(r.progress), me: !!player && r.player === player }))
+      .filter(({ p, me }) => p.ready && p.name && (me || (p.onMap && p.xp > 0)))
+      .sort((a, b) => b.p.xp - a.p.xp)
+    let rank = 0
+    return all
+      .map(({ r, p, me }, i) => {
+        if (i === 0 || p.xp < all[i - 1].p.xp) rank = i + 1
+        return { id: r._id as string, rank, name: p.name, avatar: p.avatar, at: String(r.at ?? ''), xp: p.xp, chapters: CHAPTERS.filter(c => chapterDone(p, c)).length, me }
+      })
+      .filter((l, i) => i < LEADERS || l.me)
   },
 })

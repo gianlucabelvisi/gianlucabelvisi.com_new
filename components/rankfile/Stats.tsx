@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { LEVELS, UNITS } from '../../lib/rankfile/levels'
-import { currentStreak, dayKey, dayStat, GOALS, levelStat, longestStreak, runKey, secondsFor, shiftDay, squareName, type Profile } from '../../lib/rankfile/profile'
+import { dayKey, dayStat, GOALS, levelStat, MAX_FREEZES, REVIEW_DONE, streakOf, runKey, secondsFor, shiftDay, squareName, type Profile } from '../../lib/rankfile/profile'
 import Crest, { roman, TIERS, tierFor } from './Crest'
 import { prettyCode } from '../../lib/rankfile/storage'
 import type { SyncStatus } from '../../lib/rankfile/sync'
 import Icon, { type IconName } from './Icons'
 import Achievements from './Achievements'
+import { dueReviews, SKILLS, type Skill } from '../../lib/rankfile/review'
 import styles from './RankFile.module.css'
 
 /** The next round number at or above v (1, 2, 2.5, 5 × a power of ten), so axis ticks read cleanly */
@@ -77,19 +78,20 @@ function DayChart({ days, values, kind, color, fmt, max, title }: {
   )
 }
 
-export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, onUseCode }: {
+export default function Stats({ profile, code, sync, initial = 'Overview', onPractice, onBack, onDrill, onGoal, onUseCode }: {
   profile: Profile
   code: string
   sync: SyncStatus
+  initial?: string
+  onPractice: () => void
   onBack: () => void
   onDrill: () => void
   onGoal: (g: number) => void
   onUseCode: (raw: string) => Promise<string | null>
 }) {
   const today = dayKey()
-  const streak = currentStreak(profile, today)
-  const best = longestStreak(profile)
-  const last30 = useMemo(() => Array.from({ length: 30 }, (_, k) => shiftDay(today, k - 29)), [today])
+  const { days: streak, best, freezes, frozen, progress } = streakOf(profile, today)
+  const last30 = Array.from({ length: 30 }, (_, k) => shiftDay(today, k - 29))
   const stats30 = last30.map(d => dayStat(profile, d))
   const week = stats30.slice(-7)
   const wTot = week.reduce((s, d) => s + d.tot, 0), wOk = week.reduce((s, d) => s + d.ok, 0), wMs = week.reduce((s, d) => s + d.ms, 0)
@@ -132,7 +134,7 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
 
   const [codeInput, setCodeInput] = useState('')
   const [codeMsg, setCodeMsg] = useState<string | null>(null)
-  const [section, setSection] = useState('Overview')
+  const [section, setSection] = useState(initial)
   const [copied, setCopied] = useState(false)
 
   return (
@@ -143,7 +145,7 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
       </div>
 
       <div className={styles.tabs} role="group" aria-label="Progress sections">
-        {['Overview', 'Trends', 'Squares', 'Awards', 'Levels', 'Goal & code'].map(label => (
+        {['Overview', 'Trends', 'Weak spots', 'Awards', 'Levels', 'Goal & code'].map(label => (
           <button key={label} aria-pressed={section === label} data-on={section === label || undefined}
             onClick={event => {
               event.currentTarget.closest('.' + styles.game)?.scrollTo(0, 0)
@@ -161,6 +163,14 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
           <div className={styles.tile} style={{ ['--tile' as string]: 'var(--rf-sky)' }}><span>Avg. time · 7 days</span><b>{wTot ? secs(wMs / wTot) : '–'}</b><small>per answer</small></div>
         </div>
 
+        <section className={`${styles.card} ${styles.freezes}`}>
+          <span aria-hidden="true">{Array.from({ length: MAX_FREEZES }, (_, k) => <Icon key={k} name="snow" data-on={k < freezes ? '1' : undefined} />)}</span>
+          <div>
+            <h3>{freezes ? `${freezes} streak freeze${freezes > 1 ? 's' : ''} ready` : 'Streak freezes'}</h3>
+            <p className={styles.dim}>Practise seven days in a row to earn one. It covers a missed day by itself. {freezes < MAX_FREEZES ? `${7 - progress} more day${7 - progress === 1 ? '' : 's'} to the next.` : 'Two is the most you can keep.'}</p>
+          </div>
+        </section>
+
         <section className={styles.card}>
           <h3>Practice calendar</h3>
           <div className={styles.calendar} style={{ gridTemplateColumns: `auto repeat(${weeks}, 1fr)` }}>
@@ -169,9 +179,9 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
               const s = dayStat(profile, d)
               const future = d > today
               return (
-                <span key={d} className={styles.calCell} data-l={future ? 'f' : level(s.xp)} data-today={d === today ? '1' : undefined}
+                <span key={d} className={styles.calCell} data-l={future ? 'f' : level(s.xp)} data-frozen={frozen.includes(d) ? '1' : undefined} data-today={d === today ? '1' : undefined}
                   style={{ gridRow: (k % 7) + 1, gridColumn: Math.floor(k / 7) + 2 }}
-                  title={future ? '' : `${weekday(d)} ${shortDay(d)}: ${s.xp} XP${s.n ? `, ${s.n} lesson${s.n === 1 ? '' : 's'}` : ''}`} />
+                  title={future ? '' : frozen.includes(d) ? `${weekday(d)} ${shortDay(d)}: covered by a streak freeze` : `${weekday(d)} ${shortDay(d)}: ${s.xp} XP${s.n ? `, ${s.n} lesson${s.n === 1 ? '' : 's'}` : ''}`} />
               )
             })}
           </div>
@@ -191,7 +201,8 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
           </section>
         </div>
       </>)}
-      {section === 'Squares' && (<>
+      {section === 'Weak spots' && (<>
+        <Skills profile={profile} today={today} onPractice={onPractice} />
         <section className={styles.card}>
           <div className={styles.cardHead}>
             <h3>Squares</h3>
@@ -299,6 +310,39 @@ export default function Stats({ profile, code, sync, onBack, onDrill, onGoal, on
         </div>
       </>)}
     </div>
+  )
+}
+
+/** Accuracy per kind of notation, and the prompts waiting to be asked again */
+function Skills({ profile, today, onPractice }: { profile: Profile; today: string; onPractice: () => void }) {
+  const rows = (Object.keys(SKILLS) as Skill[]).filter(k => profile.skills[k])
+    .map(k => { const { ok, bad } = profile.skills[k]; return { k, n: ok + bad, acc: ok / Math.max(1, ok + bad) } })
+    .sort((a, b) => a.acc - b.acc)
+  const due = dueReviews(profile, today).length
+  const learning = profile.review.filter(r => r.box < REVIEW_DONE).length
+  const learned = profile.review.length - learning
+  return (
+    <section className={styles.card}>
+      <div className={styles.cardHead}>
+        <h3>Kinds of notation</h3>
+        <button className={`${styles.btn} ${styles.btnSmall}`} onClick={onPractice}>{due ? `Retry ${due} missed` : 'Practise'}</button>
+      </div>
+      <p className={styles.dim}>
+        {learning ? `${learning} missed prompt${learning === 1 ? '' : 's'} on the way back${learned ? `, ${learned} learned` : ''}. ` : ''}
+        A prompt you miss returns the next day, then after 3, 7 and 16 days as you get it right.
+      </p>
+      {rows.length ? (
+        <ul className={styles.skills}>
+          {rows.map(({ k, n, acc }) => (
+            <li key={k}>
+              <span>{SKILLS[k].name} <code>{SKILLS[k].example}</code></span>
+              <span className={styles.skillBar}><i style={{ width: pct(acc) }} /></span>
+              <b>{pct(acc)}</b><small className={styles.dim}>{n} answer{n === 1 ? '' : 's'}</small>
+            </li>
+          ))}
+        </ul>
+      ) : <p>Finish a lesson with moves in it to see how each kind is going.</p>}
+    </section>
   )
 }
 

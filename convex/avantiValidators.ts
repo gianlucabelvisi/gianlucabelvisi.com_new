@@ -24,4 +24,6 @@ export const avantiProgress = v.object({
   /** Chapter ids; saves from before the second book are the first book's numbers */
   opened: v.array(v.union(v.number(), v.string())),
   updatedAt: v.number(),
+  /** When progress was last reset; absent until the first reset */
+  resetAt: v.optional(v.number()),
 })

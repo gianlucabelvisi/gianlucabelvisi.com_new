@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Board, Ranked } from '../../lib/rankfile/sync'
-import { addFriend, fetchWorld, fetchFriends, fetchLeague, fetchScores, hasBackend, removeFriend, type BoardRow, type League } from '../../lib/rankfile/sync'
+import { addFriend, fetchInbox, fetchWorld, fetchFriends, fetchLeague, fetchScores, hasBackend, removeFriend, type BoardRow, type Card, type Challenge, type Inbox, type League } from '../../lib/rankfile/sync'
 import { inviteLink, share, dailyNumber } from '../../lib/rankfile/share'
 import { roman } from './Crest'
 import PlayerPortrait from './PlayerPortrait'
 import { cleanAvatar } from '../../lib/rankfile/profile'
+import { levelById } from '../../lib/rankfile/levels'
 import Icon, { type IconName } from './Icons'
 import styles from './RankFile.module.css'
 
@@ -72,6 +73,38 @@ function World({ publicId }: { publicId: string | null }) {
   )
 }
 
+const when = (at: number) => { const d = Math.floor((Date.now() - at) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago` }
+const roundName = (id: string) => (id === 'blitz' ? 'Blitz' : levelById(id)?.title ?? 'A lesson')
+
+/** Rounds friends have sent, and how the ones you sent went */
+function Rounds({ inbox, onPlay, onDuel }: { inbox: Inbox; onPlay: (c: Challenge) => void; onDuel: (to: Card, levelId: string) => void }) {
+  if (!inbox.waiting.length && !inbox.sent.length) return null
+  return (
+    <section className={styles.card}>
+      <h3>Rounds between friends</h3>
+      <ul className={styles.gameList}>
+        {inbox.waiting.map(c => (
+          <li key={c.code} className={styles.gameRow} data-new="">
+            <PlayerPortrait spec={cleanAvatar(c.from.avatar)} size={40} prestige={c.from.prestige} lazy />
+            <div className={styles.gameNames}><b>{c.from.name} scored {c.fromScore.toLocaleString('en-GB')}</b><small>{roundName(c.levelId)} · {when(c.at)}</small></div>
+            <button className={`${styles.btn} ${styles.btnSmall}`} onClick={() => onPlay(c)}>Play</button>
+          </li>
+        ))}
+        {inbox.sent.map(c => (
+          <li key={c.code} className={styles.gameRow}>
+            <PlayerPortrait spec={cleanAvatar(c.to.avatar)} size={40} prestige={c.to.prestige} lazy />
+            <div className={styles.gameNames}>
+              <b>{c.theirs === null ? `Waiting for ${c.to.name}` : c.mine > c.theirs ? `You beat ${c.to.name}` : c.mine < c.theirs ? `${c.to.name} beat you` : `A draw with ${c.to.name}`}</b>
+              <small>{roundName(c.levelId)} · {c.mine.toLocaleString('en-GB')}{c.theirs !== null && ` to ${c.theirs.toLocaleString('en-GB')}`} · {when(c.at)}</small>
+            </div>
+            {c.theirs !== null && <button className={styles.btnGhost} onClick={() => onDuel(c.to, c.levelId)}>Rematch</button>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function Grid({ grid }: { grid: string }) {
   return <span className={styles.grid10} aria-hidden="true">{[...grid.slice(0, 10)].map((c, k) => <i key={k} data-ok={c === '1' ? '1' : undefined} />)}</span>
 }
@@ -80,7 +113,7 @@ function Grid({ grid }: { grid: string }) {
  * Friends and leaderboards: this week's XP league, your friends (and the invite link), today's Daily
  * and this week's Blitz boards. Everything is read once per visit; the boards are not live.
  */
-export default function Social({ player, publicId, week, today, initial = 'league', onBack, onPlayDaily, onPlayBlitz, dailyPlayed }: {
+export default function Social({ player, publicId, week, today, initial = 'league', onBack, onPlayDaily, onPlayBlitz, onPlayRound, onDuel, dailyPlayed }: {
   player: string
   publicId: string | null
   week: string
@@ -89,6 +122,10 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
   onBack: () => void
   onPlayDaily: () => void
   onPlayBlitz: () => void
+  /** play a round a friend sent */
+  onPlayRound: (c: Challenge) => void
+  /** play a new round to send to this friend */
+  onDuel: (to: Card, levelId: string) => void
   dailyPlayed: boolean
 }) {
   const [tab, setTab] = useState<SocialTab>(initial)
@@ -102,7 +139,11 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
   const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState('')
 
-  const loadFriends = useCallback(() => fetchFriends(player, week).then(setFriends), [player, week])
+  const [inbox, setInbox] = useState<Inbox | null>(null)
+  const loadFriends = useCallback(() => Promise.all([
+    fetchFriends(player, week).then(setFriends),
+    fetchInbox(player).then(setInbox),
+  ]), [player, week])
   // each fetch resolves into its own state; 'loading' is set by whatever changed the tab or filter
   useEffect(() => {
     if (tab === 'league') void fetchLeague(week, player).then(setLeague)
@@ -179,6 +220,7 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
         </section>
       ) : tab === 'friends' ? (
         <>
+          {inbox && <Rounds inbox={inbox} onPlay={onPlayRound} onDuel={onDuel} />}
           <section className={styles.invite}>
             <h3><Icon name="userPlus" /> Invite a friend</h3>
             <p className={styles.dim}>Send them your link. When they open it you become friends, and you can race each other on the Daily, in Blitz and with challenges.</p>
@@ -216,8 +258,11 @@ export default function Social({ player, publicId, week, today, initial = 'leagu
                 <ol className={styles.board2}>
                   {friends.map(r => (
                     <Row key={r.card.publicId} rank={r.rank} card={r.card} me={r.me}>
-                      <span className={styles.rankScore}>
+                      <span className={styles.rankEnd}>
+                        {!r.me && <button className={styles.duelBtn} onClick={() => onDuel(r.card, 'blitz')} aria-label={`Challenge ${r.card.name} to a Blitz`}><Icon name="swords" /></button>}
+                        <span className={styles.rankScore}>
                         {r.card.weekXp.toLocaleString('en-GB')}<small>XP{!r.me && <> · <button className={styles.removeBtn} onClick={() => unfriend(r.card.publicId)} aria-label={`Remove ${r.card.name}`}>remove</button></>}</small>
+                      </span>
                       </span>
                     </Row>
                   ))}

@@ -8318,6 +8318,7 @@ function layoutSnapshot() {
 }
 function des(o, d) {
   for (const [k, v] of Object.entries(d)) {
+    if (k === '__proto__' || k === 'prototype' || k === 'constructor' || LAYOUT_SKIP.has(k)) continue;
     if (v && typeof v === 'object' && v.v3) { if (o[k] && o[k].isVector3) o[k].fromArray(v.v3); else o[k] = new THREE.Vector3().fromArray(v.v3); }
     else if (v && typeof v === 'object' && !Array.isArray(v)) { if (o[k] && typeof o[k] === 'object') des(o[k], v); }
     else o[k] = v;
@@ -8326,7 +8327,7 @@ function des(o, d) {
 function layoutApply(S) {
   if (!S || !S.f) return false;
   const objs = LAYOUT_OBJS();
-  for (const [k, d] of Object.entries(S.f)) if (objs[k]) des(objs[k], d);
+  for (const [k, d] of Object.entries(S.f)) if (Object.hasOwn(objs, k) && objs[k]) des(objs[k], d);
   if (S.d) { shopDecided = S.d; saveDecided(); }
   if (S.l) for (const [id, v] of Object.entries(S.l)) { const L = LIGHTS[id]; if (!L) continue; L.on = !!v[0]; L.bri = v[1]; L.mode = v[2]; if (v[2] === 'ct') L.ct = v[3]; else L.color = v[3]; }
   if (PAX_H[furn.height]) { H_CL = PAX_H[furn.height].H; DOOR_H = PAX_H[furn.height].door; }
@@ -8369,7 +8370,7 @@ function layoutSummary() { const lines = shopLines(); return { total: shopTotals
 function renderLayouts(box) {
   const ab = abState.a !== null && abState.b !== null ? [savedLayouts[abState.a], savedLayouts[abState.b]] : null;
   let h = `<p class="pl-note">A link holds every choice and position, the lights and the time of day. Send it to Svetlana: she can change things and send hers back.</p>
-    <div class="pl-row"><button type="button" class="pl-btn pri" data-act="share">${navigator.share && coarse ? 'Share this layout' : 'Copy link to this layout'}</button><button type="button" class="pl-btn" data-act="reset" title="Forget the setup kept in this browser and start from the defaults">Reset to defaults</button></div>
+    <div class="pl-row"><button type="button" class="pl-btn pri" data-act="share">${navigator.share && coarse ? 'Share this layout' : 'Copy link to this layout'}</button><button type="button" class="pl-btn" data-act="reset" title="Reset furniture on all linked devices">Reset to defaults</button></div>
     <div class="pl-row"><input type="text" class="pl-in" maxlength="40" placeholder="Name this layout, e.g. “Gudrun + Yasumi”"><button type="button" class="pl-btn" data-act="save">Save</button></div>`;
   if (savedLayouts.length) {
     h += `<ul class="pl-list pl-saved">`;
@@ -8384,12 +8385,21 @@ function renderLayouts(box) {
       <div class="pl-sum"><div><span class="eyebrow">A</span><b>${fmtKr(ab[0].sum.total)}</b></div><div><span class="eyebrow">B</span><b>${fmtKr(ab[1].sum.total)}</b></div><div><span class="eyebrow">B − A</span><b>${(ab[1].sum.total - ab[0].sum.total >= 0 ? '+' : '−') + fmtKr(Math.abs(ab[1].sum.total - ab[0].sum.total))}</b></div></div>
       ${diffs.length ? `<ul class="pl-list">${diffs.map((k) => `<li class="pl-item diff"><span class="nm"><small>A</small>${(ab[0].sum.items[k] || '—').replace(/</g, '&lt;')}<small>B</small>${(ab[1].sum.items[k] || '—').replace(/</g, '&lt;')}</span></li>`).join('')}</ul>` : '<p class="pl-note">Same products; only positions differ.</p>'}</div>`;
   }
+  if (sharedLayout) h += `<p class="pl-note">Shared preview · autosave paused</p>`;
+  if (syncState) h += `<p class="pl-note" data-sync-status>${syncMessage}</p>
+    <div data-sync-conflict ${syncConflict ? '' : 'hidden'}><div class="pl-row"><button class="pl-btn" data-act="remote">Use cloud layout</button><button class="pl-btn" data-act="local">Keep this device</button></div></div>
+    <details><summary>Sync furniture across devices</summary>
+      <p class="pl-note">Anyone with your private code can edit this layout. Copy it here, then enter it on your other device.</p>
+      <div class="pl-row"><button class="pl-btn" data-act="code">Copy private code</button><button class="pl-btn" data-act="connect">Enter code</button></div>
+    </details>`;
   box.innerHTML = h;
+  cloudControls(box);
   const inp = box.querySelector('.pl-in');
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') box.querySelector('[data-act="save"]').click(); });
   inp.addEventListener('keyup', (e) => e.stopPropagation());
   box.querySelector('[data-act="share"]').addEventListener('click', shareLayout);
-  box.querySelector('[data-act="reset"]').addEventListener('click', () => { lastClear(); try { localStorage.setItem(LAST_KEY, 'null'); } catch (_) { /* ignore */ } location.hash = ''; location.reload(); });
+  box.querySelector('[data-act="reset"]').addEventListener('click', () => { if (sharedLayout) return location.replace(pageBase());
+    lastClear(); location.reload(); });
   box.querySelector('[data-act="save"]').addEventListener('click', () => {
     const name = inp.value.trim() || `Layout ${savedLayouts.length + 1}`;
     savedLayouts.push({ name, t: Date.now(), s: layoutSnapshot(), sum: layoutSummary() }); saveLayouts(); showToast(`Saved “${name}”`); renderLayouts(box); });
@@ -8404,14 +8414,182 @@ function renderLayouts(box) {
 // your last setup is kept in this browser and comes back on the next visit (2026-11-18). LAST_VER: bump it when the defaults change
 // on purpose (a saved setup from before would otherwise hide them).
 const LAST_KEY = 'aptLast', LAST_VER = '2026-11-23';
-function lastSave() { try { const s = JSON.stringify(layoutSnapshot()); if (s !== lastSave.prev) { lastSave.prev = s; localStorage.setItem(LAST_KEY, JSON.stringify({ v: LAST_VER, s })); } } catch (_) { /* private mode */ } }
-function lastClear() { try { localStorage.removeItem(LAST_KEY); } catch (_) { /* ignore */ } }
-async function layoutBoot() {       // furnish() done: open the layout in the link, if any; otherwise your last setup in this browser
-  setInterval(() => { if (started && !camTween) lastSave(); }, 4000);
-  const m = location.hash.match(/[#&]s=([A-Za-z0-9_-]+)/);
-  if (!m) { try { const L = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); if (L && L.v === LAST_VER && layoutApply({...JSON.parse(L.s), h:undefined, ...(autoLightsCfg.on ? {l:undefined} : {})})) { lastSave.prev = L.s; showToast('Your last setup is back · Plan → Layouts to reset'); } } catch (e) { console.warn(e); } return; }
-  try { const S = await layoutDecode(m[1]); if (layoutApply(S)) showToast('Opened the shared layout'); }
-  catch (e) { console.warn(e); showToast('That layout link looks broken'); }
+const layoutBackend = window.frameElement?.dataset.layoutBackend || document.body.dataset.layoutBackend;
+const syncKey = 'aptSync:' + layoutBackend;
+const sharedLayout = location.hash.match(/[#&]s=([A-Za-z0-9_-]+)/);
+let syncState, syncBusy = false, syncConflict = null, resetting = false, retryAt = 0;
+let syncMessage = sharedLayout ? 'Shared preview · autosave paused' : 'Saved on this device';
+function syncStatus(message) {
+  syncMessage = message;
+  const label = document.querySelector('[data-sync-status]');
+  if (label) label.textContent = message;
+  const actions = document.querySelector('[data-sync-conflict]');
+  if (actions) actions.hidden = !syncConflict;
+}
+function persistSync() {
+  localStorage.setItem(syncKey, JSON.stringify(syncState));
+}
+async function layoutRequest(key, update) {
+  const write = !!update;
+  const response = await fetch(layoutBackend + (write ? '/api/mutation' : '/api/query'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({path: 'apartment:' + (write ? 'save' : 'load'), format: 'convex_encoded_json', args: [{key, ...update}]}),
+    keepalive: write, signal: AbortSignal.timeout(12000),
+  });
+  const result = await response.json();
+  if (!response.ok || result.status !== 'success') throw new Error('Layout unavailable');
+  return result.value;
+}
+function furnitureData() {
+  return JSON.stringify({ v: 1, f: layoutSnapshot().f });
+}
+function lastSave() {
+  if (resetting || sharedLayout) return;
+  const snapshot = layoutSnapshot();
+  const s = JSON.stringify(snapshot);
+  if (s === lastSave.prev) return;
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify({v: LAST_VER, s}));
+    lastSave.prev = s;
+    if (!syncState) return;
+    const data = JSON.stringify({v:1, f:snapshot.f});
+    if (data === lastSave.furniture) return;
+    lastSave.furniture = data;
+    syncState.pending = data;
+    persistSync();
+    if (!syncConflict) syncStatus('Saved locally · syncing…');
+  } catch { syncStatus('Device storage unavailable'); }
+}
+async function syncFurniture(refresh = false) {
+  if (!syncState || resetting || syncBusy || syncConflict) return;
+  if (!syncState.pending && (syncState.fresh || (!refresh && !retryAt))) return;
+  if (!refresh && Date.now() < retryAt) return;
+  syncBusy = true;
+  try {
+    const {key, revision, pending} = syncState;
+    if (pending) {
+      const next = await layoutRequest(key, {expected: revision, furniture: pending});
+      if (resetting) return;
+      if (next === null) {
+        syncConflict = await layoutRequest(key);
+        syncStatus('Another device saved changes. Choose which layout to keep.');
+        return;
+      }
+      delete syncState.fresh;
+      syncState.revision = next;
+      if (syncState.pending === pending) delete syncState.pending;
+    } else {
+      const remote = await layoutRequest(key);
+      if (resetting) return;
+      lastSave(); // capture edits made while waiting for the network
+      if (remote && remote.revision > revision && !syncState.pending) {
+        layoutApply(JSON.parse(remote.furniture));
+        syncState.revision = remote.revision;
+        lastSave.furniture = furnitureData();
+        lastSave();
+      }
+    }
+    persistSync();
+    retryAt = 0;
+    syncStatus(syncState.pending ? 'Saved locally · syncing…' : 'Furniture saved to Convex');
+  } catch {
+    retryAt = Date.now() + 15000;
+    syncStatus('Saved locally · waiting for connection');
+  } finally { syncBusy = false; }
+}
+function cloudControls(box) {
+  if (!syncState) return;
+  box.querySelector('[data-act="code"]').onclick = async () => {
+    lastSave();
+    if (syncState.fresh && !syncState.pending) { syncState.pending = furnitureData(); persistSync(); }
+    await copyText(syncState.key, 'Private edit code copied · keep it safe');
+    syncFurniture(true);
+  };
+  box.querySelector('[data-act="connect"]').onclick = async () => {
+    const key = prompt('Enter the private edit code from your other device')?.trim();
+    if (!key || key === syncState.key) return;
+    if (!/^[a-f0-9]{64}$/.test(key)) return showToast('Invalid code');
+    try {
+      const remote = await layoutRequest(key);
+      if (!remote) return showToast('No layout found for that code');
+      if (!confirm('Replace furniture on this device and sync future edits with that layout?')) return;
+      resetting = true;
+      localStorage.setItem(LAST_KEY, JSON.stringify({v:LAST_VER, s:remote.furniture}));
+      localStorage.setItem(syncKey, JSON.stringify({key, revision:remote.revision}));
+      location.reload();
+    } catch { resetting = false; showToast('Could not connect to that layout'); }
+  };
+  box.querySelector('[data-act="remote"]').onclick = () => {
+    if (!syncConflict) return;
+    layoutApply(JSON.parse(syncConflict.furniture));
+    syncState.revision = syncConflict.revision;
+    delete syncState.pending;
+    syncConflict = null;
+    lastSave.furniture = furnitureData();
+    lastSave();
+    persistSync();
+    syncStatus('Furniture saved to Convex');
+  };
+  box.querySelector('[data-act="local"]').onclick = () => {
+    if (!syncConflict) return;
+    syncState.revision = syncConflict.revision;
+    syncConflict = null;
+    lastSave();
+    persistSync();
+    syncFurniture(true);
+  };
+}
+function lastClear() {
+  resetting = true;
+  try {
+    if (syncState) {
+      delete syncState.pending;
+      syncState.reset = true;
+      persistSync();
+    }
+    localStorage.removeItem(LAST_KEY);
+  } catch { /* private browsing */ }
+}
+async function layoutBoot() {
+  if (sharedLayout) {
+    try { if (layoutApply(await layoutDecode(sharedLayout[1]))) showToast('Opened the shared layout'); }
+    catch { showToast('That layout link looks broken'); }
+    return;
+  }
+  try {
+    const L = JSON.parse(localStorage.getItem(LAST_KEY) || 'null');
+    if (L && L.v === LAST_VER && layoutApply({...JSON.parse(L.s), h:undefined, ...(autoLightsCfg.on ? {l:undefined} : {})})) {
+      showToast('Your last setup is back · Plan → Layouts to reset');
+    }
+    lastSave.furniture = furnitureData();
+    if (layoutBackend) {
+      syncState = JSON.parse(localStorage.getItem(syncKey) || 'null');
+      if (!syncState) {
+        const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2,'0')).join('');
+        syncState = {key, revision:0, fresh:true};
+        if (L?.v === LAST_VER) syncState.pending = lastSave.furniture;
+      }
+      if (syncState.reset) {
+        delete syncState.reset;
+        syncState.pending = lastSave.furniture;
+      }
+      if (syncState.pending) {
+        if (syncState.pending !== lastSave.furniture) layoutApply(JSON.parse(syncState.pending));
+        lastSave.furniture = furnitureData();
+      }
+      if (!L && !syncState.pending) syncState.revision = 0;
+      persistSync();
+      syncFurniture(true);
+    }
+  } catch { syncState = null; syncStatus('Device storage unavailable'); }
+  const flush = () => { lastSave(); syncFurniture(); };
+  let timer;
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(flush, 350); };
+  for (const event of ['pointerup','keyup','change','click']) document.addEventListener(event, schedule, true);
+  setInterval(() => { if (started && !document.hidden) flush(); }, 2500);
+  addEventListener('pagehide', flush);
+  addEventListener('online', () => syncFurniture(true));
+  document.addEventListener('visibilitychange', () => document.hidden ? flush() : syncFurniture(true));
 }
 // ---- placement check: doors and windows that can't open fully, sockets and switches behind furniture, the balcony door path
 const SWITCH_SPOTS = [];        // filled by addWallSwitch

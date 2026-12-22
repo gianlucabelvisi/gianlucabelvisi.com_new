@@ -63,8 +63,11 @@ export const submitScore = (player: string, mode: ScoreMode, key: string, s: Sco
   safe('submitScore', () => convex!.mutation(api.rankfileSocial.submitScore, { player, mode, key, ...s }))
 export const fetchScores = (mode: ScoreMode, key: string, player: string, friendsOnly = false) =>
   safe('scores', () => convex!.query(api.rankfileSocial.scores, { mode, key, player, friendsOnly }))
-export const createChallenge = (player: string, levelId: string, seed: string, s: ScoreData) =>
-  safe('createChallenge', async () => (await convex!.mutation(api.rankfileSocial.createChallenge, { player, levelId, seed, ...s })).code)
+/** `to`: a friend's public id, to put the round in their inbox as well */
+export const createChallenge = (player: string, levelId: string, seed: string, s: ScoreData, to?: string) =>
+  safe('createChallenge', async () => (await convex!.mutation(api.rankfileSocial.createChallenge, { player, levelId, seed, to, ...s })).code)
+export type Inbox = FunctionReturnType<typeof api.rankfileSocial.inbox>
+export const fetchInbox = (player: string) => safe('inbox', () => convex!.query(api.rankfileSocial.inbox, { player }))
 export const fetchChallenge = (code: string) => safe('challenge', () => convex!.query(api.rankfileSocial.challenge, { code }))
 
 export type MapPlayer = { publicId: string; level: number; name: string; avatar: AvatarSpec }

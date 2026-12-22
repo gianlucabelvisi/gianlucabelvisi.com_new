@@ -39,9 +39,9 @@ export const AV_EYES = ['Dots', 'Big', 'Happy', 'Wink', 'Sleepy', 'Fierce', 'Hea
 export const AV_BROWS = ['None', 'Soft', 'Raised', 'Angry', 'Worried', 'Unibrow', 'Bushy']
 export const AV_MOUTHS = ['Smile', 'Grin', 'Oh', 'Smirk', 'Flat', 'Tongue', 'Laugh', 'Frown', 'Kiss', 'Fangs', 'Wobbly', 'Cat', 'Buck teeth', 'Grimace']
 export const AV_FACE = ['Nothing', 'Moustache', 'Handlebar', 'Beard', 'Goatee', 'Freckles', 'Big blush', 'Scar', 'Plaster', 'War paint', 'Beauty spot']
-export const AV_EYEWEAR = ['None', 'Glasses', 'Shades', 'Monocle', 'Eye patch', 'Star shades', 'Heart shades', 'Goggles', '3D glasses', 'Aviators', 'Rose lenses', 'Emerald lenses', 'Moon lenses', 'Amber lenses', 'Violet lenses']
-export const AV_NECK = ['None', 'Bow tie', 'Scarf', 'Necktie', 'Bandana', 'Medal', 'Pearls', 'Gold chain', 'Cape', 'Sun scarf', 'Cherry scarf', 'Mint scarf', 'Plum scarf', 'Snow scarf', 'Night scarf']
-export const AV_PATTERNS = ['Plain', 'Stripes', 'Dots', 'Chequer', 'Star', 'Heart', 'Bolt']
+export const AV_EYEWEAR = ['None', 'Glasses', 'Shades', 'Monocle', 'Eye patch', 'Star shades', 'Heart shades', 'Goggles', '3D glasses', 'Aviators', 'Rose lenses', 'Emerald lenses', 'Moon lenses', 'Amber lenses', 'Violet lenses', 'Baron’s golden monocle', 'Gambit’s opera mask']
+export const AV_NECK = ['None', 'Bow tie', 'Scarf', 'Necktie', 'Bandana', 'Medal', 'Pearls', 'Gold chain', 'Cape', 'Sun scarf', 'Cherry scarf', 'Mint scarf', 'Plum scarf', 'Snow scarf', 'Night scarf', 'Marshal’s epaulettes', 'Longspur rosette', 'Midnight cloak', 'Blackthorn’s ermine']
+export const AV_PATTERNS = ['Plain', 'Stripes', 'Dots', 'Chequer', 'Star', 'Heart', 'Bolt', 'Castlewood brickwork']
 export const AV_TRIMS: { name: string; fill: string; shade: string }[] = [
   { name: 'Gold', fill: '#ffc93c', shade: '#c48a00' },
   { name: 'Silver', fill: '#dfe4ef', shade: '#8d98b4' },
@@ -54,14 +54,18 @@ export const AV_TRIMS: { name: string; fill: string; shade: string }[] = [
 export const AV_BGS = ['#2f266e', '#ff4d8d', '#33b7f5', '#8fd14f', '#ffb020', '#b57bff', '#fff1dc', '#17123a', '#ff7a1a', '#3fe08a', '#e8e3ff', '#ff4545', '#1e3a8a', '#6b7280']
 export const AV_BG_PATTERNS = ['Chequer', 'Plain', 'Stripes', 'Dots', 'Sunburst', 'Stars']
 
+/** Options from here on are won from the unit bosses (lib/rankfile/rewards.ts) */
+export const FREE = { g: 15, n: 15, t: 7 }
+export const isScarf = (n: number) => n === 2 || (n >= 9 && n < FREE.n)
+
 const pickN = (n: number) => Math.floor(Math.random() * n)
 /** "None" half the time for the add-ons, so a random avatar isn't wearing everything at once */
 const maybe = (n: number) => (Math.random() < 0.5 ? 0 : pickN(n))
 export function randomAvatar(): AvatarSpec {
   return {
     p: pickN(AV_PIECES.length), c: pickN(AV_BODIES.length), e: pickN(AV_EYES.length), m: pickN(AV_MOUTHS.length), x: 0,
-    b: pickN(AV_BGS.length), w: maybe(AV_BROWS.length), f: maybe(AV_FACE.length), g: maybe(AV_EYEWEAR.length),
-    n: maybe(AV_NECK.length), t: maybe(AV_PATTERNS.length), r: pickN(AV_TRIMS.length), k: maybe(AV_BG_PATTERNS.length),
+    b: pickN(AV_BGS.length), w: maybe(AV_BROWS.length), f: maybe(AV_FACE.length), g: maybe(FREE.g),
+    n: maybe(FREE.n), t: maybe(FREE.t), r: pickN(AV_TRIMS.length), k: maybe(AV_BG_PATTERNS.length),
   }
 }
 /** What a new player sees before choosing: an ivory pawn, smiling */
@@ -143,6 +147,10 @@ function Pattern({ kind, shade }: { kind: number; shade: string }) {
     case 4: return <path d={star(60, 88, 8)} fill={shade} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
     case 5: return <path d={heart(60, 88, 7)} fill="#ff4d6d" stroke={INK} strokeWidth="2" />
     case 6: return <path d="M63 78 L53 90 L60 90 L56 99 L67 86 L60 86 Z" fill="#ffc93c" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
+    case 7: return <g fill={shade} opacity=".94">{Array.from({ length: 20 }, (_, i) => {
+      const row = Math.floor(i / 4)
+      return <rect key={i} x={23 + (i % 4) * 20 + (row % 2) * 10} y={75.5 + row * 5.6} width="17.6" height="4" rx=".9" />
+    })}</g>
     default: return null
   }
 }
@@ -229,6 +237,16 @@ export const SCARVES = ['#ffbd24','#d32c45','#25bf97','#922c80','#fff6da','#362d
 
 function Eyewear({ kind, trim }: { kind: number; trim: { fill: string; shade: string } }) {
   const l = line(INK, 3)
+  if (kind === 15) return <g fill="none" stroke={INK} strokeLinecap="round">
+    <path d="M79.5 60 Q88 68 81 77" strokeWidth="4" /><path d="M79.5 60 Q88 68 81 77" stroke="#ffd25e" strokeWidth="2" strokeDasharray="1.6 2.4" />
+    <circle cx="71" cy="55" r="10" strokeWidth="6" /><circle cx="71" cy="55" r="10" stroke="#ffc93c" strokeWidth="3.4" fill="#fff8" />
+    <path d="M65.5 52 L69 48.5" stroke="#fff" strokeWidth="2" />
+  </g>
+  if (kind === 16) return <g stroke={INK} strokeWidth="2.2" strokeLinejoin="round">
+    <path fillRule="evenodd" fill="#8d2452" d="M34 46 Q47 42 60 48.5 Q73 42 86 46 Q88 63 74 65 Q64 65 60 58 Q56 65 46 65 Q32 63 34 46 Z M42 55.5 Q49 48 56 55 Q50 61 42 55.5 Z M78 55.5 Q71 48 64 55 Q70 61 78 55.5 Z" />
+    <path d="M37 48.5 Q48 45.5 58 51 M83 48.5 Q72 45.5 62 51" fill="none" stroke="#ffd25e" strokeWidth="1.6" />
+    <circle cx="60" cy="51" r="2.4" fill="#ffd25e" strokeWidth="1.2" />
+  </g>
   if (kind >= 9) return <g stroke={trim.fill} strokeWidth="2">
     <path d="M33 51 H87" />
     {[48,72].map(x => <g key={x}>
@@ -249,10 +267,13 @@ function Eyewear({ kind, trim }: { kind: number; trim: { fill: string; shade: st
   }
 }
 
-/** Neckwear; the cape also has a back part, drawn behind the body */
+/** Neckwear with a cloth behind the body: the cape, the Midnight cloak, the ermine */
+export const CLOAKS: Record<number, string> = { 8: '#e23a4e', 17: '#26315f', 18: '#a32638' }
+
+/** Neckwear; a cloak also has a back part, drawn behind the body */
 function Neck({ kind, trim, back }: { kind: number; trim: { fill: string; shade: string }; back?: boolean }) {
   const s = { stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' as const }
-  if (back) return kind === 8 ? <path d="M42 74 L22 112 L98 112 L78 74 Z" fill="#e23a4e" {...O} /> : null
+  if (back) return CLOAKS[kind] ? <path d="M42 74 L22 112 L98 112 L78 74 Z" fill={CLOAKS[kind]} {...O} /> : null
   switch (kind) {
     case 1: return <g {...s}><path d="M60 82 L46 75 L46 89 Z" fill="#ff4d8d" /><path d="M60 82 L74 75 L74 89 Z" fill="#ff4d8d" /><circle cx="60" cy="82" r="4" fill="#c4245f" /></g>
     case 9: case 10: case 11: case 12: case 13: case 14:
@@ -263,6 +284,17 @@ function Neck({ kind, trim, back }: { kind: number; trim: { fill: string; shade:
     case 6: return <g fill="#fff" stroke={INK} strokeWidth="1.5">{[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const a = Math.PI * (0.15 + (i / 8) * 0.7); return <circle key={i} cx={60 - 19 * Math.cos(a)} cy={73 + 9 * Math.sin(a)} r="2.6" /> })}</g>
     case 7: return <g><path d="M44 76 Q60 92 76 76" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" /><path d="M44 76 Q60 92 76 76" fill="none" stroke={trim.fill} strokeWidth="3" strokeLinecap="round" strokeDasharray="3 2" /></g>
     case 8: return <g {...s}><path d="M44 74 L52 82 L60 76 L68 82 L76 74 Z" fill="#e23a4e" /><circle cx="60" cy="78" r="3" fill={trim.fill} /></g>
+    case 15: return <g {...s}>
+      <path d="M46 75 L78 99 L84 94 L55 74 Z" fill="#b93a3a" strokeWidth="2" />
+      {[37, 83].map(x => <g key={x}><path d={`M${x - 7} 86 v7 M${x - 3.5} 87 v8 M${x} 87 v8 M${x + 3.5} 87 v8 M${x + 7} 86 v7`} stroke="#d99a1c" strokeWidth="2.6" strokeLinecap="round" /><ellipse cx={x} cy="83" rx="10" ry="5" fill="#ffc93c" /></g>)}
+    </g>
+    case 16: return <g {...s} strokeWidth={2}>
+      <path d="M56 91 L51 104 L56 102 L59 105 L60 92 L61 105 L64 102 L69 104 L64 91 Z" fill="#2c7a66" />
+      {Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return <circle key={i} cx={60 + 6.4 * Math.cos(a)} cy={86 + 6.4 * Math.sin(a)} r="2.6" fill="#38a488" strokeWidth="1.2" /> })}
+      <circle cx="60" cy="86" r="5.6" fill="#ffc93c" /><path d="M58 88.6 V85.2 a2 2 0 0 1 4 0 V88.6" fill="none" strokeWidth="1.5" />
+    </g>
+    case 17: return <g {...s}><path d="M40 70 L52 88 L60 78 L68 88 L80 70 L71 77 L49 77 Z" fill="#26315f" /><path d={star(60, 80, 4.6)} fill="#ffe08a" strokeWidth="1.4" /></g>
+    case 18: return <g {...s}><path d="M38 75 Q60 90 82 75 Q87 82 81 86 Q60 98 39 86 Q33 82 38 75 Z" fill="#fffaf0" />{[[44, 82], [52, 88], [60, 85], [68, 89], [76, 82]].map(([x, y]) => <path key={x} d={`M${x} ${y - 2} l1.5 4 h-3 z`} fill={INK} stroke="none" />)}</g>
     default: return null
   }
 }
@@ -338,10 +370,10 @@ export function Decals({ a }: { a: AvatarSpec }) {
       {![0,1,6].includes(a.e) && <Eyes kind={a.e} ink={ink} />}
       {a.w !== 1 && <Brows kind={a.w} ink={ink} />}
       <g transform="translate(60 67) scale(.74 .68) translate(-60 -67)"><Mouth kind={a.m} ink={ink} /></g>
-      {a.g !== 1 && <Eyewear kind={a.g} trim={trim} />}
+      {a.g !== 1 && a.g !== 15 && <Eyewear kind={a.g} trim={trim} />}
     </svg>
     <svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="30 74 60 30">
-      {a.n !== 2 && a.n < 9 && <Neck kind={a.n} trim={trim} />}
+      {!isScarf(a.n) && a.n < FREE.n && <Neck kind={a.n} trim={trim} />}
     </svg>
     <svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="30 74 60 30">
       <Pattern kind={a.t} shade={shade} />

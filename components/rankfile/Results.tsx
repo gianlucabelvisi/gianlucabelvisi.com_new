@@ -8,6 +8,7 @@ import Icon from './Icons'
 import PlayerPortrait from './PlayerPortrait'
 import type { AvatarSpec } from '../../lib/rankfile/profile'
 import { sfx } from '../../lib/rankfile/audio'
+import type { Reward } from '../../lib/rankfile/rewards'
 import styles from './RankFile.module.css'
 
 const secs = (ms: number) => (ms / 1000).toFixed(1)
@@ -18,12 +19,24 @@ const clock = (ms: number) => {
 }
 
 /** End of a lesson: stars, XP, accuracy, speed, streak, and every mistake with its answer */
-/** Where a game came from: the path, practice, the Daily, Blitz, or a friend's challenge */
-export type GameKind = 'path' | 'practice' | 'daily' | 'blitz' | 'challenge'
+/** Where a game came from: the path, practice, the Daily, Blitz, a friend's challenge, the Game room, a round for one
+    friend (a rematch or a direct challenge), or a visitor's first squares */
+export type GameKind = 'path' | 'practice' | 'daily' | 'blitz' | 'challenge' | 'game' | 'duel' | 'taster'
 export interface RankInfo { rank: number; total: number; counted: boolean; best: number }
 export interface Rival { name: string; avatar: AvatarSpec | null; prestige: number; score: number }
 
-export default function Results({ nextLevel, guests, onPromote, outcome, kind, level, label, me, streak, streakGrew, goal, todayXp, rank, rival, newBest, onHome, onRetry, onNext, onShare, onChallenge, onBoard }: {
+export default function Results({ nextLevel, guests, onPromote, outcome, kind, level, label, me, streak, streakGrew, goal, todayXp, rank, rival, newBest, prize, wearing, onWear, freeze, duel, onRematch, onNudge, onHome, onRetry, onNext, onShare, onChallenge, onBoard }: {
+  /** the boss's avatar part, just won */
+  prize?: Reward
+  wearing?: boolean
+  onWear?: () => void
+  /** this game earned a streak freeze */
+  freeze?: boolean
+  /** a round for one friend: whom, and whether it has reached them */
+  duel?: { name: string; state: 'sending' | 'sent' | 'failed' }
+  /** answer a challenge with a new round */
+  onRematch?: () => void
+  onNudge?: () => Promise<string>
   nextLevel?: LevelDef
   guests: (AvatarSpec | null)[]
   onPromote?: () => void
@@ -81,7 +94,7 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
   const shareBtn = onShare && (passed || scored) && <button key="share" className={styles.socialBtn} onClick={run(onShare)} disabled={busy}><Icon name="share" /> Share result</button>
   const challengeBtn = onChallenge && passed && <button key="ch" className={styles.socialBtn} data-c="pink" onClick={run(onChallenge)} disabled={busy}><Icon name="swords" /> Challenge a friend</button>
   const retryLabel = boss ? 'Rematch' : passed ? 'Play again' : 'Try again'
-  const homeBtn = <button key="home" className={styles.btnGhost} onClick={onHome}>{scored ? 'Home' : 'Back to the path'}</button>
+  const homeBtn = <button key="home" className={styles.btnGhost} onClick={onHome}>{kind === 'duel' ? 'Back to Friends' : scored ? 'Home' : kind === 'game' ? 'Back to the Game room' : 'Back to the path'}</button>
   const boardBtn = onBoard && <button key="board" className={styles.btnGhost} onClick={onBoard}><Icon name="trophy" /> Leaderboard</button>
   let primary: React.ReactNode
   let secondary: React.ReactNode[] = []
@@ -94,6 +107,15 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
     primary = <button className={`${styles.btn} ${styles.btnWide}`} onClick={onNext}>Next: {next!.title}</button>
     secondary = [onRetry && <button key="retry" className={styles.btnGhost} onClick={onRetry}>{retryLabel}</button>, homeBtn]
     social = [shareBtn, challengeBtn]
+  } else if (duel) {
+    primary = duel.state === 'sent' && onNudge
+      ? <button className={`${styles.btn} ${styles.btnWide}`} onClick={run(onNudge)} disabled={busy}><Icon name="share" /> Tell {duel.name}</button>
+      : homeBtn
+    secondary = duel.state === 'sent' && onNudge ? [homeBtn] : []
+  } else if (onRematch) {
+    primary = <button className={`${styles.btn} ${styles.btnWide}`} onClick={onRematch}><Icon name="swords" /> Rematch</button>
+    secondary = [homeBtn]
+    social = [shareBtn]
   } else if (onRetry) {
     primary = <button className={`${styles.btn} ${styles.btnWide}`} onClick={onRetry}>{retryLabel}</button>
     secondary = [boardBtn, homeBtn]
@@ -144,6 +166,7 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
                       : `#${rank.rank} of ${rank.total}${outcome.mode === 'blitz' && rank.best > outcome.score ? ` · best ${rank.best.toLocaleString('en-GB')}` : ''}`}
               </span>
             )}
+            {duel && <p className={styles.rankLine} role="status"><Icon name="swords" /> {duel.state === 'sending' ? `Sending it to ${duel.name}…` : duel.state === 'sent' ? `Sent to ${duel.name}` : `Not sent: ${duel.name} may already have five rounds waiting`}</p>}
             {rival && (
               <div className={styles.vs}>
                 <div data-win={won ? '1' : undefined}>{me && <PlayerPortrait spec={me.avatar} size={56} prestige={me.prestige} />}<span>You</span><b>{outcome.score.toLocaleString('en-GB')}</b></div>
@@ -153,15 +176,22 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
             )}
           </>
         ) : <h1 className={styles.resultsTitle}>{boss && passed ? (level?.n === LEVELS.length ? 'The throne is yours!' : `Unit ${level?.unit} conquered!`) : passed ? (stars === 3 ? 'Flawless!' : 'Lesson complete!') : outcome.expired ? 'Time’s up' : 'Out of hearts'}</h1>}
-        {level && !scored && (
+        {(level || kind === 'game') && !scored && (
           <div className={styles.bigStars} aria-label={`${stars} of 3 stars`}>
             {[1, 2, 3].map(k => <Icon key={k} name="star" className={k <= stars && shown >= k ? styles.starOn : styles.starOff} />)}
+          </div>
+        )}
+        {prize && me?.avatar && (
+          <div className={styles.prize}>
+            <Figurine spec={{ ...me.avatar, [prize.part]: prize.kind }} />
+            <div><p className={styles.kicker}>You won</p><b>{prize.name}</b></div>
+            <button className={styles.btnGhost} onClick={onWear} disabled={wearing}>{wearing ? 'Wearing it' : 'Wear it'}</button>
           </div>
         )}
         {navigation}
         {!passed && <p className={styles.dim}>{outcome.expired ? 'The duel clock ran out.' : 'Three mistakes end a lesson.'} The XP you earned still counts.</p>}
         {passed && boss && stars < 3 && <p className={styles.starHint}>Three stars for a perfect duel in {clock(Math.round(outcome.fast * answers.length))} or less.</p>}
-        {passed && !boss && level && stars < 3 && (
+        {passed && !boss && (level || kind === 'game') && stars < 3 && (
           <p className={styles.starHint}>
             {misses.length === 0
               ? <>Third star: no mistakes <b>and</b> an average under <b>{secs(outcome.fast)}s</b>. You were {secs(avg - outcome.fast)}s off.</>
@@ -183,6 +213,7 @@ export default function Results({ nextLevel, guests, onPromote, outcome, kind, l
           {streakGrew ? <span><b>{streak} day streak!</b> Come back tomorrow to keep it going.</span>
             : streak > 0 ? <span><b>{streak} day streak.</b> Today already counts.</span>
               : <span>Finish a lesson to start a streak.</span>}
+          {freeze && <span className={styles.goalChip} data-freeze=""><Icon name="snow" /> Streak freeze earned</span>}
           {goalHit && <span className={styles.goalChip}><Icon name="target" /> Daily goal reached</span>}
         </div>
 

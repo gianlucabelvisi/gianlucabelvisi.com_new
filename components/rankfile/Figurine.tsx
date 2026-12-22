@@ -3,7 +3,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { AvatarSpec } from '../../lib/rankfile/profile'
 import { maple } from '../../lib/rankfile/materials'
-import Avatar, { AV_BODIES, AV_TRIMS, Decals, SCARVES } from './Avatar'
+import Avatar, { AV_BODIES, AV_TRIMS, CLOAKS, Decals, FREE, isScarf, SCARVES } from './Avatar'
 import styles from './RankFile.module.css'
 
 function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
@@ -179,7 +179,56 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
     }
     box(0.19, 0.049, 0.055, 0, 0.25, 0.885, trim)
   }
-  if (a.n === 2 || a.n >= 9) {
+  // Trophies from the unit bosses are modelled rather than printed on.
+  const brass = () => paint('#ffc93c')
+  if (a.g === 15) {
+    add(new T.TorusGeometry(0.262, 0.041, 16, 64), brass(), 0.32, 0.25, 0.825).rotation.y = 0.24
+    for (let i = 0; i < 12; i++) {
+      const t = i / 11
+      ball(0.022, 0.56 + 0.13 * Math.sin(t * 2.6), 0.17 - t * 0.62, 0.72 - 0.05 * t, brass())
+    }
+  }
+  if (a.n === 15) {
+    for (const side of [-1, 1]) {
+      const pad = ball(0.3, side * 0.72, -0.27, 0.06, brass())
+      pad.scale.set(1.05, 0.34, 0.95)
+      pad.rotation.z = -side * 0.22
+      for (let i = 0; i < 9; i++) {
+        const turn = (i / 8 - 0.5) * 2.5
+        const cord = add(new T.CylinderGeometry(0.03, 0.022, 0.21, 8), paint('#e7a52b'), side * (0.72 + 0.27 * Math.cos(turn)), -0.44, 0.06 + 0.26 * Math.sin(turn))
+        cord.rotation.z = side * 0.14
+      }
+    }
+    // the sash, a band tilted round the chest
+    const sash = add(new T.CylinderGeometry(0.7, 0.86, 0.2, 48, 1, true), Object.assign(paint('#b93a3a'), { side: T.DoubleSide }), 0, -0.68)
+    sash.rotation.z = -0.3
+    sash.scale.set(1.06, 1, 1.02)
+  }
+  if (a.n === 16) {
+    const at = (r: number, x: number, y: number, z: number, m: T.Material) => { const o = ball(r, x, y, z, m as typeof body); o.scale.z = 0.45; return o }
+    for (const x of [-0.09, 0.09]) box(0.12, 0.42, 0.03, 0.16 + x, -0.86, 0.86, paint('#2c7a66')).rotation.set(-0.32, 0, x * 2)
+    for (let i = 0; i < 12; i++) at(0.085, 0.16 + 0.19 * Math.cos((i / 12) * tau), -0.6 + 0.19 * Math.sin((i / 12) * tau), 0.74, paint('#38a488'))
+    at(0.17, 0.16, -0.6, 0.78, brass())
+  }
+  if (a.n === 17) {
+    // a high, open collar with a star for a clasp
+    const collar = add(new T.CylinderGeometry(1.02, 0.7, 0.52, 48, 1, true, 0.62, tau - 1.24), Object.assign(paint('#26315f'), { side: T.DoubleSide }), 0, -0.08)
+    collar.scale.z = 0.96
+    const spark = new T.Shape(Array.from({ length: 10 }, (_, i) => {
+      const r = i % 2 ? 0.065 : 0.15, turn = (i / 10) * tau
+      return new T.Vector2(r * Math.sin(turn), r * Math.cos(turn))
+    }))
+    add(new T.ExtrudeGeometry(spark, { depth: 0.04, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }), brass(), 0, -0.44, 0.72)
+  }
+  if (a.n === 18) {
+    const fur = paint('#fffaf0'), tail = paint('#33211a')
+    for (let i = 0; i < 26; i++) {
+      const turn = (i / 26) * tau, r = 0.76
+      ball(0.17 + 0.02 * (i % 3), r * Math.sin(turn), -0.43 - 0.05 * (i % 2), r * Math.cos(turn), fur)
+      if (i % 2) ball(0.035, 0.95 * Math.sin(turn), -0.5, 0.95 * Math.cos(turn), tail).scale.y = 1.7
+    }
+  }
+  if (isScarf(a.n)) {
     const wool = paint(SCARVES[a.n - 9] ?? '#33b7f5')
 
     ring(0.68, 0.122, -0.407, wool).rotation.x += 0.093
@@ -203,10 +252,10 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
     ball(0.159, 0.406, -0.46, 0.658, wool).scale.set(0.93, 1.03, 0.82)
     for (let i = 0; i < 6; i++) ball(0.027, 0.493 + i * 0.04, -0.986 + 0.013 * i, 0.632, wool).scale.y = 1.8
   }
-  if (a.n === 8)
+  if (CLOAKS[a.n])
     add(
       new T.CylinderGeometry(0.68, 1.14, 0.91, 40, 1, true, 1.15, 4),
-      Object.assign(paint('#dc5253'), { side: T.DoubleSide }),
+      Object.assign(paint(a.n === 8 ? '#dc5253' : CLOAKS[a.n]), { side: T.DoubleSide }),
       0,
       -0.8,
     )
@@ -228,7 +277,7 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
   decal(0, 0.744, 0.744, 1.03, 0.205, 2.4)
   // Four repeats centre a motif at each quarter turn. Keep neckwear above the stain.
   if (a.t) decal(2, .578, .798, .61, -.745, tau, 4)
-  if (a.n && a.n !== 2 && a.n < 9) decal(1, .584, .805, .61, -.745, 2.25)
+  if (a.n && !isScarf(a.n) && a.n < FREE.n) decal(1, .584, .805, .61, -.745, 2.25)
   return group
 }
 

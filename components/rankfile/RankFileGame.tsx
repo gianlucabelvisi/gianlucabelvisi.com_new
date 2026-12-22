@@ -4,21 +4,24 @@ import Logo from './Logo'
 import Figurine from './Figurine'
 import { bossFor } from './bosses'
 import { mapVisitors } from '../../lib/rankfile/mapVisitors'
+import { dueReviews, learnFrom, practiceLesson } from '../../lib/rankfile/review'
+import { rewardFor, won, type Reward } from '../../lib/rankfile/rewards'
+import { famousLesson, ownLesson, type FamousGame, type OwnGame } from '../../lib/rankfile/games'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { blitzRound, dailyLesson, lessonLength, lessonSeed, makeLesson, newSeed, weakSquaresLesson, type Exercise } from '../../lib/rankfile/exercises'
+import { blitzRound, dailyLesson, lessonLength, lessonSeed, makeLesson, newSeed, tasterLesson, weakSquaresLesson, type Exercise } from '../../lib/rankfile/exercises'
 import { LEVELS, PRACTICE_ID, UNITS, levelById, unlocked, type LevelDef } from '../../lib/rankfile/levels'
 import {
-  applyLesson, cleanAvatar, currentStreak, dayKey, dayStat, emptyProfile, isoWeek, levelStat, mergeProfiles, runKey, sameProfile, secondsFor, shiftDay,
+  applyLesson, cleanAvatar, currentStreak, dayKey, dayStat, emptyProfile, isoWeek, levelStat, mergeProfiles, runKey, sameProfile, secondsFor, shiftDay, streakOf,
   squareIndex, weekXp, withBests, xpMultiplier,
   type LessonResult, type Profile,
 } from '../../lib/rankfile/profile'
 import {
-  loadProfile, loadPublicId, loadSettings, newCode, parseCode, playerCode, saveProfile, savePublicId, saveSettings, setPlayerCode,
+  loadProfile, loadPublicId, loadSettings, newCode, parseCode, playerCode, saveProfile, savePublicId, saveSettings, saveToldFrozen, setPlayerCode, toldFrozen,
   type Settings as SettingsData,
 } from '../../lib/rankfile/storage'
 import {
-  addFriend, createChallenge, fetchChallenge, fetchMapPlayers, type MapPlayer, hasBackend, hello, pullProfile, pushProfile, submitScore,
-  type Challenge, type SyncStatus,
+  addFriend, createChallenge, fetchChallenge, fetchInbox, fetchMapPlayers, type MapPlayer, hasBackend, hello, pullProfile, pushProfile, submitScore,
+  type Card, type Challenge, type SyncStatus,
 } from '../../lib/rankfile/sync'
 import { duckMusic, setMusicEnabled, setMusicVolume, setMuted, setSfxVolume, setTrack, sfx, stopMusic, unlockAudio, type Track } from '../../lib/rankfile/audio'
 import { setHaptics } from '../../lib/rankfile/haptics'
@@ -28,6 +31,7 @@ import type { Board3D } from '../../lib/rankfile/board3d'
 import BoardView from './BoardView'
 import Lesson, { type LessonMode, type LessonOutcome } from './Lesson'
 import Results, { type GameKind, type RankInfo } from './Results'
+import Games, { famousKey, OWN_KEY, type GamesTab } from './Games'
 import Stats from './Stats'
 import Social, { type SocialTab } from './Social'
 import Settings from './Settings'
@@ -45,15 +49,21 @@ interface Game {
   seed?: string
   exercises: Exercise[]
   challenge?: Challenge
+  /** duel: the friend this round goes to */
+  to?: Card
+  /** Game room: the title to show and the way to deal it again */
+  title?: string
+  again?: () => void
 }
 
 type Screen =
   | { name: 'title' }
-  | { name: 'avatar' }
+  | { name: 'avatar'; taster?: LessonOutcome }
+  | { name: 'games'; tab: GamesTab }
   | { name: 'home'; journey?: Journey }
   | { name: 'lesson'; game: Game; key: number }
-  | { name: 'results'; advanced: boolean; game: Game; outcome: LessonOutcome; streakGrew: boolean; key: number; rank?: RankInfo | null | 'pending'; newBest?: boolean }
-  | { name: 'stats' }
+  | { name: 'results'; advanced: boolean; game: Game; outcome: LessonOutcome; streakGrew: boolean; key: number; rank?: RankInfo | null | 'pending'; newBest?: boolean; prize?: Reward; freeze?: boolean; duel?: { state: 'sending' | 'sent' | 'failed'; code?: string } }
+  | { name: 'stats'; section?: string }
   | { name: 'social'; tab: SocialTab }
   | { name: 'landing'; code: string; challenge: Challenge | null | 'loading' }
 
@@ -61,7 +71,7 @@ type Screen =
 let keySeq = 0
 const nextKey = () => ++keySeq
 
-interface Toast { id: number; title: string; desc: string; icon: IconName; kind: 'ach' | 'info'; out?: boolean }
+interface Toast { id: number; title: string; desc: string; icon: IconName; kind: 'ach' | 'info'; from?: string; out?: boolean }
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const PRACTICE_COLOR = 'var(--rf-sun)'
@@ -147,6 +157,11 @@ function LevelCard({ level, stars, locked, onStart, onClose }: { level: LevelDef
   )
 }
 
+const scoreOf = ({ answers, score }: LessonOutcome) => ({
+  score, ok: answers.filter(a => a.ok).length, tot: answers.length,
+  ms: Math.round(answers.reduce((s, a) => s + a.ms, 0)), grid: answers.map(a => (a.ok ? '1' : '0')).join(''),
+})
+
 /** What a game kind looks like in the lesson screen */
 function lessonLook(game: Game, profile: Profile) {
   const level = levelById(game.levelId)
@@ -158,6 +173,13 @@ function lessonLook(game: Game, profile: Profile) {
       title: 'Challenge', color: BLITZ_COLOR, mode: (game.levelId === 'blitz' ? 'blitz' : 'scored') as LessonMode, seconds: 10,
       badge: game.challenge?.from ? `vs ${game.challenge.from.name}` : 'Challenge', fast: 4500,
     }
+    case 'duel': return {
+      title: 'Challenge', color: BLITZ_COLOR, mode: (game.levelId === 'blitz' ? 'blitz' : 'scored') as LessonMode, seconds: 10,
+      badge: game.to ? `For ${game.to.name}` : 'Challenge', fast: 4500,
+    }
+    // whole positions take longer to read than the drills do
+    case 'game': return { title: game.title ?? 'Game room', color: DAILY_COLOR, mode: 'lesson' as LessonMode, seconds: 20, badge: undefined, fast: 7000 }
+    case 'taster': return { title: 'Your first squares', color: UNITS[0].color, mode: 'scored' as LessonMode, seconds: 600, badge: undefined, fast: 4500 }
     default: return {
       title: level ? level.title : 'Practice', color: level ? UNITS[level.unit - 1].color : PRACTICE_COLOR, mode: 'lesson' as LessonMode,
       seconds: secondsFor(run), badge: undefined, fast: level && bossFor(level) ? level.fast : (level?.fast ?? 4500) * (secondsFor(run) / 10),
@@ -202,7 +224,7 @@ export default function RankFileGame() {
   }, [])
   useEffect(() => () => stopMusic(), [])
   const track: Track = screen.name === 'lesson'
-    ? (screen.game.kind === 'blitz' || screen.game.levelId === 'blitz' ? 'blitz' : 'lesson')
+    ? (screen.game.levelId === 'blitz' ? 'blitz' : 'lesson')
     : screen.name === 'title' || screen.name === 'avatar' || screen.name === 'landing' ? 'title' : 'path'
   useEffect(() => { setTrack(track) }, [track])
   // the fanfare plays over a quieter tune
@@ -379,6 +401,24 @@ export default function RankFileGame() {
   const course = useCourseJourney(home, journey, current?.n, arrive)
 
   const today = dayKey()
+  /* rounds friends have sent, for the dot on the Friends button */
+  const [waiting, setWaiting] = useState(0)
+  const lobby = home || screen.name === 'title'
+  useEffect(() => {
+    if (!lobby || !publicId || !hasBackend()) return
+    let cancelled = false
+    void fetchInbox(code).then(r => { if (!cancelled && r) setWaiting(r.waiting.length) })
+    return () => { cancelled = true }
+  }, [lobby, publicId, code])
+  /* say once when a freeze has saved the streak */
+  const saved = streakOf(profile, today)
+  const frozenDay = saved.days > 0 ? saved.frozen.at(-1) : undefined
+  useEffect(() => {
+    if (!lobby || !frozenDay || frozenDay < shiftDay(today, -2) || toldFrozen() >= frozenDay) return
+    saveToldFrozen(frozenDay)
+    toast({ kind: 'info', from: 'Streak freeze used', title: 'Your streak is safe', desc: 'A freeze covered the day you missed.', icon: 'snow' }, 700)
+  }, [lobby, frozenDay, today, toast])
+  const due = dueReviews(profile, today).length
   const dailyDone = profile.best.lastDaily === today
 
   const play = (game: Game) => {
@@ -387,7 +427,7 @@ export default function RankFileGame() {
     setScreen({ name: 'lesson', game, key: nextKey() })
   }
   const start = (levelId: string, exercises?: Exercise[]) => {
-    if (levelId === PRACTICE_ID) { play({ kind: 'practice', levelId, exercises: exercises ?? makeLesson(levelId, profile, openIds) }); return }
+    if (levelId === PRACTICE_ID) { play({ kind: 'practice', levelId, exercises: exercises ?? practiceLesson(profile, openIds, today) }); return }
     const seed = lessonSeed(levelId)
     play({ kind: 'path', levelId, seed, exercises: makeLesson(levelId, undefined, undefined, seed) })
   }
@@ -398,15 +438,24 @@ export default function RankFileGame() {
     const exercises = ch.levelId === 'blitz' ? blitzRound(ch.seed) : makeLesson(ch.levelId, undefined, undefined, ch.seed)
     play({ kind: 'challenge', levelId: ch.levelId, seed: ch.seed, exercises, challenge: ch })
   }
+  /** A new round for one friend: it lands in their inbox when it is finished */
+  const startDuel = (to: Card, levelId: string) => {
+    const seed = newSeed()
+    play({ kind: 'duel', levelId, seed, to, exercises: levelId === 'blitz' ? blitzRound(seed) : makeLesson(levelId, undefined, undefined, seed) })
+  }
+  const startFamous = (g: FamousGame) => play({ kind: 'game', levelId: famousKey(g.id), title: g.title, exercises: famousLesson(g), again: () => startFamous(g) })
+  const startOwn = (g: OwnGame) => play({ kind: 'game', levelId: OWN_KEY, title: `${g.white} – ${g.black}`, exercises: ownLesson(g, profileRef.current), again: () => startOwn(g) })
   const openDaily = () => { if (dailyDone) { sfx('tap'); setScreen({ name: 'social', tab: 'daily' }) } else startDaily() }
 
   const done = (game: Game, outcome: LessonOutcome) => {
-    const before = currentStreak(profile, today)
+    // a visitor's first squares count once there is a player to give them to
+    if (game.kind === 'taster') { sfx('win'); setScreen({ name: 'avatar', taster: outcome }); return }
+    const before = streakOf(profile, today)
     const right = outcome.answers.filter(a => a.ok).length
     const mistakes = outcome.answers.length - right
     const result: LessonResult = {
       day: today,
-      level: game.kind === 'path' ? runKey(game.levelId, profile.prestige) : game.kind === 'practice' ? PRACTICE_ID : game.kind,
+      level: game.kind === 'path' ? runKey(game.levelId, profile.prestige) : game.kind === 'practice' ? PRACTICE_ID : game.kind === 'game' ? game.levelId : game.kind,
       xp: outcome.xp,
       stars: outcome.stars,
       ok: right,
@@ -415,12 +464,13 @@ export default function RankFileGame() {
       squares: outcome.answers.map(a => [squareIndex(a.ex.square), a.ok, Math.round(a.ms)]),
     }
     const prevBlitz = profile.best.blitz
-    let next = applyLesson(profile, result)
+    let next = learnFrom(applyLesson(profile, result), outcome.answers, today)
     next = withBests(next, {
       combo: outcome.maxCombo,
       quick: outcome.quickest,
       blitz: game.kind === 'blitz' ? outcome.score : 0,
       blitzOk: game.kind === 'blitz' ? right : 0,
+      sent: game.kind === 'duel' ? profile.best.sent + 1 : 0,
       dailies: game.kind === 'daily' && profile.best.lastDaily !== today ? profile.best.dailies + 1 : 0,
       lastDaily: game.kind === 'daily' ? today : '',
     })
@@ -436,19 +486,25 @@ export default function RankFileGame() {
     const key = nextKey()
     const scored = game.kind === 'daily' || game.kind === 'blitz' || game.kind === 'challenge'
     const online = hasBackend()
+    const after = streakOf(next, today)
+    const level = game.kind === 'path' ? levelById(game.levelId) : undefined
+    const reward = level && bossFor(level) ? rewardFor(level.unit) : undefined
     setScreen({
       name: 'results', advanced: game.kind === 'path' && outcome.passed && current?.id === game.levelId,
-      game, outcome, key, streakGrew: currentStreak(next, today) > before,
+      game, outcome, key, streakGrew: after.days > before.days, freeze: after.freezes > before.freezes,
+      prize: reward && !won(profile, reward) && won(next, reward) ? reward : undefined,
+      duel: game.kind === 'duel' ? { state: online ? 'sending' : 'failed' } : undefined,
       rank: scored ? (online ? 'pending' : null) : undefined,
       newBest: game.kind === 'blitz' && prevBlitz > 0 && outcome.score > prevBlitz,
     })
+    if (game.kind === 'duel' && online) {
+      void publish(next, code).then(() => createChallenge(code, game.levelId, game.seed!, scoreOf(outcome), game.to?.publicId))
+        .then(c => setScreen(s => (s.name === 'results' && s.key === key ? { ...s, duel: c ? { state: 'sent', code: c } : { state: 'failed' } } : s)))
+    }
     if (scored && online) {
       const boardKey = game.kind === 'daily' ? today : game.kind === 'blitz' ? isoWeek(today) : game.challenge!.code
-      const grid = outcome.answers.map(a => (a.ok ? '1' : '0')).join('')
       // the card first, so the board can show our name
-      void publish(next, code).then(() => submitScore(code, game.kind as 'daily' | 'blitz' | 'challenge', boardKey, {
-        score: outcome.score, ok: right, tot: outcome.answers.length, ms: result.ms, grid,
-      })).then(r => setScreen(s => (s.name === 'results' && s.key === key ? { ...s, rank: r } : s)))
+      void publish(next, code).then(() => submitScore(code, game.kind as 'daily' | 'blitz' | 'challenge', boardKey, scoreOf(outcome))).then(r => setScreen(s => (s.name === 'results' && s.key === key ? { ...s, rank: r } : s)))
     }
   }
 
@@ -463,22 +519,24 @@ export default function RankFileGame() {
         ? `I named ${right} chess squares and pieces in a minute on Rank & File Blitz: ${outcome.score.toLocaleString('en-GB')} points. Beat that.`
         : game.kind === 'challenge' && game.challenge?.from
           ? `${outcome.score.toLocaleString('en-GB')} vs ${game.challenge.fromScore.toLocaleString('en-GB')}: my answer to ${game.challenge.from.name}’s Rank & File challenge.\n${grid}`
-          : `Rank & File, ${level?.title ?? 'practice'}: ${right}/${outcome.answers.length}${outcome.stars ? `, ${outcome.stars} star${outcome.stars === 1 ? '' : 's'}` : ''}\n${grid}`
+          : `Rank & File, ${level?.title ?? game.title ?? 'practice'}: ${right}/${outcome.answers.length}${outcome.stars ? `, ${outcome.stars} star${outcome.stars === 1 ? '' : 's'}` : ''}\n${grid}`
     const r = await share(text, gameLink())
     return r === 'copied' ? 'Copied: paste it anywhere.' : r === 'shared' ? 'Shared!' : 'Couldn’t share this time.'
   }
   const sendChallenge = async (game: Game, outcome: LessonOutcome) => {
     if (!hasBackend() || !game.seed) return 'Challenges need the online backend.'
     if (!loadPublicId(code)) await publish(profileRef.current, code)
-    const c = await createChallenge(code, game.levelId, game.seed, {
-      score: outcome.score, ok: outcome.answers.filter(a => a.ok).length, tot: outcome.answers.length,
-      ms: Math.round(outcome.answers.reduce((s, a) => s + a.ms, 0)), grid: outcome.answers.map(a => (a.ok ? '1' : '0')).join(''),
-    })
+    const c = await createChallenge(code, game.levelId, game.seed, scoreOf(outcome))
     if (!c) return 'Couldn’t reach the server. Try again in a moment.'
     const what = game.levelId === 'blitz' ? 'a minute of Blitz' : `“${levelById(game.levelId)?.title ?? 'a lesson'}”`
     const r = await share(`I scored ${outcome.score.toLocaleString('en-GB')} on ${what} in Rank & File. Same prompts, your turn:`, challengeLink(c))
     commit(award(withBests({ ...profileRef.current, updated: Date.now() }, { sent: profileRef.current.best.sent + 1 })))
     return r === 'copied' ? 'Challenge link copied: send it to a friend.' : r === 'shared' ? 'Challenge sent!' : `Send this link: ${challengeLink(c)}`
+  }
+
+  const nudge = async (game: Game, outcome: LessonOutcome, c: string) => {
+    const r = await share(`${game.to?.name}, I left you a round in Rank & File: ${outcome.score.toLocaleString('en-GB')} to beat.`, challengeLink(c))
+    return r === 'copied' ? 'Message copied: paste it to them.' : r === 'shared' ? 'Sent!' : 'It’s in their Friends tab anyway.'
   }
 
   /* ---------------- device code */
@@ -525,7 +583,7 @@ export default function RankFileGame() {
           {toasts.map(t => (
             <div key={t.id} className={`${styles.toast} ${t.kind === 'info' ? styles.toastInfo : ''}`} data-out={t.out ? '1' : undefined}>
               <span className={styles.toastIcon}><Icon name={t.icon} /></span>
-              <div><span className={styles.kicker}>{t.kind === 'ach' ? 'Achievement unlocked' : 'Friends'}</span><b>{t.title}</b><small className={styles.dim}>{t.desc}</small></div>
+              <div><span className={styles.kicker}>{t.from ?? (t.kind === 'ach' ? 'Achievement unlocked' : 'Friends')}</span><b>{t.title}</b><small className={styles.dim}>{t.desc}</small></div>
             </div>
           ))}
         </div>
@@ -535,6 +593,16 @@ export default function RankFileGame() {
   const wrap = (body: React.ReactNode) => (
     <div className={styles.game} data-screen={screen.name}>{body}{overlays}</div>
   )
+
+  /** Where leaving a game leads */
+  const exitOf = (game: Game): Screen => {
+    switch (game.kind) {
+      case 'path': case 'practice': return { name: 'home' }
+      case 'game': return { name: 'games', tab: game.levelId === OWN_KEY ? 'mine' : 'famous' }
+      case 'duel': return { name: 'social', tab: 'friends' }
+      default: return { name: 'title' }
+    }
+  }
 
   /* ---------------- screens */
   if (screen.name === 'lesson') {
@@ -554,11 +622,12 @@ export default function RankFileGame() {
         xpMult={xpMultiplier(run)}
         color={look.color}
         mode={look.mode}
+        relaxed={screen.game.kind === 'taster'}
         badge={look.badge}
         courseId={screen.game.kind === 'path' ? screen.game.levelId : undefined}
         boss={screen.game.kind === 'path' ? bossFor(levelById(screen.game.levelId)) : undefined}
         onDone={o => done(screen.game, o)}
-        onQuit={() => setScreen(screen.game.kind === 'path' || screen.game.kind === 'practice' ? { name: 'home' } : { name: 'title' })}
+        onQuit={() => setScreen(exitOf(screen.game))}
       />,
     )
   }
@@ -576,7 +645,7 @@ export default function RankFileGame() {
         setGreeting(null)
         setScreen({ name: 'home', journey: { from: level.n, to: nextLevel?.n ?? level.n, open } })
       } else if (open) setCard(open)
-      else setScreen(game.kind === 'path' || game.kind === 'practice' ? { name: 'home' } : { name: 'title' })
+      else setScreen(exitOf(game))
     }
     return wrap(
       <>
@@ -588,7 +657,14 @@ export default function RankFileGame() {
           outcome={outcome}
           kind={game.kind}
           level={level}
-          label={game.kind === 'daily' ? `Daily #${dailyNumber(today)}` : game.kind === 'blitz' ? 'Blitz · one minute' : game.kind === 'challenge' ? `Challenge${ch?.from ? ` from ${ch.from.name}` : ''}` : undefined}
+          label={game.kind === 'daily' ? `Daily #${dailyNumber(today)}` : game.kind === 'blitz' ? 'Blitz · one minute' : game.kind === 'challenge' ? `Challenge${ch?.from ? ` from ${ch.from.name}` : ''}` : game.kind === 'duel' ? `Challenge for ${game.to?.name}` : game.title}
+          prize={screen.prize}
+          wearing={!!screen.prize && profile.avatar?.[screen.prize.part] === screen.prize.kind}
+          onWear={() => { const p = screen.prize; if (p && profile.avatar) { sfx('win'); commit({ ...profile, avatar: { ...profile.avatar, [p.part]: p.kind }, updated: Date.now() }) } }}
+          freeze={screen.freeze}
+          duel={screen.duel && game.to ? { name: game.to.name, state: screen.duel.state } : undefined}
+          onRematch={game.kind === 'challenge' && ch?.from && ch.from.publicId !== publicId ? () => startDuel(ch.from!, game.levelId) : undefined}
+          onNudge={screen.duel?.code ? () => nudge(game, outcome, screen.duel!.code!) : undefined}
           me={{ avatar: profile.avatar, prestige: run }}
           streak={streak}
           streakGrew={screen.streakGrew}
@@ -598,7 +674,7 @@ export default function RankFileGame() {
           newBest={screen.newBest}
           rival={ch?.from ? { name: ch.from.name, avatar: cleanAvatar(ch.from.avatar), prestige: ch.from.prestige, score: ch.fromScore } : undefined}
           onHome={() => returnToPath()}
-          onRetry={game.kind === 'path' ? () => start(game.levelId) : game.kind === 'practice' ? () => start(PRACTICE_ID) : game.kind === 'blitz' ? startBlitz : undefined}
+          onRetry={game.kind === 'path' ? () => start(game.levelId) : game.kind === 'practice' ? () => start(PRACTICE_ID) : game.kind === 'blitz' ? startBlitz : game.again}
           onNext={nextLevel ? () => returnToPath(nextLevel.id) : undefined}
           onShare={() => shareResult(game, outcome)}
           onChallenge={(game.kind === 'path' || game.kind === 'blitz') && game.seed ? () => sendChallenge(game, outcome) : undefined}
@@ -676,27 +752,39 @@ export default function RankFileGame() {
         dailyNo={dailyNumber(today)}
         dailyDone={dailyDone}
         blitzBest={profile.best.blitz}
+        waiting={waiting}
+        due={due}
+        onTry={() => play({ kind: 'taster', levelId: 'taster', exercises: tasterLesson() })}
+        onCode={go({ name: 'stats', section: 'Goal & code' })}
+        onGames={go({ name: 'games', tab: 'famous' })}
         onPlay={go({ name: 'home' })}
         onPractice={() => start(PRACTICE_ID)}
         onProgress={go({ name: 'stats' })}
         onEdit={go({ name: 'avatar' })}
         onDaily={openDaily}
         onBlitz={startBlitz}
-        onSocial={go({ name: 'social', tab: 'world' })}
+        onSocial={go({ name: 'social', tab: waiting ? 'friends' : 'world' })}
       />,
     )
   }
 
   if (screen.name === 'avatar') {
     const first = !profile.avatar || !profile.name
+    const taster = screen.taster
     return wrap(
       <AvatarMaker
+        profile={profile}
+        heading={taster && 'You can read a chessboard. Now make your player'}
         initial={profile.avatar}
         initialName={profile.name}
         prestige={run}
         first={first}
         onSave={(avatar, name) => {
-          commit({ ...profile, avatar, name, updated: Date.now() })
+          const made = { ...profile, avatar, name, updated: Date.now() }
+          commit(taster ? applyLesson(made, {
+            day: today, level: 'taster', xp: taster.xp, stars: 0, ok: scoreOf(taster).ok, tot: taster.answers.length, ms: scoreOf(taster).ms,
+            squares: taster.answers.map(a => [squareIndex(a.ex.square), a.ok, Math.round(a.ms)]),
+          }) : made)
           sfx('win')
           setScreen(first ? { name: 'home' } : { name: 'title' })
         }}
@@ -713,6 +801,8 @@ export default function RankFileGame() {
           profile={profile}
           code={code}
           sync={sync}
+          initial={screen.section}
+          onPractice={() => start(PRACTICE_ID)}
           onBack={() => setScreen({ name: 'home' })}
           onDrill={() => start(PRACTICE_ID, weakSquaresLesson(profile))}
           onGoal={g => commit({ ...profile, goal: g, updated: Date.now() })}
@@ -737,7 +827,18 @@ export default function RankFileGame() {
           onBack={() => setScreen({ name: 'home' })}
           onPlayDaily={startDaily}
           onPlayBlitz={startBlitz}
+          onPlayRound={startChallenge}
+          onDuel={startDuel}
         />
+      </>,
+    )
+  }
+
+  if (screen.name === 'games') {
+    return wrap(
+      <>
+        {topbar}
+        <Games key={screen.tab} profile={profile} initial={screen.tab} onBack={() => setScreen({ name: 'home' })} onFamous={startFamous} onOwn={startOwn} />
       </>,
     )
   }
@@ -775,9 +876,9 @@ export default function RankFileGame() {
               {weekDays.map(d => {
                 const s = dayStat(profile, d)
                 return (
-                  <div key={d} className={styles.weekDay} data-on={s.n > 0 ? '1' : undefined} data-today={d === today ? '1' : undefined}>
+                  <div key={d} className={styles.weekDay} data-on={s.n > 0 ? '1' : undefined} data-frozen={saved.frozen.includes(d) ? '1' : undefined} data-today={d === today ? '1' : undefined}>
                     <span>{new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'narrow' })}</span>
-                    <b>{s.n > 0 ? <Icon name="flame" /> : <span className={styles.weekDot} />}</b>
+                    <b>{s.n > 0 ? <Icon name="flame" /> : saved.frozen.includes(d) ? <Icon name="snow" title="Covered by a streak freeze" /> : <span className={styles.weekDot} />}</b>
                   </div>
                 )
               })}
@@ -786,19 +887,20 @@ export default function RankFileGame() {
               {streak === 0 ? 'Finish a lesson today to start a streak.'
                 : dayStat(profile, today).n > 0 ? `${streak} day streak. See you tomorrow!`
                   : `${streak} day streak: one lesson today keeps it alive.`}
+              {saved.freezes > 0 && <span className={styles.freezeCount}><Icon name="snow" /> {saved.freezes} freeze{saved.freezes > 1 ? 's' : ''} ready</span>}
             </p>
             <div className={styles.row}>
               {current
                 ? <button className={styles.btn} style={{ ['--unit' as string]: UNITS[current.unit - 1].color, ['--unitShade' as string]: UNITS[current.unit - 1].shade }} onClick={() => setCard(current.id)}>Continue: {current.title}</button>
                 : null}
-              <button className={current ? styles.btnGhost : styles.btn} onClick={() => start(PRACTICE_ID)}>Practice</button>
+              <button className={current ? styles.btnGhost : styles.btn} onClick={() => start(PRACTICE_ID)}>Practice{due > 0 && <span className={styles.due}>{due} to retry</span>}</button>
             </div>
             <p className={styles.syncNote}>
               <Icon name={sync === 'synced' || sync === 'syncing' ? 'cloud' : 'cloudOff'} /> {sync === 'synced' ? 'Saved online' : sync === 'syncing' ? 'Syncing…' : sync === 'offline' ? 'Offline: saved in this browser' : 'Saved in this browser'}
               {' · '}<button className={styles.linkBtn} onClick={() => setScreen({ name: 'stats' })}>stats &amp; device code</button>
             </p>
           </div>
-          <Modes dailyNo={dailyNumber(today)} dailyDone={dailyDone} blitzBest={profile.best.blitz} onDaily={openDaily} onBlitz={startBlitz} onSocial={go({ name: 'social', tab: 'friends' })} />
+          <Modes dailyNo={dailyNumber(today)} dailyDone={dailyDone} blitzBest={profile.best.blitz} waiting={waiting} onDaily={openDaily} onBlitz={startBlitz} onGames={go({ name: 'games', tab: 'famous' })} onSocial={go({ name: 'social', tab: 'friends' })} />
         </aside>
 
         <main ref={course} className={styles.path}>

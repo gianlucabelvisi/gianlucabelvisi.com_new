@@ -4,19 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Tornante · Passo Verde</title>
-    <link rel="stylesheet" href="rally.css?v=1" />
+    <link rel="stylesheet" href="rally.css?v=costa2" />
   </head>
   <body>
     <main>
       <button hidden id="blogMenu">☰ Menu</button>
       <section id="splash" aria-label="Tornante title screen">
         <div class="cover">
-          <div class="eyebrow"><i></i> Passo Verde &nbsp; / &nbsp; Italy</div>
+          <div class="eyebrow">
+            <i></i> <span id="routeLabel">Passo Verde / Italy</span>
+          </div>
           <h1>TOR<span>NANTE</span></h1>
-          <p>3 laps &nbsp; · &nbsp; 4 cars &nbsp; · &nbsp; Asphalt & gravel</p>
+          <div class="routes" role="group" aria-label="Route">
+            <button id="circuitButton" aria-pressed="true">Passo Verde</button>
+            <button id="coastButton" aria-pressed="false">Costa Brava</button>
+          </div>
+          <p id="routeDetails">
+            3 laps &nbsp; · &nbsp; 4 cars &nbsp; · &nbsp; Asphalt & gravel
+          </p>
           <p class="notice">
-            <b>Prototype</b> · I’m still tuning the handling and the rival
-            drivers. Expect a few rough edges.
+            <b>Prototype</b> · I’m still tuning the handling and the courses.
+            Expect a few rough edges.
           </p>
           <button class="primary" id="enterGarage" disabled>
             Loading garage…
@@ -61,6 +69,9 @@
           <canvas id="game" width="480" height="270"></canvas>
           <div id="signal"></div>
           <section id="results" hidden>
+            <div class="classification" id="classification">
+              Passo Verde · Classification
+            </div>
             <h2 id="outcome"></h2>
             <div id="order"></div>
             <p id="tip"></p>
@@ -81,8 +92,9 @@
         </footer>
       </section>
     </main>
-    <script src="scenery.js?v=tornante"></script>
-    <script src="race.js?v=1"></script>
-    <script src="rally.js?v=1"></script>
+    <script src="scenery.js?v=costa2"></script>
+    <script src="race.js?v=costa2"></script>
+    <script src="coast.js?v=costa2"></script>
+    <script src="rally.js?v=costa2"></script>
   </body>
 </html>

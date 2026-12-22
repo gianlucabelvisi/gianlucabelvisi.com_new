@@ -57,7 +57,7 @@ function Journey({ lang }: { lang: Lang }) {
     <>
       <div className={styles.journey} ref={view} aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element -- one continuous full-width panorama */}
-        <img ref={painting} src="/avanti/italia.webp" width={724} height={2172} fetchPriority="high" alt="" />
+        <img ref={painting} src="/avanti/italia-arno.webp" width={724} height={2172} fetchPriority="high" alt="" />
       </div>
       <button type="button" className={`${styles.iconBtn} ${styles.titlePause}`} aria-label={paused ? play : pause} onClick={() => setPaused(v => !v)}>
         {paused ? <FiPlay /> : <FiPause />}

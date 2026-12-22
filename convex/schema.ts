@@ -24,6 +24,12 @@ export const counterKind = v.union(
 )
 
 export default defineSchema({
+  apartmentLayouts: defineTable({
+    key: v.string(),
+    furniture: v.string(),
+    revision: v.number(),
+  }).index('by_key', ['key']),
+
   counters: defineTable({
     kind: counterKind,
     subject: v.string(),
@@ -120,12 +126,41 @@ export default defineSchema({
     name: v.string(),
     look: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
     updated: v.number(),
+    /** Gianluca's own browsers: sees every report, may publish test bots (set with pantelleria:setOwner, CLI only) */
+    owner: v.optional(v.boolean()),
   }).index('by_player', ['player']).index('by_public', ['publicId']),
+  // Pantelleria multiplayer (convex/pantelleria.ts): one row per islander (or test bot) out on the island, updated a
+  // couple of times a second while they walk, drive or fly; rows older than a minute are swept by move().
+  panPresence: defineTable({
+    publicId: v.string(),
+    name: v.string(),
+    /** test bots carry their own look (they have no panPlayers row) */
+    look: v.optional(v.record(v.string(), v.union(v.string(), v.number(), v.boolean()))),
+    bot: v.optional(v.boolean()),
+    x: v.number(), y: v.number(), z: v.number(), h: v.number(), v: v.number(),
+    mode: v.string(),
+    vehicle: v.string(),
+    t: v.number(),
+  }).index('by_public', ['publicId']).index('by_t', ['t']),
+  // Pantelleria problem reports (convex/pantelleria.ts): pins dropped in the viewer on roads, houses, walls… that are wrong
+  panReports: defineTable({
+    publicId: v.string(),
+    name: v.string(),
+    kind: v.string(),
+    target: v.string(),
+    note: v.string(),
+    x: v.number(), y: v.number(), z: v.number(),
+    view: v.object({ x: v.number(), y: v.number(), dist: v.number(), heading: v.number(), tilt: v.number() }),
+    status: v.string(),
+    at: v.number(),
+  }).index('by_status', ['status', 'at']).index('by_author', ['publicId', 'at']),
   rankfileChallenges: defineTable({
     code: v.string(),
     levelId: v.string(),
     seed: v.string(),
     from: v.string(),
+    /** a rematch or a direct challenge: the friend it waits for */
+    to: v.optional(v.string()),
     at: v.number(),
-  }).index('by_code', ['code']),
+  }).index('by_code', ['code']).index('by_to', ['to', 'at']).index('by_from', ['from', 'at']),
 })

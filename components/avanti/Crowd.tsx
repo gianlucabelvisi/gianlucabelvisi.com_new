@@ -1,3 +1,5 @@
+import { CITY_CHAT, PIAZZA_CHAT, SOLO_CHAT } from '../../lib/avanti/locals'
+import { shuffled } from '../../lib/avanti/course'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AvatarSpec } from '../../lib/avanti/avatar'
 import { avatarFigure } from '../../lib/avanti/avatar3d'
@@ -19,11 +21,6 @@ export interface Person { id: string; name: string; avatar: AvatarSpec; me?: boo
 /** Lines someone must say right now (person id → text): goodbyes and welcomes when you travel */
 export type Script = Record<string, string>
 
-const CHAT = [
-  'Ciao!', 'Come va?', 'Tutto bene!', 'Allora…', 'Ma dai!', 'Che bello!', 'Un caffè?', 'Mamma mia!', 'Senti…', 'Boh!',
-  'Dai, dai!', 'Bravo!', 'Magari!', 'Andiamo?', '🤌', 'Che fai?', 'Piano piano…', 'Davvero?', 'Certo!', 'Ecco!',
-]
-const ALONE = ['♪', '♪ ♫', 'Mmm…', 'Allora…', '☕']
 /** Panel size in image pixels and the ground grid's cell */
 const IMG_W = 900, IMG_H = 1600, CELL = IMG_W / GROUND_COLS
 /** Figure box around its feet (CSS px), and how far from its tile a figure may wander */
@@ -125,7 +122,7 @@ function Figure({ p, at, talking, faceLeft, open, onOpen, say, lift = 0 }: {
   const h = hash(p.id)
   return (
     <button type="button" className={styles.figure} data-me={p.me || undefined} data-open={open || undefined} data-person={p.id}
-      style={{ left: at.x, top: at.y, zIndex: Math.round(at.y), visibility: p.ghost ? 'hidden' : undefined, ['--bob' as string]: `${2.2 + (h % 9) / 10}s`, ['--delay' as string]: `-${(h % 17) / 10}s` }}
+      style={{ left: at.x, ['--spot' as string]: `${at.x}px`, top: at.y, zIndex: Math.round(at.y), visibility: p.ghost ? 'hidden' : undefined, ['--bob' as string]: `${2.2 + (h % 9) / 10}s`, ['--delay' as string]: `-${(h % 17) / 10}s` }}
       onClick={e => { e.stopPropagation(); onOpen() }} aria-label={p.me ? `${p.name} (tu)` : p.name}>
       {say && <span className={styles.figureSay} style={lift ? { marginBottom: lift * 24 } : undefined}>{say}</span>}
       {/* eslint-disable-next-line @next/next/no-img-element -- generated data URLs */}
@@ -136,36 +133,38 @@ function Figure({ p, at, talking, faceLeft, open, onOpen, say, lift = 0 }: {
 }
 
 /** One chapter's people: their conversation, and which way each one faces */
-function Group({ people, spots, tileX, open, setOpen, script }: {
-  people: Person[]; spots: Spot[]; tileX: number; open: string | null; setOpen: (f: (o: string | null) => string | null) => void; script?: Script
+function Group({ scene, people, spots, tileX, open, setOpen, script }: {
+  scene: string; people: Person[]; spots: Spot[]; tileX: number; open: string | null; setOpen: (f: (o: string | null) => string | null) => void; script?: Script
 }) {
   const [line, setLine] = useState<{ who: number; text: string } | null>(null)
   const n = people.length
   const ids = people.map(p => p.id).join()
+  const scripted = !!script && people.some(p => script[p.id])
   useEffect(() => {
-    if (!n) return
-    let last = -1, timer: ReturnType<typeof setTimeout>
-    const seed = hash(ids)
-    let k = seed
+    if (!n || scripted) return
+    const seed = String(Math.random())
+    const local = shuffled(CITY_CHAT[scene] ?? [], seed)
+    const chat = shuffled(PIAZZA_CHAT, seed)
+    // Mix a local exchange into the first three conversations and another halfway through.
+    local.forEach((pair, i) => chat.splice(i * 8 + hash(ids) % 3, 0, pair))
+    const solo = shuffled(SOLO_CHAT, seed)
+    let turn = 0, timer: ReturnType<typeof setTimeout>
     const next = () => {
-      k = (k * 1103515245 + 12345) >>> 0
-      if (n === 1) setLine(k % 3 === 0 ? { who: 0, text: ALONE[k % ALONE.length] } : null)
-      else {
-        let who = k % n
-        if (who === last) who = (who + 1) % n
-        last = who
-        setLine({ who, text: CHAT[(k >>> 5) % CHAT.length] })
-      }
-      timer = setTimeout(quiet, 2200)
+      const reply = turn % 2
+      const text = n === 1 ? solo[turn % solo.length] : chat[Math.floor(turn / 2) % chat.length][reply]
+      setLine({ who: turn % n, text })
+      turn++
+      timer = setTimeout(() => {
+        setLine(null)
+        const pause = n === 1 ? 6000 : reply ? 3300 : 450
+        timer = setTimeout(next, pause + Math.random() * pause)
+      }, 2300)
     }
-    const quiet = () => { setLine(null); timer = setTimeout(next, n === 1 ? 4000 + (k % 5000) : 700 + (k % 900)) }
-    timer = setTimeout(next, 800 + (seed % 2500))
+    timer = setTimeout(next, 800 + hash(ids) % 2500)
     return () => clearTimeout(timer)
-  }, [n, ids])
+  }, [n, ids, scene, scripted])
   // a group turns to its middle; someone alone looks towards the tile
   const mid = n > 1 ? spots.reduce((a, s) => a + s.x, 0) / n : tileX
-  // a scripted moment (a goodbye, a welcome) takes over from the small talk
-  const scripted = !!script && people.some(p => script[p.id])
   return (
     <>
       {people.map((p, i) => {
@@ -221,7 +220,7 @@ export function Piazza({ scene, groups, script }: { scene: string; groups: { n: 
   return (
     <div ref={layer} className={styles.piazza} aria-hidden={ordered.length ? undefined : true}>
       {ordered.map(g => (
-        <Group key={g.n} people={g.people} spots={spots.get(g.n) ?? []} tileX={tileX.get(g.n) ?? 0} open={open} setOpen={setOpen} script={script} />
+        <Group scene={scene} key={g.n} people={g.people} spots={spots.get(g.n) ?? []} tileX={tileX.get(g.n) ?? 0} open={open} setOpen={setOpen} script={script} />
       ))}
     </div>
   )

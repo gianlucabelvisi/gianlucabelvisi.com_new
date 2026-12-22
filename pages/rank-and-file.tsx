@@ -24,6 +24,7 @@ export default function RankAndFile() {
         title="Rank & File"
         description="Learn chess notation like a language: name squares and moves on a 3D board against a ten-second clock, level by level, with a daily streak."
         path="/rank-and-file"
+        image="/rankfile/og.jpg"
       />
       <RankFileGame />
       <BlogMenu back="Back to the board" />

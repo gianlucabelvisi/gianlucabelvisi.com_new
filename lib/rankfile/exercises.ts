@@ -48,8 +48,15 @@ export interface Exercise {
   /** follow: every square the piece visits, for the review */
   path?: string[]
   recall?: 'previous' | 'two'
+  /** a move played before the prompt starts: the pawn's double step, or the opponent's reply in a real game */
   lead?: Exercise
   score?: string
+  /** what this move meant, told once it's answered (famous games) */
+  story?: string
+  /** how to read the square, for a first-time visitor */
+  coach?: string
+  /** asked again because it was missed before (lib/rankfile/review.ts) */
+  again?: boolean
 }
 
 const FILES = 'abcdefgh'
@@ -88,7 +95,7 @@ export const newSeed = () => Math.floor(Math.random() * 2 ** 32).toString(36)
 
 const rnd = (n: number) => Math.floor(rand() * n)
 const pick = <T,>(a: readonly T[]): T => a[rnd(a.length)] // undefined for an empty list: callers treat that as "try again"
-const shuffle = <T,>(a: T[]): T[] => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]] } return a }
+export const shuffle = <T,>(a: T[]): T[] => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]] } return a }
 const povOf = (p: Pov): Side => (p === 'mix' ? (rand() < 0.5 ? 'w' : 'b') : p)
 const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
 
@@ -170,7 +177,7 @@ function scatter(extra: { t: PieceCode; c: Side }[], fixed: Placed[] = []): Plac
   return placed
 }
 
-function shown(m: Move): MoveShown {
+export function shown(m: Move): MoveShown {
   const out: MoveShown = { from: m.from, to: m.to, san: m.san }
   if (m.promotion) out.promotion = m.promotion
   if (m.isEnPassant()) out.capturedAt = m.to[0] + m.from[1]
@@ -372,7 +379,7 @@ function pickPiece(pieces: Placed[], avoid?: PieceCode): Placed {
   return pick(pieces.filter(p => p.t === t))
 }
 
-function pieceExercise(kind: 'name-piece' | 'find-piece', pov: Side, last?: PieceCode): Exercise {
+export function pieceExercise(kind: 'name-piece' | 'find-piece', pov: Side, last?: PieceCode): Exercise {
   const pieces = crowd()
   const fen = fenOf(pieces, 'w')
   const target = pickPiece(pieces, last)
@@ -405,7 +412,7 @@ function playExercise(set: 'quiet' | 'pawns' | 'captures' | 'special', pov: Pov)
 }
 
 /** A smaller crowd, and a piece that is the only one of its kind and colour, so "the white knight" is unambiguous */
-function flashExercise(pov: Side, ms: number): Exercise {
+export function flashExercise(pov: Side, ms: number): Exercise {
   for (let tries = 0; tries < 100; tries++) {
     const extra: { t: PieceCode; c: Side }[] = []
     for (const c of ['w', 'b'] as Side[]) {
@@ -439,6 +446,15 @@ function reach(t: PieceCode, sq: string): string[] {
   const out: string[] = []
   for (const [dx, dy] of dirs) for (let k = 1; on(f + dx * k, r + dy * k); k++) out.push(name(f + dx * k, r + dy * k))
   return out
+}
+
+/** Three squares for a first-time visitor, each explained a little less */
+export function tasterLesson(): Exercise[] {
+  return [
+    ['e4', 'Letters run a to h from the left. Numbers run 1 to 8 from the bottom. This is e4.'],
+    ['c3', 'Third column from the left: c. Now count up from the bottom.'],
+    ['g6', 'Your turn: letter first, then number.'],
+  ].map(([square, coach]) => ({ ...squareExercise('name-square', 'w', []), square, answer: square, coach }))
 }
 
 const PIECE_WORD: Record<PieceCode, string> = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' }
@@ -507,7 +523,7 @@ function squareExercise(kind: 'name-square' | 'find-square', pov: Side, recent: 
   return { kind, pov, fen: EMPTY_FEN, square, answer: square, strictCheck: false }
 }
 
-function moveExercise(set: Exclude<MoveSet, 'openings' | 'traps'>, pov: Pov): Exercise {
+export function moveExercise(set: Exclude<MoveSet, 'openings' | 'traps'>, pov: Pov): Exercise {
   const side = povOf(pov)
   // in single-side levels you watch your own pieces move; mixed levels also show the opponent's moves
   const mover: Side = pov === 'mix' ? (rand() < 0.5 ? 'w' : 'b') : side

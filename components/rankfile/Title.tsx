@@ -8,9 +8,12 @@ import Logo from './Logo'
 import styles from './RankFile.module.css'
 
 
-/** The three ways to play besides the path: today's Daily, a minute of Blitz, friends and boards */
-export function Modes({ dailyNo, dailyDone, blitzBest, onDaily, onBlitz, onSocial }: {
-  dailyNo: number; dailyDone: boolean; blitzBest: number; onDaily: () => void; onBlitz: () => void; onSocial: () => void
+/** The ways to play besides the path: today's Daily, a minute of Blitz, the Game room, friends and boards */
+export function Modes({ dailyNo, dailyDone, blitzBest, waiting, onDaily, onBlitz, onGames, onSocial }: {
+  dailyNo: number; dailyDone: boolean; blitzBest: number
+  /** rounds friends have sent that are still to play */
+  waiting: number
+  onDaily: () => void; onBlitz: () => void; onGames: () => void; onSocial: () => void
 }) {
   return (
     <div className={styles.modes}>
@@ -21,8 +24,12 @@ export function Modes({ dailyNo, dailyDone, blitzBest, onDaily, onBlitz, onSocia
       <button className={`${styles.mode} ${styles.modeBlitz}`} onClick={onBlitz}>
         <Icon name="timer" /><b>Blitz</b><small>{blitzBest ? `best ${blitzBest.toLocaleString('en-GB')}` : '60 seconds'}</small>
       </button>
+      <button className={`${styles.mode} ${styles.modeGames}`} onClick={onGames}>
+        <Icon name="book" /><b>Games</b><small>famous &amp; yours</small>
+      </button>
       <button className={`${styles.mode} ${styles.modeFriends}`} onClick={onSocial}>
-        <Icon name="users" /><b>Friends</b><small>world &amp; league</small>
+        {waiting > 0 && <span className={styles.modeDot} aria-hidden="true" />}
+        <Icon name="users" /><b>Friends</b><small>{waiting ? `${waiting} waiting` : 'world & league'}</small>
       </button>
     </div>
   )
@@ -30,9 +37,9 @@ export function Modes({ dailyNo, dailyDone, blitzBest, onDaily, onBlitz, onSocia
 
 /**
  * The title screen: the logo over a turning 3D board, the player card, and the way in.
- * First visit: the only way in is making a player. Enter starts playing.
+ * First visit: three squares to read, then the player maker. Enter starts playing.
  */
-export default function Title({ avatar, name, prestige, streak, xp, controls, dailyNo, dailyDone, blitzBest, onPlay, onPractice, onProgress, onEdit, onDaily, onBlitz, onSocial }: {
+export default function Title({ avatar, name, prestige, streak, xp, controls, dailyNo, dailyDone, blitzBest, waiting, due, onPlay, onTry, onCode, onPractice, onProgress, onEdit, onDaily, onBlitz, onGames, onSocial }: {
   avatar: AvatarSpec | null
   name: string
   prestige: number
@@ -41,22 +48,30 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, da
   /** music / sound / menu buttons, shared with the top bar */
   controls: React.ReactNode
   onPlay: () => void
+  /** a first-time visitor's three squares */
+  onTry: () => void
+  /** bring a player over from another device */
+  onCode: () => void
   onPractice: () => void
   onProgress: () => void
   onEdit: () => void
   dailyNo: number
   dailyDone: boolean
   blitzBest: number
+  waiting: number
+  /** missed prompts ready to be asked again */
+  due: number
   onDaily: () => void
   onBlitz: () => void
+  onGames: () => void
   onSocial: () => void
 }) {
   const isNew = !avatar || !name
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (isNew) onEdit(); else onPlay() } }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (isNew) onTry(); else onPlay() } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isNew, onEdit, onPlay])
+  }, [isNew, onTry, onPlay])
 
   return (
     <div className={styles.title}>
@@ -73,7 +88,7 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, da
             <Figurine spec={DEFAULT_AVATAR} />
             <div>
               <b>New here?</b>
-              <p className={styles.dim}>Make a player, then start with the board’s sixty-four names.</p>
+              <p className={styles.dim}>Read your first three squares. No account, no clock.</p>
             </div>
           </div>
         ) : (
@@ -90,13 +105,14 @@ export default function Title({ avatar, name, prestige, streak, xp, controls, da
 
         <div className={styles.titleButtons}>
           {isNew
-            ? <button className={`${styles.btn} ${styles.titlePlay}`} onClick={onEdit}>Create your player</button>
+            ? <><button className={`${styles.btn} ${styles.titlePlay}`} onClick={onTry}>▶　Try it</button>
+              <button className={styles.linkBtn} onClick={onCode}>I have a player on another device</button></>
             : <button className={`${styles.btn} ${styles.titlePlay}`} onClick={onPlay}>▶　Play</button>}
           {!isNew && (
             <>
-              <Modes dailyNo={dailyNo} dailyDone={dailyDone} blitzBest={blitzBest} onDaily={onDaily} onBlitz={onBlitz} onSocial={onSocial} />
+              <Modes dailyNo={dailyNo} dailyDone={dailyDone} blitzBest={blitzBest} waiting={waiting} onDaily={onDaily} onBlitz={onBlitz} onGames={onGames} onSocial={onSocial} />
               <div className={styles.titleMinor}>
-                <button className={styles.btnGhost} onClick={onPractice}><Icon name="bolt" /> Practice</button>
+                <button className={styles.btnGhost} onClick={onPractice}><Icon name="bolt" /> Practice{due > 0 && <span className={styles.due}>{due} to retry</span>}</button>
                 <button className={styles.btnGhost} onClick={onProgress}><Icon name="chart" /> Progress</button>
               </div>
             </>

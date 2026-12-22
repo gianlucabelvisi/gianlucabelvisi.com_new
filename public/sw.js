@@ -55,6 +55,8 @@ self.addEventListener('fetch', (event) => {
   // Only handle same-origin requests; skip API + Next.js data routes.
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+  // Audio asks for byte ranges, which a cached full response can't answer (Safari then plays nothing).
+  if (url.pathname.startsWith('/avanti/voce/') || request.headers.has('range')) return;
   if (url.pathname.startsWith('/_next/data/')) return;
 
   // Images (raw and Next-optimized) — cache-first but bounded.

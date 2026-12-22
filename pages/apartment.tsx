@@ -23,6 +23,7 @@ export default function Apartment() {
       />
       <iframe
         ref={frame}
+        data-layout-backend={process.env.NEXT_PUBLIC_CONVEX_URL}
         className={styles.frame}
         title="3D walkthrough of the apartment"
         allow="fullscreen"

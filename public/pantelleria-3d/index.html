@@ -420,6 +420,35 @@
   body.vehicle #hud .hb { top: calc(var(--gut) + var(--safe-t) + 52px); bottom: auto; right: var(--gut); }
   body.phone.vehicle #hud .hb { top: calc(var(--gut) + var(--safe-t) + 88px); }
   body:not(.phone) #hudKeys { right: var(--gut); }
+  /* multiplayer name tags (2026-12-22) */
+  /* report a problem (I): click a spot, say what's wrong; open reports show as pins */
+  #rep { position: fixed; right: var(--gut); top: calc(var(--gut) + var(--safe-t) + 54px); width: 340px; max-height: calc(100vh - 120px); overflow: auto; z-index: 9; padding: 14px 16px 12px; display: grid; gap: 10px; color: var(--ink); font: 400 13px/1.35 var(--ui); }
+  #rep[hidden] { display: none; }
+  #rep .rh { display: flex; justify-content: space-between; align-items: baseline; font: 600 18px/1.1 var(--display); }
+  #rep .rx { border: 0; background: none; font: 400 22px/1 var(--ui); color: var(--muted); cursor: pointer; padding: 0 2px; }
+  #rep .rhint { color: var(--muted); }
+  #rep .rk { display: flex; flex-wrap: wrap; gap: 5px; }
+  #rep .rk button, #rep .rb { font: 500 12.5px/1 var(--ui); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 7px 10px; cursor: pointer; }
+  #rep .rk button[aria-pressed="true"] { background: var(--sea); border-color: var(--sea); color: #fff; }
+  #rep .rb.pri { background: var(--sea); border-color: var(--sea); color: #fff; font-weight: 600; }
+  #rep .rwhat { font: 400 11.5px/1.35 var(--mono); color: var(--muted); background: rgba(0,0,0,.035); border-radius: 8px; padding: 7px 9px; }
+  #rep textarea { width: 100%; box-sizing: border-box; min-height: 74px; resize: vertical; font: 400 14px/1.35 var(--ui); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
+  #rep .rrow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #rep .rl { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; }
+  #rep .rl h4 { margin: 0; font: 600 14px/1 var(--ui); display: flex; justify-content: space-between; }
+  #rep .ri { display: grid; gap: 3px; padding: 7px 9px; border-radius: 9px; cursor: pointer; } #rep .ri:hover, #rep .ri.sel { background: rgba(0,0,0,.05); }
+  #rep .ri b { font: 600 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sea); } #rep .ri small { color: var(--muted); }
+  #rep .ri .rb { justify-self: start; padding: 4px 8px; font-size: 11.5px; }
+  #repPins { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; } body.photo #repPins { display: none; }
+  #repPins div { position: absolute; left: 0; top: 0; width: 24px; height: 24px; pointer-events: auto; cursor: pointer; }
+  #repPins div i { position: absolute; inset: 0; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #e0583a; border: 2px solid #fff; box-sizing: border-box; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  #repPins div span { position: relative; display: block; text-align: center; color: #fff; font: 700 11px/24px var(--ui); }
+  #repPins div.new i { background: var(--sea); } #repPins div.sel i { background: #9e2410; } #repPins div.mine i { background: #d98a1f; } #repPins div.sel { z-index: 2; }
+  @media (max-width: 640px) { #rep { left: var(--gut); right: var(--gut); width: auto; max-height: 55vh; } }
+  #tags { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; } body.photo #tags { display: none; }
+  #tags div { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); background: rgba(251, 245, 236, .92); color: var(--ink); font: 600 12px/1 var(--ui); padding: 5px 9px; border-radius: 99px; box-shadow: 0 3px 10px rgba(40, 20, 10, .2); white-space: nowrap; }
+  #tags div.bot { background: rgba(43, 36, 32, .72); color: #fff8ee; font-weight: 500; }
+  #botSeg { flex: 1; } .mlab { font: 500 13px/1 var(--ui); color: var(--muted); margin-right: 10px; white-space: nowrap; }
   /* rally stage cards (2026-12-12) */
   #rallyCard { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45; width: min(420px, calc(100vw - 32px)); box-sizing: border-box; background: var(--cream); border-radius: 22px; box-shadow: 0 24px 60px rgba(40, 20, 10, .35); padding: 24px 24px 20px; font-family: var(--ui); color: var(--ink); text-align: center; }
   #rallyCard[hidden] { display: none; } #rallyCard .eyebrow { font: 700 11.5px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--terra); }
@@ -486,9 +515,8 @@
 </style>
 <button id="casaDoor" hidden>Open door</button>
 <div id="menu" class="panel" hidden role="dialog" aria-label="Settings">
-  <section><div class="mh">Island style</div>
-    <div class="seg" id="editions"><button data-edition="classic">Original</button><button data-edition="light">Soft light</button><button data-edition="detail">Detailed</button></div>
-    <button class="chip" id="visitCasa">Visit the Campobello studio</button></section>
+  <section hidden><!-- 2026-12-22: one style (Detailed) for visitors; ?edition=classic|light|detail still compares --><div class="mh">Island style</div>
+    <div class="seg" id="editions"><button data-edition="classic">Original</button><button data-edition="light">Soft light</button><button data-edition="detail">Detailed</button></div></section>
   <section class="mme"><button id="mMe" class="chip"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="7.5" r="3.6"/><path d="M5 20.5c.6-4 3.4-6.3 7-6.3s6.4 2.3 7 6.3"/></svg> Your islander</button></section>
   <section class="tsec"><div class="mh">Time of day <b id="qTimeOut">17:00</b></div>
     <input id="sunrange" type="range" min="0" max="24" step="0.05" value="17" aria-label="Time of day">
@@ -503,7 +531,10 @@
   <section><div class="mh">Detail</div>
     <div class="seg" id="qSeg"><button data-q="auto">Auto</button><button data-q="high">High</button><button data-q="low">Low</button></div>
     <button id="mAuto" class="sw" aria-pressed="true">Lower the resolution when it runs slow</button></section>
-  <div class="mfoot"><button id="mPhoto" class="chip">Photo mode <kbd>P</kbd></button><button id="mFull" class="chip">Full screen</button><button id="mHelp" class="chip">Keys and tips <kbd>?</kbd></button><button id="mAbout" class="chip">About</button></div>
+  <section><div class="mh">Other islanders <b id="mpCount"></b></div>
+    <button id="mpShow" class="sw" aria-pressed="true">Show other islanders</button>
+    <div class="trow" id="botRow" hidden><span class="mlab">Test bots</span><div class="seg" id="botSeg"><button data-n="0">Off</button><button data-n="6">6</button><button data-n="16">16</button></div></div><small id="mpId" style="color:var(--muted)"></small></section>
+  <div class="mfoot"><button id="mPhoto" class="chip">Photo mode <kbd>P</kbd></button><button id="mFull" class="chip">Full screen</button><button class="chip" id="visitCasa">Visit the Campobello studio</button><button id="mReport" class="chip">Report a problem <kbd>I</kbd></button><button id="mHelp" class="chip">Keys and tips <kbd>?</kbd></button><button id="mAbout" class="chip">About</button></div>
   <button id="mWeather" hidden><span id="mWeatherOut"></span></button><button id="mQuality" hidden><span id="mQualityOut"></span></button><button id="qDebug" hidden><span id="qDebugOut"></span></button>
 </div>
 <div id="places" class="panel" hidden>
@@ -514,6 +545,19 @@
 <div id="photoHint" hidden>Photo mode · Esc, P or a tap brings the controls back</div>
 <div id="rallyCard" hidden role="dialog" aria-label="Rally stage"><div class="eyebrow" id="rcEye">Rally stage</div><h2 id="rcTitle">Rally del Vento</h2><div id="rcStats"></div><p id="rcBody"></p><div class="rcbtns"><button id="rcNo" class="pill">Not now</button><button id="rcGo" class="pill go">Start the stage</button></div></div>
 <div id="rallyCount" hidden></div>
+<div id="tags" aria-hidden="true"></div>
+<div id="repPins" aria-hidden="true"></div>
+<div id="rep" class="panel" hidden role="dialog" aria-label="Report a problem">
+  <div class="rh"><span>Report a problem</span><button id="repX" class="rx" aria-label="Close">×</button></div>
+  <div id="repHint" class="rhint">Click the spot that looks wrong: a road, a house, a wall, the ground…</div>
+  <div id="repBody" hidden style="display:grid;gap:9px">
+    <div class="rk" id="repKind"></div>
+    <div id="repWhat" class="rwhat"></div>
+    <textarea id="repNote" maxlength="600" placeholder="What's wrong? e.g. this is a dirt track, this house has two floors, a wall cuts the road…"></textarea>
+    <div class="rrow"><button id="repSend" class="rb pri">Send report</button><button id="repAgain" class="rb">Another spot</button><span id="repOut" class="rhint"></span></div>
+  </div>
+  <div class="rl"><h4><span><span id="repHead">Your open reports</span> <span id="repN" class="rhint"></span></span></h4><div id="repList" class="rhint">Loading…</div></div>
+</div>
 <button id="photoExit" class="pill" hidden><svg viewBox="0 0 24 24" class="ic"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Leave photo mode</span></button>
 <div id="rotHint" hidden>Turn your phone sideways for more room</div>
 <canvas id="dbgCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3" hidden></canvas>
@@ -549,7 +593,7 @@
     <button id="tDown" class="tbtn">Down</button>
     <button id="tUp" class="tbtn gas">Up</button>
   </div>
-  <div id="tWalk" class="tside" hidden><button id="tRun" class="tbtn" aria-pressed="false">Run</button></div>
+  <div id="tWalk" class="tside" hidden><button id="tEye" class="tbtn" aria-pressed="false" aria-label="First person">Eyes</button><button id="tRun" class="tbtn" aria-pressed="false">Run</button></div>
   <div id="tPlane" class="tside" hidden>
     <div class="tcol"><button id="tSpdUp" class="tbtn sm">Speed +</button><button id="tSpdDn" class="tbtn sm">Speed −</button></div>
     <div id="tThr" class="tthr" aria-label="Throttle"><div class="fill"></div><span>Throttle</span></div>
@@ -5826,7 +5870,7 @@ try { const j = JSON.parse(lsGet('pan.me') || 'null'); if (j) Object.assign(ME, 
 async function convexCall(kind, path, args) {
   if (!CXURL) return null;
   const r = await fetch(CXURL.replace(/\/$/, '') + '/api/' + kind, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, args, format: 'json' }) });
-  const j = await r.json(); if (j.status !== 'success') throw new Error(j.errorMessage || 'convex ' + r.status); return j.value;
+  const j = await r.json(); if (j.status !== 'success') throw new Error((typeof j.errorData === 'string' && j.errorData) || j.errorMessage || 'convex ' + r.status); return j.value;
 }
 function meStore() { lsSet('pan.me', JSON.stringify({ name: ME.name, look: ME.look, updated: ME.updated, publicId: ME.publicId })); }
 function meApply() {   // seat the (new) islander in every vehicle that exists
@@ -5834,17 +5878,18 @@ function meApply() {   // seat the (new) islander in every vehicle that exists
 }
 async function meSync() {
   if (!CXURL || !ME.look) return null;
-  try { const v = await convexCall('mutation', 'pantelleria:save', { player: ME.player, name: ME.name, look: ME.look }); ME.publicId = v.publicId; ME.updated = v.updated; meStore(); return true; }
+  try { const v = await convexCall('mutation', 'pantelleria:save', { player: ME.player, name: ME.name, look: ME.look }); ME.publicId = v.publicId; ME.updated = v.updated; meStore(); ownerUI(); return true; }
   catch (e) { console.warn('islander sync', e.message); return false; }
 }
 async function meLoad() {
   if (!CXURL) return;
   try { const v = await convexCall('query', 'pantelleria:me', { player: ME.player });
+    if (v) { ME.owner = !!v.owner; ME.publicId = v.publicId; ownerUI(); }
     if (v && (v.updated || 0) > ME.updated) { Object.assign(ME, { name: v.name, look: v.look, updated: v.updated, publicId: v.publicId }); meStore(); meApply(); }
     else if (!v && ME.look) meSync(); }
   catch (e) { console.warn('islander load', e.message); }
 }
-import(new URL(MEDIA + 'islander.js', location.href).href).then((m) => { ISL = m; meApply(); }).catch((e) => console.warn('islander module', e));
+import(new URL(MEDIA + 'islander.js', location.href).href).then((m) => { ISL = m; meApply(); const nb = +new URLSearchParams(location.search).get('bots'); if (nb) { const go = () => (window.__ready ? setBots(Math.min(24, nb)) : setTimeout(go, 500)); go(); } }).catch((e) => console.warn('islander module', e));
 meLoad();
 // ---- the creator: a full-screen page, live preview on its own little renderer (toon + ink), tabs of options
 const CRE = { open: false, look: null, name: '', tab: 'body', r: null, scene: null, cam: null, mesh: null, yaw: 0.5, drag: null, raf: 0, auto: true };
@@ -5911,6 +5956,8 @@ $('cSave').onclick = async () => {
   vMsg(ME.name ? `Ciao, ${ME.name}!` : 'Looking good!');
   if (then) setTimeout(then, CXURL ? 950 : 50);
 };
+// an islander is required before exploring (restored 2026-12-22): the first drive, walk or flight opens the creator, then goes on
+function needIslander(then) { if (ME.look || navigator.webdriver) return false; openCreator({ required: true, then }); return true; }
 
 addEventListener('keydown', (e) => { if (CRE.open && e.key === 'Escape') { e.stopPropagation(); closeCreator(); } }, true);
 for (const id of ['wMe', 'mMe', 'hudMe']) $(id).onclick = (e) => { e.stopPropagation(); openCreator(); };
@@ -5972,7 +6019,7 @@ function welcomeGo(m) {
   setMode(m, true);
   if (m === 'walk' && GO_AT.walk.yaw !== undefined) WALK.yaw = GO_AT.walk.yaw;
 }
-for (const b of document.querySelectorAll('#loading .wmodes button')) b.onclick = () => welcomeGo(b.dataset.go);
+for (const b of document.querySelectorAll('#loading .wmodes button')) b.onclick = () => { if (b.dataset.go !== 'map' && needIslander(() => welcomeGo(b.dataset.go))) return; welcomeGo(b.dataset.go); };
 addEventListener('keydown', (e) => { if (!WELCOME.open || !window.__ready) return; if (e.key === 'Escape' || e.key === 'Enter' && document.activeElement === document.body) { e.preventDefault(); welcomeGo('map'); } }, true);
 (window.__anim = window.__anim || []).push(() => { if (!WELCOME.open || VEH.mode !== 'map' || !window.__ready) return; if (WEATHER.group && WEATHER.group.visible) WEATHER.group.visible = false; const v = getView();
   if (WELCOME.drop) {   // the descent from the sky onto the island (2026-12-12)
@@ -6083,6 +6130,8 @@ addEventListener('keydown', (e) => {
   if (k === 'b' && VEH.mode === 'map' && DBG.mode > 0 && !BENCH.on) { startBench(); return; }
   if (k === 'o' && DBG.mode > 0 && VEH.mode === 'map') { setSat((SAT.level + 1) % 3); return; }
   if (k === 'k' && DBG.mode > 0) { openStreetView(); return; }
+  if (k === 'i') { repOpen(!REP.on); return; }
+  if (k === 'escape' && REP.on) { repOpen(false); return; }
   if (k === 'g' && VEH.mode === 'map') $('qDebug').click(); else if (k === 'l') $('qLabels').click(); else if (k === 's' && VEH.mode === 'map') $('qStreets').click(); else if (k === 'h') { if ($('menu').hidden) $('qMenu').click(); }
   else if (k === 'n') $('north').click(); else if (k === '+' || k === '=') zoomBy(0.5); else if (k === '-') zoomBy(2);
   if (MOVE_KEYS.has(k)) { HELD.add(k); e.preventDefault(); kick(); }
@@ -6122,6 +6171,7 @@ function keyMove(dt) {
   renderer.domElement.addEventListener('pointerdown', (e) => { dn = [e.clientX, e.clientY, performance.now()]; });
   renderer.domElement.addEventListener('pointerup', (e) => { if (dn && Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) < 5 && performance.now() - dn[2] < 600) mapClick(e); dn = null; }); }
 function mapClick(e) {
+  if (REP.on) { repPickScreen(e.clientX, e.clientY); return; }
   if (PLACE.on && VEH.mode === 'map') { const hit = pickGround(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1)); if (hit) { PLACE.pt = { x: hit.x, y: -hit.z }; updatePlace(); kick(); } return; }
   debugClick(e);
 }
@@ -6279,19 +6329,19 @@ const SEATS = {
   heli: { k: 1.12, seat: [0.12, 0.8, 0.32], ankles: [[0.95, 0.55, 0.2], [0.95, 0.55, 0.44]], wrists: [[0.55, 1.08, 0.32], [0.3, 0.92, 0.02]], lean: 0.05, on: 'group' },
 };
 const HEIGHT_SC = { s: 0.88, m: 0.95, t: 1.03 };
-function seatedGeo(kind) {
+function seatedGeo(kind, who) {
   if (!ISL) return null;
-  const S = SEATS[kind], look = ISL.cleanLook(ME.look || ISL.DEFAULT), k = S.k || 1, sc = HEIGHT_SC[look.height] * k, [sx, sy, sz] = S.seat;
+  const S = SEATS[kind], look = ISL.cleanLook(who || ME.look || ISL.DEFAULT), k = S.k || 1, sc = HEIGHT_SC[look.height] * k, [sx, sy, sz] = S.seat;
   const toC = ([X, Y, Z]) => new THREE.Vector3(-(Z - sz) / sc, 0.62 + (Y - sy) / sc, (X - sx) / sc), dirC = ([X, Y, Z]) => new THREE.Vector3(-Z, Y, X);
   const pose = S.pose ? ISL.POSES[S.pose] : { sit: true, lean: S.lean || 0, ankles: S.ankles.map(toC), wrists: S.wrists.map(toC), kneeHint: dirC(S.knee || [1, 0.6, 0]), elbowHint: dirC([-0.6, -1, 0]) };
   const g = ISL.islanderGeo(look, pose);
   g.translate(0, -0.62 * sc / k, 0); g.scale(k, k, k); g.rotateY(Math.PI / 2); g.translate(sx, sy, sz);
   return g;
 }
-function attachRider(m, kind) {   // (re)seat the player's islander in a vehicle model
+function attachRider(m, kind, who) {   // (re)seat an islander (yours unless `who` is another look) in a vehicle model
   if (!m) return;
   if (m.riderMesh) { m.riderMesh.parent && m.riderMesh.parent.remove(m.riderMesh); m.riderMesh.geometry.dispose(); m.riderMesh = null; }
-  const geo = seatedGeo(kind); if (!geo) return;
+  const geo = seatedGeo(kind, who); if (!geo) return;
   const mesh = vMesh(geo), S = SEATS[kind];
   if (S.on === 'body' && m.body) { mesh.position.y = -S.off; m.body.add(mesh); } else m.group.add(mesh);
   if (m===VEH.car && VEH.mode==='walk') mesh.visible=false;
@@ -7415,12 +7465,14 @@ function vehCamera(dt, focus, psi, quat, eye, kind) {
 }
 const _eye = new THREE.Vector3();
 function updateVehicle(dt) {
+  if (REP.on && dt > 0.002) return;   // the world waits while you write a report
   dt = Math.min(dt, VEH.maxDt || 0.25);
   readPad();
   if (VEH.mode === 'walk') {
     // Limit a running step to 21 cm even during a slow tile upload.
     const steps=Math.max(1,Math.ceil(dt/.04));
     for (let i=0;i<steps;i++) stepWalk(dt/steps);
+    walkRig(dt);
     return;
   }
   let o, psi, kind = VEH.mode;
@@ -7647,6 +7699,321 @@ function walkBlocked(x, y) {
   if (heightCubic(x, y) < 0.2 && !PROM.some((P) => inPolyBB(P, x, y)) && !PLATF2.some((t) => inPolyBB(t.pts, x, y)) && !(PLATF || []).some((t) => inPoly(t.pts, x, y))) return true;   // the sea (quays and decks over it are walkable)
   return false;
 }
+// ---- walking islanders (2026-12-22): a skinned rig from islander.js (rigid parts on 11 bones) and a procedural walk /
+// run / idle cycle. Used for you in third person and for other players and bots.
+// Level of detail for storybook models (2026-12-22): the shapes are built from many small smooth parts, far finer than a
+// screen shows. coarsen() snaps vertices to a grid (each cell to the mean of what fell in it, per bone when skinned) and drops
+// the triangles that collapse, keeping normals and painted colours. Works on any merged geometry.
+function coarsen(src, cell) {
+  const g = src.index ? src.toNonIndexed() : src, P = g.attributes.position.array, n = g.attributes.position.count, SI = g.attributes.skinIndex, id = new Int32Array(n), map = new Map(), sum = [];
+  for (let i = 0; i < n; i++) {
+    const key = (((Math.round(P[i * 3] / cell) + 4096) * 8192 + Math.round(P[i * 3 + 1] / cell) + 4096) * 8192 + Math.round(P[i * 3 + 2] / cell) + 4096) * 16 + (SI ? SI.getX(i) : 0);
+    let c = map.get(key); if (c === undefined) { c = map.size; map.set(key, c); sum.push(0, 0, 0, 0); }
+    id[i] = c; c *= 4; sum[c] += P[i * 3]; sum[c + 1] += P[i * 3 + 1]; sum[c + 2] += P[i * 3 + 2]; sum[c + 3]++;
+  }
+  const keep = [], seen = new Set(), N = map.size;
+  for (let i = 0; i < n; i += 3) { const a = id[i], b = id[i + 1], c = id[i + 2]; if (a === b || b === c || a === c) continue;
+    const m = Math.min(a, b, c), k = m === a ? [a, b, c] : m === b ? [b, c, a] : [c, a, b], key = (k[0] * N + k[1]) * N + k[2]; if (seen.has(key)) continue; seen.add(key); keep.push(i, i + 1, i + 2); }
+  const out = new THREE.BufferGeometry();
+  for (const name in g.attributes) { const A = g.attributes[name], w = A.itemSize, arr = new A.array.constructor(keep.length * w);
+    for (let j = 0; j < keep.length; j++) for (let q = 0; q < w; q++) arr[j * w + q] = name === 'position' ? sum[id[keep[j]] * 4 + q] / sum[id[keep[j]] * 4 + 3] : A.array[keep[j] * w + q];
+    out.setAttribute(name, new THREE.BufferAttribute(arr, w, A.normalized)); }
+  Object.assign(out.userData, src.userData); out.computeBoundingSphere(); return out;
+}
+const LOD = { man: [0.011, 0.026, 0.065], car: [0.014, 0.035, 0.13], at: [9, 30] };   // grid (m) near / middle / far, and the distances where it changes
+function makeRig(look) {
+  const full = ISL.islanderGeo(look || ISL.DEFAULT, ISL.POSES.stand, { rig: true }), g = coarsen(full, LOD.man[0]), J = g.userData.joints, P = g.userData.parents;
+  const bones = J.map(() => new THREE.Bone());
+  bones.forEach((b, i) => { const p = P[i]; b.position.copy(p < 0 ? J[i] : J[i].clone().sub(J[p])); if (p >= 0) bones[p].add(b); });
+  const mesh = new THREE.SkinnedMesh(g, MAT.Prop.cel); mesh.userData.mats = MAT.Prop; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+  mesh.add(bones[0]); mesh.bind(new THREE.Skeleton(bones));
+  const group = new THREE.Group(); group.add(mesh); styleMeshes(group);
+  mesh.userData.lod = [g]; mesh.userData.cells = LOD.man;
+  return { group, mesh, bones, rest: bones.map((b) => b.position.clone()), ph: 0, t: Math.random() * 20, s: {} };
+}
+// levels of detail for everything in a group; and free a whole group's graphics memory (materials are shared, kept)
+function lodPrep(group) { group.traverse((m) => { if (!m.isMesh || m.userData.lod) return; const o = m.geometry; m.geometry = coarsen(o, LOD.car[0]); m.userData.lod = [m.geometry]; m.userData.cells = LOD.car; o.dispose(); }); }
+function lodSet(group, l) { group.traverse((m) => { if (m.isMesh && m.userData.lod) m.geometry = m.userData.lod[l] || (m.userData.lod[l] = coarsen(m.userData.lod[0], m.userData.cells[l])); }); }   // the lighter ones are made when first needed
+function freeGroup(group) { if (!group) return; scene.remove(group); group.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); for (const g of m.userData.lod || []) if (g) g.dispose(); if (m.skeleton) m.skeleton.dispose(); }); }
+const _sm = (R, key, target, k) => (R.s[key] = (R.s[key] ?? target) + (target - (R.s[key] ?? target)) * k);
+function animRig(R, dt, v, turn = 0) {   // v: ground speed (m/s), turn: yaw rate (rad/s)
+  const B = R.bones, cl = THREE.MathUtils.clamp; R.t += dt;
+  const a = cl(v / 1.5, 0, 1), r = cl((v - 2.4) / 2.2, 0, 1), idle = 1 - a, L = 1.4 + 2.1 * r;
+  R.ph += dt * (v > 0.05 ? Math.PI * 2 * v / L : 0); if (v <= 0.05) R.ph += (Math.round(R.ph / Math.PI) * Math.PI - R.ph) * Math.min(1, dt * 6);   // settle with both feet down
+  const sw = Math.sin(R.ph), cw = Math.cos(R.ph), k = 1 - Math.exp(-dt * 14), t = R.t;
+  const leg = 0.6 * a + 0.3 * r, arm = 0.42 * a + 0.55 * r, kneeA = 0.55 * a + 0.75 * r;
+  B[2].rotation.x = _sm(R, 'tl', -leg * sw - 0.25 * r, k); B[4].rotation.x = _sm(R, 'tr', leg * sw - 0.25 * r, k);
+  B[3].rotation.x = _sm(R, 'kl', 0.08 * a + kneeA * Math.max(0, cw) + 0.35 * r, k); B[5].rotation.x = _sm(R, 'kr', 0.08 * a + kneeA * Math.max(0, -cw) + 0.35 * r, k);
+  B[6].rotation.x = _sm(R, 'al', arm * sw + idle * 0.04 * Math.sin(t * 1.3), k); B[8].rotation.x = _sm(R, 'ar', -arm * sw + idle * 0.04 * Math.sin(t * 1.3 + 1), k);
+  B[6].rotation.z = _sm(R, 'alz', -0.06 - 0.12 * r, k); B[8].rotation.z = _sm(R, 'arz', 0.06 + 0.12 * r, k);
+  B[7].rotation.x = _sm(R, 'el', -(0.12 + 0.3 * a + 0.95 * r), k); B[9].rotation.x = _sm(R, 'er', -(0.12 + 0.3 * a + 0.95 * r), k);
+  const bob = a * 0.032 * (Math.abs(cw) - 0.62) + r * 0.07 * (Math.abs(cw) - 0.5) + idle * 0.006 * Math.sin(t * 1.7);
+  B[0].position.y = R.rest[0].y + _sm(R, 'bob', bob, k);
+  B[0].rotation.y = _sm(R, 'hy', 0.12 * a * sw, k); B[0].rotation.z = _sm(R, 'hz', cl(-turn * 0.05, -0.22, 0.22) * a + 0.03 * a * sw, k * 0.5);
+  B[1].rotation.y = _sm(R, 'sy', -0.2 * a * sw, k); B[1].rotation.x = _sm(R, 'sx', 0.05 * a + 0.2 * r + idle * 0.018 * Math.sin(t * 1.7), k);
+  const look = idle * 0.38 * Math.sin(t * 0.31) * Math.max(0, Math.sin(t * 0.11 + 1));   // standing still, the islander looks about
+  B[10].rotation.y = _sm(R, 'hd', look + 0.08 * a * sw, k * 0.4); B[10].rotation.x = _sm(R, 'hx', -0.04 * r + idle * 0.03 * Math.sin(t * 0.7), k);
+}
+function walkView() { WALK.third = WALK.third === false; vMsg(WALK.third ? 'Third person' : 'First person'); $('tEye').classList.toggle('on', !WALK.third); $('tEye').setAttribute('aria-pressed', !WALK.third); }
+function walkRig(dt) {
+  if (!ISL) return;
+  if (!WALK.rig || WALK.rigLook !== ME.look) { if (WALK.rig) freeGroup(WALK.rig.group); WALK.rig = makeRig(ME.look); WALK.rigLook = ME.look; scene.add(WALK.rig.group); }
+  const R = WALK.rig, show = WALK.third !== false && !CASA.inside; R.group.visible = show && !WALK.close;
+  R.group.position.set(WALK.x, WALK.z, -WALK.y); R.group.rotation.y = (WALK.h ?? WALK.yaw) + Math.PI / 2;
+  if (!WALK.freeze) animRig(R, dt, WALK.v, WALK.turn || 0);
+}
+
+// ---- multiplayer (2026-12-22): other islanders on the island, through Convex (convex/pantelleria.ts: move, around,
+// leave, moveBots). You publish ~2×/s while moving (every 4 s when still), everyone is fetched once a second and drawn
+// as a walking rig or seated in their vehicle, eased towards where they are. Test bots: Map options or ?bots=N.
+const MP = { on: (() => { try { return localStorage.getItem('pan.mp') !== '0'; } catch (e) { return true; } })(), others: new Map(), stamp: new Map(), localT: 0, sendT: 0, pollT: 0, lastSent: null, bots: [], botT: 0, busy: false, failT: 0 };
+function mpMyState() {
+  const m = VEH.mode;
+  if (m === 'walk') return { x: WALK.x, y: WALK.y, z: WALK.z, h: WALK.h ?? WALK.yaw, v: WALK.v || 0, mode: 'walk', vehicle: '' };
+  if (m === 'car' && VEH.car) { const c = VEH.car; return { x: c.x, y: c.y, z: c.z ?? carZ(c.x, c.y), h: c.h, v: Math.abs(c.v), mode: 'car', vehicle: c.type }; }
+  if (m === 'plane' && VEH.plane) { const q = VEH.plane.s; return { x: q.x, y: q.y, z: q.z, h: q.psi, v: q.v, mode: 'plane', vehicle: 'plane' }; }
+  if (m === 'heli' && VEH.heli) { const q = VEH.heli.s; return { x: q.x, y: q.y, z: q.z, h: q.psi, v: Math.hypot(q.vx, q.vy), mode: 'heli', vehicle: 'heli' }; }
+  return null;
+}
+function mpRemove(id) { const o = MP.others.get(id); if (!o) return; freeGroup(o.group); if (o.tag) o.tag.remove(); MP.others.delete(id); }
+function mpBuild(o) {   // (re)build what represents a player: a walking rig, or their vehicle with them in it
+  freeGroup(o.group); o.stale = false; o.lod = null;
+  const look = o.look || ISL.DEFAULT; o.kind = o.mode === 'walk' ? 'walk' : o.vehicle || o.mode;
+  if (o.kind === 'walk') { o.rig = makeRig(look); o.group = o.rig.group; o.model = null; }
+  else {
+    const m = o.kind === 'plane' ? cessnaModel() : o.kind === 'heli' ? heliModel() : (CAR_TYPES[o.kind] || CAR_TYPES.panda).model();
+    attachRider(m, o.kind === 'plane' || o.kind === 'heli' ? o.kind : CAR_TYPES[o.kind] ? o.kind : 'panda', look); lodPrep(m.group); styleMeshes(m.group);
+    o.model = m; o.group = m.group; o.rig = null;
+  }
+  scene.add(o.group);
+}
+function mpPut(r) {   // one row from the server, or one of this page's own bots
+  let o = MP.others.get(r.id);
+  if (!o) { o = { id: r.id, x: r.x, y: r.y, z: r.z, h: r.h, stale: true, tag: document.createElement('div') }; MP.others.set(r.id, o); $('tags').appendChild(o.tag); }
+  if (r.look !== o.lookSrc) { const k = JSON.stringify(r.look); if (k !== o.lookKey) { o.lookKey = k; o.stale = true; } o.lookSrc = r.look; }
+  if (o.mode !== r.mode || o.vehicle !== r.vehicle) { o.stale = true; o.x = r.x; o.y = r.y; o.z = r.z; o.h = r.h; }
+  if (o.name !== r.name) o.tag.textContent = r.name || 'Islander'; if (o.bot !== r.bot) o.tag.className = r.bot ? 'bot' : '';
+  Object.assign(o, { name: r.name, bot: r.bot, look: r.look, mode: r.mode, vehicle: r.vehicle, tx: r.x, ty: r.y, tz: r.z, th: r.h, tv: r.v, at: performance.now() - Math.min(1500, r.age || 0) });
+}
+function mpReceive(rows) {
+  const now = performance.now(), seen = new Set(MP.bots.map((b) => b.id));
+  for (const r of rows) {
+    if (r.id === ME.publicId || r.mode === 'map' || seen.has(r.id)) continue;
+    // the server may answer from its cache when nobody moves: a row whose stamp hasn't changed for 15 s has gone
+    const k = MP.stamp.get(r.id); if (!k || k.t !== r.t) MP.stamp.set(r.id, { t: r.t, at: now }); else if (now - k.at > 15000) continue;
+    seen.add(r.id); mpPut(r);
+  }
+  for (const id of [...MP.others.keys()]) if (!seen.has(id)) { mpRemove(id); }
+  for (const id of [...MP.stamp.keys()]) if (!rows.some((r) => r.id === id)) MP.stamp.delete(id);
+  mpCount();
+}
+function mpCount() { $('mpCount').textContent = MP.others.size ? `· ${MP.others.size} here` : ''; }
+// How often to talk to the server: alone on the island every 5 s, someone within 1.5 km every 0.45 s / 1 s
+function mpPace(me) {
+  const c = me || { x: controls.target.x, y: -controls.target.z }; let real = 0, near = false;
+  for (const o of MP.others.values()) { if (MP.bots.some((b) => b.id === o.id)) continue; real++; if (Math.hypot(o.tx - c.x, o.ty - c.y) < 1500) near = true; }
+  if (!me) return { send: 5000, poll: near ? 2500 : real ? 5000 : 15000 };
+  return near ? { send: 450, poll: 1000 } : { send: real ? 2500 : 5000, poll: real ? 2500 : 5000 };
+}
+async function mpTick(now) {
+  if (!MP.on || !window.__ready) return;
+  if (MP.bots.length && ISL && now - MP.localT > 250) { MP.localT = now; for (const b of MP.bots) mpPut({ ...botRow(b), look: b.clean || (b.clean = ISL.cleanLook(b.look)), bot: true, age: 0 }); mpCount(); }   // your own bots are drawn here directly
+  if (MP.busy || !CXURL || !ME.look || !ME.publicId || now < MP.failT) return;
+  const me = mpMyState(), pace = mpPace(me); MP.busy = true;
+  try {
+    if (me) { const L = MP.lastSent, moved = !L || L.mode !== me.mode || L.vehicle !== me.vehicle || Math.hypot(me.x - L.x, me.y - L.y, me.z - L.z) > 0.3 || Math.abs(me.h - L.h) > 0.1 || Math.abs(me.v - L.v) > 0.3;
+      if (!L || L.mode !== me.mode || now - MP.sendT > (moved ? pace.send : 5000)) { MP.sendT = now; MP.lastSent = me; await convexCall('mutation', 'pantelleria:move', { player: ME.player, ...me }); } }
+    else if (MP.lastSent) { MP.lastSent = null; await convexCall('mutation', 'pantelleria:leave', { player: ME.player }); }
+    if (ME.owner && MP.bots.length && now - MP.botT > 900) { MP.botT = now; await convexCall('mutation', 'pantelleria:moveBots', { player: ME.player, bots: MP.bots.map(botRow) }); }   // only the owner's bots reach other people
+    if (now - MP.pollT > pace.poll) { MP.pollT = now; mpReceive(await convexCall('query', 'pantelleria:around', { tick: Math.floor(Date.now() / 5000) }) || []); }
+  } catch (e) { console.warn('multiplayer', e.message); MP.failT = now + 10000; }
+  MP.busy = false;
+}
+addEventListener('pagehide', () => { if (CXURL && MP.lastSent && navigator.sendBeacon) navigator.sendBeacon(CXURL.replace(/\/$/, '') + '/api/mutation', new Blob([JSON.stringify({ path: 'pantelleria:leave', args: { player: ME.player }, format: 'json' })], { type: 'application/json' })); });
+// ---- test bots: walkers round the harbour, drivers on the main roads, a helicopter and a plane circling
+const BOT_NAMES = ['Nino', 'Rosa', 'Totò', 'Pina', 'Salvo', 'Gina', 'Turi', 'Melina', 'Saro', 'Lia', 'Enzo', 'Concetta', 'Pippo', 'Nella', 'Ciccio', 'Agata'];
+function botRoad(test) { const L = ROADS2.filter(test); return L.length ? L[Math.floor(Math.random() * L.length)] : null; }
+function makeBots(n) {
+  MP.bots = [];
+  for (let i = 0; i < n; i++) {
+    const kind = i === 0 && n > 3 ? 'heli' : i === 1 && n > 3 ? 'plane' : i % 3 === 2 ? 'car' : 'walk';
+    const near = (r, x, y, d) => Math.hypot(r.pts[0] - x, r.pts[1] - y) < d && r.pts.length >= 9;
+    const road = kind === 'walk' ? botRoad((r) => near(r, -4000, 5250, 700) && r.tier >= 1) : kind === 'car' ? botRoad((r) => r.tier <= 1 && r.pts.length >= 15) : null;
+    const types = ['panda', 'vespa', 'rally', 'kart'];
+    MP.bots.push({ id: 'bot-' + Math.random().toString(36).slice(2, 9), name: 'Bot ' + BOT_NAMES[i % BOT_NAMES.length], look: ISL.randomLook(), kind, vehicle: kind === 'car' ? types[i % 4] : kind === 'walk' ? '' : kind, road, i: 0, f: 0, dir: 1, ang: Math.random() * 6.28, x: -4000, y: 5250, z: 0, h: 0, v: 0, cx: -3900 + Math.random() * 400, cy: 5200 + Math.random() * 300 });
+  }
+}
+function stepBots(dt) {
+  for (const b of MP.bots) {
+    if (b.kind === 'heli' || b.kind === 'plane') {
+      const R = b.kind === 'heli' ? 260 : 1300, w = (b.kind === 'heli' ? 14 : 48) / R; b.ang += w * dt;
+      b.x = b.cx + Math.cos(b.ang) * R; b.y = b.cy + Math.sin(b.ang) * R; b.z = Math.max(heightAt(b.x, b.y), 0) + (b.kind === 'heli' ? 90 : 380); b.h = b.ang + Math.PI / 2; b.v = w * R; continue;
+    }
+    if (!b.road) continue;
+    const P = b.road.pts, n = P.length / 3, sp = b.kind === 'car' ? (b.vehicle === 'vespa' ? 9 : 12) : 1.35;
+    let i = b.i, j = i + b.dir; if (j < 0 || j >= n) { b.dir = -b.dir; j = i + b.dir; }
+    const ax = P[i * 3], ay = P[i * 3 + 1], bx = P[j * 3], by = P[j * 3 + 1], L = Math.hypot(bx - ax, by - ay) || 1;
+    b.f += sp * dt / L; if (b.f >= 1) { b.f = 0; b.i = j; continue; }
+    const side = b.kind === 'car' ? -1.4 * b.dir : 0.9;   // keep right / walk on the side
+    const ux = (bx - ax) / L, uy = (by - ay) / L;
+    b.x = ax + (bx - ax) * b.f + uy * side; b.y = ay + (by - ay) * b.f - ux * side;
+    b.z = b.kind === 'car' ? carZ(b.x, b.y) : walkGround(b.x, b.y); b.h = Math.atan2(by - ay, bx - ax); b.v = sp;
+  }
+}
+const botRow = (b) => ({ id: b.id, name: b.name, look: b.clean || (b.clean = ISL.cleanLook(b.look)), x: b.x, y: b.y, z: b.z, h: b.h, v: b.v, mode: b.kind === 'walk' ? 'walk' : b.kind === 'car' ? 'car' : b.kind, vehicle: b.vehicle });
+function setBots(n) { if (!ISL) return; for (const b of MP.bots) mpRemove(b.id); if (n) makeBots(n); else MP.bots = []; for (const x of document.querySelectorAll('#botSeg button')) setPressedEl(x, +x.dataset.n === n); }
+for (const x of document.querySelectorAll('#botSeg button')) x.onclick = () => setBots(+x.dataset.n);
+const botsParam = new URLSearchParams(location.search).has('bots');
+function ownerUI() { $('botRow').hidden = !(ME.owner || botsParam); $('mpId').textContent = ME.publicId ? `Your islander's id: ${ME.publicId}${ME.owner ? ' · owner' : ''}` : ''; }
+ownerUI();
+setPressed('mpShow', MP.on);
+$('mpShow').onclick = () => { MP.on = !MP.on; setPressed('mpShow', MP.on); try { localStorage.setItem('pan.mp', MP.on ? '1' : '0'); } catch (e) {} if (!MP.on) { for (const id of [...MP.others.keys()]) mpRemove(id); mpCount(); if (MP.lastSent && CXURL) { MP.lastSent = null; convexCall('mutation', 'pantelleria:leave', { player: ME.player }).catch(() => {}); } } };
+// per frame: ease everyone towards where they are (extrapolating a little along their heading), animate, place tags
+// ---------------- report a problem (I) ----------------
+// Click a spot (or, driving / walking, where you are); it's recognised (road, house, ground…), you say what's wrong, and it goes
+// to Convex (pantelleria:report) with a description of the spot and the view. Without a backend it stays on this device and is
+// copied to the clipboard. Open reports show as pins while the panel is open; the author can take theirs back.
+const REP = { on: false, pt: null, kind: 'other', list: [], sel: null, loadT: 0, pins: new Map(), local: (() => { try { return JSON.parse(localStorage.getItem('pan.reports') || '[]'); } catch (e) { return []; } })() };
+const REP_KINDS = [['road', 'Road'], ['house', 'House'], ['wall', 'Wall'], ['terrain', 'Ground'], ['vegetation', 'Trees, plants'], ['water', 'Sea, coast'], ['label', 'Name, label'], ['vehicle', 'Driving, flying'], ['other', 'Other']];
+const repKindName = (k) => (REP_KINDS.find((q) => q[0] === k) || [k, k])[1];
+$('repKind').innerHTML = REP_KINDS.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('');
+for (const b of $('repKind').children) b.onclick = () => repSetKind(b.dataset.k);
+function repSetKind(k) { REP.kind = k; for (const b of $('repKind').children) setPressedEl(b, b.dataset.k === k); }
+const _rray = new THREE.Raycaster();
+function shownChain(o) { for (; o; o = o.parent) if (!o.visible) return false; return true; }
+function repPickScreen(cx, cy) {   // first solid thing under the pointer (a roof, a wall, a tree), else the ground
+  const ndc = new THREE.Vector2(cx / innerWidth * 2 - 1, -cy / innerHeight * 2 + 1);
+  _rray.setFromCamera(ndc, camera);
+  const own = VEH.mode === 'car' ? VEH.car : VEH.mode === 'plane' ? VEH.plane : VEH.mode === 'heli' ? VEH.heli : null;
+  const mine = (o) => { for (; o; o = o.parent) if (own && o === own.group) return true; return false; };
+  let hit = null;
+  try { hit = _rray.intersectObjects(scene.children, true).find((h) => h.object.isMesh && !h.object.isSkinnedMesh && h.distance < 20000 && !FX.includes(h.object) && h.object !== sea && shownChain(h.object) && !mine(h.object)); } catch (e) {}
+  const g = pickGround(ndc), p = hit ? hit.point : g; if (!p) return;
+  let n = null; if (hit && hit.face) n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  repSet(p.x, -p.z, p.y, n, true);
+}
+function repSet(x, y, z, n, picked) {
+  let bx = x, by = y; if (n && Math.abs(n.y) < 0.5) { bx -= n.x * 0.8; by += n.z * 0.8; }   // a wall: look just inside it
+  const what = reportAt(x, y), rd = nearestRoad(x, y, 3);
+  let kind = 'terrain';
+  if (!picked && (VEH.mode === 'plane' || VEH.mode === 'heli')) kind = 'vehicle';
+  else if (buildingAt(bx, by) || /(^| · )building #/.test(reportAt(bx, by))) kind = 'house';
+  else if (rd && rd.d < rd.r.w / 2 + 1.2) kind = 'road';
+  else if (Math.max(groundTop(x, y), 0) <= 0.3) kind = 'water';
+  else if (n && Math.abs(n.y) < 0.5 && z - Math.max(groundTop(x, y), 0) < 3.5) kind = 'wall';
+  else if (z - Math.max(groundTop(x, y), 0) > 1.2) kind = 'vegetation';
+  REP.pt = { x, y, z, what }; repSetKind(kind);
+  $('repWhat').textContent = what; $('repBody').hidden = false; $('repHint').textContent = picked ? 'Wrong spot? Click again.' : 'Where you are now, paused. Or click the thing itself.'; $('repOut').textContent = '';
+  setTimeout(() => $('repNote').focus(), 0); kick();
+}
+function repHere() {
+  if (VEH.mode === 'walk') return repSet(WALK.x, WALK.y, WALK.z, null);
+  const h = herePoint(); repSet(h.x, h.y, Math.max(groundTop(h.x, h.y), 0), null);
+}
+function repOpen(on) {
+  if (on && CXURL && needIslander(() => repOpen(true))) return;
+  REP.on = on; $('rep').hidden = !on; if (on) { closePops(); if (VEH.mode !== 'map') repHere(); else if (!REP.pt) { $('repBody').hidden = true; $('repHint').textContent = 'Click the spot that looks wrong: a road, a house, a wall, the ground…'; } repLoad(true); }
+  else { REP.pt = null; REP.sel = null; }
+  $('repPins').hidden = !on; kick();
+}
+$('mReport').onclick = () => repOpen(true);
+$('repX').onclick = () => repOpen(false);
+$('repAgain').onclick = () => { REP.pt = null; $('repBody').hidden = true; $('repHint').textContent = 'Click another spot.'; kick(); };
+for (const ev of ['keydown', 'keyup']) $('repNote').addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') { $('repNote').blur(); repOpen(false); } });   // typing isn't driving
+function repView() {
+  if (VEH.mode === 'map') return getView();
+  const h = VEH.mode === 'walk' ? { hdg: 90 - THREE.MathUtils.radToDeg(WALK.yaw) } : herePoint();
+  return { x: REP.pt.x, y: REP.pt.y, dist: 45, heading: h.hdg, tilt: 62 };
+}
+async function repSend() {
+  const note = $('repNote').value.trim(); if (!REP.pt) return; if (!note) { $('repNote').focus(); $('repOut').textContent = 'Say what is wrong'; return; }
+  const v = repView(), row = { kind: REP.kind, target: REP.pt.what.slice(0, 300), note: note.slice(0, 600), x: REP.pt.x, y: REP.pt.y, z: REP.pt.z, view: { x: v.x, y: v.y, dist: v.dist, heading: v.heading, tilt: v.tilt } };
+  $('repSend').disabled = true; $('repOut').textContent = 'Sending…';
+  let ok = false;
+  if (CXURL && ME.player) try { await convexCall('mutation', 'pantelleria:report', { player: ME.player, ...row }); ok = true; } catch (e) { console.warn('report', e.message); if (/slow down|many reports/i.test(e.message)) { $('repSend').disabled = false; $('repOut').textContent = 'That is a lot of reports: try again later'; return; } }
+  if (!ok) {
+    REP.local.unshift({ ...row, id: 'local-' + Date.now(), name: ME.name || 'You', at: Date.now(), status: 'open', mine: true });
+    lsSet('pan.reports', JSON.stringify(REP.local.slice(0, 200)));
+    if (navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(row)).catch(() => {});
+  }
+  $('repSend').disabled = false; $('repNote').value = ''; $('repNote').blur();
+  vMsg(ok ? 'Thanks, report sent' : 'Saved on this device and copied (no server)');
+  REP.pt = null; $('repBody').hidden = true; $('repHint').textContent = VEH.mode === 'map' ? 'Sent. Click another spot to report more.' : 'Sent. Press I again to report from somewhere else.';
+  repLoad(true);
+}
+$('repSend').onclick = repSend;
+$('repNote').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) repSend(); });
+async function repLoad(force) {
+  if (!force && performance.now() - REP.loadT < 20000) return; REP.loadT = performance.now();
+  let rows = [];
+  if (CXURL) try { rows = await convexCall('query', 'pantelleria:reports', ME.player ? { player: ME.player } : {}) || []; } catch (e) { console.warn('reports', e.message); }
+  REP.list = [...REP.local, ...rows]; repList();
+}
+function ago(t) { const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 129600 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago'; }
+const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function repList() {
+  $('repHead').textContent = ME.owner ? 'All open reports' : 'Your open reports';
+  $('repN').textContent = REP.list.length ? '· ' + REP.list.length : '';
+  $('repList').innerHTML = REP.list.length ? '' : 'None yet.';
+  REP.list.forEach((r, i) => {
+    const d = document.createElement('div'); d.className = 'ri' + (REP.sel === r.id ? ' sel' : '');
+    d.innerHTML = `<b>${i + 1} · ${escH(repKindName(r.kind))}</b><span style="color:var(--ink)">${escH(r.note)}</span><small>${escH(r.name)} · ${ago(r.at)}${r.id.startsWith('local-') ? ' · this device only' : ''}</small>` + (r.id.startsWith('local-') || !ME.owner ? '<button class="rb">Take back</button>' : '<button class="rb">Mark fixed</button>');
+    d.onclick = (e) => { if (e.target.tagName === 'BUTTON') return; repGo(r); };
+    d.querySelector('button').onclick = () => repWithdraw(r);
+    $('repList').appendChild(d);
+  });
+  for (const [id, el] of REP.pins) if (!REP.list.some((r) => r.id === id)) { el.remove(); REP.pins.delete(id); }
+}
+function repGo(r) { REP.sel = r.id; repList(); if (VEH.mode === 'map') setView(r.view, 900); else vMsg('Back to the map to fly there'); kick(); }
+async function repWithdraw(r) {
+  if (r.id.startsWith('local-')) { REP.local = REP.local.filter((q) => q.id !== r.id); lsSet('pan.reports', JSON.stringify(REP.local)); }
+  else try { await convexCall('mutation', ME.owner ? 'pantelleria:closeReport' : 'pantelleria:withdrawReport', { player: ME.player, id: r.id }); } catch (e) { vMsg('Could not do that: ' + e.message); return; }
+  repLoad(true);
+}
+const _rp = new THREE.Vector3();
+(window.__anim = window.__anim || []).push(() => {   // pins: the open reports, and the spot being reported
+  if (!REP.on) return;
+  repLoad(false);
+  const W = innerWidth, H = innerHeight, show = [...REP.list.map((r, i) => ({ r, i }))];
+  if (REP.pt) show.push({ r: { id: '_new', ...REP.pt }, i: -1 });
+  const seen = new Set();
+  for (const { r, i } of show) {
+    seen.add(r.id);
+    let el = REP.pins.get(r.id);
+    if (!el) { el = document.createElement('div'); el.innerHTML = '<i></i><span></span>'; $('repPins').appendChild(el); REP.pins.set(r.id, el); if (i >= 0) el.onclick = () => { REP.sel = r.id; repList(); const it = $('repList').children[i]; if (it) it.scrollIntoView({ block: 'nearest' }); }; }
+    el.className = i < 0 ? 'new' : (REP.sel === r.id ? 'sel' : r.mine ? 'mine' : ''); el.lastChild.textContent = i < 0 ? '+' : i + 1;
+    _rp.set(r.x, r.z, -r.y); const d = _rp.distanceTo(camera.position); _rp.project(camera);
+    const vis = d < 6000 && _rp.z < 1 && Math.abs(_rp.x) < 1.05 && Math.abs(_rp.y) < 1.05;
+    el.style.display = vis ? '' : 'none';
+    if (vis) el.style.transform = `translate(${((_rp.x + 1) / 2 * W).toFixed(1)}px, ${((1 - _rp.y) / 2 * H).toFixed(1)}px) translate(-50%, -29px)`;
+  }
+  for (const [id, el] of REP.pins) if (!seen.has(id)) { el.remove(); REP.pins.delete(id); }
+});
+const _tp = new THREE.Vector3();
+(window.__anim = window.__anim || []).push(() => {
+  const now = performance.now(), dt = Math.min(0.1, (now - (MP.lastF || now)) / 1000); MP.lastF = now;
+  if (!window.__ready) return;
+  if (MP.bots.length) stepBots(dt);
+  mpTick(now);
+  const W = innerWidth, H = innerHeight;
+  for (const o of MP.others.values()) {
+    if (o.stale && ISL && now - (MP.buildT || 0) > 60) { MP.buildT = now; mpBuild(o); }   // one new character at a time, so a crowd doesn't stop the frame
+    if (!o.group) continue;
+    const ahead = Math.min(1.2, (now - o.at) / 1000) * (o.tv || 0), tx = o.tx + Math.cos(o.th) * ahead, ty = o.ty + Math.sin(o.th) * ahead;
+    const k = Math.min(1, dt * 5); o.x += (tx - o.x) * k; o.y += (ty - o.y) * k; o.z += (o.tz - o.z) * k;
+    const dh = Math.atan2(Math.sin(o.th - o.h), Math.cos(o.th - o.h)); o.h += dh * Math.min(1, dt * 6);
+    if (o.rig) { const gz = walkGround(o.x, o.y); o.group.position.set(o.x, Math.abs(gz - o.z) < 2 ? gz : o.z, -o.y); o.group.rotation.y = o.h + Math.PI / 2; animRig(o.rig, dt, o.tv || 0, dh * 3); }
+    else { o.group.position.set(o.x, o.z, -o.y); o.group.rotation.set(0, o.h, 0);
+      if (o.model.rotor) o.model.rotor.rotation.y -= 40 * dt; if (o.model.trot) o.model.trot.rotation.z += 110 * dt; if (o.model.prop) o.model.prop.rotation.x += 60 * dt;
+      if (o.model.wheels) for (const w of o.model.wheels) w.rotation.z -= (o.tv || 0) * dt / 0.33; }
+    // name tag over the head, only when near enough to matter
+    _tp.set(o.x, o.z + (o.rig ? 2.15 : o.kind === 'plane' || o.kind === 'heli' ? 3.2 : 2.3), -o.y);
+    const d = _tp.distanceTo(camera.position), k9 = (i) => LOD.at[i] * (o.lod > i ? 0.85 : 1), lod = d < k9(0) ? 0 : d < k9(1) ? 1 : 2; if (lod !== o.lod) { o.lod = lod; lodSet(o.group, lod); } _tp.project(camera);
+    const vis = d < (o.kind === 'plane' || o.kind === 'heli' ? 1500 : 260) && _tp.z < 1 && Math.abs(_tp.x) < 1.1 && Math.abs(_tp.y) < 1.1;
+    o.tag.style.display = vis ? '' : 'none';
+    if (vis) o.tag.style.transform = `translate(${((_tp.x + 1) / 2 * W).toFixed(1)}px, ${((1 - _tp.y) / 2 * H).toFixed(1)}px) translate(-50%, -100%)`;
+  }
+});
 function spawnWalk(was) {
   let x = controls.target.x, y = -controls.target.z, yaw = Math.atan2(-(controls.target.z - camera.position.z), controls.target.x - camera.position.x);
   if (was === 'car' && VEH.car) {
@@ -7676,7 +8043,7 @@ function stepWalk(dt) {
   WALK.yaw += ((vHas('arrowleft', 'q') ? 1 : 0) - (vHas('arrowright', 'e') ? 1 : 0)) * 1.9 * dt - (P.lookX || 0) * 2.2 * dt;
   WALK.pitch = THREE.MathUtils.clamp(WALK.pitch - (P.lookY || 0) * 1.6 * dt, -1.2, 1.2);
   const m = Math.hypot(f, sd); if (m > 1) { f /= m; sd /= m; }
-  const sp = vHas('shift') || (WALK.run && m > 0.2) ? 5.2 : 1.7 + 1.0 * Math.min(1, m), c = Math.cos(WALK.yaw), sn = Math.sin(WALK.yaw);
+  const sp = vHas('shift') || (WALK.run && m > 0.2) ? 5.2 : 1.8, c = Math.cos(WALK.yaw), sn = Math.sin(WALK.yaw);
   const dx = (c * f + sn * sd) * sp * dt, dy = (sn * f - c * sd) * sp * dt;
   let nx = WALK.x + dx, ny = WALK.y + dy;
   if (walkBlocked(nx, ny)) { if (!walkBlocked(nx, WALK.y)) ny = WALK.y; else if (!walkBlocked(WALK.x, ny)) nx = WALK.x; else { nx = WALK.x; ny = WALK.y; } }
@@ -7689,10 +8056,34 @@ function stepWalk(dt) {
   if (SND.on && SND.ctx && stride!==Math.floor(WALK.bob / Math.PI)) {
     sndThump(CASA.inside ? .085 : .052);
   }
+  // the walker faces where it goes (2026-12-22: third person by default, C for first person, always first person indoors)
+  if (WALK.v > 0.15) { const want = Math.atan2(ny - (WALK.py ?? ny), nx - (WALK.px ?? nx)); if (Math.hypot(nx - (WALK.px ?? nx), ny - (WALK.py ?? ny)) > 1e-4) { const dh = Math.atan2(Math.sin(want - (WALK.h ?? want)), Math.cos(want - (WALK.h ?? want))); WALK.turn = dh / Math.max(dt, 1e-3); WALK.h = (WALK.h ?? want) + dh * Math.min(1, dt * 10); } }
+  else WALK.turn = 0;
+  WALK.px = nx; WALK.py = ny; if (WALK.h === undefined) WALK.h = WALK.yaw;
+  const third = WALK.third !== false && !CASA.inside && !!WALK.rig;
+  if (third) {
+    // Keep houses, hillsides and dry-stone walls from standing between the camera and you: rise until the view is clear, and only
+    // pull in when no height helps (a narrow alley). Very close, your islander is hidden rather than filling the screen.
+    const T = new THREE.Vector3(WALK.x, WALK.z + 1.35, -WALK.y), el0 = THREE.MathUtils.clamp(0.3 - WALK.pitch, -0.25, 1.25), hx = -Math.cos(WALK.yaw), hz = Math.sin(WALK.yaw);
+    const room = (el) => { const ce = Math.cos(el), se = Math.sin(el);
+      for (let k = 0.6; k <= 4.4; k += 0.3) { const px = T.x + hx * ce * k, py = -(T.z + hz * ce * k), pz = T.y + se * k, bl = buildingAt(px, py), gt = groundTop(px, py);
+        if (k > 2.2) { const q = buildingAt(px + hx * ce, py - hz * ce); if (q && q.town) return k - 0.3; }   // balconies stick out about a metre
+        if ((bl && (bl.town || pz < bl.zmax + bl.h + 1.2)) || gt > pz - 0.35 || /* the line to the waist over a wall */ (pz - 0.75 * (1 - k / 4.4) < gt + 1.2 && wallHit(px, py, 0.15))) return Math.max(0.9, k - 0.45); }
+      return 4.4; };
+    let want = el0, best = room(el0); for (let e = el0 + 0.15; best < 3.4 && e <= 1.25; e += 0.15) { const q = room(e); if (q > best + 0.4) { best = q; want = e; } }
+    WALK.camEl = WALK.camEl === undefined ? want : WALK.camEl + (want - WALK.camEl) * Math.min(1, dt * (want === el0 && Math.abs(WALK.camEl - el0) < 0.2 ? 18 : 5));
+    const el = WALK.camEl, ok = room(el), dx = hx * Math.cos(el), dz = hz * Math.cos(el), dy = Math.sin(el);
+    let dist = WALK.camD ?? 4.4; WALK.camD = dist = ok < dist ? Math.max(ok, dist - 14 * dt) : dist + (ok - dist) * Math.min(1, dt * 2.5);
+    WALK.close = dist < 1.3;
+    camera.position.set(T.x + dx * dist, T.y + dy * dist, T.z + dz * dist);
+    camera.up.copy(Y_UP); camera.lookAt(T);
+    if (camera.near !== 0.15 || camera.fov !== 58) { camera.near = 0.15; camera.fov = 58; camera.updateProjectionMatrix(); }
+  } else {
   const eye = WALK.z + 1.65 + Math.sin(WALK.bob * 2) * 0.025 * Math.min(1, WALK.v / 1.5), cp = Math.cos(WALK.pitch);
-  camera.position.set(WALK.x, eye, -WALK.y);
-  camera.up.copy(Y_UP); camera.lookAt(WALK.x + c * cp, eye + Math.sin(WALK.pitch), -WALK.y - sn * cp);
-  if (camera.near !== 0.15 || camera.fov !== 68) { camera.near = 0.15; camera.fov = 68; camera.updateProjectionMatrix(); }
+    camera.position.set(WALK.x, eye, -WALK.y);
+    camera.up.copy(Y_UP); camera.lookAt(WALK.x + c * cp, eye + Math.sin(WALK.pitch), -WALK.y - sn * cp);
+    if (camera.near !== 0.15 || camera.fov !== 68) { camera.near = 0.15; camera.fov = 68; camera.updateProjectionMatrix(); }
+  }
   controls.target.set(WALK.x, WALK.z, -WALK.y);
   if ((VEH.hudT -= dt) <= 0) { VEH.hudT = 0.25; let nm = '', bd = 45; for (const R of ROADS) { const dd = Math.hypot(R.p.x - WALK.x, R.p.z + WALK.y); if (dd < bd) { bd = dd; nm = R.n; } } $('hudMain').innerHTML = nm ? `<span>${nm}</span>` : ''; }
   if (performance.now() > VEH.msgT) $('vmsg').hidden = true;
@@ -7705,6 +8096,7 @@ renderer.domElement.addEventListener('pointermove', (e) => { const L = WALK.look
   const t = e.pointerType === 'touch', k = 0.0042 * (t ? 1.3 : 1) * (t ? -1 : 1); WALK.yaw -= (e.clientX - L.x) * k; WALK.pitch = THREE.MathUtils.clamp(WALK.pitch - (e.clientY - L.y) * k, -1.2, 1.2); L.x = e.clientX; L.y = e.clientY; kick(); });
 for (const ev of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(ev, (e) => { if (WALK.look && WALK.look.id === e.pointerId) WALK.look = null; });
 function setMode(m, direct, start) {
+  if (m !== 'map' && !WELCOME.open && needIslander(() => setMode(m, direct, start))) return;
   if (WELCOME.open && window.__ready && m !== 'map') closeWelcome();
   if (m === 'map' && VEH.mode === 'map') { stopPlacing(); return; }
   if (m === VEH.mode) return;
@@ -7714,7 +8106,7 @@ function setMode(m, direct, start) {
   if (m !== 'map') stopPlacing();
   const was = VEH.mode, reenter = m==='car' && nearParkedCar();
   $('hudExitCar').hidden=m!=='car';
-  VEH.mode = m; VEH.keys.clear(); HELD.clear();
+  VEH.mode = m; VEH.keys.clear(); HELD.clear(); if (WALK.rig) WALK.rig.group.visible = m === 'walk';
   for (const b of document.querySelectorAll('#modes button')) b.setAttribute('aria-pressed', b.dataset.m === m ? 'true' : 'false');
   document.body.classList.toggle('vehicle', m !== 'map'); document.body.classList.toggle('driving', m === 'car'); hbToggle(false); if (typeof vehSync === 'function') setTimeout(vehSync, 0); document.body.classList.toggle('walking', m === 'walk'); showHint(m);
   $('hud').hidden = m === 'map'; touchUI();
@@ -7767,6 +8159,7 @@ function vehKeyDown(e, k) {   // returns true when handled
   if (VEH.mode === 'map') { if (PLACE.on && k === 'enter') { setMode('car'); return true; } if (PLACE.on && k === 'escape') { stopPlacing(); return true; } return false; }
   if (k === 'escape') { setMode('map'); return true; }
   if (k === 'm') { sndSet(!SND.on); return true; }
+  if (k === 'c' && VEH.mode === 'walk') { walkView(); return true; }
   if (k === 'c') { setCam(VEH.cam === 'follow' ? 'free' : VEH.cam === 'free' ? 'cockpit' : 'follow'); return true; }
   if (k === 't' && VEH.mode === 'plane') { spawnPlane('runway'); VEH.snap = true; return true; }
   if (k === 't' && VEH.mode === 'heli') { spawnHeli('ground'); VEH.snap = true; return true; }
@@ -7853,6 +8246,7 @@ function touchUI() {
     b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   };
+  $('tEye').addEventListener('click', walkView);
   $('tRun').addEventListener('click', () => { WALK.run = !WALK.run; $('tRun').classList.toggle('on', WALK.run); $('tRun').setAttribute('aria-pressed', WALK.run); });
   hold('tGas', 'w'); hold('tBrake', 's'); hold('tHand', ' '); hold('tUp', 'shift'); hold('tDown', 'control');
   $('tLand').addEventListener('click', () => { if (VEH.heli) { VEH.heli.s.auto = !VEH.heli.s.ground; if (VEH.heli.s.auto) vMsg('Auto-landing · touch a control to cancel'); } });
@@ -8217,7 +8611,7 @@ function junctionCheck(bx0, by0, bx1, by1, tol = 0.12) {
   }
   return { n, bad };
 }
-window.__pan = { journeyStats, SKY, NIGHT, walkGround2: (x, y) => walkGround(x, y), walkBlocked2: (x, y) => walkBlocked(x, y), TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
+window.__pan = { MP, LOD, REP, BLD, ROADS2, animRig, journeyStats, SKY, NIGHT, walkGround2: (x, y) => walkGround(x, y), walkBlocked2: (x, y) => walkBlocked(x, y), TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
   perf: () => ({ ms: ftimes.reduce((a, b) => a + b, 0) / Math.max(1, ftimes.length), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() }) };
 </script>
 

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { chaptersIn, examText, gradeExam, makeExam, required } from '../../lib/avanti/exam'
-import { FiMap, FiAward, FiArrowRight, FiX, FiSettings, FiMenu, FiLock, FiCheck, FiBookOpen, FiEdit3, FiInfo, FiStar, FiZap, FiMusic, FiVolumeX, FiCloud, FiCloudOff, FiRefreshCw, FiCopy } from 'react-icons/fi'
-import { Listen } from './Listen'
-import { review, situations } from '../../lib/avanti/practice'
+import { FiBarChart2, FiRepeat, FiVolume2, FiSquare, FiMap, FiAward, FiArrowRight, FiX, FiSettings, FiMenu, FiLock, FiCheck, FiBookOpen, FiEdit3, FiInfo, FiStar, FiZap, FiMusic, FiVolumeX, FiCloud, FiCloudOff, FiRefreshCw, FiCopy } from 'react-icons/fi'
+import { Listen, useVoice } from './Listen'
+import { sentence } from '../../lib/avanti/voice'
+import { buildText, builds, sameWords, tiles, type Build } from '../../lib/avanti/build'
+import { canReview, clearMisses, loadMisses, makeReview, noteAnswer, reviewText, type ReviewItem } from '../../lib/avanti/ripasso'
+import { PAIRS, review, situations } from '../../lib/avanti/practice'
 import { CHAPTERS } from '../../lib/avanti/lessons'
 import {
   LANGS, UI, UNITS, chapterSteps, isItem, lessonCards, shuffled, starsFor, tx, unitOf,
@@ -17,10 +20,12 @@ import type { AvatarSpec } from '../../lib/avanti/avatar'
 import type { Pose } from '../../lib/avanti/avatar3d'
 import { buzz, setMusic, setScene, setSfx, sfx, unlockAudio } from '../../lib/avanti/audio'
 import { Avatar3D, AvatarMaker, Portrait, Welcome, type AdoptResult } from './Avatar'
-import { Scenery } from './Scenery'
+import { panelSrc, Scenery } from './Scenery'
 import { Piazza, Traveller, mySpot, type Person, type Script } from './Crowd'
 import { Title } from './Title'
+import { Leaders } from './Leaders'
 import { Confetti } from './Confetti'
+import { CAT, WHY, WORDS, forms } from '../../lib/avanti/machine'
 import { LOCALS } from '../../lib/avanti/locals'
 import styles from './Avanti.module.css'
 
@@ -32,8 +37,8 @@ const ROMAN: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1
 const roman = (n: number) => { let s = '', left = n; for (const [v, r] of ROMAN) while (left >= v) { s += r; left -= v } return s }
 const unitVars = (n: number) => ({ ['--unit' as string]: unitOf(n).color, ['--unitShade' as string]: unitOf(n).shade, ['--view' as string]: `url(/avanti/avanti-${unitOf(n).scene}.webp)` })
 
-type Sheet = { kind: 'cities' | 'exam'; n: number } | { kind: 'chapter'; n: number } | { kind: 'locked'; n: number } | { kind: 'settings' } | null
-type Screen = { name: 'map' } | { name: 'play'; n: number; step: Step; exam?: ReturnType<typeof makeExam>; key: number } | { name: 'avatar' }
+type Sheet = { kind: 'cities' | 'exam' | 'leaders'; n: number } | { kind: 'chapter'; n: number } | { kind: 'locked'; n: number } | { kind: 'settings' } | null
+type Screen = { name: 'map' } | { name: 'play'; n: number; step: Step; exam?: ReturnType<typeof makeExam>; deck?: ReviewItem[]; key: number } | { name: 'avatar' }
 let keySeq = 0
 
 /* ------------------------------------------------------------------ text pieces */
@@ -60,34 +65,9 @@ function CellView({ c, lang }: { c: Cell; lang: Lang }) {
   return <span dangerouslySetInnerHTML={html(tx(c, lang))} />
 }
 
-/* Chapter 1's article machine: pick a noun, see all four articles */
-const CAT = (w: string, g: 'm' | 'f') => {
-  const v = /^[aeiou]/i.test(w)
-  if (g === 'f') return v ? 'fv' : 'fc'
-  return v ? 'mv' : /^(s[^aeiou]|z|y|ps|gn|x|pn)/i.test(w) ? 'mz' : 'mc'
-}
-const ART: Record<string, string[]> = { mv: ["l'", 'un', 'gli', 'degli'], mz: ['lo', 'uno', 'gli', 'degli'], mc: ['il', 'un', 'i', 'dei'], fv: ["l'", "un'", 'le', 'delle'], fc: ['la', 'una', 'le', 'delle'] }
-const WHY: Record<string, Record<Lang, string>> = {
-  mv: { en: 'masculine + vowel', ru: 'мужской род + гласная', es: 'masculino + vocal', fr: 'masculin + voyelle' },
-  mz: { en: 'masculine + s+consonant, z, y, ps, gn, x', ru: 'мужской род + s+согласная, z, y, ps, gn, x', es: 'masculino + s+consonante, z, y, ps, gn, x', fr: 'masculin + s+consonne, z, y, ps, gn, x' },
-  mc: { en: 'masculine + consonant', ru: 'мужской род + согласная', es: 'masculino + consonante', fr: 'masculin + consonne' },
-  fv: { en: 'feminine + vowel', ru: 'женский род + гласная', es: 'femenino + vocal', fr: 'féminin + voyelle' },
-  fc: { en: 'feminine + consonant', ru: 'женский род + согласная', es: 'femenino + consonante', fr: 'féminin + consonne' },
-}
-const WORDS: [string, string, 'm' | 'f', Record<Lang, string>][] = [
-  ['libro', 'libri', 'm', { en: 'book', ru: 'книга', es: 'libro', fr: 'livre' }], ['zaino', 'zaini', 'm', { en: 'backpack', ru: 'рюкзак', es: 'mochila', fr: 'sac à dos' }],
-  ['amico', 'amici', 'm', { en: 'friend', ru: 'друг', es: 'amigo', fr: 'ami' }], ['amica', 'amiche', 'f', { en: 'friend (f.)', ru: 'подруга', es: 'amiga', fr: 'amie' }],
-  ['studente', 'studenti', 'm', { en: 'student', ru: 'студент', es: 'estudiante', fr: 'étudiant' }], ['scuola', 'scuole', 'f', { en: 'school', ru: 'школа', es: 'escuela', fr: 'école' }],
-  ['albero', 'alberi', 'm', { en: 'tree', ru: 'дерево', es: 'árbol', fr: 'arbre' }], ['psicologo', 'psicologi', 'm', { en: 'psychologist', ru: 'психолог', es: 'psicólogo', fr: 'psychologue' }],
-  ['gnomo', 'gnomi', 'm', { en: 'gnome', ru: 'гном', es: 'gnomo', fr: 'gnome' }], ['yogurt', 'yogurt', 'm', { en: 'yoghurt', ru: 'йогурт', es: 'yogur', fr: 'yaourt' }],
-  ['isola', 'isole', 'f', { en: 'island', ru: 'остров', es: 'isla', fr: 'île' }], ['zio', 'zii', 'm', { en: 'uncle', ru: 'дядя', es: 'tío', fr: 'oncle' }],
-  ['sedia', 'sedie', 'f', { en: 'chair', ru: 'стул', es: 'silla', fr: 'chaise' }], ['ora', 'ore', 'f', { en: 'hour', ru: 'час', es: 'hora', fr: 'heure' }],
-]
 function Machine({ lang }: { lang: Lang }) {
   const [i, setI] = useState(0)
-  const [s, p, g, tr] = WORDS[i]
-  const c = CAT(s, g), a = ART[c], ap = ART[CAT(p, g)]
-  const join = (art: string, w: string) => (art.endsWith("'") ? art + w : `${art} ${w}`)
+  const [s, , g, tr] = WORDS[i]
   return (
     <div className={styles.machine}>
       <p className={styles.kicker}>{UI[lang].machine}</p>
@@ -95,11 +75,11 @@ function Machine({ lang }: { lang: Lang }) {
         {WORDS.map((w, k) => <button key={w[0]} type="button" className={styles.chip} aria-pressed={k === i} onClick={() => { sfx('select'); setI(k) }}>{w[0]}</button>)}
       </div>
       <div className={styles.machineOut}>
-        {([['il / lo / la', join(a[0], s)], ['i / gli / le', join(ap[2], p)], ['un / uno / una', join(a[1], s)], ['dei / degli / delle', join(ap[3], p)]] as const).map(([lab, w], k) => (
-          <div key={k}><small>{lab}</small><b key={w}>{w}</b></div>
+        {forms(WORDS[i]).map(([label, w], k) => (
+          <div key={k}><small>{label}</small><span className={styles.machineWord}><b key={w}>{w}</b><Listen text={w} lang={lang} /></span></div>
         ))}
       </div>
-      <p className={styles.dim}><b>{s}</b> = {tr[lang]} · {WHY[c][lang]}</p>
+      <p className={styles.dim}><b>{s}</b> = {tr[lang]} · {WHY[CAT(s, g)][lang]}</p>
     </div>
   )
 }
@@ -138,29 +118,64 @@ function BlockView({ b, lang, always, pronunciation }: { pronunciation: boolean;
 /* ------------------------------------------------------------------ the player */
 
 type Item = { t: 'card'; card: Card; idx: number; total: number } | { t: 'q'; q: Question; key: string; source?: number; prompt?: Txt; quick?: boolean; retry?: boolean }
+  | { t: 'build'; b: Build; key: string; source?: number; quick?: boolean; retry?: boolean }
 
-/** The lesson: its cards, with a quick check (taken from the chapter's exercises) after every second card and at the end */
+/** The lesson: its cards, with something to do after every second card and at the end: a quick check from the chapter's exercises or a sentence to build by ear */
 function lessonItems(c: Chapter): Item[] {
   const cards = lessonCards(c)
   const pool = c.sets.flatMap((s, si) => s.q.map((q, qi) => ({ q, key: `${c.id}-${si}-${qi}` })))
   const out: Item[] = []
   let k = 0
   const quick = () => { if (!pool.length) return; const pick = pool[(k * 5 + 1) % pool.length]; k++; out.push({ t: 'q', q: pick.q, key: pick.key, quick: true }) }
+  const byEar = builds(c)
+  let heard = 0
+  const listen = () => { const b = byEar[heard++]; if (b) out.push({ t: 'build', b, key: `${c.id}-b${heard}`, quick: true }); return !!b }
   cards.forEach((card, i) => {
     out.push({ t: 'card', card, idx: i, total: cards.length })
-    if (i % 2 === 1 && i < cards.length - 1) quick()
+    if (i % 2 === 1 && i < cards.length - 1 && !(i % 4 === 3 && listen())) quick()
   })
   quick()
+  listen()
   const unit = unitOf(c.n)
   const situation = situations[unit.scene]
   if (unit.from === c.n && situation) out.push({ t: 'q', ...situation, key: unit.scene, quick: true })
   return out
 }
 
+/** Hear a sentence and put it together from word tiles. The clip plays by itself when the card opens. */
+function Builder({ b, lang, picked, onPick, checked, ok }: { b: Build; lang: Lang; picked: number[]; onPick: (p: number[]) => void; checked: boolean; ok: boolean }) {
+  const all = useMemo(() => tiles(b), [b])
+  const x = buildText[lang]
+  const voice = useVoice(b.it)
+  const first = useRef(voice.toggle)
+  useEffect(() => { const timer = setTimeout(() => first.current(), 350); return () => clearTimeout(timer) }, [])
+  return (
+    <div className={styles.builder}>
+      <div className={styles.hear}>
+        <button type="button" className={styles.hearBtn} aria-pressed={voice.playing} onClick={voice.toggle} aria-label={x.title}>
+          {voice.playing ? <FiSquare /> : <FiVolume2 />}{voice.slowNext && !voice.playing && <small aria-hidden="true">🐢</small>}
+        </button>
+        {b.tr && <p>{tx(b.tr, lang).replace(/<[^>]*>/g, '')}</p>}
+      </div>
+      <div className={styles.built} role="group" aria-label={x.clear} data-state={checked ? (ok ? 'ok' : 'bad') : undefined}>
+        {picked.map((k, i) => (
+          <button key={k} type="button" className={styles.tile} disabled={checked} onClick={() => { sfx('tap'); onPick(picked.filter((_, j) => j !== i)) }}>{all[k]}</button>
+        ))}
+      </div>
+      <div className={styles.tiles}>
+        {all.map((w, k) => (
+          <button key={k} type="button" className={styles.tile} disabled={checked || picked.includes(k)} data-used={picked.includes(k) || undefined}
+            onClick={() => { sfx('select'); onPick([...picked, k]) }}>{w}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 interface Result { kind: 'lesson' | 'set'; first: number; total: number; xp: number }
 
-function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFinish, onNext, hasNext, nextLabel }: {
-  exam?: ReturnType<typeof makeExam>; chapter: Chapter; step: Step; lang: Lang; always: boolean; avatar: AvatarSpec; name: string
+function Player({ exam, deck, chapter, step, lang, always, avatar, name, onQuit, onFinish, onNext, hasNext, nextLabel }: {
+  exam?: ReturnType<typeof makeExam>; deck?: ReviewItem[]; chapter: Chapter; step: Step; lang: Lang; always: boolean; avatar: AvatarSpec; name: string
   onQuit: (passed?: boolean) => void; onFinish: (r: Result) => void; onNext: (failed: boolean) => void; hasNext: boolean
   /** The next button's label when it leads on to the map (the chapter is finished) */
   nextLabel?: string
@@ -168,12 +183,13 @@ function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFin
   const t = UI[lang]
   const x = examText[lang]
   const [missed, setMissed] = useState<number[]>([])
-  const initial = useMemo<Item[]>(() => exam ? exam.map(q => ({ ...q, t: 'q' })) : step.kind === 'lesson'
+  const initial = useMemo<Item[]>(() => exam ? exam.map(q => ({ ...q, t: 'q' })) : deck ? deck.map(i => ('b' in i ? { ...i, t: 'build' } : { ...i, t: 'q' })) : step.kind === 'lesson'
     ? lessonItems(chapter)
-    : chapter.sets[step.i].q.map((q, qi) => ({ t: 'q', q, key: `${chapter.id}-${step.i}-${qi}` })), [chapter, step, exam])
+    : chapter.sets[step.i].q.map((q, qi) => ({ t: 'q', q, key: `${chapter.id}-${step.i}-${qi}` })), [chapter, step, exam, deck])
   const [items, setItems] = useState<Item[]>(initial)
   const [pos, setPos] = useState(0)
   const [picked, setPicked] = useState<string | null>(null)
+  const [built, setBuilt] = useState<number[]>([])
   const [checked, setChecked] = useState(false)
   const [first, setFirst] = useState(0)
   const [combo, setCombo] = useState(0)
@@ -183,13 +199,20 @@ function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFin
   const [leaving, setLeaving] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   const item = items[pos]
-  const total = exam ? exam.length : step.kind === 'set' ? chapter.sets[step.i].q.length : 0
+  const total = exam ? exam.length : deck ? deck.length : step.kind === 'set' ? chapter.sets[step.i].q.length : 0
 
   useEffect(() => { body.current?.scrollTo({ top: 0 }) }, [pos])
 
   const opts = useMemo(() => (item && item.t === 'q' ? shuffled(item.q.o, item.key + item.q.s) : []), [item])
-  const right = item && item.t === 'q' ? item.q.o[0] : ''
-  const ok = checked && picked === right
+  const right = item?.t === 'q' ? item.q.o[0] : item?.t === 'build' ? item.b.it.replace(/<[^>]*>/g, '') : ''
+  /** The answer given so far is the right one */
+  const matches = useMemo(() => {
+    if (item?.t !== 'build') return picked !== null && picked === right
+    const all = tiles(item.b)
+    return sameWords(built.map(k => all[k]), item.b.words)
+  }, [item, picked, right, built])
+  const answered = item?.t === 'build' ? built.length > 0 : picked !== null
+  const ok = checked && matches
 
   const finish = useCallback((firstOk: number) => {
     const r: Result = step.kind === 'lesson' ? { kind: 'lesson', first: firstOk, total: 0, xp: 10 } : { kind: 'set', first: firstOk, total, xp: 5 + firstOk * 2 }
@@ -211,28 +234,30 @@ function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFin
   }, [result])
 
   const check = useCallback(() => {
-    if (!item || item.t !== 'q' || !picked) return
+    if (!item || item.t === 'card' || !answered) return
     setChecked(true)
-    if (picked === right) { sfx('ok', combo); setCombo(c => c + 1); setPose('cheer'); buzz(15) }
+    if (item.t === 'q' && !item.retry) noteAnswer(item.q, matches)
+    if (matches) { sfx('ok', combo); setCombo(c => c + 1); setPose('cheer'); buzz(15) }
     else { sfx('bad'); setCombo(0); setPose('sad'); buzz([40, 40, 40]) }
-  }, [item, picked, right, combo])
+  }, [item, answered, matches, combo])
 
   const advance = useCallback(() => {
     let nextItems = items, firstOk = first
-    if (item.t === 'q' && checked) {
-      if (picked === right) { if (!item.retry && !item.quick) firstOk++ }
-      else if (item.source) setMissed(old => [...new Set([...old, item.source!])])
+    if (item.t !== 'card' && checked) {
+      if (matches) { if (!item.retry && !item.quick) firstOk++ }
+      else if (exam && item.source) setMissed(old => [...new Set([...old, item.source!])])
+      else if (item.t === 'build') { if (!item.retry) nextItems = [...items, { ...item, key: item.key + '-review', retry: true }] }
       else if (!item.retry) {
         const used = new Set(items.flatMap(i => i.t === 'q' && (i.quick || i.retry) ? [i.q] : []))
         used.add(item.q)
-        const q = review(chapter, item.q, used)
+        const q = review(item.source ? byN(item.source) : chapter, item.q, used)
         nextItems = [...items, { ...item, q, key: item.key + '-review', retry: true }]
       }
     }
-    setFirst(firstOk); setItems(nextItems); setPicked(null); setChecked(false); setPose('idle')
+    setFirst(firstOk); setItems(nextItems); setPicked(null); setBuilt([]); setChecked(false); setPose('idle')
     if (pos + 1 >= nextItems.length) finish(firstOk)
     else { setPos(pos + 1); if (item.t === 'card') sfx('page') }
-  }, [chapter, items, first, item, checked, picked, right, pos, finish])
+  }, [chapter, items, first, item, checked, matches, pos, finish, exam])
 
   const primary = () => {
     if (!item || result) return
@@ -245,8 +270,8 @@ function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFin
     const onKey = (e: KeyboardEvent) => {
       if (result || leaving) return
       if (e.key === 'Enter' && !e.isComposing) {
-        // A clicked option retains focus. Enter should check it, not click it again.
-        if (e.target instanceof HTMLButtonElement && !(e.target.hasAttribute('data-answer') && picked)) return
+        // A clicked option retains focus. Enter should check it, not click it again. So does a used word tile, which is disabled.
+        if (e.target instanceof HTMLButtonElement && !e.target.disabled && !(e.target.hasAttribute('data-answer') && picked)) return
         e.preventDefault()
         if (!e.repeat) primary()
       }
@@ -266,9 +291,9 @@ function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFin
       <div className={styles.player} style={unitVars(chapter.n)}>
         <div className={styles.result}>
           <div className={styles.resultStage}><Avatar3D spec={avatar} pose={failed ? 'idle' : 'cheer'} cheer={cheer} /></div>
-          <p className={styles.kicker}>{exam ? unitOf(chapter.n).place : t.chapter + ' ' + chapter.n} · {exam ? x.exam : step.kind === 'lesson' ? t.lesson : `${t.exercise} ${step.i + 1}`}</p>
+          <p className={styles.kicker}>{exam || deck ? unitOf(chapter.n).place : t.chapter + ' ' + chapter.n} · {exam ? x.exam : deck ? reviewText[lang].title : step.kind === 'lesson' ? t.lesson : `${t.exercise} ${step.i + 1}`}</p>
           <h2>{exam ? failed ? x.retry : x.pass : stars === 3 || result.kind === 'lesson' ? `Fantastico, ${name}!` : stars === 2 ? `Ottimo lavoro, ${name}!` : `Avanti così, ${name}!`}</h2>
-          <p className={styles.dim}>{exam ? x.need + ' · ' + required(total) + '/' + total : result.kind === 'lesson' ? t.lessonDone : t.setDone}</p>
+          <p className={styles.dim}>{exam ? x.need + ' · ' + required(total) + '/' + total : deck ? reviewText[lang].done : result.kind === 'lesson' ? t.lessonDone : t.setDone}</p>
           {!!missed.length && <p>{x.missed} · {missed.map(n => byN(n).it).join(', ')}</p>}
           {!failed && result.kind === 'set' && <div className={styles.bigStars} aria-label={`${stars}/3`}>{[1, 2, 3].map(s => <FiStar key={s} data-on={s <= stars || undefined} />)}</div>}
           <div className={styles.resultStats}>
@@ -294,7 +319,7 @@ function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFin
       </div>
       <div className={styles.playerBody} ref={body}>
         <div className={styles.playerInner} key={pos}>
-          <div className={styles.postmark}><FiMap /> {unitOf(chapter.n).place} · {t.chapter} {item.t === 'q' && item.source || chapter.n}</div>
+          <div className={styles.postmark}><FiMap /> {unitOf(item.t !== 'card' && item.source || chapter.n).place} · {t.chapter} {item.t !== 'card' && item.source || chapter.n}</div>
           {item.t === 'card' ? (
             <>
               <p className={styles.kicker}>{t.chapter} {chapter.n} · {t.lesson} · {item.idx + 1}/{item.total}</p>
@@ -303,28 +328,40 @@ function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFin
               {item.card.blocks.map((b, i) => <BlockView pronunciation={chapter.id === 'n1'} key={i} b={b} lang={lang} always={always} />)}
               {chapter.id === 'n1' && item.idx === item.total - 1 && (
                 <div className={styles.pairs}>
-                  {['pala, palla', 'caro, carro', 'sete, sette'].map(pair => (
+                  {PAIRS.map(pair => (
                     <span key={pair}><Listen text={pair} lang={lang} />{pair.replace(', ', ' / ')}</span>
                   ))}
                 </div>
               )}
               {item.idx === 0 && !always && <p className={styles.hint}>{t.tapHint}</p>}
             </>
+          ) : item.t === 'build' ? (
+            <>
+              <div className={styles.qHead}>
+                <div className={styles.qStage}><Avatar3D spec={avatar} pose={pose} framing="bust" /></div>
+                <div>
+                  <p className={styles.kicker}>Ascolta e componi{item.retry ? ` · ${t.retry}` : ''}</p>
+                  <p className={styles.instr}>{buildText[lang].title}</p>
+                </div>
+              </div>
+              <Builder b={item.b} lang={lang} picked={built} onPick={setBuilt} checked={checked} ok={ok} />
+              {!checked && !built.length && <p className={styles.hint}>{buildText[lang].hint}</p>}
+            </>
           ) : (
             <>
               <div className={styles.qHead}>
                 <div className={styles.qStage}><Avatar3D spec={avatar} pose={pose} framing="bust" /></div>
                 <div>
-                  <p className={styles.kicker}>{exam ? x.exam + ' · ' + unitOf(chapter.n).place : item.prompt ? unitOf(chapter.n).place : item.quick ? t.quickCheck : `${t.exercise} ${step.kind === 'set' ? step.i + 1 : ''}`}{item.retry ? ` · ${t.retry}` : ''}</p>
+                  <p className={styles.kicker}>{exam ? x.exam + ' · ' + unitOf(chapter.n).place : deck ? reviewText[lang].title : item.prompt ? unitOf(chapter.n).place : item.quick ? t.quickCheck : `${t.exercise} ${step.kind === 'set' ? step.i + 1 : ''}`}{item.retry ? ` · ${t.retry}` : ''}</p>
                   {item.prompt && <p className={styles.instr}>{tx(item.prompt, lang)}</p>}
-                  {!exam && step.kind === 'set' && <p className={styles.instr}>{tx(chapter.sets[step.i].tr, lang)}</p>}
+                  {!exam && !deck && step.kind === 'set' && <p className={styles.instr}>{tx(chapter.sets[step.i].tr, lang)}</p>}
                 </div>
               </div>
               <p className={styles.sentence}>
                 {item.q.s.split('___').map((part, i, all) => (
                   <span key={i}>{part}{i < all.length - 1 && <span className={styles.gap} data-state={checked ? 'ok' : picked ? 'set' : undefined}>{checked ? right : picked ?? ' '}</span>}</span>
                 ))}
-                {checked && <Listen text={item.q.s.replace('___', right)} lang={lang} />}
+                {checked && <Listen text={sentence(item.q.s, right)} lang={lang} />}
               </p>
               <div className={styles.options}>
                 {opts.map((o, i) => (
@@ -341,18 +378,18 @@ function Player({ exam, chapter, step, lang, always, avatar, name, onQuit, onFin
       </div>
       <div className={styles.footer} data-state={checked ? (ok ? 'ok' : 'bad') : undefined}>
         <div className={styles.footerInner}>
-          {checked && item.t === 'q' && (
+          {checked && item.t !== 'card' && (
             <div className={styles.feedback} role="status">
               <span className={styles.feedbackIcon}>{ok ? <FiCheck /> : <FiX />}</span>
               <div>
                 <b>{ok ? (combo >= 3 ? 'Perfetto!' : 'Giusto!') : 'Quasi!'}</b>
                 {!ok && <p>{t.right}: <strong>{right}</strong></p>}
-                {!exam && item.q.why && <p dangerouslySetInnerHTML={html(tx(item.q.why, lang))} />}
+                {!exam && item.t === 'q' && item.q.why && <p dangerouslySetInnerHTML={html(tx(item.q.why, lang))} />}
               </div>
             </div>
           )}
-          <button type="button" className={`${styles.btn} ${styles.advance}`} disabled={item.t === 'q' && !checked && !picked} onClick={primary}>
-            {item.t === 'q' && !checked ? <>{t.check} <FiCheck /></> : <>Avanti! <FiArrowRight /></>}
+          <button type="button" className={`${styles.btn} ${styles.advance}`} disabled={item.t !== 'card' && !checked && !answered} onClick={primary}>
+            {item.t !== 'card' && !checked ? <>{t.check} <FiCheck /></> : <>Avanti! <FiArrowRight /></>}
           </button>
         </div>
       </div>
@@ -396,7 +433,8 @@ export default function AvantiGame() {
   const [draft, setDraft] = useState<AvatarSpec | null>(null)
   const scrolled = useRef(false)
   /** The title screen comes first every time the game opens */
-  const [title, setTitle] = useState(true)
+  const [intro, setIntro] = useState<'title' | 'opening' | 'done'>('title')
+  const title = intro !== 'done'
   const [code, setCode] = useState(playerCode)
   const [status, setStatus] = useState<SyncStatus>(hasBackend() ? 'syncing' : 'local')
   const [codeInput, setCodeInput] = useState('')
@@ -429,7 +467,7 @@ export default function AvantiGame() {
     return () => { alive = false; document.removeEventListener('visibilitychange', onVis) }
   }, [code, absorb])
   useEffect(() => {
-    if (!hasBackend() || !p.ready) return
+    if (!hasBackend() || (!p.ready && !p.resetAt)) return
     const timer = setTimeout(() => {
       setStatus('syncing')
       void pushProgress(code, p, byN(current).id).then(r => {
@@ -437,7 +475,7 @@ export default function AvantiGame() {
         absorb(r)
         setStatus('synced')
       })
-    }, 1200)
+    }, p.ready ? 1200 : 0)
     return () => clearTimeout(timer)
   }, [p, code, absorb, current])
 
@@ -453,7 +491,8 @@ export default function AvantiGame() {
     try { localStorage.removeItem('avanti-route') } catch { /* session only */ }
     setCode(c)
     update(cur => {
-      const m = mergeProgress(cur, r)
+      // A local reset belongs to the old player code, not the one being adopted.
+      const m = cur.ready ? mergeProgress({ ...cur, resetAt: r.resetAt }, r) : r
       return { ...m, name: r.name, avatar: r.avatar, lang: r.lang, showTr: r.showTr, music: r.music, sfx: r.sfx, ready: true, updatedAt: Math.max(m.updatedAt, r.updatedAt) }
     })
     return 'ok'
@@ -577,7 +616,7 @@ export default function AvantiGame() {
   /** What everyone says during a trip: goodbyes where you leave, welcomes where you arrive */
   const script = useMemo<Script | undefined>(() => {
     if (trip?.lapEnd) {
-      const cheers = ['Bravo!', 'Evviva!', 'Grandioso!', 'Olè!', 'Bravissimo!', 'Che classe!']
+      const cheers = ['Che grinta!', 'Evviva!', 'Grandioso!', 'Olè!', 'Che spettacolo!', 'Che classe!', 'Un applauso!', 'Vai così!', 'Che talento!', 'Sei un mito!', 'Bis!', 'Alla grande!']
       const out: Script = { me: trip.stage === 'hello' ? 'Grazie!' : 'Andiamo!' }
       for (const [n, people] of crowd) {
         if (n < unitOf(trip.lapEnd).from || n > trip.lapEnd + 1) continue
@@ -587,9 +626,9 @@ export default function AvantiGame() {
     }
     if (!trip || trip.stage === 'walk' || trip.stage === 'party') return undefined
     const here = (crowd.get(trip.stage === 'bye' ? trip.from : trip.to) ?? []).filter(x => !x.me)
-    const lines = trip.stage === 'bye' ? ['Ciao!', 'A presto!', 'Buon viaggio!', 'Ciao ciao!'] : [`Ciao, ${p.name}!`, 'Eccoti!', 'Che piacere!', 'Finalmente!']
+    const lines = trip.stage === 'bye' ? ['A presto!', 'Scrivici!', 'Buon viaggio!', 'Torna presto!', 'Ci vediamo!', 'Alla prossima!', 'Fatti sentire!'] : [`Ciao, ${p.name}!`, 'Eccoti!', 'Che piacere!', 'Finalmente!', 'Che sorpresa!', 'Vieni, siediti!', 'Ti aspettavamo!']
     const out: Script = { me: trip.stage === 'bye' ? (here.length ? 'Ciao a tutti!' : 'Avanti!') : here.length ? 'Eccomi!' : 'Ci sono!' }
-    here.forEach((x, i) => { out[x.id] = lines[i % lines.length] })
+    here.forEach((x, i) => { out[x.id] = lines[(trip.from + i) % lines.length] })
     return out
   }, [trip, crowd, p.name])
   const totalSteps = useMemo(() => CHAPTERS.reduce((a, c) => a + 1 + c.sets.length, 0), [])
@@ -600,7 +639,7 @@ export default function AvantiGame() {
     if (el && !scrolled.current) {
       scrolled.current = true
       // a trip about to start scrolls the map itself
-      if (tripFrom() == null) setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350)
+      if (tripFrom() == null) el.scrollIntoView({ block: 'center', behavior: 'instant' })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tripFrom reads `current` and storage
   }, [current])
@@ -614,6 +653,11 @@ export default function AvantiGame() {
     setTrip(null)
     setScreen({ name: 'play', n, step: { kind: 'set', i: 0 }, exam: makeExam(unitOf(n), String(Date.now())), key: ++keySeq })
   }
+  const startReview = () => {
+    const seed = String(Date.now())
+    sfx('open'); setSheet(null); setTrip(null)
+    setScreen({ name: 'play', n: current, step: { kind: 'set', i: 0 }, deck: makeReview(p, seed), key: ++keySeq })
+  }
   const play = (n: number, step: Step) => { navigate(n); markAt(byN(n).id); setTrip(null); setSheet(null); setScreen({ name: 'play', n, step, key: ++keySeq }) }
   useEffect(() => { enterNext.current = n => play(n, nextStep(n) ?? { kind: 'lesson' }) })
   const openNode = (n: number) => { setTrip(null); const open = isUnlocked(p, byN(n).id); sfx(open ? 'open' : 'tap'); setSheet(open ? { kind: 'chapter', n } : { kind: 'locked', n }) }
@@ -624,17 +668,45 @@ export default function AvantiGame() {
     if (i + 1 < steps.length) return { n, step: steps[i + 1] }
     return n < CHAPTERS.length ? { n: n + 1, step: { kind: 'lesson' } } : null
   }
+  const openLeaders = () => { sfx('open'); setTrip(null); setSheet({ kind: 'leaders', n: current }) }
   const closeSheet = () => { setSheet(null); setSure(false) }
 
   const x = examText[lang]
   const city = unitOf(current)
+  // Warm the first map viewport while the title or exercise is still on screen.
+  // An exam can be in a different city from the saved route.
+  const focusCity = screen.name === 'play' ? unitOf(screen.n) : city
+  useEffect(() => {
+    for (const unit of UNITS) {
+      if (Math.abs(unit.id - focusCity.id) > 1) continue
+      const image = new Image()
+      image.fetchPriority = unit === focusCity ? 'high' : 'auto'
+      image.src = panelSrc(unit)
+      void image.decode().catch(() => { /* The map can still load the image normally. */ })
+    }
+  }, [focusCity])
+  // Keep the title in front until the actual map images in the viewport
+  // have decoded. A preload alone can miss the first paint on a cold cache.
+  useEffect(() => {
+    if (intro !== 'opening') return
+    const panels = Array.from(pathRef.current?.querySelectorAll<HTMLImageElement>(`.${styles.panel}`) ?? [])
+    const visible = panels.filter(image => {
+      const rect = image.getBoundingClientRect()
+      return rect.top < window.innerHeight && rect.bottom > 0
+    })
+    let active = true
+    const reveal = () => { if (active) setIntro('done') }
+    const timeout = setTimeout(reveal, 4000)
+    void Promise.allSettled(visible.map(image => {
+      image.loading = 'eager'
+      return image.decode()
+    })).then(reveal)
+    return () => { active = false; clearTimeout(timeout) }
+  }, [intro, city])
+
   let content: ReactNode
-  if (title) {
-    content = (
-      <Title lang={lang} name={p.name} avatar={p.avatar} ready={onboarded} music={p.music}
-        onMusic={() => updateProfile(o => ({ ...o, music: !o.music }))} onMenu={menu}
-        onPlay={() => { sfx('open'); scrolled.current = false; setTitle(false) }} />
-    )
+  if (intro === 'title') {
+    content = null
   } else if (!onboarded) {
     content = (
       <Welcome
@@ -645,9 +717,9 @@ export default function AvantiGame() {
       />
     )
   } else if (screen.name === 'play') {
-    const c = byN(screen.n), { exam, step } = screen
+    const c = byN(screen.n), { exam, deck, step } = screen
     const unit = unitOf(c.n)
-    const nx = exam ? unit.to < CHAPTERS.length ? { n: unit.to + 1, step: { kind: 'lesson' as const } } : null : after(c.n, step)
+    const nx = deck ? null : exam ? unit.to < CHAPTERS.length ? { n: unit.to + 1, step: { kind: 'lesson' as const } } : null : after(c.n, step)
     const destination = nx?.n ?? (exam ? unit.to : c.n)
     const victoryLap = (enter: boolean) => {
       scrolled.current = true
@@ -656,14 +728,15 @@ export default function AvantiGame() {
     }
     content = (
       <Player
-        key={screen.key} exam={exam} chapter={c} step={step} lang={lang} always={p.showTr} avatar={p.avatar} name={p.name}
+        key={screen.key} exam={exam} deck={deck} chapter={c} step={step} lang={lang} always={p.showTr} avatar={p.avatar} name={p.name}
         onQuit={passed => {
           if (passed) { victoryLap(false); return }
-          if (!exam && (chapterDone(p, c) || current !== c.n)) finished.current = { n: c.n, enter: false }
+          if (!exam && !deck && (chapterDone(p, c) || current !== c.n)) finished.current = { n: c.n, enter: false }
           scrolled.current = false
           setScreen({ name: 'map' })
         }}
         onFinish={r => {
+          if (deck) { update(old => addXp(old, r.xp)); return }
           update(old => {
             const progress = exam ? gradeExam(old, unit, r.first, r.total)
               : step.kind === 'lesson' ? finishLesson(old, c.id) : finishSet(old, c.id, step.i, r.first / r.total)
@@ -671,9 +744,10 @@ export default function AvantiGame() {
           })
           if (exam || (step.kind === 'set' && step.i === c.sets.length - 1)) navigate(destination)
         }}
-        hasNext={!!nx || !!exam}
-        nextLabel={exam || (nx && nx.n !== c.n) ? 'Avanti!' : undefined}
+        hasNext={!!nx || !!exam || !!deck}
+        nextLabel={deck ? reviewText[lang].again : exam || (nx && nx.n !== c.n) ? 'Avanti!' : undefined}
         onNext={failed => {
+          if (deck) { startReview(); return }
           if (failed) { startExam(unit.from); return }
           if (exam) { victoryLap(true); return }
           if (!nx) return
@@ -700,7 +774,7 @@ export default function AvantiGame() {
       </div>
     )
   } else {
-    const st = streak(p)
+    const st = streak(p), misses = loadMisses().length
     content = (
       <>
         <header className={styles.topbar}>
@@ -709,6 +783,7 @@ export default function AvantiGame() {
             <Portrait spec={p.avatar} size={36} /><span>{p.name}</span>
           </button>
           <button type="button" className={styles.cities} onClick={() => { setTrip(null); setSheet({ kind: 'cities', n: current }) }}><FiMap />{x.cities}</button>
+          {hasBackend() && <button type="button" className={`${styles.cities} ${styles.leadersBtn}`} onClick={openLeaders}><FiBarChart2 aria-hidden="true" />Classifica</button>}
           <span className={styles.spacer} />
           {status !== 'local' && (
             <span className={styles.syncIcon} data-status={status} title={status === 'synced' ? t.synced : status === 'offline' ? t.offline : t.syncing}>
@@ -735,6 +810,11 @@ export default function AvantiGame() {
               <button type="button" className={styles.btn} style={unitVars(current)} onClick={() => { const s = nextStep(current); if (s) { sfx('open'); play(current, s) } else openNode(current) }}>
                 {doneSteps ? t.resume : t.begin} · {t.chapter} {current}
               </button>
+              {canReview(p) && (
+                <button type="button" className={`${styles.btn} ${styles.btnGhost} ${styles.ripasso}`} onClick={startReview} title={reviewText[lang].sub}>
+                  <FiRepeat aria-hidden="true" /> Ripasso{misses > 0 && <small>{misses} {reviewText[lang].wrong}</small>}
+                </button>
+              )}
             </div>
           </section>
 
@@ -744,7 +824,7 @@ export default function AvantiGame() {
               const done = chs.filter(c => chapterDone(p, c)).length
               return (
                 <section key={u.id} data-scene={u.scene} className={styles.unit} style={{ ['--unit' as string]: u.color, ['--unitShade' as string]: u.shade }}>
-                  <Scenery unit={u} />
+                  <Scenery unit={u} nearby={Math.abs(u.id - city.id) <= 1} />
                   <div className={styles.unitBanner} data-sign>
                     <span className={styles.ribbon} aria-hidden="true" />
                     <div className={styles.plaque}>
@@ -786,6 +866,12 @@ export default function AvantiGame() {
             <p className={styles.pathEnd}>{t.end}</p>
           </div>
         </main>
+        {!trip && (canReview(p) || hasBackend()) && (
+          <div className={styles.dock}>
+            {hasBackend() && <button type="button" onClick={openLeaders}><FiBarChart2 aria-hidden="true" /> Classifica</button>}
+            {canReview(p) && <button type="button" data-main onClick={startReview}><FiRepeat aria-hidden="true" /> Ripasso{misses > 0 && <small>{misses}</small>}</button>}
+          </div>
+        )}
         {trip?.lapEnd && (
           <button type="button" className={styles.skipLap} onClick={() => {
             markAt(byN(current).id)
@@ -800,6 +886,18 @@ export default function AvantiGame() {
 
   return (
     <div className={styles.game} onPointerDown={unlockAudio} onKeyDown={unlockAudio}>
+      {title && (
+        <div className={styles.intro} aria-busy={intro === 'opening'}>
+          <Title lang={lang} name={p.name} avatar={p.avatar} ready={onboarded} music={p.music}
+            onMusic={() => updateProfile(o => ({ ...o, music: !o.music }))} onMenu={menu}
+            onPlay={() => {
+              if (intro !== 'title') return
+              sfx('open')
+              scrolled.current = false
+              setIntro(onboarded ? 'opening' : 'done')
+            }} />
+        </div>
+      )}
       {content}
 
       {sheet && onboarded && screen.name === 'map' && (
@@ -818,6 +916,7 @@ export default function AvantiGame() {
                 {chaptersIn(u).filter(c => chapterDone(p, c)).length}/{u.ids.length}
               </button>)}
             </>}
+            {sheet.kind === 'leaders' && <Leaders code={code} lang={lang} />}
             {sheet.kind === 'exam' && (() => {
               const u = unitOf(sheet.n)
               const total = chaptersIn(u).reduce((sum, c) => sum + c.sets.length, 0)
@@ -875,7 +974,27 @@ export default function AvantiGame() {
               </>
             )}
 
-            {sheet.kind === 'settings' && (
+            {sheet.kind === 'settings' && sure && <>
+              <h2 className={styles.sheetTitle}>{t.reset}</h2>
+              <p>{t.resetSure}</p>
+              <div className={styles.rowBtns}>
+                <button autoFocus type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setSure(false)}>{t.cancel}</button>
+                <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => {
+                  navigate(1)
+                  markAt(byN(1).id)
+                  clearMisses()
+                  setDraft(null)
+                  setTrip(null)
+                  finished.current = null
+                  setCodeInput('')
+                  setCodeMsg('')
+                  update(resetProgress)
+                  closeSheet()
+                  setIntro('title')
+                }}>{t.yes}</button>
+              </div>
+            </>}
+            {sheet.kind === 'settings' && !sure && (
               <>
                 <h2 className={styles.sheetTitle}>{t.settings}</h2>
                 <div className={styles.profileRow}>
@@ -920,17 +1039,7 @@ export default function AvantiGame() {
                     </form>
                   </div>
                 )}
-                {!sure
-                  ? <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setSure(true)}>{t.reset}</button>
-                  : (
-                    <>
-                      <p>{t.resetSure}</p>
-                      <div className={styles.rowBtns}>
-                        <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setSure(false)}>{t.cancel}</button>
-                        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => { navigate(1); markAt(byN(1).id); update(resetProgress); closeSheet() }}>{t.yes}</button>
-                      </div>
-                    </>
-                  )}
+                <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setSure(true)}>{t.reset}</button>
               </>
             )}
           </div>

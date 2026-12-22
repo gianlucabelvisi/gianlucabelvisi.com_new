@@ -491,6 +491,7 @@ export const LEVELS: LevelDef[] = path.flat().map((id, index) => {
 
 const finals = new Map(LEVELS.map(level => [level.unit, level.id]))
 export const isBoss = (level: LevelDef) => finals.get(level.unit) === level.id
+export const bossLevel = (unit: number) => finals.get(unit)!
 
 /** Daily practice: a mix of what you have unlocked, leaning on your weakest squares */
 export const PRACTICE_ID = 'practice'
