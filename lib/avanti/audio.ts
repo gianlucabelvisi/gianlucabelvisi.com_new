@@ -7,6 +7,8 @@
  * Effects: short plucks and bells in the same key, so they sit on top of the music without clashing.
  */
 
+import { claimSpeaker, keepAwake, wake } from '../gameAudio'
+
 export type Scene = 'map' | 'lesson' | 'menu'
 export type Sfx = 'tap' | 'select' | 'open' | 'page' | 'ok' | 'bad' | 'star' | 'complete' | 'unlock' | 'step'
 
@@ -31,7 +33,9 @@ function ac(): AudioContext | null {
   if (!ctx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AC) return null
+    claimSpeaker(musicOn)
     ctx = new AC()
+    keepAwake(ctx)
     master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination)
     musicBus = ctx.createGain(); musicBus.gain.value = 0
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200
@@ -41,7 +45,7 @@ function ac(): AudioContext | null {
     const wet = ctx.createGain(); wet.gain.value = 0.35
     reverb.connect(wet); wet.connect(master)
   }
-  if (ctx.state === 'suspended') void ctx.resume()
+  wake(ctx)
   return ctx
 }
 
@@ -181,6 +185,7 @@ export function unlockAudio() {
 export function setMusic(on: boolean) {
   musicOn = on
   if (!ctx) return
+  claimSpeaker(on)
   levels()
   if (on) startMusic()
   else setTimeout(() => { if (!musicOn) stopMusic() }, 1200)

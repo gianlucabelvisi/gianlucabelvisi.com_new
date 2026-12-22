@@ -2,7 +2,7 @@
 //
 // BUMP THIS on each deploy that should invalidate old caches.
 // (Old caches will be deleted automatically during the next activate.)
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const PAGES_CACHE  = `pages-${CACHE_VERSION}`;
@@ -59,12 +59,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/avanti/voce/') || request.headers.has('range')) return;
   if (url.pathname.startsWith('/_next/data/')) return;
 
-  // Images (raw and Next-optimized) — cache-first but bounded.
+  // Images (raw and Next-optimized): the cached copy at once, a fresh one fetched behind it. Their URLs don't
+  // change when a picture is replaced, so cache-first would show the old picture forever.
   if (
     url.pathname.startsWith('/images/') ||
     url.pathname.startsWith('/_next/image')
   ) {
-    event.respondWith(cacheFirstBounded(request, IMAGES_CACHE, IMAGES_MAX_ENTRIES));
+    event.respondWith(staleWhileRevalidateBounded(event, IMAGES_CACHE, IMAGES_MAX_ENTRIES));
     return;
   }
 
@@ -103,22 +104,25 @@ async function cacheFirst(request, cacheName) {
   }
 }
 
-// Cache-first with a simple FIFO cap: once the cache holds more than
+// Stale-while-revalidate with a simple FIFO cap: once the cache holds more than
 // maxEntries responses, the oldest ones are evicted.
-async function cacheFirstBounded(request, cacheName, maxEntries) {
+async function staleWhileRevalidateBounded(event, cacheName, maxEntries) {
+  const { request } = event;
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
+  const network = fetch(request);
+  // Keep the worker alive until the new copy is stored; the page doesn't wait for that.
+  event.waitUntil(
+    network
+      .then(async (response) => {
+        if (!response.ok) return;
+        await cache.put(request, response.clone());
+        await trimCache(cache, maxEntries);
+      })
+      .catch(() => { /* offline: keep what we have */ })
+  );
   if (cached) return cached;
-  try {
-    const response = await fetch(request);
-    if (response.ok) {
-      await cache.put(request, response.clone());
-      trimCache(cache, maxEntries); // fire-and-forget
-    }
-    return response;
-  } catch (err) {
-    return cached || Response.error();
-  }
+  return network.then((response) => response.clone()).catch(() => Response.error());
 }
 
 async function trimCache(cache, maxEntries) {

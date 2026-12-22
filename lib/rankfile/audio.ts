@@ -8,6 +8,8 @@
  * changes how loud it is (quieter in lessons), so it never competes with the effects.
  */
 
+import { claimSpeaker, keepAwake, wake } from '../gameAudio'
+
 export type Track = 'title' | 'path' | 'lesson' | 'blitz'
 export type Sfx =
   | 'ok' | 'bad' | 'tick' | 'tap' | 'win' | 'lose' | 'move' | 'capture' | 'combo' | 'select' | 'vanish'
@@ -30,12 +32,14 @@ function ac(): AudioContext | null {
   if (!ctx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AC) return null
+    claimSpeaker(musicOn)
     ctx = new AC()
+    keepAwake(ctx)
     sfxOut = ctx.createGain()
     sfxOut.gain.value = sfxMuted ? 0 : sfxVol / 0.85
     sfxOut.connect(ctx.destination)
   }
-  if (ctx.state === 'suspended') void ctx.resume()
+  wake(ctx)
   return ctx
 }
 
@@ -59,6 +63,7 @@ export function setMusicVolume(v: number) {
 }
 export function setMusicEnabled(on: boolean) {
   musicOn = on
+  if (ctx) claimSpeaker(on)
   if (!on) stopMusic()
   else if (ctx && wanted) startMusic()
 }
