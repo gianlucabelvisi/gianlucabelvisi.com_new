@@ -1,13 +1,14 @@
 import dynamic from 'next/dynamic'
-import { Golos_Text, JetBrains_Mono, Unbounded } from 'next/font/google'
+import type { CSSProperties } from 'react'
+import { golosText } from '../fonts/golos-text'
+import { jetbrainsMono } from '../fonts/jetbrains-mono'
+import { unbounded } from '../fonts/unbounded'
 import SEO from '../components/SEO'
 import BlogMenu from '../components/BlogMenu'
 import styles from '../components/tetratro/Tetratro.module.css'
 
 // The game's own type: a wide Constructivist display face, a sans drawn for Russian signage, and a mono for numbers
-const display = Unbounded({ subsets: ['latin', 'cyrillic'], variable: '--tt-display', display: 'swap' })
-const text = Golos_Text({ subsets: ['latin', 'cyrillic'], variable: '--tt-text', display: 'swap' })
-const mono = JetBrains_Mono({ subsets: ['latin', 'cyrillic'], variable: '--tt-mono', display: 'swap' })
+const type = { '--tt-display': unbounded, '--tt-text': golosText, '--tt-mono': jetbrainsMono } as CSSProperties
 
 // Canvas, Web Audio and localStorage: render on the client only
 const TetratroGame = dynamic(() => import('../components/tetratro/TetratroGame'), { ssr: false })
@@ -20,7 +21,7 @@ const TetratroGame = dynamic(() => import('../components/tetratro/TetratroGame')
  */
 export default function Tetratro() {
   return (
-    <div className={`${styles.page} ${display.variable} ${text.variable} ${mono.variable}`}>
+    <div className={styles.page} style={type}>
       <SEO
         title="Tetratro"
         description="Tetratro: a Tetris roguelike. Meet the quota, hire comrades who bend the rules, and pay for every boon with a bane."

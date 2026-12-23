@@ -17,7 +17,7 @@ async function at(x, y, what, note) {
   await p.mouse.click(550, 350); await p.waitForTimeout(400);
   const r = await p.evaluate(() => ({ kind: window.__pan.REP.kind, what: document.getElementById('repWhat').textContent }));
   console.log(what, '->', JSON.stringify(r));
-  await p.fill('#repNote', note); await p.screenshot({ path: S + `rep_${what}.png` }); await p.click('#repSend'); await p.waitForTimeout(600);
+  await p.click('#repWhy button'); await p.fill('#repNote', note); await p.screenshot({ path: S + `rep_${what}.png` }); await p.click('#repSend'); await p.waitForTimeout(600);
 }
 await p.keyboard.press('i'); await p.waitForTimeout(300);
 await at(tgt.h[0], tgt.h[1], 'house', 'This house has two floors, not one');
@@ -25,7 +25,7 @@ await at(tgt.r[0], tgt.r[1], 'road', 'This stretch is a dirt track');
 await p.evaluate(() => window.__pan.setView({ x: -3200, y: 4800, dist: 900, tilt: 50, heading: 20 })); await p.waitForTimeout(2500);
 console.log('list', await p.evaluate(() => window.__pan.REP.list.map((r) => r.kind + ':' + r.note).join(' | ')), 'pins', await p.evaluate(() => document.querySelectorAll('#repPins div').length));
 await p.screenshot({ path: S + 'rep_list.png' });
-await p.keyboard.press('Escape'); await p.evaluate(() => { window.__pan.setView({ x: -2115, y: 3436, dist: 110, heading: 80, tilt: 55 }); window.__pan.setMode('car'); }); await p.waitForTimeout(4000); await p.keyboard.press('i'); await p.waitForTimeout(500);
-console.log('in the car ->', await p.evaluate(() => JSON.stringify([window.__pan.VEH?.mode, window.__pan.VEH?.car && [window.__pan.VEH.car.x, window.__pan.VEH.car.y]]) + window.__pan.REP.kind + ' · ' + document.getElementById('repWhat').textContent));
+await p.keyboard.press('Escape'); await p.evaluate(() => { window.__pan.setView({ x: -2115, y: 3436, dist: 110, heading: 80, tilt: 55 }); window.__pan.setMode('car'); }); await p.waitForTimeout(4000); await p.keyboard.press('i'); await p.waitForTimeout(500); await p.mouse.click(420, 420); await p.waitForTimeout(700);
+console.log('in the car ->', await p.evaluate(() => window.__pan.VEH.mode + ' · ' + window.__pan.REP.kind + ' · ' + document.getElementById('repT').textContent));
 await p.screenshot({ path: S + 'rep_car.png' });
 await b.close();

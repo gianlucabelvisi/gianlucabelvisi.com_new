@@ -10,7 +10,7 @@ import { internalMutation, internalQuery, mutation, query } from './_generated/s
  */
 
 const MAX_NAME = 24
-const MAX_KEYS = 40
+const MAX_KEYS = 60
 
 const lookValue = v.union(v.string(), v.number(), v.boolean())
 const look = v.record(v.string(), lookValue)

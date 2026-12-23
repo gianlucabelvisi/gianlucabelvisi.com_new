@@ -1,11 +1,12 @@
 import dynamic from 'next/dynamic'
-import { Manrope } from 'next/font/google'
+import type { CSSProperties } from 'react'
+import { manrope } from '../fonts/manrope'
 import SEO from '../components/SEO'
 import BlogMenu from '../components/BlogMenu'
 import styles from '../components/avanti/Avanti.module.css'
 
 // The course's interface type: a crisp sans that also covers Cyrillic; Italian titles use the site's --font-display
-const ui = Manrope({ subsets: ['latin', 'latin-ext', 'cyrillic'], weight: ['500', '600', '700', '800'], variable: '--av-ui', display: 'swap' })
+const type = { '--av-ui': manrope } as CSSProperties
 
 // localStorage, WebGL and Web Audio: render on the client only
 const AvantiGame = dynamic(() => import('../components/avanti/AvantiGame'), { ssr: false })
@@ -20,7 +21,7 @@ const AvantiGame = dynamic(() => import('../components/avanti/AvantiGame'), { ss
  */
 export default function Avanti() {
   return (
-    <div className={`${styles.page} ${ui.variable}`}>
+    <div className={styles.page} style={type}>
       <SEO
         title="Avanti! Italian grammar, level by level"
         description="An Italian grammar course played like a game: 87 chapters from the alphabet to the conditional, with tap-to-translate lessons, a real Italian voice and exercises, explained in English, Russian, Spanish or French."

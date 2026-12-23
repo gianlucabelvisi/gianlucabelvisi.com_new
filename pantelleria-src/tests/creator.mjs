@@ -8,7 +8,7 @@ for (const [W, H, tag, mobile] of [[1280, 800, 'desk', false], [390, 760, 'phone
   await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
   await p.goto('http://localhost:8765/test.html');
   await p.waitForFunction(() => window.__ready, null, { timeout: 150000 }); await p.waitForTimeout(1500);
-  await p.click('#qMenu'); await p.waitForTimeout(400); await p.click('#mMe'); await p.waitForTimeout(2500);
+  await p.click('#qMe'); await p.waitForTimeout(2500);
   await p.screenshot({ path: S + 'cr_' + tag + '_1.png' });
   await p.click('#cTabs button[data-t="clothes"]'); await p.click('#cRand'); await p.waitForTimeout(1500); await p.screenshot({ path: S + 'cr_' + tag + '_2.png' });
   if (!mobile) {

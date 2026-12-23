@@ -637,3 +637,29 @@ Search for **Campobello · Asphalt** or **Campobello · Dirt track**. Both place
 - **Walking**: 1.8 m/s (was 2.7), stride matched to the legs. The camera rises over dry-stone walls and stays clear of balconies; it pulls in only when no height helps. "Eyes" button for first person on phones.
 - The Campobello studio button is back in Map options (hiding the style switch had hidden it).
 - Tests: `tests/mp_backend.mjs` (stand-in Convex, two or three islanders, about 8 min on the software renderer), `tests/walkcam.mjs`.
+
+## 2026-12-22 (b74) live weather · dirt that slides
+- **Weather** (`WEATHER.now` drives clouds, light, haze, rain, sea, plants, sound and grip). Every visit opens **live**, like the clock; nothing is remembered. In the sun panel: ● Live, five presets, sliders (clouds, rain, wind, direction, waves; touching one makes it your own, starting from what it is now) and "Back to live time and weather".
+- **Live source**: Open-Meteo, straight from the visitor's browser, no key: forecast at 36.79 N 11.99 E, marine at 36.88 N 11.88 E (open water NW of the island), every 15 min while the tab is visible (2 min after a failure). Model data, not a station. CC BY 4.0, free for non-commercial use: the credit in the footer and the panel is required. No marine data → waves estimated from the wind and labelled so; no data at all → a fair day, and the panel says so. `wxParse` does the mapping.
+- **Drawn**: cloud number, size, grey and drift; rain streaks that wrap round the camera (`updateWeather`); roads darken in ~30 s and dry in minutes; haze from the visibility near the ground only; swell lines spaced by the wave period, white horses from ~5 m/s, wider surf in higher seas (sea shader `uWave uWind uPeriod uWDir uSDir`); shrubs sway (`SWAY`); wind and rain sounds. Wet: −16 % grip on asphalt, −7 % on dirt, hardly any dust. Aircraft are not pushed by the wind.
+- **Dirt handling after Tornante** (stepCar: `push`, `bite`, `slipN`): the travel lags the nose, power opens the slide, lifting off or opposite lock closes it. Fades in with `gravel`; dry asphalt is numerically unchanged. Rally (rally style) and Spiaggina most, Vespa a little, kart hardly; arcade drift style as before. Compare builds with `tests/dirt_feel.mjs`; weather: `tests/weather.mjs`.
+
+## 2026-12-23 (b75) the town's street level, rebuilt · interface kept to a centred frame on wide screens
+- **One surface instead of ribbons** (`town_streets.py`; run `node tests/dump_town.mjs` from web/ first, it writes work/town_dump.json; needs shapely, mapbox_earcut). Ground: `site_town` (1.5 m, same format as the coast sites) graded to the streets, blended back to the DEM over 5-14 m. `streets.bin`: asphalt / paving / pavement / marking / island meshes cut in 2.5 m cells, kerb segments, the quay outlines cut back to the road edge, and a 0.5 m class mask. `STREETS.at(x, y)`: 1 road, 2 pavement, 3 roundabout island, 4 square, 0 open ground, -1 outside. **Everything stands on groundTop + STREETS.up[class]**, which is what is drawn; `carZ0` starts with it.
+- The 10 m terrain, its shadow and the distant roads are cut away under the town (`TOWN_MASK`). Road ribbons (`roadMeshFor`) stop at the town's edge.
+- **Footpaths** (tier 3, everywhere on the island) lie on the ground. They were bridged over dips like roads while walkers followed the ground, so you sank into them.
+- Windows and doors of town houses are placed above the ground outside them (`out(s)` in facadeHouse).
+- Check: `tests/town_ground.mjs` drops a ray at 1,400 points in ten places: 22 differ by more than 7 cm, all on kerb edges (301 before the terrain was cut away). `tests/syntax.sh` checks the script with real line numbers.
+- Not surveyed: the roundabout's planting, the give-way markings and pavements running up to every house front are plausible, not measured.
+- **Wide screens**: `--side` keeps the interface within 1760 px (`tests/wide.mjs`). The welcome page is no longer dimmed by an overcast sky it doesn't show.
+
+## 2026-12-23 (b76): one interface, a real islander creator, a report tool that explains itself; church, castle, windows
+- Interface: top right on every screen = time and weather, your islander, Report, Options; bottom = how you get around (also inside vehicles). Key legend fades. Walk / run is a switch (Shift or the button), not a key to hold. The debug overlay is one card: frames a second, one coordinate (click copies), Satellite / Street View / Speed test, numbers folded away.
+- Islander creator: gender shapes the body, about 190 options in five tabs, picture tiles, ready-made starting points, Undo, Surprise me. The welcome asks for one; the button then shows the face and name. `MAX_KEYS` in convex/pantelleria.ts is 60 (production needs a Convex deploy).
+- Report: click the thing, pick a reason, Send.
+- Chiesa Madre rebuilt from photographs, Street View and the aerial: blue-grey concrete box, beige attic, shallow four-sided ochre dome, belfry, bronze door on Via Mazzini; the pillars and the cross stand apart by the Corso. Heights are read off photographs, not surveyed.
+- Parvis: it was set 1.5 m below the Corso. Now at 8.6 m with a short flight from the Corso and a long one on the west side; `T.zf` / `TREADS` give feet the height of the drawn tread (all town steps).
+- Castle rebuilt from the same kind of sources: battered walls, open courtyard, wide uneven battlements, round tower with clock turret, square south tower, low bastion on the Lungomare.
+- Windows: shop glazing was at the depth of the close-up wall skin (flicker); the curtain was cut at whole metres (beige blocks). Curtains are now a pair of drapes per window.
+- Town paths and squares are in streets.bin (`town_streets.py`), cut to the kerbs; nothing runs across a raised terrace. No palm on the roundabout.
+- Tests: `tests/landmarks.mjs` walks both flights with the keys.

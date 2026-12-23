@@ -101,4 +101,4 @@ House style for anything that sits inside a post: flat surfaces (`--color-backgr
 ### Styling
 CSS Modules (`.module.css`) for component-scoped styles. Global styles in `styles/globals.css`, `styles/utils.css`, `styles/blog.css`.
 
-Design tokens live at the top of `styles/globals.css`: the warm ink/paper palette, the orange accent, and three type roles loaded with `next/font` in `pages/_app.tsx`: `--font-display` (Fraunces, titles), `--font-text` (Literata, post body), `--font-ui` (Inter, interface). Use the tokens rather than hard-coded colours or fonts.
+Design tokens live at the top of `styles/globals.css`: the warm ink/paper palette, the orange accent, and three type roles loaded with `next/font/local` in `pages/_app.tsx` from the files in `fonts/` (never `next/font/google`: a bad answer from Google fails the deploy; see `fonts/README.md`): `--font-display` (Fraunces, titles), `--font-text` (Literata, post body), `--font-ui` (Inter, interface). Use the tokens rather than hard-coded colours or fonts.

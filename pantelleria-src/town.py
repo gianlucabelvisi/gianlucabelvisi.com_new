@@ -376,6 +376,7 @@ for e in TE:
                 if not bprep.contains(Point(x, y)): palms.append([round(x, 2), round(y, 2)])
 for x, y in ((-4062.0, 5196.0), (-4052.0, 5192.0)):      # the two palms in front of the Chiesa Madre
     palms.append([x, y])
+palms = [p for p in palms if not ((p[0] + 4060) ** 2 + (p[1] - 5180) ** 2 < 22 ** 2)] + [[-4061.63, 5179.41], [-4072.62, 5183.97]]   # the parvis: two, either side of the church door
 print('palms', len(palms), 'lamps', len(lamps), 'piazzas', len(piazzas))
 # ---------- the banchina: paved promenade between the seafront road and the quay edge ----------
 # (Street View, Lungomare Borsellino / Banchina Castello: light stone slabs, raised planters round the palms, double lamps,
@@ -464,7 +465,7 @@ for i, pz in enumerate(piazzas):
         if k0:
             k, _, _ = k0; p, q = PP[k], PP[(k + 1) % len(PP)]
             st_.append([k, 0, 0.42] if math.dist(p, (-4080, 5202)) < 2.5 else [k, 0.58, 1])
-        terraces.append({'pts': PP, 'z': 6.6, 'stairs': [list(e) for e in st_]})
+        terraces.append({'pts': PP, 'z': 8.6, 'stairs': [[4, 0.1, 0.8], [9, 0.05, 0.95]]})   # above the Corso (2026-12-23): a short flight there, a long one on the west side
         piazzas.pop(i); break
 # retaining walls along the roads lifted off the ground (Via Giovanni Falcone ramp, the start of Via Napoli)
 retaining = []
