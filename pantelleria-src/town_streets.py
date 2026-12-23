@@ -17,6 +17,12 @@ Zone = Polygon(d['zone']).buffer(0)
 H1 = np.array(d['H'], np.float64).reshape(d['ny'], d['nx']) / 100          # bicubic ground, 1 m cells
 roads = [r for r in d['roads'] if not r['lift']]
 for r in roads: r['P'] = np.array(r['pts']).reshape(-1, 3); r['len'] = float(np.hypot(*np.diff(r['P'][:, :2], axis=0).T).sum())
+# Via Borgo Italia by the slipway (Gianluca, 2026-12-23: 'too elevated, this area is flatter'): the elevation data has the road at 5-6 m where Street
+# View shows it about level with the quay. Lowered by up to 1.8 m there, back to nothing at the junction in the west and by the hotel in the east.
+_w = next(r for r in roads if r['i'] == 427)['P']; _wl = LineString(_w[:, :2])
+for r in roads:
+    for q in r['P']:
+        t_ = _wl.project(Point(q[0], q[1])); n_ = _wl.interpolate(t_); f_ = max(0.0, 1 - max(0.0, n_.distance(Point(q[0], q[1])) - 4) / 26); q[2] += f_ * float(np.interp(n_.x, [-4506, -4488, -4471, -4453, -4436, -4412], [0, -1.4, -1.8, -1.3, -0.7, 0]))
 def ground(x, y): return ndimage.map_coordinates(H1, [np.asarray(y) - by0 - 0.5, np.asarray(x) - bx0 - 0.5], order=1, mode='nearest')
 # roundabouts: a short closed loop of a main road
 loops = [r for r in roads if r['tier'] == 0 and r['len'] < 60 and np.hypot(*(r['P'][0, :2] - r['P'][-1, :2])) < 1]
@@ -53,17 +59,26 @@ near = E < 1e8; ZR = np.where(near, ZR, DEM)
 m = near.astype(float); ZR = np.where(near, ndimage.gaussian_filter(ZR * m, 1.0) / np.maximum(ndimage.gaussian_filter(m, 1.0), 1e-6), DEM)
 diff = DEM - ZR; reach = np.clip(4 + 3.0 * np.abs(diff), 5, 14); t = np.clip((E - 2.0) / reach, 0, 1); t = t * t * (3 - 2 * t)
 G = ZR + diff * t
-prom = [Polygon(p).buffer(0) for p in d['prom']]; PROM = unary_union(prom) if prom else Polygon()
+prom = [Polygon(p).buffer(0) for p in d['prom']]
+k_ = min(range(len(prom)), key=lambda i: prom[i].distance(Point(-4475, 5131)))                     # the slipway's apron runs right up to the road: no grass between
+band = Polygon([(x, _wl.interpolate(_wl.project(Point(x, 5112))).y) for x in range(-4503, -4437, 4)] + [(-4441, 5122), (-4487, 5122), (-4491.1, 5121), (-4503, 5125)]).buffer(0)
+band = band.difference(unary_union([LineString(r['P'][:, :2]).buffer(r['w'] / 2 + 0.05) for r in roads if r['tier'] < 3])).buffer(0)
+print('apron band m2', round(band.area), 'prom', round(prom[k_].area), 'touch', band.distance(prom[k_]))
+prom[k_] = max((g for g in getattr(prom[k_].union(band).buffer(0.3).buffer(-0.3), 'geoms', [prom[k_].union(band).buffer(0.3).buffer(-0.3)])), key=lambda g: g.area)
+PROM = unary_union(prom) if prom else Polygon()
 prepare(Zone); prepare(PROM)
 inZ = contains_xy(Zone, X, Y); inP = contains_xy(PROM, X, Y)
+print('prom m2', round(PROM.area))
 G = np.where(inP, np.minimum(G, ZR - 0.12), G)
-dist_edge = ndimage.distance_transform_edt(np.pad(inZ, 1))[1:-1, 1:-1] * RES       # meet the ordinary ground at the zone's border
+G = np.where(inP, np.minimum(G, np.maximum(-1.5, ZR - 0.12 - np.where(X < -4478, 0.7, 0.26) * np.maximum(0, ndimage.distance_transform_edt(inP) * RES - 1.5) * np.clip((-4398 - X) / 10, 0, 1))), G)     # falling away from the road's edge faster than the apron does: nothing of the ground shows through the low apron by the slipway
+dist_edge = ndimage.distance_transform_edt(np.pad(inZ | inP | (DEM < 0.45), 1))[1:-1, 1:-1] * RES       # meet the ordinary ground at the zone's border
 for T_ in json.load(open('web/assets/town.json'))['terraces']:                                      # under a raised terrace the ground stays out of the way
     q_ = Polygon(T_['pts']).buffer(-0.8); G = np.where(contains_xy(q_, X, Y), np.minimum(G, 4.2), G)
 b = np.clip((dist_edge - 2) / 14, 0, 1); G = DEM + (G - DEM) * b
 cls = np.array(d['C']).reshape((d['ny'] + 1) // 2, (d['nx'] + 1) // 2); C2 = cls[np.clip(((Y - by0) / 2).astype(int), 0, cls.shape[0] - 1), np.clip(((X - bx0) / 2).astype(int), 0, cls.shape[1] - 1)]
 sea = ndimage.binary_dilation((DEM < 0.45), iterations=2) & ~(E < 3); use = inZ & ~sea
 use = ndimage.binary_opening(use, iterations=2) | (use & (E < 4))
+use |= inP & (X > -4506) & (X < -4425) & (Y < 5123)      # the town's own ground goes on under the slipway's apron, so its border isn't along the road
 print('cells', use.sum(), 'cut/fill m', round(float((G - DEM)[use].min()), 2), round(float((G - DEM)[use].max()), 2))
 Zi = np.where(use, np.round(G * 100), -32768).astype('<i2')
 open('web/assets/site_town.bin', 'wb').write(gzip.compress(struct.pack('<fffHH', bx0, by0, RES, nx, ny) + Zi.tobytes(), 9))

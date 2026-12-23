@@ -663,3 +663,18 @@ Search for **Campobello · Asphalt** or **Campobello · Dirt track**. Both place
 - Windows: shop glazing was at the depth of the close-up wall skin (flicker); the curtain was cut at whole metres (beige blocks). Curtains are now a pair of drapes per window.
 - Town paths and squares are in streets.bin (`town_streets.py`), cut to the kerbs; nothing runs across a raised terrace. No palm on the roundabout.
 - Tests: `tests/landmarks.mjs` walks both flights with the keys.
+
+## 2026-12-23 (b77): Italian, tooltips, cabins, first corrections from the reports
+- **English / Italian**: `I18N` (its own script block before the module) shows Italian over the English source, for text nodes, tooltips, placeholders and aria-labels as they appear. First visit: Italian if the device's time zone is Italy's, else English; the choice (title screen or Options) is kept in `pan.lang`. New English text needs a dictionary line; `tests/lang.mjs` lists what is missing (place names and brand names are meant to stay). Reports are stored in English.
+- Mode bar is icons only on big screens, with tooltips (`data-tip`); phones keep the words. "Copy coordinates" button on the debug card.
+- Cars: the body shells are opened into a lined cabin (`openCabin`), seats, dials, a proper steering wheel (`steering`) within reach. Hands and feet go to their own side (they were crossed in every car).
+- Reports fixed: slipway by Via Borgo Italia (pale concrete apron at 1.3 m, `SLIP` ramp into the water; that stretch of road lowered by up to 1.8 m in `town_streets.py`), three walls (`WALL_CUT`: the joined run through a point goes), second guard hut across the lane, shore at Cala del Bue Marino (`sites/bue_shore.py`, run after bue_marino.py).
+- Reading and closing reports: `npx convex run pantelleria:allReports`, then `pantelleria:setReportStatus '{"id":"…","status":"fixed"}'`.
+- `tests/at.mjs` takes pictures of any spot.
+
+## 2026-12-23 (b78): new cars, foam, flags, fixed reports
+- **Rally car**: our own toy of an '80s hatchback (square, box arches, round eyes, lamp rack, wing, number 7). **Spiaggina**: orange, with a straw canopy (`strawRoof`). Both are original designs: Gianluca asked for a Lancia Delta and a Citroen Mehari, and real models are not copied. Parked cars keep the plain open version.
+- **Foam**: streaks out to the horizon from the wind and from a high sea; lines of breakers on the coasts that face the waves (`face` from the swell direction and the slope of the coast distance); a white hem from far off; bursts on the rocks near the camera (`SPRAY`) from 0.9 m waves. `tests/sea.mjs` pictures it at three strengths.
+- Language choice is two flags (title screen and Options).
+- Report panel has a "Fixed" list (fly there, or "Still wrong" which files a new report).
+- Walls at the mouth of Via Cala Pozzolana lowered to 0.4 m (`WALL_LOW`), as Street View shows a low ledge.

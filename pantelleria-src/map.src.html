@@ -503,7 +503,7 @@
   #quick { z-index: 7; gap: 8px; } #quick .pill { height: 44px; padding: 0 15px; }
   body.vehicle #quick { display: flex; } body:not(.phone) #backMap { display: none !important; }
   #qMe img { width: 34px; height: 34px; border-radius: 50%; background: #dfeaec; margin: 0 -2px 0 -9px; } #qMe img[hidden] { display: none; } #qMeL { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  body.noislander #qMe { background: var(--terra); color: #fff; } body.noislander #qMe .ic { color: #fff; }
+  body.noislander #qMeL { max-width: none; } body.noislander #qMe { background: var(--terra); color: #fff; } body.noislander #qMe .ic { color: #fff; }
   #qRep[aria-pressed="true"] { background: var(--ink); color: var(--cream); } #qRep[aria-pressed="true"] .ic { color: var(--gold); }
   @media (max-width: 1320px) { body:not(.phone) #hudMain, body:not(.phone) #qPlaces { left: calc(var(--side) + 236px); right: auto; transform: none; } body:not(.phone) #qPlaces { width: calc(100vw - 2 * var(--side) - 236px - 440px); min-width: 180px; } }
   #dbgFps { position: fixed; left: var(--side); top: calc(var(--gut) + var(--safe-t) + 54px); z-index: 5; width: 232px; padding: 12px 14px; font: 500 13px/1.4 var(--ui); } #dbgFps[hidden] { display: none; }
@@ -513,6 +513,14 @@
   #dbgFps details { margin-top: 9px; color: var(--muted); } #dbgFps summary { cursor: pointer; } #dNum { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; margin: 7px 0 0; } #dNum dd { margin: 0; color: var(--ink); text-align: right; } body.phone #dbgFps, body.photo #dbgFps { display: none; }
   #scale { bottom: calc(var(--gut) + var(--safe-b) + 14px); }
   #modes .cap { display: none; }
+  /* icons say it on a big screen (each has a tooltip); a phone has no pointer to hover with, so its words stay */
+  body:not(.phone) #modes button { min-width: 0; padding: 11px 15px; } body:not(.phone) #modes button span { display: none; } body:not(.phone) #modes { padding: 5px; border-radius: 18px; }
+  #tip { position: fixed; z-index: 60; background: rgba(38, 30, 24, .94); color: #fdf6ea; font: 600 12.5px/1 var(--ui); padding: 8px 11px; border-radius: 9px; pointer-events: none; white-space: nowrap; box-shadow: 0 6px 18px rgba(30, 20, 10, .28); } #tip[hidden] { display: none; } #tip kbd { font: 600 11px/1 var(--ui); background: rgba(255, 255, 255, .16); border: 0; color: inherit; border-radius: 4px; padding: 2px 5px; margin-left: 5px; }
+  #qLang { display: none; padding: 0 6px !important; gap: 4px; cursor: default; } body.welcoming #qLang { display: inline-flex; }
+  #qLang button, #langSeg button { display: inline-flex; align-items: center; justify-content: center; } #qLang button { height: 34px; width: 46px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
+  .flag { width: 30px; height: 20px; display: block; border-radius: 4px; box-shadow: 0 0 0 1px rgba(60, 40, 20, .16); opacity: .5; transition: opacity .15s, transform .15s; } [data-lang]:hover .flag { opacity: .85; } [data-lang][aria-pressed="true"] .flag { opacity: 1; transform: scale(1.08); }
+  #qLang button[aria-pressed="true"] { background: var(--cream2); box-shadow: inset 0 0 0 2px var(--sea); } #langSeg button[aria-pressed="true"] { background: #fff; box-shadow: inset 0 0 0 2px var(--sea); } body.phone #qLang button { height: 30px; width: 40px; }
+  #dbgFps summary { outline-offset: 3px; border-radius: 4px; } #dbgFps summary:focus-visible { outline: 2px solid var(--sea); } #dCopy.ok { background: var(--sea) !important; color: #fff; }
   body.vehicle:not(.phone) #modes { display: flex; padding: 5px; border-radius: 18px; bottom: calc(var(--gut) + var(--safe-b) + 10px); }
   body.vehicle:not(.phone) #modes button { padding: 9px 14px; flex-direction: row; gap: 7px; min-width: 0; } body.vehicle:not(.phone) #modes button .ic { width: 19px; height: 19px; }
   body.vehicle:not(.phone) #hudKeys { left: 50%; right: auto; transform: translateX(-50%); margin: 0; bottom: calc(var(--gut) + var(--safe-b) + 84px); transition: opacity .8s; white-space: nowrap; } body.keysoff #hudKeys { opacity: 0; }
@@ -562,10 +570,11 @@
 <div id="info" class="panel" hidden><div class="da">Pantelleria</div><div class="en" id="infoName">Figlia del vento · 83 km² · 836 m</div><div class="co" id="infoCo"></div></div>
 <button id="qPlaces" class="pill search" aria-pressed="false" title="Find a place (/)"><svg viewBox="0 0 24 24" class="ic"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Search a place: a beach, a village, a restaurant…</span></button>
 <div id="quick" role="toolbar" aria-label="Controls">
-  <button id="qTime" class="pill" title="Time and weather"><svg viewBox="0 0 24 24" class="ic" id="qTimeI"></svg><span id="qTimeLab">17:00</span></button>
-  <button id="qMe" class="pill" title="Your islander"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="7.5" r="3.6"/><path d="M5 20.5c.6-4 3.4-6.3 7-6.3s6.4 2.3 7 6.3"/></svg><img id="qMeI" alt="" hidden><span id="qMeL">Your islander</span></button>
-  <button id="qRep" class="pill" title="Something wrong here? Tell Gianluca (I)"><svg viewBox="0 0 24 24" class="ic"><path d="M5.5 21V4M5.5 4.6c4-2 7 1.8 12.5 0v9c-5.500 1.800-8.500-2-12.500 0"/></svg><span>Report</span></button>
-  <button id="qMenu" class="pill" aria-pressed="false" title="Options"><svg viewBox="0 0 24 24" class="ic"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>Options</span></button>
+  <div id="qLang" class="pill" role="group" aria-label="Language"><button data-lang="en" lang="en" data-raw data-tip="English" aria-label="English"><svg viewBox="0 0 60 40" class="flag" aria-hidden="true"><clipPath id="fc1"><rect width="60" height="40" rx="5"/></clipPath><g clip-path="url(#fc1)"><path fill="#1f3a7a" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="M0 0l60 40M60 0L0 40"/><path stroke="#cf2b37" stroke-width="3.2" d="M0 0l60 40M60 0L0 40"/><path stroke="#fff" stroke-width="13" d="M30 0v40M0 20h60"/><path stroke="#cf2b37" stroke-width="7.500" d="M30 0v40M0 20h60"/></g></svg></button><button data-lang="it" lang="it" data-raw data-tip="Italiano" aria-label="Italiano"><svg viewBox="0 0 60 40" class="flag" aria-hidden="true"><clipPath id="fc2"><rect width="60" height="40" rx="5"/></clipPath><g clip-path="url(#fc2)"><path fill="#fff" d="M0 0h60v40H0z"/><path fill="#1e8a4c" d="M0 0h20v40H0z"/><path fill="#cf2b37" d="M40 0h20v40H40z"/></g></svg></button></div>
+  <button id="qTime" class="pill" data-tip="Time and weather"><svg viewBox="0 0 24 24" class="ic" id="qTimeI"></svg><span id="qTimeLab">17:00</span></button>
+  <button id="qMe" class="pill" data-tip="Your islander"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="7.5" r="3.6"/><path d="M5 20.5c.6-4 3.4-6.3 7-6.3s6.4 2.3 7 6.3"/></svg><img id="qMeI" alt="" hidden><span id="qMeL">Your islander</span></button>
+  <button id="qRep" class="pill" data-tip="Something wrong here? Tell Gianluca (I)"><svg viewBox="0 0 24 24" class="ic"><path d="M5.5 21V4M5.5 4.6c4-2 7 1.8 12.5 0v9c-5.500 1.800-8.500-2-12.500 0"/></svg><span>Report</span></button>
+  <button id="qMenu" class="pill" aria-pressed="false" data-tip="Options"><svg viewBox="0 0 24 24" class="ic"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>Options</span></button>
 </div>
 <style>
   #casaDoor { position:fixed; z-index:12; left:50%; top:66%; transform:translateX(-50%); background:var(--sea); color:white; padding:13px 20px; border:0; border-radius:24px; cursor:pointer; font:600 15px var(--ui); }
@@ -595,6 +604,7 @@
     <button id="qStreets" class="sw" aria-pressed="true">Street names <kbd>S</kbd></button>
     <button id="mSound" class="sw" aria-pressed="true">Sound <kbd>M</kbd></button>
     <button id="mTilt" class="sw" aria-pressed="false">Tilt the phone to steer</button></section>
+  <section><div class="mh">Language</div><div class="seg" id="langSeg"><button data-lang="en" lang="en" data-raw aria-label="English"><svg viewBox="0 0 60 40" class="flag" aria-hidden="true"><clipPath id="fc3"><rect width="60" height="40" rx="5"/></clipPath><g clip-path="url(#fc3)"><path fill="#1f3a7a" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="M0 0l60 40M60 0L0 40"/><path stroke="#cf2b37" stroke-width="3.2" d="M0 0l60 40M60 0L0 40"/><path stroke="#fff" stroke-width="13" d="M30 0v40M0 20h60"/><path stroke="#cf2b37" stroke-width="7.500" d="M30 0v40M0 20h60"/></g></svg></button><button data-lang="it" lang="it" data-raw aria-label="Italiano"><svg viewBox="0 0 60 40" class="flag" aria-hidden="true"><clipPath id="fc4"><rect width="60" height="40" rx="5"/></clipPath><g clip-path="url(#fc4)"><path fill="#fff" d="M0 0h60v40H0z"/><path fill="#1e8a4c" d="M0 0h20v40H0z"/><path fill="#cf2b37" d="M40 0h20v40H40z"/></g></svg></button></div></section>
   <section><div class="mh">Detail</div>
     <div class="seg" id="qSeg"><button data-q="auto">Auto</button><button data-q="high">High</button><button data-q="low">Low</button></div>
     <button id="mAuto" class="sw" aria-pressed="true">Lower the resolution when it runs slow</button></section>
@@ -609,6 +619,7 @@
   <div id="placeList"></div>
 </div>
 <div id="help" class="panel" hidden><div id="helpBody"></div><div style="text-align:right;margin-top:10px"><button class="pbtn" id="helpClose">Got it</button></div></div>
+<div id="tip" role="tooltip" hidden></div>
 <div id="photoHint" hidden>Photo mode · Esc, P or a tap brings the controls back</div>
 <div id="rallyCard" hidden role="dialog" aria-label="Rally stage"><div class="eyebrow" id="rcEye">Rally stage</div><h2 id="rcTitle">Rally del Vento</h2><div id="rcStats"></div><p id="rcBody"></p><div class="rcbtns"><button id="rcNo" class="pill">Not now</button><button id="rcGo" class="pill go">Start the stage</button></div></div>
 <div id="rallyCount" hidden></div>
@@ -625,23 +636,24 @@
     <details><summary>It's not a <span id="repIs"></span>?</summary><div class="rk" id="repKind"></div><div id="repWhat" class="rwhat"></div></details>
   </div>
   <details class="rl" id="repOld"><summary><span id="repHead">Your reports</span> <span id="repN"></span></summary><div id="repList"></div></details>
+  <details class="rl" id="repDoneBox" hidden><summary><span>Fixed</span> <span id="repDoneN"></span></summary><div id="repDone"></div></details>
 </div>
 <button id="photoExit" class="pill" hidden><svg viewBox="0 0 24 24" class="ic"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Leave photo mode</span></button>
 <div id="rotHint" hidden>Turn your phone sideways for more room</div>
 <canvas id="dbgCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3" hidden></canvas>
 <div id="dbgFps" class="panel" hidden><div class="dhead"><b id="dFps">–</b><span>frames a second</span><button id="dClose" class="x" title="Close (G)">✕</button></div>
-  <button id="coord" title="Copy these coordinates">—</button>
-  <div class="drow"><button id="dSat" class="chip">Satellite</button><button id="dSV" class="chip">Street View</button><button id="dBench" class="chip">Speed test</button></div>
+  <button id="coord" data-raw>—</button>
+  <div class="drow"><button id="dCopy" class="chip">Copy coordinates</button><button id="dSat" class="chip">Satellite</button><button id="dSV" class="chip">Street View</button><button id="dBench" class="chip">Speed test</button></div>
   <details><summary>Numbers</summary><dl id="dNum"></dl></details></div>
 <div id="benchOut" class="panel" hidden style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 18px;z-index:20;max-width:92vw"><pre style="margin:0 0 12px;font:500 12px/1.5 var(--mono);white-space:pre-wrap"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button id="benchCopy">Copy</button><button id="benchClose">Close</button></div></div>
 <div id="modes" role="toolbar" aria-label="How to explore"><span class="cap">How do you want to explore?</span>
-  <button data-m="map" aria-pressed="true" title="Look around the map (1)"><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg><span>Map</span></button>
-  <button data-m="car" aria-pressed="false" title="Drive (2)"><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg><span>Drive</span></button>
-  <button data-m="walk" aria-pressed="false" title="Walk (5)"><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg><span>Walk</span></button>
-  <button data-m="plane" aria-pressed="false" title="Fly a plane (3)"><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg><span>Plane</span></button>
-  <button data-m="heli" aria-pressed="false" title="Helicopter (4)"><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg><span>Helicopter</span></button>
+  <button data-m="map" aria-pressed="true" data-tip="Look around the map (1)" aria-label="Look around the map"><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg><span>Map</span></button>
+  <button data-m="car" aria-pressed="false" data-tip="Drive (2)" aria-label="Drive"><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg><span>Drive</span></button>
+  <button data-m="walk" aria-pressed="false" data-tip="Walk (5)" aria-label="Walk"><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg><span>Walk</span></button>
+  <button data-m="plane" aria-pressed="false" data-tip="Fly a plane (3)" aria-label="Fly a plane"><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg><span>Plane</span></button>
+  <button data-m="heli" aria-pressed="false" data-tip="Helicopter (4)" aria-label="Helicopter"><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg><span>Helicopter</span></button>
 </div>
-<button id="backBtn" class="panel" aria-label="Site menu" title="Site menu">☰</button>
+<button id="backBtn" class="panel" aria-label="Site menu" data-tip="Site menu">☰</button>
 <div id="gauge" hidden><b id="gaugeV">0</b><span id="gaugeU">km/h</span></div>
 <button id="vehBtn" class="pill" hidden aria-expanded="false"><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/></svg><span id="vehBtnL">Panda</span><i class="chev">▾</i></button>
 <button id="backMap" class="pill" hidden><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg><span>Back to the map</span></button>
@@ -672,11 +684,11 @@
   </div>
 </div>
 <div id="nav" class="panel">
-  <button id="zin" title="Zoom in (+)">+</button>
-  <button id="zout" title="Zoom out (−)">−</button>
-  <button id="rotL" title="Rotate left (Q) · or right-drag / shift-drag the map">⟲</button>
-  <button id="rotR" title="Rotate right (E)">⟳</button>
-  <button id="north" title="Click: north up (N) · drag: rotate and tilt"><svg width="22" height="22" viewBox="-11 -11 22 22"><g id="compassNeedle"><path d="M0 -9 L3.2 0 L-3.2 0Z" fill="#e0573a"/><path d="M0 9 L3.2 0 L-3.2 0Z" fill="#f2ede4"/></g></svg></button>
+  <button id="zin" data-tip="Zoom in (+)" aria-label="Zoom in (+)">+</button>
+  <button id="zout" data-tip="Zoom out (−)" aria-label="Zoom out (−)">−</button>
+  <button id="rotL" data-tip="Rotate left (Q) · or right-drag / shift-drag the map" aria-label="Rotate left (Q) · or right-drag / shift-drag the map">⟲</button>
+  <button id="rotR" data-tip="Rotate right (E)" aria-label="Rotate right (E)">⟳</button>
+  <button id="north" data-tip="Click: north up (N) · drag: rotate and tilt" aria-label="Click: north up (N) · drag: rotate and tilt"><svg width="22" height="22" viewBox="-11 -11 22 22"><g id="compassNeedle"><path d="M0 -9 L3.2 0 L-3.2 0Z" fill="#e0573a"/><path d="M0 9 L3.2 0 L-3.2 0Z" fill="#f2ede4"/></g></svg></button>
 </div>
 <div id="scale" class="panel"><div class="lab" id="scaleLab">1 km</div><div class="bar" id="scaleBar" style="width:80px"></div></div>
 <div id="attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · DEM TINITALY/1.1 INGV (CC BY 4.0) · <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> 2024 by EOX (CC BY-NC-SA 4.0)<span id="wxAttr" hidden> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a></span></div>
@@ -701,6 +713,116 @@
     <div class="wmodes"><button data-go="map" disabled><img alt="" data-thumb="map"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M3 6.5l6-2.2 6 2.2 6-2.2v13.4l-6 2.2-6-2.2-6 2.2z"/><path d="M9 4.3v13.4M15 6.5v13.4"/></svg>Look around</b><span>Over the island like a map: drag, zoom, find places</span></div></button><button data-go="car" disabled><img alt="" data-thumb="car"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M4 15.5v-3.2l1.9-4.6c.3-.7.9-1.2 1.7-1.2h8.8c.8 0 1.4.5 1.7 1.2l1.9 4.6v3.2z"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.2" r="1.7"/><circle cx="16.5" cy="18.2" r="1.7"/><path d="M6.5 12h11"/></svg>Drive</b><span>A beach car, rally car, Vespa or go-kart on the real roads</span></div></button><button data-go="walk" disabled><img alt="" data-thumb="walk"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><circle cx="13" cy="4.6" r="2"/><path d="M9.5 21l2.4-6.4 3 3V21M11.9 14.6l1.2-5.2-3.8 1.9-.9 3.6M13.1 9.4l2.6 3h3"/></svg>Walk</b><span>Stroll along the harbour and through the town</span></div></button><button data-go="plane" disabled><img alt="" data-thumb="plane"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M12 2.5c.9 0 1.4.9 1.4 2v4.8l7.6 4v2l-7.6-2.3v4.6l2.4 1.9v1.6L12 20l-3.8 1.1v-1.6l2.4-1.9v-4.6L3 15.3v-2l7.6-4V4.5c0-1.1.5-2 1.4-2z"/></svg>Fly a plane</b><span>An open-cockpit plane over the coast and the craters</span></div></button><button data-go="heli" disabled><img alt="" data-thumb="heli"><div class="t"><b><svg viewBox="0 0 24 24" class="ic"><path d="M3 5h15M10.5 5v3.2"/><path d="M5.5 12.4c0-2.4 2.1-4.2 5-4.2h1.7a4.2 4.2 0 010 8.4H8.9c-2 0-3.4-1.8-3.4-4.2z"/><path d="M16.3 12.4H22M22 10.4v4M8.5 16.6l-1 2.9h7.6l-1-2.9"/></svg>Helicopter</b><span>Hover anywhere, land by the lighthouses and coves</span></div></button></div>
   </div>
 </div>
+<script>
+/* ---- English / Italian (2026-12-23) ----
+   The code speaks English; this layer shows it in Italian. Every text node, tooltip, placeholder and aria-label is looked up as
+   it appears (a MutationObserver, so text that changes while you play is covered), its English source is kept, and switching is
+   instant both ways. Names of places are left alone. First visit: Italian when the device is in Italy (its time zone), else
+   English; after that whatever you last chose (pan.lang). ?lang=it|en overrides. New English text needs a line here:
+   tests/lang.mjs lists what is missing. A word that needs the context goes in as 'context.Word' (nearest data-ctx). */
+const I18N = (() => {
+  const D = {
+    // title screen
+    'Strait of Sicily · 36°47′N 11°59′E': 'Canale di Sicilia · 36°47′N 11°59′E', 'the daughter of the wind': 'la figlia del vento',
+    'A hand-built 3D island: the real terrain, every house and road, the coves and the lighthouses, its sunsets and its starry nights.': 'Un’isola in 3D fatta a mano: il terreno vero, ogni casa e ogni strada, le cale e i fari, i tramonti e le notti stellate.',
+    'First, who are you on the island?': 'Prima di tutto: chi sei sull’isola?', 'Create your islander': 'Crea il tuo personaggio', 'Your islander': 'Il tuo personaggio', 'Change your islander': 'Cambia il tuo personaggio',
+    'Ciao,': 'Ciao,', '. Where to?': '. Dove si va?', 'islander': 'isolano', 'Islander': 'Isolano', 'Welcome': 'Inizio', 'Language': 'Lingua',
+    'loading the island…': 'carico l’isola…', 'heights': 'le altezze', 'colours': 'i colori', 'roads & buildings': 'strade e case', 'trees': 'gli alberi', 'town': 'il paese', 'names': 'i nomi', 'ready': 'pronta',
+    'Look around': 'Esplora', 'Over the island like a map: drag, zoom, find places': 'L’isola dall’alto, come una mappa: trascina, zooma, cerca i luoghi', 'Drive': 'Guida', 'A beach car, rally car, Vespa or go-kart on the real roads': 'Una spiaggina, un’auto da rally, la Vespa o un go-kart sulle strade vere',
+    'Walk': 'Cammina', 'Stroll along the harbour and through the town': 'A spasso lungo il porto e per il paese', 'Fly a plane': 'Pilota un aereo', 'An open-cockpit plane over the coast and the craters': 'Un aereo scoperto sopra la costa e i crateri', 'Helicopter': 'Elicottero', 'Hover anywhere, land by the lighthouses and coves': 'Fermati a mezz’aria dove vuoi, atterra vicino a fari e cale',
+    // bars and menus
+    'Map': 'Mappa', 'Explore': 'Esplora', 'Plane': 'Aereo', 'How to explore': 'Come esplorare', 'How do you want to explore?': 'Come vuoi esplorare?', 'Controls': 'Comandi', 'Copy coordinates': 'Copia coordinate', 'Copied ✓': 'Copiate ✓', 'Could not copy': 'Copia non riuscita', 'Zoom in': 'Ingrandisci', 'About this map · choose how to explore': 'Informazioni sulla mappa · scegli come esplorare', 'Find a place (/)': 'Cerca un luogo (/)', 'Something wrong here? Tell Gianluca (I)': 'Qualcosa non va? Dillo a Gianluca (I)', 'Rally stage ': 'Prova speciale', 'Look around the map': 'Esplora la mappa', 'Look around the map (1)': 'Esplora la mappa (1)', 'Drive (2)': 'Guida (2)', 'Walk (5)': 'Cammina (5)', 'Fly a plane (3)': 'Pilota un aereo (3)', 'Helicopter (4)': 'Elicottero (4)',
+    'Search a place: a beach, a village, a restaurant…': 'Cerca un luogo: una spiaggia, un paese, un ristorante…', 'Find a place…': 'Cerca un luogo…', 'Find a place': 'Cerca un luogo', 'Nothing by that name': 'Nessun luogo con questo nome', 'Site menu': 'Menu del sito', 'Report': 'Segnala', 'Options': 'Opzioni', 'Settings': 'Impostazioni', 'Time and weather': 'Ora e meteo', 'Back to the map': 'Torna alla mappa', 'More': 'Altro', 'Close': 'Chiudi',
+    'Time of day': 'Ora del giorno', 'Date': 'Data', '● Live': '● In diretta', '▶ Play the day': '▶ Scorri la giornata', '❚❚ Pause': '❚❚ Pausa', 'Follow the real time on the island': 'Segui l’ora vera dell’isola', 'Let the day go by (1 hour every 4 seconds)': 'Fai passare la giornata (un’ora ogni 4 secondi)',
+    'Weather': 'Meteo', 'Follow the real weather on the island': 'Segui il meteo vero dell’isola', 'Clear': 'Sereno', 'Clouds': 'Nuvole', 'Overcast': 'Coperto', 'Rain': 'Pioggia', 'Storm': 'Temporale', 'Set it yourself': 'Regola a mano', 'Wind': 'Vento', 'From': 'Da', 'Waves': 'Onde', '● Back to live time and weather': '● Torna a ora e meteo in diretta',
+    'dry': 'asciutto', 'light': 'debole', 'steady': 'costante', 'heavy': 'forte', 'Your own weather. Live brings back the real one.': 'Un meteo scelto da te. «In diretta» riporta quello vero.', 'No live weather right now. Showing a fair day; it will try again.': 'Il meteo in diretta non risponde. Intanto una bella giornata; riproverà da solo.', 'Asking for the weather on the island…': 'Chiedo che tempo fa sull’isola…', 'Hardly any wind': 'Quasi niente vento', 'Weather data by Open-Meteo.com': 'Dati meteo di Open-Meteo.com', '· last update failed': '· ultimo aggiornamento non riuscito',
+    'Show': 'Mostra', 'Place names': 'Nomi dei luoghi', 'Street names': 'Nomi delle strade', 'Sound': 'Audio', 'Tilt the phone to steer': 'Inclina il telefono per sterzare', 'Detail': 'Dettaglio', 'Auto': 'Auto', 'High': 'Alto', 'Low': 'Basso', 'Lower the resolution when it runs slow': 'Riduci la risoluzione se va a scatti',
+    'Other islanders': 'Altri sull’isola', 'Show other islanders': 'Mostra gli altri visitatori', 'Test bots': 'Bot di prova', 'Off': 'No', 'Photo mode': 'Modalità foto', 'Full screen': 'Schermo intero', 'Visit the Campobello studio': 'Visita lo studio di Campobello', 'Keys and tips': 'Tasti e consigli', 'About': 'Informazioni', 'Got it': 'Ho capito',
+    'Photo mode · Esc, P or a tap brings the controls back': 'Modalità foto · Esc, P o un tocco riportano i comandi', 'Leave photo mode': 'Esci dalla modalità foto', 'Turn your phone sideways for more room': 'Gira il telefono di lato per avere più spazio',
+    'Zoom in (+)': 'Ingrandisci (+)', 'Zoom out (−)': 'Riduci (−)', 'Rotate left (Q) · or right-drag / shift-drag the map': 'Ruota a sinistra (Q) · o trascina la mappa col tasto destro o con Shift', 'Rotate right (E)': 'Ruota a destra (E)', 'Click: north up (N) · drag: rotate and tilt': 'Clic: nord in alto (N) · trascina: ruota e inclina', 'contributors · DEM TINITALY/1.1 INGV (CC BY 4.0) ·': 'e collaboratori · DEM TINITALY/1.1 INGV (CC BY 4.0) ·', '2024 by EOX (CC BY-NC-SA 4.0)': '2024 di EOX (CC BY-NC-SA 4.0)',
+    'village': 'paese', 'sight': 'da vedere', 'bay': 'cala', 'lake': 'lago', 'peak': 'monte', 'cape': 'punta', 'area': 'contrada', 'in town': 'in paese', 'drive': 'guida', 'walk inside': 'si può entrare', 'Airport': 'Aeroporto', 'Campobello · Dirt track': 'Campobello · Sterrato', 'Campobello · Asphalt': 'Campobello · Asfalto', 'Campobello studio': 'Studio di Campobello',
+    // vehicles
+    'Your vehicle': 'Il tuo mezzo', 'Rally': 'Rally', 'Rally car': 'Auto da rally', 'Kart': 'Kart', 'Go-kart': 'Go-kart', 'Driving style': 'Stile di guida', 'Rally: grip, lift to slide': 'Rally: aderenza, alza il piede per derapare', 'Arcade drift': 'Derapate arcade', 'Sound on': 'Audio acceso', 'Sound off': 'Audio spento', 'Rally stage': 'Prova speciale', 'Tilt to steer': 'Inclina per sterzare', 'Tilt on': 'Inclinazione attiva', 'Get out': 'Scendi', 'Get in': 'Sali', 'Respawn': 'Riparti', 'Back on the road': 'Torna in strada', 'Land here': 'Atterra qui', 'Start on the runway': 'Parti dalla pista', 'Open door': 'Apri la porta', 'Close door': 'Chiudi la porta',
+    'Walking': 'Al passo', 'Running': 'Di corsa', 'Walk or run (Shift)': 'Passo o corsa (Shift)', 'Eyes': 'Occhi', 'Run': 'Corri', 'First person': 'Prima persona', 'Third person': 'Terza persona', 'Hand\u00adbrake': 'Freno a mano', 'Brake': 'Freno', 'Gas': 'Gas', 'Auto\u00adland': 'Atterra', 'Down': 'Giù', 'Up': 'Su', 'Speed +': 'Velocità +', 'Speed −': 'Velocità −', 'Throttle': 'Gas', 'Steering': 'Sterzo',
+    'on a dirt track': 'su sterrato', 'off road': 'fuori strada', 'throttle': 'gas', 'landed': 'a terra', 'hover': 'fermo in volo', 'on ground': 'a terra', 'STALL': 'STALLO', 'level m/s': 'in quota m/s',
+    // legends and hints (cut where the key caps are)
+    'walk': 'cammina', 'step aside': 'di lato', 'drag': 'trascina', 'look around': 'guardati intorno', 'walk / run': 'passo / corsa', 'forward · back': 'avanti · indietro', 'turn': 'gira', 'up': 'su', 'down': 'giù', 'land': 'atterra', 'camera': 'visuale', 'gas': 'gas', 'brake': 'freno', 'steer': 'sterzo', 'Space': 'Spazio', 'handbrake': 'freno a mano', 'nose down · up': 'muso giù · su', 'roll': 'rollio', 'runway': 'pista',
+    'Drag': 'Trascina', 'to move': 'per spostarti', 'Scroll': 'Rotella', 'to zoom': 'per lo zoom', 'Right-drag': 'Tasto destro', 'to tilt and turn': 'per inclinare e girare', 'Pinch': 'Pizzica', 'Two fingers': 'Due dita', 'to drive,': 'per andare,', 'to steer': 'per sterzare', 'back to the map': 'torna alla mappa', 'Hold': 'Tieni premuto', 'and steer with the left pad': 'e sterza con il pad a sinistra', 'to walk': 'per camminare', 'to look around': 'per guardarti intorno', 'to run': 'per correre', 'Left thumb walks': 'Il pollice sinistro cammina', 'for throttle': 'per il gas', 'to pull up,': 'per salire,', 'to roll': 'per inclinarti', 'Throttle on the right, steer with the left pad': 'Gas a destra, sterza con il pad a sinistra', 'It hovers by itself': 'Resta in volo da solo', 'forward,': 'avanti,', 'lands': 'atterra', 'on the right': 'a destra',
+    // rally
+    'Town → Campobello': 'Paese → Campobello', 'Along the Perimetrale through the gates, as fast as you can. You start on the line; the car is yours until you finish or give up.': 'Lungo la Perimetrale, attraverso le porte, più veloce che puoi. Si parte dalla linea; l’auto è tua finché non arrivi o ti ritiri.', 'Start the stage': 'Parti', 'Not now': 'Non ora', 'Best': 'Migliore', 'Was': 'Prima', 'New best time': 'Nuovo record', 'First time on the board': 'Primo tempo registrato', 'Stage complete': 'Prova completata', 'Well driven. Can you go quicker?': 'Bella guida. Si può fare di meglio?', 'So close. Another run?': 'C’eri quasi. Ci riprovi?', 'Run it again': 'Rifalla', 'Free drive': 'Guida libera', 'Stage abandoned': 'Prova abbandonata', 'No changing cars during a stage': 'Non si cambia auto durante la prova',
+    // passing messages
+    'Campobello · An imagined guest room': 'Campobello · Una stanza degli ospiti immaginata', 'Satellite photo off': 'Foto satellitare spenta', 'Satellite photo 60 % (Esri World Imagery) · O again for 100 %': 'Foto satellitare al 60 % (Esri World Imagery) · ancora O per il 100 %', 'Satellite photo 100 % · O to turn off': 'Foto satellitare al 100 % · O per spegnerla', 'Could not load the characters': 'Non riesco a caricare i personaggi', 'Looking good!': 'Che stile!', 'Auto-land cancelled': 'Atterraggio automatico annullato', 'Hard landing!': 'Che botta!', 'On the water — Shift to lift off': 'Sull’acqua: Shift per decollare', 'Landed — Shift / R to lift off': 'A terra: Shift o R per decollare',
+    'Go-kart · hold Space while steering to drift; hold it for blue, then orange sparks, let go to boost': 'Go-kart · tieni Spazio mentre sterzi per derapare; aspetta le scintille blu, poi arancioni, e lascia per lo sprint', 'Arcade drift · lift off or tap the handbrake while turning, then steer into the slide to hold it': 'Derapate arcade · in curva alza il piede o tocca il freno a mano, poi controsterza per tenere la derapata', 'Rally handling': 'Guida da rally', 'Rally car · lift off (or brake) as you turn in to swing the tail; throttle + steering hold the angle': 'Auto da rally · alza il piede (o frena) entrando in curva per far scodare la coda; gas e sterzo tengono l’angolo', 'Vespa 150 · lean into the bends': 'Vespa 150 · piegati nelle curve', 'Spiaggina · the little beach car': 'Spiaggina · la piccola auto da mare',
+    'The car starts at the orange marker · tap a road to move it · tap Drive again to go': 'L’auto parte dal segnale arancione · tocca una strada per spostarlo · tocca ancora Guida per partire', 'The car starts at the orange marker · click a road to move it · press Drive (2) again to go': 'L’auto parte dal segnale arancione · clicca una strada per spostarlo · premi ancora Guida (2) per partire', 'Super mini-turbo!': 'Super mini-turbo!', 'Mini-turbo!': 'Mini-turbo!', 'That is the sea': 'Quello è il mare', 'Crunch — lava-stone wall': 'Crac! Un muro in pietra lavica', 'Bump!': 'Bum!', 'Big landing!': 'Che salto!', 'Landed': 'Atterrato', 'Rolled it — still running!': 'Ribaltata, ma va ancora!', 'Whoa —': 'Oh, oh…', 'Airborne': 'In volo', 'Touchdown — Space to brake': 'Atterrato: Spazio per frenare', 'Field landing — Space to brake': 'Atterrato in un campo: Spazio per frenare', 'Gamepad connected': 'Gamepad collegato', 'Back to the map to fly there': 'Torna alla mappa per andarci',
+    'Auto-landing · touch a control to cancel': 'Atterraggio automatico · tocca un comando per annullare', 'This device does not report its tilt': 'Questo dispositivo non rileva l’inclinazione', 'Motion access was not allowed — allow it in the browser settings and try again': 'Accesso ai sensori negato: consentilo nelle impostazioni del browser e riprova', 'Tilt on · hold the phone like a steering wheel': 'Inclinazione attiva · tieni il telefono come un volante', 'Stop the vehicle to get out': 'Fermati per scendere', 'Benchmark running · 30 s': 'Prova di velocità in corso · 30 s',
+    // reports
+    'Report something wrong': 'Segnala un errore', 'What looks wrong?': 'Che cosa non va?', 'Click it': 'Clicca', 'on the island: a house, a road, a wall, a tree, the ground.': 'sull’isola quello che non va: una casa, una strada, un muro, un albero, il terreno.', 'What is wrong with it?': 'Che cosa c’è di sbagliato?', 'Anything to add? (optional)': 'Vuoi aggiungere qualcosa? (facoltativo)', 'Send': 'Invia', 'Pick something else': 'Scegli altro', 'It\'s not a': 'Non è', 'Pick a reason or write one': 'Scegli un motivo o scrivilo', 'Sending…': 'Invio…', 'That is a lot of reports: try again later': 'Hai mandato molte segnalazioni: riprova più tardi', 'Your reports': 'Le tue segnalazioni', 'All open reports': 'Tutte le segnalazioni aperte', 'None yet.': 'Ancora nessuna.', 'Take back': 'Ritira', 'Mark fixed': 'Segna come risolta', 'Fixed': 'Risolte', 'Still wrong': 'Non è a posto', 'Sent, thank you': 'Inviata, grazie', 'You': 'Tu',
+    'Sent, thank you. Click something else to report more, or close.': 'Inviata, grazie. Clicca altro per un’altra segnalazione, oppure chiudi.', 'Saved on this device (no connection). Click something else to report more, or close.': 'Salvata su questo dispositivo (nessuna connessione). Clicca altro per un’altra segnalazione, oppure chiudi.',
+    'is.road': 'una strada', 'is.house': 'una casa', 'is.wall': 'un muro', 'is.patch of ground': 'terreno', 'is.plant': 'una pianta', 'is.bit of sea': 'mare', 'is.name': 'un nome', 'is.driving problem': 'un problema di guida', 'is.thing': 'questo',
+    'Road': 'Strada', 'House': 'Casa', 'Wall': 'Muro', 'Ground': 'Terreno', 'Trees, plants': 'Alberi, piante', 'Sea, coast': 'Mare, costa', 'Name, label': 'Nome, etichetta', 'Driving, flying': 'Guida, volo', 'Other': 'Altro', 'This house': 'Questa casa', 'This road': 'Questa strada', 'This wall': 'Questo muro', 'The ground here': 'Il terreno qui', 'This plant': 'Questa pianta', 'The sea here': 'Il mare qui', 'This name': 'Questo nome', 'Driving or flying': 'La guida o il volo', 'Something here': 'Qualcosa qui',
+    'Should be a dirt road': 'Dovrebbe essere sterrata', 'Should be paved': 'Dovrebbe essere asfaltata', 'Bump or step': 'Un dosso o un gradino', 'Too wide': 'Troppo larga', 'Too narrow': 'Troppo stretta', 'Something is in the way': 'C’è qualcosa in mezzo', 'It doesn\'t exist': 'Non esiste', 'A road is missing here': 'Qui manca una strada', 'Too tall': 'Troppo alta', 'Too low': 'Troppo basso', 'Wrong colour': 'Colore sbagliato', 'Wrong shape': 'Forma sbagliata', 'Floating or sunk': 'Sospesa o affondata', 'A house is missing here': 'Qui manca una casa', 'Too high': 'Troppo alto', 'Blocks the way': 'Blocca il passaggio', 'A wall is missing here': 'Qui manca un muro', 'Bump or hole': 'Un dosso o un buco', 'Too steep': 'Troppo ripido', 'Something floats or sinks here': 'Qualcosa è sospeso o affonda', 'In the way': 'È in mezzo', 'Too many plants': 'Troppe piante', 'Too few plants': 'Poche piante', 'Wrong kind of plant': 'Pianta sbagliata', 'The shore is wrong': 'La riva è sbagliata', 'Rocks are wrong': 'Gli scogli sono sbagliati', 'It looks odd': 'Ha un aspetto strano', 'Wrong name': 'Nome sbagliato', 'Wrong place': 'Posto sbagliato', 'A name is missing': 'Manca un nome', 'Got stuck': 'Mi sono incastrato', 'Fell through': 'Sono caduto sotto', 'The steering': 'Lo sterzo', 'The camera': 'La visuale', 'Too slow or too fast': 'Troppo lento o troppo veloce', 'It doesn\'t work': 'Non funziona', 'why-house.Too low': 'Troppo bassa',
+    // the card with the numbers
+    'frames a second': 'immagini al secondo', 'Copy these coordinates': 'Copia queste coordinate', 'copied': 'copiate', 'Satellite': 'Satellite', 'Speed test': 'Prova di velocità', 'Numbers': 'Numeri', 'Close (G)': 'Chiudi (G)', 'Copy': 'Copia', 'Copied': 'Copiato', 'Work per frame': 'Lavoro per immagine', 'Slowest 5%': 'Il 5% più lento', 'Resolution': 'Risoluzione', 'Draw calls': 'Chiamate di disegno', 'Triangles': 'Triangoli', 'Stutters, last 5 s': 'Scatti, ultimi 5 s', 'none': 'nessuno',
+    // the character creator
+    'Drag to turn': 'Trascina per girare', 'Undo': 'Indietro', 'Surprise me': 'Sorprendimi', 'This is you on the island: walking, at the wheel, on the Vespa. You can change it any time.': 'Sei tu sull’isola: a piedi, al volante, in Vespa. Puoi cambiare quando vuoi.', 'Name': 'Nome', 'What should people call you?': 'Come ti chiamano?', 'Skip for now': 'Salta per ora', 'Cancel': 'Annulla', 'Save': 'Salva', 'Save and go': 'Salva e vai', 'Saved on this device': 'Salvato su questo dispositivo', 'Saved on this device (offline)': 'Salvato su questo dispositivo (offline)', 'Saving…': 'Salvo…', 'Saved': 'Salvato', 'Give your islander a name': 'Dai un nome al tuo personaggio', 'Show others': 'Mostrane altri', 'Start from this islander': 'Parti da questo personaggio',
+    'tab.You': 'Tu', 'Face': 'Viso', 'Hair': 'Capelli', 'Clothes': 'Vestiti', 'Accessories': 'Accessori', 'Start from someone': 'Parti da qualcuno', 'Gender': 'Genere', 'Build': 'Corporatura', 'Height': 'Altezza', 'Skin': 'Pelle', 'Face shape': 'Forma del viso', 'Eyebrows': 'Sopracciglia', 'Nose': 'Naso', 'Mouth': 'Bocca', 'Lips': 'Labbra', 'Cheeks': 'Guance', 'Facial hair': 'Barba e baffi', 'Details': 'Dettagli', 'Style': 'Taglio', 'Second colour': 'Secondo colore', 'Top': 'Sopra', 'Pattern': 'Fantasia', 'Bottoms': 'Sotto', 'Shoes': 'Scarpe', 'Socks': 'Calze', 'Waist': 'Vita', 'On your head': 'In testa', 'Glasses': 'Occhiali', 'Ears': 'Orecchie', 'Neck': 'Collo', 'Wrist': 'Polso', 'On your back': 'Sulla schiena', 'With you': 'Con te'
+  };
+  const O = {   // choices in the creator, per group
+    gender: 'Donna|Uomo|Nessuno dei due', face: 'Tondo|Ovale|Quadrato|A cuore', mark: 'Niente|Neo|Cicatrice|Rughe d’espressione|Crema solare', lips: 'Naturali|Rosa|Rosse|Prugna', streak: 'Un colore|Punte tinte|Ciocca', wrist: 'Niente|Orologio|Braccialetti|Perline|Polsino', belt: 'Niente|Cintura|Fascia|Marsupio', socks: 'Niente|Corte|Al ginocchio|A righe', back: 'Niente|Zaino|Mantello|Tavola da surf|Pinne|Stuoia', height: 'Bassa|Media|Alta', build: 'Snella|Normale|Robusta',
+    eyes: 'A puntino|Brillanti|Felici|Assonnati|Con ciglia|Occhiolino|A mandorla|Spalancati', brows: 'Niente|Sottili|Folte|Sorprese|Imbronciate', mouth: 'Sorriso|Sorrisone|Oh|Sorrisetto|Calma|Linguaccia|Risata|Bacio', nose: 'Niente|A bottone|Romano|All’insù|Largo', cheeks: 'Niente|Rossore|Lentiggini|Entrambi', facial: 'Niente|Baffi|Barba|Pizzetto|Barba piena', glasses: 'Niente|Tondi|Quadrati|Da sole|Da gatta|Aviatore|A cuore|Maschera da sub',
+    hair: 'Pelata|Rasati|Corti|Riga di lato|Ciuffo|Caschetto|Lunghi|Coda|Chignon|Due chignon|Trecce|Ricci|Afro|Cresta|Mossi|Pixie|Lunghi con frangia|Treccia di lato|Cipolla|A spunzoni|Rasta|Coda di lato|Diradati',
+    hat: 'Niente|Coppola|Paglietta|Cappello da sole|Panama|Cowboy|Berretto|Visiera|Berretto di lana|Da pescatore|Basco|Bandana|Fascia|Corona di fiori|Da festa|Corona|Pirata|Da cuoco|Casco|Capitano|Fiocco|Alloro|Turbante|Orecchie da gatto|Cuffie',
+    top: 'Maglietta|Canottiera|Polo|Camicia di lino|Maglione|Felpa|Vestito|Salopette|Camicetta a sbuffo|Cardigan|Gilet|Grembiule|Piumino|Caftano|Giacca|Marinara|Dolcevita|Top corto|Costume', pattern: 'Tinta unita|Righe|Banda sul petto|Bicolore|Pois|Quadretti|Fiori|Zigzag|Cuori|Diagonale|Sfumato', bottom: 'Pantaloni|Pantaloncini|Gonna|Pantaloni di lino|Bermuda cargo|Jeans col risvolto|Gonna lunga|Costume|Leggings|Pareo',
+    shoes: 'Scarpe da ginnastica|Sandali|Espadrillas|Stivali|A piedi nudi|Infradito|Stivali di gomma|Mocassini|Tacchi|Sneaker alte', ears: 'Niente|Punti luce|Cerchi|Pendenti|Fiore', neck: 'Niente|Sciarpa|Collana|Perle|Papillon|Cravatta|Fazzoletto', extra: 'Niente|Zainetto|Tracolla|Macchina fotografica|Cesto di frutta|Chitarra|Canna da pesca|Pappagallo|Ombrellino|Gelato|Fiori|Passito|Vasetto di capperi|Libro|Lanterna|Gatto'
+  };
+  const n1 = (v) => String(v).replace('.', ',');
+  const SKY = { 'thunderstorm': 'temporale', 'heavy rain': 'pioggia forte', 'rain': 'pioggia', 'light rain': 'pioggia debole', 'fog': 'nebbia', 'overcast': 'coperto', 'cloudy': 'nuvoloso', 'a few clouds': 'qualche nuvola', 'clear': 'sereno' };
+  const SEA = { calm: 'calmo', smooth: 'quasi calmo', slight: 'poco mosso', moderate: 'mosso', rough: 'molto mosso', 'very rough': 'agitato' }, AB = { SW: 'SO', W: 'O', NW: 'NO' };
+  const GEAR = { reverse: 'retro', neutral: 'folle', drive: 'marcia' }, CAM = { follow: 'da dietro', 'free orbit': 'libera', 'first person': 'prima persona' };
+  const P = [   // text with numbers or names in it
+    [/^(?:(-?\d+)° · )?(thunderstorm|heavy rain|light rain|rain|fog|overcast|cloudy|a few clouds|clear)$/, (m) => (m[1] ? m[1] + '° · ' : '') + SKY[m[2]]],
+    [/^(\S+) \((\w+)\) (\d+) km\/h, gusts (\d+)$/, (m) => `${m[1]} (${AB[m[2]] || m[2]}) ${m[3]} km/h, raffiche a ${m[4]}`],
+    [/^Sea (very rough|\w+)(?: \(from the wind\)|, waves ([\d.]+) m)(?:, water (\d+)°)?$/, (m) => `Mare ${SEA[m[1]]}${m[2] ? `, onde di ${n1(m[2])} m` : ' (stimato dal vento)'}${m[3] ? `, acqua a ${m[3]}°` : ''}`],
+    [/^km\/h · (reverse|neutral|drive|gear (\d))$/, (m) => 'km/h · ' + (m[2] ? m[2] + 'ª' : GEAR[m[1]])], [/^km\/h · (-?\d+) m up$/, (m) => `km/h · a ${m[1]} m`],
+    [/^heading (\d+)°$/, (m) => `rotta ${m[1]}°`], [/^([▲▼] [\d.]+) m\/s$/, (m) => n1(m[1]) + ' m/s'], [/^(-?\d+) m AGL$/, (m) => m[1] + ' m dal suolo'], [/^speed ×([\d.]+)$/, (m) => 'velocità ×' + n1(m[1])], [/^DRIFT (\d+)°$/, (m) => `DERAPATA ${m[1]}°`],
+    [/^Camera: (.+)$/, (m) => 'Visuale: ' + (CAM[m[1]] || m[1])], [/^(Arcade drift|Rally|Spiaggina|Vespa 150|Go-kart) \((\w)\)$/, (m) => `${tr(m[1])} (${m[2]})`],
+    [/^House (\d+)$/, (m) => 'Casa ' + m[1]], [/^· (\d+) here$/, (m) => `· ${m[1]} qui`], [/^Your islander's id: (\S+)( · owner)?$/, (m) => `Codice del tuo personaggio: ${m[1]}${m[2] ? ' · proprietario' : ''}`], [/^Colour (\d+)$/, (m) => 'Colore ' + m[1]],
+    [/^(\d+) · (Road|House|Wall|Ground|Trees, plants|Sea, coast|Name, label|Driving, flying|Other)$/, (m) => `${m[1]} · ${tr(m[2])}`], [/^(.*) · (just now|(\d+) (min|h|days) ago)( · this device only)?$/, (m) => `${m[1] === 'You' ? 'Tu' : m[1]} · ${m[3] ? `${m[3]} ${{ min: 'min', h: 'ore', days: 'giorni' }[m[4]]} fa` : 'adesso'}${m[5] ? ' · solo su questo dispositivo' : ''}`],
+    [/^(\d+) gates$/, (m) => m[1] + ' porte'], [/^([\d.]+) km$/, (m) => n1(m[1]) + ' km'], [/^Rally stage · town → Campobello · ([\d.]+) km · get ready$/, (m) => `Prova speciale · paese → Campobello · ${n1(m[1])} km · preparati`],
+    [/^(\d+) m high · copy$/, (m) => `${m[1]} m di quota · copia`], [/^sea · copy$/, () => 'mare · copia'], [/^Copied: (.*)$/, (m) => 'Copiato: ' + m[1]], [/^Could not load: (.*)$/, (m) => 'Caricamento non riuscito: ' + m[1]], [/^Could not do that: (.*)$/, (m) => 'Non riuscito: ' + m[1]],
+    [/^Above the landing spot at (.+) · L lands · N next spot$/, (m) => `Sopra la piazzola di ${m[1]} · L atterra · N prossima piazzola`], [/^Runway (\S+) · Shift.*$/, (m) => `Pista ${m[1]} · Shift o R per il gas, poi S o ↓ per staccarti a circa 95 km/h · T = prossima pista`], [/^Speed ×([\d.]+) · top ≈ (\d+) kt$/, (m) => `Velocità ×${n1(m[1])} · massima ≈ ${m[2]} nodi`], [/^(.+) — back in the air$/, (m) => tr(m[1]) + ': di nuovo in volo'],
+    [/^RWY (\S+) ([\d.]+) km · (▼ too high|▲ too low|on glide path)(?: · runway to your (left|right))?$/, (m) => `PISTA ${m[1]} ${n1(m[2])} km · ${{ '▼ too high': '▼ troppo alto', '▲ too low': '▲ troppo basso', 'on glide path': 'sul sentiero di discesa' }[m[3]]}${m[4] ? ' · pista alla tua ' + { left: 'sinistra', right: 'destra' }[m[4]] : ''}`],
+    [/^(\d+) \(worst (\d+) ms, (.*)\)$/, (m) => `${m[1]} (il peggiore ${m[2]} ms, ${m[3]})`], [/^([\d.]+)( ms| M)$/, (m) => n1(m[1]) + m[2]]
+  ];
+  const Q = (() => { try { return new URLSearchParams(location.search).get('lang'); } catch (e) { return null; } })();
+  let lang = Q === 'it' || Q === 'en' ? Q : null;
+  if (!lang) try { const v = localStorage.getItem('pan.lang'); if (v === 'it' || v === 'en') lang = v; } catch (e) {}
+  if (!lang) { let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {} lang = ['Europe/Rome', 'Europe/Vatican', 'Europe/San_Marino'].includes(tz) ? 'it' : 'en'; }
+  const miss = new Set(), SKIP = '#tip, #labels, #tags, #helpBody, #benchOut, script, style, [data-raw]';
+  function tr(s, ctx) {
+    const k = s.replace(/\s+/g, ' ').trim(); if (!k || !/[A-Za-z]{2}/.test(k)) return s; let v = ctx ? D[ctx + '.' + k] : undefined; if (v === undefined) v = Object.prototype.hasOwnProperty.call(D, k) ? D[k] : undefined;
+    if (v === undefined) for (const [re, f] of P) { const m = k.match(re); if (m) { v = f(m); break; } }
+    if (v === undefined) { if (navigator.webdriver && miss.size < 500) miss.add((ctx ? ctx + '.' : '') + k); return s; }
+    return s.match(/^\s*/)[0] + v + s.match(/\s*$/)[0];
+  }
+  const NODES = new WeakMap(), ATTR = ['title', 'placeholder', 'aria-label', 'data-tip'];
+  const ctxOf = (el) => { const c = el && el.closest && el.closest('[data-ctx]'); return c ? c.dataset.ctx : ''; };
+  function text(n) { const el = n.parentElement; if (!el || el.closest(SKIP)) return; let r = NODES.get(n); const cur = n.nodeValue; if (!r) NODES.set(n, r = { src: cur, out: null }); else if (cur !== r.out) r.src = cur;
+    const out = lang === 'it' ? tr(r.src, ctxOf(el)) : r.src; r.out = out; if (out !== cur) n.nodeValue = out; }
+  function attrs(el) { let r = NODES.get(el); for (const a of ATTR) { const cur = el.getAttribute(a); if (cur === null || el.closest(SKIP)) continue; if (!r) NODES.set(el, r = {}); const q = r[a] || (r[a] = { src: cur, out: null }); if (cur !== q.out) q.src = cur; const out = lang === 'it' ? tr(q.src, ctxOf(el)) : q.src; q.out = out; if (out !== cur) el.setAttribute(a, out); } }
+  function walk(root) { if (root.nodeType === 3) return text(root); if (root.nodeType !== 1 || root.matches('canvas, svg, script, style')) return; attrs(root); for (let c = root.firstChild; c; c = c.nextSibling) walk(c); }
+  const mo = new MutationObserver((L) => { if (lang !== 'it') return; for (const m of L) { if (m.type === 'characterData') text(m.target); else if (m.type === 'attributes') attrs(m.target); else for (const n of m.addedNodes) walk(n); } });
+  const cbs = [];
+  function mark() { document.documentElement.lang = lang; for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === lang); }
+  function set(l) { if (l !== 'it' && l !== 'en') return; lang = l; try { localStorage.setItem('pan.lang', l); } catch (e) {} mark(); walk(document.body); for (const f of cbs) f(); }
+  /* the English behind an element's text, for code that compares before it writes */
+  const src = (el) => { let s = ''; for (const n of el.childNodes) { const r = n.nodeType === 3 && NODES.get(n); s += r && r.out === n.nodeValue ? r.src : n.textContent; } return s; };
+  function options(OPT) { for (const k in O) { const it = O[k].split('|'); if (it.length !== OPT[k].length) console.warn('lang: ' + k, it.length, OPT[k].length); OPT[k].forEach(([, en], i) => { D[k + '.' + en] = it[i]; }); } if (lang === 'it') walk(document.getElementById('creator')); }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-lang]'); if (b) set(b.dataset.lang); });
+  mark(); if (lang === 'it') walk(document.body); mo.observe(document.body, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ATTR });
+  return { set, src, options, miss, on: (f) => cbs.push(f), get lang() { return lang; } };
+})();
+</script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -1095,7 +1217,18 @@ function promZRaw(x, y) {
   const r = nearestRoad(x, y, 2); if (!r || r.d > 60) return 1.5;
   const e = Math.min(1, (r.r.w / 2) / Math.max(r.d, 1e-3)); return Math.max(1.0, carZ0(r.px + (x - r.px) * e, r.py + (y - r.py) * e) + 0.14);
 }
-function promZAt(x, y) {   // the banchina's level: the nearest drawn road edge + a 14 cm kerb, averaged over ~8 m so it is a smooth sheet, not creased where the nearest road changes
+const SLIP = { a: [-4485.2, 5147.95], b: [-4468.19, 5133.19], deep: 12, z: -0.4 };   // the ramp's edge in the water; from there it rises over `deep` metres to the quay
+function slipK(x, y) {   // 0 at the water's edge … 1 on the flat
+  const { a, b, deep } = SLIP, L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, s = (x - a[0]) * ux + (y - a[1]) * uy, t = (x - a[0]) * uy - (y - a[1]) * ux;
+  return Math.min(1, Math.max(Math.max(0, t) / deep, -s / 2, (s - L) / 2));
+}
+function promZAt(x, y) { const k = Math.round(x * 4) + ',' + Math.round(y * 4); let v = _pzs.get(k); if (v === undefined) _pzs.set(k, v = promZS(x, y)); return v; }
+const _pzs = new Map();
+function promZS(x, y) { let z = promZ0(x, y);
+  if (x < -4440 && x > -4535 && y > 5105 && y < 5155) {   // the apron by the slipway lies at 1.3 m: it leaves the road's edge at 1 in 5 or less and is flat from there
+    const q = nearestRoad(x, y, 2), e = q ? Math.max(0, q.d - q.r.w / 2) : 30, w = Math.min(1, (-4440 - x) / 12), t = Math.min(1, e / Math.max(8, (z - 1.3) * 5)); z += (Math.min(z, 1.3) - z) * w * t; }
+   if (Math.abs(x + 4476) > 26 || Math.abs(y - 5138) > 24) return z; const k = slipK(x, y); return SLIP.z + (z - SLIP.z) * k; }
+function promZ0(x, y) {   // the banchina's level: the nearest drawn road edge + a 14 cm kerb, averaged over ~8 m so it is a smooth sheet, not creased where the nearest road changes
   const k = Math.round(x * 4) + ',' + Math.round(y * 4); let v = _pzc.get(k); if (v !== undefined) return v;
   let s = 0, n = 0; for (const dx of [-2.5, 0, 2.5]) for (const dy of [-2.5, 0, 2.5]) { s += promZRaw(x + dx, y + dy); n++; }
   v = s / n; _pzc.set(k, v); return v;
@@ -1299,13 +1432,29 @@ uniform sampler2D coast; uniform vec4 bounds; uniform float time, cel, night; un
         c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))) * vec3(0.86, 1.0, 1.06), 0.5 * uDark);          // under a grey sky the sea goes grey
         // white horses: from about 6 m/s of wind, short broken crests drawn out across it
         vec2 wq = vec2(dot(b, uWDir), dot(b, vec2(-uWDir.y, uWDir.x)));
-        float blow = smoothstep(5.0, 19.0, uWind);
+        float blow = max(smoothstep(5.0, 19.0, uWind), 0.75 * smoothstep(0.9, 2.8, uWave));      // wind tears the crests, and so does a high sea on its own
         float crest = noise(vec2(wq.x * 0.22 - time * 0.9, wq.y * 0.07)) * 0.62 + noise(vec2(wq.x * 0.07 - time * 0.35, wq.y * 0.03) + 11.0) * 0.38;
         float horses = blow * step(0.87 - 0.145 * blow, crest) * (1.0 - smoothstep(900.0, 4200.0, eye)) * smoothstep(4.0, 30.0, d);
+        // further out the single crests are too small to draw: broader broken streaks, riding the swell, out to the horizon
+        float ks = mix(1.0, 0.35, smoothstep(5000.0, 15000.0, eye));                                     // drawn larger the further off, so they never turn to noise
+        float far = noise(vec2(sq.x * 0.075 - time * 0.3, sq.y * 0.018) * ks) * 0.55 + noise(vec2(sq.x * 0.021 - time * 0.08, sq.y * 0.007) * ks + 5.0) * 0.45;
+        float torn = step(0.42, noise(vec2(sq.x * 0.16, sq.y * 0.05 + time * 0.1) * ks + 2.0));
+        horses = max(horses, blow * step(0.87 - 0.125 * blow, far + 0.04 * roll) * torn * smoothstep(500.0, 2000.0, eye) * (1.0 - smoothstep(12000.0, 34000.0, eye)) * 0.8);
         // surf breaking on the rocks: broken, breathing, wider the higher the sea
         float f = (1.0 + 0.6 * sin(time * 0.9 + n * 6.0)) * (0.55 + 0.75 * uWave);
         float brk = smoothstep(0.35, 0.6, noise(b * 0.35 + vec2(time * 0.12, -time * 0.07)));
         float foam = (cel > 0.5 ? step(d, f) : smoothstep(f, f * 0.3, d)) * mix(0.35, 1.0, brk);
+        // breakers: when there is a sea running, lines of foam come in one after the other, wider and longer the higher it is, most
+        // where the coast faces the waves; each leaves a lace of foam behind it
+        float big = smoothstep(0.7, 1.6, uWave), zone = 5.0 + 11.0 * min(uWave, 4.0), e2 = 14.0;
+        vec2 px = vec2(e2) / (bounds.zw - bounds.xy); vec4 cx = texture2D(coast, clamp(uv + vec2(px.x, 0.0), 0.0, 1.0)), cy = texture2D(coast, clamp(uv + vec2(0.0, px.y), 0.0, 1.0));
+        vec2 gd = vec2((cx.g < 0.99 ? cx.g * 64.0 : cx.r * 600.0) - d, (cy.g < 0.99 ? cy.g * 64.0 : cy.r * 600.0) - d); float gl = length(gd);
+        float face = gl > 0.5 ? smoothstep(-0.55, 0.45, dot(uSDir, -gd / gl)) : 0.6;                         // 1: the waves run straight at this shore, 0: it is in the lee
+        float reach = zone * mix(0.3, 1.0, face), T = max(uPeriod, 3.0), wob = 7.0 * noise(b * 0.045) + 2.5 * noise(b * 0.16);
+        float ph = fract((d + wob) / 15.0 + time / T), crestl = 1.0 - smoothstep(0.0, 0.10 + 0.10 * big, ph), lace = (1.0 - ph) * step(0.55, noise(b * 0.55 + time * 0.1));
+        float surf = max(step(0.5, crestl * (0.55 + 0.75 * noise(b * 0.11 + 9.0))), step(0.52, lace) * 0.6) * (1.0 - smoothstep(reach * 0.55, reach, d + 3.0 * noise(b * 0.3))) * big * inside * (1.0 - smoothstep(2500.0, 7000.0, eye));
+        foam = max(foam, surf);
+        foam = max(foam, big * inside * smoothstep(1800.0, 4200.0, eye) * step(d, (3.0 + 7.0 * uWave * mix(0.35, 1.0, face)) * (1.0 + smoothstep(6000.0, 24000.0, eye))) * step(0.35, noise(b * 0.02 + time * 0.12)));   // from far off: a white hem along the weather coast
         // little sun glints
         vec3 V = normalize(cameraPosition - vW);
         vec3 N = normalize(vec3((noise(b * 0.6 + time * 0.5) - 0.5) * 0.22, 1.0, (noise(b * 0.6 - time * 0.45 + 7.0) - 0.5) * 0.22));
@@ -1907,6 +2056,19 @@ function* roadMeshFor(tx, ty) {   // pauses every few ms (see buildDetailTile)
 
 // ---- chunky lava-stone walls ----
 const STONE = ['#3a3430', '#4a413a', '#2e2a27', '#5a4f46', '#433b35'].map((h) => new THREE.Color(h));
+const WALL_CUT = [[-2135.2, 5693.8], [-2439.9, 5799.2], [-2768.2, 5822.8]];   // walls Gianluca reported as not there: the whole run that passes the point goes
+const WALL_LOW = [[-1129, 4625.1, 0.4]];   // the mouth of Via Cala Pozzolana: a low ledge either side (Street View), not walls
+function lowWall(segs, x, y, h) {   // the walls of a lane near (x, y), both sides
+  let b = -1, bd = 3; for (let i = 0; i < segs.length; i += 6) { const d = Math.hypot((segs[i] + segs[i + 2]) / 2 - x, (segs[i + 1] + segs[i + 3]) / 2 - y); if (d < bd) { bd = d; b = i; } } if (b < 0) return;
+  const ang = (i) => Math.atan2(segs[i + 3] - segs[i + 1], segs[i + 2] - segs[i]), a0 = ang(b);
+  for (let i = 0; i < segs.length; i += 6) if (Math.hypot((segs[i] + segs[i + 2]) / 2 - x, (segs[i + 1] + segs[i + 3]) / 2 - y) < 16 && Math.abs(Math.sin(ang(i) - a0)) < 0.55) segs[i + 4] = Math.min(segs[i + 4], h);
+}
+function cutWall(segs, x, y) {   // take out the wall nearest to (x, y) and what is joined to it, up to 25 m away
+  const near = (i) => { const ax = segs[i], ay = segs[i + 1], dx = segs[i + 2] - ax, dy = segs[i + 3] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y); };
+  let b = -1, bd = 2.5; for (let i = 0; i < segs.length; i += 6) { const d = near(i); if (d < bd) { bd = d; b = i; } } if (b < 0) return;
+  const out = new Set([b]), go = [b]; while (go.length) { const i = go.pop(); for (let j = 0; j < segs.length; j += 6) { if (out.has(j) || near(j) > 25) continue; let hit = false; for (const a of [0, 2]) for (const c of [0, 2]) if (Math.hypot(segs[i + a] - segs[j + c], segs[i + a + 1] - segs[j + c + 1]) < 0.7) hit = true; if (hit) { out.add(j); go.push(j); } } }
+  for (const i of [...out].sort((p, q) => q - p)) segs.splice(i, 6);
+}
 function wallGeometry(segs, capers) {   // segs: [x0,y0,x1,y1,height,thick, ...] -> dry-stone walls (rubble shader, kind 7)
   // continuous walls (no more loose dark blocks): a battered section following the ground in ~2 m steps, a gently
   // irregular top, stone courses from the shader, capers here and there
@@ -2143,6 +2305,8 @@ LAP('t:roadside+clip'); yield; _lt = performance.now();   // town: no rural dry-
     if (nearTown(mx, my) || PROM.some((P) => inPolyBB(P, mx, my)) || SITE_CLEAR.some((r) => mx > r[0] && mx < r[2] && my > r[1] && my < r[3])) segs.splice(i, 6); }
   for (let i = 0; i < kept.length; i += 6) { const mx = (kept[i] + kept[i + 2]) / 2, my = (kept[i + 1] + kept[i + 3]) / 2;   // surveyed walls stay
     if (!SITE_CLEAR.some((r) => mx > r[0] && mx < r[2] && my > r[1] && my < r[3])) segs.push(...kept.slice(i, i + 6)); }
+  for (const [x, y, h] of WALL_LOW) if (x > x0 - 30 && x < x0 + DT + 30 && y > y0 - 30 && y < y0 + DT + 30) lowWall(segs, x, y, h);
+  for (const [x, y] of WALL_CUT) if (x > x0 - 30 && x < x0 + DT + 30 && y > y0 - 30 && y < y0 + DT + 30) cutWall(segs, x, y);
   // every wall drawn here is also solid for the car (and nothing else is)
   g.userData.walls = new Float32Array(segs);          // for the car: walls are solid
   // buildings owned by this tile, redrawn up close (the far GLB copy is hidden by owner)
@@ -2673,7 +2837,7 @@ function updateStudio() {
     document.body.classList.toggle('inStudio',inside);
   }
   if (nearParkedCar()) {
-    if (btn.textContent!=='Get in') btn.textContent='Get in';
+    if (I18N.src(btn)!=='Get in') btn.textContent='Get in';
     if (btn.hidden) btn.hidden=false; return;
   }
   if (!detailed) { if (!btn.hidden) btn.hidden=true; return; }
@@ -2696,7 +2860,7 @@ function updateStudio() {
   if (btn.hidden!==hide) btn.hidden=hide;
   if (!btn.hidden) {
     const label=CASA.open?'Close door':'Open door';
-    if (btn.textContent!==label) btn.textContent=label;
+    if (I18N.src(btn)!==label) btn.textContent=label;
   }
 }
 
@@ -5183,7 +5347,7 @@ function buildTown(T) {
     // one level stone slab at Q m with straight edges; a dark quay wall drops into the sea, a stone face meets the ground
     // 2026-12-06 (Gianluca: 'why two levels? road and banchina are at the same level'): the slab's height everywhere is the
     // drawn road edge nearest to it plus a kerb (14 cm, as the sidewalks), so it runs level with the road and follows it
-    const zq = promZAt;
+    const zq = promZAt, CONC = ['#d6d0c2', '#cfc9ba'].map((h) => new THREE.Color(h));   // west of the hotel the quay is a cast-concrete apron, not paving
     const P0 = ccw(pr), P = [];
     for (let i = 0; i < P0.length; i++) { const a = P0[i], c = P0[(i + 1) % P0.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
       for (let k = 0; k < n; k++) P.push([a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n]); }
@@ -5194,7 +5358,7 @@ function buildTown(T) {
       for (let cx = Math.floor(x0 / 2) * 2; cx < x1; cx += 2) for (let cy = Math.floor(y0 / 2) * 2; cy < y1; cy += 2) {
         const piece = clipToCell(P, cx, cy, cx + 2, cy + 2); if (piece.length < 3) continue;
         const pc = ccw(piece);
-        for (const t of THREE.ShapeUtils.triangulateShape(pc.map((p) => new THREE.Vector2(p[0], p[1])), [])) for (const k of t) tPush(pv, pc[k][0], pc[k][1], zq(pc[k][0], pc[k][1]), [0, 0, 1], slab, pc[k][0], pc[k][1], 0, 13); } }
+        for (const t of THREE.ShapeUtils.triangulateShape(pc.map((p) => new THREE.Vector2(p[0], p[1])), [])) for (const k of t) tPush(pv, pc[k][0], pc[k][1], zq(pc[k][0], pc[k][1]), [0, 0, 1], cx < -4452 ? CONC[(Math.floor(cx / 6) + Math.floor(cy / 6)) & 1] : slab, pc[k][0], pc[k][1], 0, cx < -4452 ? 2 : 13); } }
     for (let i = 0; i < P.length; i++) {
       const j = (i + 1) % P.length, a = P[i], c = P[j], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.05) continue;
       const nx = (c[1] - a[1]) / L, ny = -(c[0] - a[0]) / L, mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2;
@@ -5769,10 +5933,14 @@ function dms(v, pos, neg) { const s = v < 0 ? neg : pos; v = Math.abs(v); const 
 function setCoord(x, y, src) {
   const [lat, lon] = toLatLon(x, y), z = heightAt(x, y), el = $('coord');
   COORD.x = x; COORD.y = y; COORD.txt = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
-  const h = `${COORD.txt}<small>${z > 0.3 ? Math.round(z) + ' m high' : 'sea'} · copy</small>`;
+  const h = `${COORD.txt}<small>${z > 0.3 ? Math.round(z) + ' m' : '0 m'}</small>`;
   if (h !== COORD.html) { COORD.html = h; el.innerHTML = h; }
 }
-$('coord').onclick = () => { try { navigator.clipboard.writeText(COORD.txt); const el = $('coord'); el.classList.add('ok'); const sm = el.querySelector('small'); if (sm) sm.textContent = 'copied'; setTimeout(() => el.classList.remove('ok'), 1500); } catch (e) {} };
+async function copyText(t) {   // the clipboard, or the old way where the browser won't give it
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); return ok;
+}
+$('coord').onclick = $('dCopy').onclick = async () => { const ok = await copyText(COORD.txt), b = $('dCopy'); b.textContent = ok ? 'Copied ✓' : 'Could not copy'; b.classList.toggle('ok', ok); clearTimeout(COORD.ct); COORD.ct = setTimeout(() => { b.textContent = 'Copy coordinates'; b.classList.remove('ok'); }, 1600); };
 (window.__anim = window.__anim || []).push(() => {
   const now = performance.now(); if (now - (COORD.t || 0) < 150) return; COORD.t = now;
   if (VEH.mode === 'walk') setCoord(WALK.x, WALK.y, 'you');
@@ -6087,7 +6255,7 @@ async function meLoad() {
     else if (!v && ME.look) meSync(); }
   catch (e) { console.warn('islander load', e.message); }
 }
-import(new URL(MEDIA + 'islander.js', location.href).href).then((m) => { ISL = m; meApply(); meFace(); const nb = +new URLSearchParams(location.search).get('bots'); if (nb) { const go = () => (window.__ready ? setBots(Math.min(24, nb)) : setTimeout(go, 500)); go(); } }).catch((e) => console.warn('islander module', e));
+import(new URL(MEDIA + 'islander.js', location.href).href).then((m) => { ISL = m; I18N.options(ISL.OPT); meApply(); meFace(); const nb = +new URLSearchParams(location.search).get('bots'); if (nb) { const go = () => (window.__ready ? setBots(Math.min(24, nb)) : setTimeout(go, 500)); go(); } }).catch((e) => console.warn('islander module', e));
 meLoad();
 // ---- the creator (rebuilt 2026-12-23): your islander alive in the middle, every choice as a little picture of it, grouped
 // the way you'd think of them. Thumbnails are drawn one per frame on a small renderer of their own and kept.
@@ -6121,7 +6289,7 @@ const swatches = (k) => { const row = document.createElement('div'); row.classNa
 function creatorPresets(fresh) { if (!CRE.G || fresh) CRE.G = Array.from({ length: 8 }, (_, i) => ISL.cleanLook(ISL.randomLook(Math.random, CRE.gset ? CRE.look.gender : ['w', 'm'][i % 2]))); return CRE.G; }
 function creatorRender() {
   const body = $('cBody'), T = CTABS.find((t) => t[0] === CRE.tab), L = CRE.look; body.innerHTML = ''; THUMB.q = [];
-  $('cTabs').innerHTML = CTABS.map(([id, lab]) => `<button role="tab" data-t="${id}" aria-selected="${id === CRE.tab}">${lab}</button>`).join('');
+  $('cTabs').dataset.ctx = 'tab'; $('cTabs').innerHTML = CTABS.map(([id, lab]) => `<button role="tab" data-t="${id}" aria-selected="${id === CRE.tab}">${lab}</button>`).join('');
   for (const [k, lab, col] of T[2]) {
     const g = document.createElement('div'); g.className = 'cgrp'; g.innerHTML = `<b>${lab}</b>`;
     if (k === 'presets') {
@@ -6130,6 +6298,7 @@ function creatorRender() {
     } else if (ISL.COLORS[k]) g.append(swatches(k));
     else {
       const row = document.createElement('div'); row.className = 'ctiles';
+      row.dataset.ctx = k;
       for (const [id, name] of ISL.OPT[k]) { const b = document.createElement('button'), im = document.createElement('img'), sp = document.createElement('span'); im.alt = ''; sp.textContent = name; b.append(im, sp); b.setAttribute('aria-pressed', L[k] === id); b.onclick = () => creatorSet(k, id); row.append(b); thumbWant(im, thumbFor(k, id, col), tfoc(k)); }
       g.append(row);
       const off = { pattern: L.pattern === 'plain' && !['jacket', 'cardigan', 'vest', 'apron', 'sailor'].includes(L.top), streak: L.streak === 'plain', hair: L.hair === 'bald' && L.facial === 'none' && L.brows === 'none' }[k] ?? L[k] === 'none';
@@ -6202,8 +6371,8 @@ addEventListener('keydown', (e) => { if (CRE.open && e.key === 'Escape') { e.sto
 for (const id of ['qMe', 'wCreate', 'hudMe']) $(id).onclick = (e) => { e.stopPropagation(); openCreator(); };
 function meFace() {   // the button wears your islander's face and name; without one it asks you to make one
   const has = !!ME.look; document.body.classList.toggle('noislander', !has);
-  $('qMeL').textContent = has ? ME.name || 'Your islander' : 'Create your islander'; $('qMe').title = has ? 'Change your islander' : 'Create your islander';
-  $('wIslT').innerHTML = has ? `Ciao, <b></b>. Where to?` : 'First, who are you on the island?'; if (has) $('wIslT').querySelector('b').textContent = ME.name || 'islander'; $('wCreate').hidden = has;
+  $('qMeL').toggleAttribute('data-raw', has && !!ME.name); $('qMeL').textContent = has ? ME.name || 'Your islander' : 'Create your islander'; $('qMe').dataset.tip = has ? 'Change your islander' : 'Create your islander';
+  $('wIslT').innerHTML = has ? `Ciao, <b></b>. Where to?` : 'First, who are you on the island?'; if (has) $('wIslT').querySelector('b').dataset.raw = ''; if (has) $('wIslT').querySelector('b').textContent = ME.name || 'islander'; $('wCreate').hidden = has;
   if (has && ISL) try { const u = thumbDraw(ISL.cleanLook(ME.look), 'face', 96, 96); $('qMeI').src = u; $('qMeI').hidden = false; $('qMe').querySelector('svg').style.display = 'none'; } catch (e) { console.warn('portrait', e.message); }
   if (!has) { $('qMeI').hidden = true; $('qMe').querySelector('svg').style.display = ''; }
 }
@@ -6221,6 +6390,13 @@ function vehSync() {
 for (const b of document.querySelectorAll('#styleSeg button')) b.onclick = () => setRallyStyle(b.dataset.st);
 for (const b of document.querySelectorAll('#vehSeg button')) b.onclick = () => { if (RALLY.state !== 'idle') { vMsg('No changing cars during a stage'); return; } if (VEH.mode === 'car' && VEH.car) { makeCar(b.dataset.car, true); VEH.car.group.visible = true; } else VEH.carType = b.dataset.car; vehSync(); };
 for (const im of document.querySelectorAll('#loading img[data-thumb]')) im.src = MEDIA + 'thumb_' + im.dataset.thumb + '.webp';
+// tooltips: a small label by the icon you point at (or reach with Tab); not on touch
+{ const el = $('tip'); let cur = null, t = 0;
+  const hide = () => { cur = null; clearTimeout(t); el.hidden = true; }, show = (b) => { const s_ = b.dataset.tip; if (!s_) return; el.textContent = s_.replace(/ \((.)\)$/, ''); const k = s_.match(/ \((.)\)$/); if (k) { const kb = document.createElement('kbd'); kb.textContent = k[1]; el.append(' ', kb); }
+    el.hidden = false; const q = b.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight; el.style.left = Math.max(8, Math.min(innerWidth - w - 8, q.left + q.width / 2 - w / 2)) + 'px'; el.style.top = (q.top > innerHeight / 2 ? q.top - h - 10 : q.bottom + 10) + 'px'; };
+  document.addEventListener('pointerover', (e) => { if (e.pointerType === 'touch') return; const b = e.target.closest && e.target.closest('[data-tip]'); if (b === cur) return; const warm = !el.hidden; hide(); if (!b) return; cur = b; t = setTimeout(() => { if (cur === b) show(b); }, warm ? 0 : 180); });
+  document.addEventListener('pointerdown', hide, true); document.addEventListener('pointerleave', hide); addEventListener('blur', hide);
+  document.addEventListener('focusin', (e) => { const b = e.target.closest && e.target.closest('[data-tip]'); if (b && b.matches(':focus-visible')) { hide(); cur = b; show(b); } }); document.addEventListener('focusout', hide); }
 // first-time hints, one per mode, in plain words; gone after you have used the controls (or after 12 s)
 const HINTS = { map: ['<span><b>Drag</b> to move</span><span><b>Scroll</b> to zoom</span><span><b>Right-drag</b> to tilt and turn</span>', '<span><b>Drag</b> to move</span><span><b>Pinch</b> to zoom</span><span><b>Two fingers</b> to tilt and turn</span>'],
   car: ['<span><b>W</b> to drive, <b>A</b> <b>D</b> to steer</span><span><b>Esc</b> back to the map</span>', '<span>Hold <b>Gas</b> and steer with the left pad</span>'],
@@ -6245,13 +6421,22 @@ $('mPhoto').onclick = () => setPhoto(true); $('photoExit').onclick = (e) => { e.
 addEventListener('pointerdown', (e) => { if (document.body.classList.contains('photo') && e.pointerType === 'touch' && VEH.mode === 'map' && e.target === renderer.domElement && e.isPrimary) { PHOTO_TAP = [e.clientX, e.clientY, performance.now()]; } }, true);
 addEventListener('pointerup', (e) => { if (PHOTO_TAP && document.body.classList.contains('photo') && Math.hypot(e.clientX - PHOTO_TAP[0], e.clientY - PHOTO_TAP[1]) < 8 && performance.now() - PHOTO_TAP[2] < 400) setPhoto(false); PHOTO_TAP = null; }, true);
 let PHOTO_TAP = null;
-const HELP_HTML = `<h3>Pantelleria in 3D</h3>
+const HELP_HTML = { en: `<h3>Pantelleria in 3D</h3>
   <h4>The map</h4>Drag to move · right-drag (or two fingers) to turn and tilt · wheel or pinch to zoom · double-click to go closer.<br><kbd>/</kbd> find a place · <kbd>L</kbd> place names · <kbd>S</kbd> street names · <kbd>H</kbd> time of day · <kbd>P</kbd> photo mode
-  <h4>Car <kbd>2</kbd></kbd></h4>The first press shows where the car will start: click a road to move the marker, press again to drive.<br><kbd>W</kbd> gas <kbd>S</kbd> brake <kbd>A</kbd><kbd>D</kbd> steer <kbd>Space</kbd> handbrake <kbd>V</kbd> Panda → rally car → Vespa → go-kart (hold <kbd>Space</kbd> while steering to drift and charge a mini-turbo) <kbd>Y</kbd> timed rally stage
+  <h4>Car <kbd>2</kbd></h4>The first press shows where the car will start: click a road to move the marker, press again to drive.<br><kbd>W</kbd> gas <kbd>S</kbd> brake <kbd>A</kbd><kbd>D</kbd> steer <kbd>Space</kbd> handbrake <kbd>V</kbd> Spiaggina → rally car → Vespa → go-kart (hold <kbd>Space</kbd> while steering to drift and charge a mini-turbo) <kbd>Y</kbd> timed rally stage
+  <h4>On foot <kbd>5</kbd></h4><kbd>W</kbd><kbd>S</kbd> walk <kbd>A</kbd><kbd>D</kbd> step aside <kbd>Shift</kbd> walk or run
   <h4>Plane <kbd>3</kbd></h4><kbd>S</kbd> pull up <kbd>W</kbd> push down <kbd>A</kbd><kbd>D</kbd> bank <kbd>Shift</kbd> / <kbd>Ctrl</kbd> throttle <kbd>T</kbd> start on a runway (again for the next one). Lined up with a runway, the panel tells you if you are too high or too low.
   <h4>Helicopter <kbd>4</kbd></h4>It hovers by itself. <kbd>Shift</kbd> up <kbd>Ctrl</kbd> down <kbd>W</kbd><kbd>S</kbd> forward and back <kbd>A</kbd><kbd>D</kbd> turn <kbd>L</kbd> auto-land <kbd>N</kbd> next landing spot
-  <h4>Everywhere</h4><kbd>C</kbd> camera · <kbd>M</kbd> sound · <kbd>Esc</kbd> back to the map · <kbd>1</kbd>–<kbd>4</kbd> switch mode. A gamepad works too.`;
-function showHelp(first) { $('helpBody').innerHTML = HELP_HTML; $('help').hidden = false; closePops(); try { localStorage.setItem('pan.seen', '1'); } catch (e) {} }
+  <h4>Everywhere</h4><kbd>C</kbd> camera · <kbd>M</kbd> sound · <kbd>Esc</kbd> back to the map · <kbd>1</kbd>–<kbd>5</kbd> switch mode. A gamepad works too.`,
+it: `<h3>Pantelleria in 3D</h3>
+  <h4>La mappa</h4>Trascina per spostarti · tasto destro (o due dita) per girare e inclinare · rotella o pizzico per lo zoom · doppio clic per avvicinarti.<br><kbd>/</kbd> cerca un luogo · <kbd>L</kbd> nomi dei luoghi · <kbd>S</kbd> nomi delle strade · <kbd>H</kbd> ora del giorno · <kbd>P</kbd> modalità foto
+  <h4>Auto <kbd>2</kbd></h4>Il primo clic mostra da dove parte l’auto: clicca una strada per spostare il segnale, premi ancora per guidare.<br><kbd>W</kbd> gas <kbd>S</kbd> freno <kbd>A</kbd><kbd>D</kbd> sterzo <kbd>Spazio</kbd> freno a mano <kbd>V</kbd> Spiaggina → auto da rally → Vespa → go-kart (tieni <kbd>Spazio</kbd> mentre sterzi per derapare e caricare un mini-turbo) <kbd>Y</kbd> prova speciale a tempo
+  <h4>A piedi <kbd>5</kbd></h4><kbd>W</kbd><kbd>S</kbd> cammina <kbd>A</kbd><kbd>D</kbd> di lato <kbd>Shift</kbd> passo o corsa
+  <h4>Aereo <kbd>3</kbd></h4><kbd>S</kbd> tira su <kbd>W</kbd> spingi giù <kbd>A</kbd><kbd>D</kbd> inclina <kbd>Shift</kbd> / <kbd>Ctrl</kbd> gas <kbd>T</kbd> parti da una pista (ancora per la prossima). In linea con una pista, il pannello ti dice se sei troppo alto o troppo basso.
+  <h4>Elicottero <kbd>4</kbd></h4>Resta in volo da solo. <kbd>Shift</kbd> su <kbd>Ctrl</kbd> giù <kbd>W</kbd><kbd>S</kbd> avanti e indietro <kbd>A</kbd><kbd>D</kbd> gira <kbd>L</kbd> atterraggio automatico <kbd>N</kbd> prossima piazzola
+  <h4>Sempre</h4><kbd>C</kbd> visuale · <kbd>M</kbd> audio · <kbd>Esc</kbd> torna alla mappa · <kbd>1</kbd>–<kbd>5</kbd> cambia modo. Funziona anche un gamepad.` };
+I18N.on(() => { $('helpBody').innerHTML = HELP_HTML[I18N.lang]; });
+function showHelp(first) { $('helpBody').innerHTML = HELP_HTML[I18N.lang]; $('help').hidden = false; closePops(); try { localStorage.setItem('pan.seen', '1'); } catch (e) {} }
 $('mHelp').onclick = () => showHelp(); $('helpClose').onclick = () => { $('help').hidden = true; };
 // ---- welcome card (2026-12-09): what this is + how to explore; it is the loading screen too ----
 const WELCOME = { open: true };
@@ -6569,8 +6754,8 @@ function toyTire(r, w, rim = '#f4f1ea') {   // fat round tyre, a coloured hub wi
 
 // where the islander sits and what it holds, in each vehicle's model frame (+x forward, +y up, +z = the vehicle's right)
 const SEATS = {
-  panda: { k: 1.22, seat: [-0.42, 0.48, -0.33], ankles: [[0.6, 0.32, -0.45], [0.6, 0.32, -0.21]], wrists: [[0.3, 1.04, -0.47], [0.3, 1.04, -0.19]], lean: 0.08, on: 'body', off: 0.55 },
-  rally: { k: 1.18, seat: [-0.44, 0.42, -0.36], ankles: [[0.7, 0.28, -0.48], [0.7, 0.28, -0.24]], wrists: [[0.28, 0.98, -0.5], [0.28, 0.98, -0.22]], lean: 0.12, on: 'body', off: 0.55 },
+  panda: { k: 1.22, seat: [-0.42, 0.48, -0.33], ankles: [[0.12, 0.5, -0.45], [0.12, 0.5, -0.21]], wrists: [[0.12, 1.09, -0.49], [0.12, 1.09, -0.17]], lean: 0.08, on: 'body', off: 0.55 },
+  rally: { k: 1.18, seat: [-0.44, 0.42, -0.36], ankles: [[0.1, 0.45, -0.48], [0.1, 0.45, -0.24]], wrists: [[0.1, 1.02, -0.52], [0.1, 1.02, -0.2]], lean: 0.12, on: 'body', off: 0.55 },
   vespa: { seat: [-0.2, 0.93, 0], pose: 'vespa', on: 'body', off: 0.55 },
   kart: { seat: [-0.36, 0.38, 0], ankles: [[0.42, 0.36, -0.13], [0.42, 0.36, 0.13]], wrists: [[0.22, 0.6, -0.14], [0.22, 0.6, 0.14]], lean: 0.25, knee: [0, 1, 0], on: 'body', off: 0.3 },
   plane: { k: 1.25, seat: [0.5, 0.94, 0], ankles: [[1.45, 0.82, -0.15], [1.45, 0.82, 0.15]], wrists: [[1.0, 1.12, 0.06], [0.82, 1.12, -0.3]], lean: 0.05, on: 'group' },
@@ -6581,7 +6766,8 @@ function seatedGeo(kind, who) {
   if (!ISL) return null;
   const S = SEATS[kind], look = ISL.cleanLook(who || ME.look || ISL.DEFAULT), k = S.k || 1, sc = HEIGHT_SC[look.height] * k, [sx, sy, sz] = S.seat;
   const toC = ([X, Y, Z]) => new THREE.Vector3(-(Z - sz) / sc, 0.62 + (Y - sy) / sc, (X - sx) / sc), dirC = ([X, Y, Z]) => new THREE.Vector3(-Z, Y, X);
-  const pose = S.pose ? ISL.POSES[S.pose] : { sit: true, lean: S.lean || 0, ankles: S.ankles.map(toC), wrists: S.wrists.map(toC), kneeHint: dirC(S.knee || [1, 0.6, 0]), elbowHint: dirC([-0.6, -1, 0]) };
+  const side = (q) => q.map(toC).sort((a, b) => a.x - b.x);   // the left hand to the left shoulder: listed by the vehicle's z they came out crossed (2026-12-23)
+  const pose = S.pose ? ISL.POSES[S.pose] : { sit: true, lean: S.lean || 0, ankles: side(S.ankles), wrists: side(S.wrists), kneeHint: dirC(S.knee || [1, 0.6, 0]), elbowHint: dirC([-0.6, -1, 0]) };
   const g = ISL.islanderGeo(look, pose);
   g.translate(0, -0.62 * sc / k, 0); g.scale(k, k, k); g.rotateY(Math.PI / 2); g.translate(sx, sy, sz);
   return g;
@@ -6596,7 +6782,16 @@ function attachRider(m, kind, who) {   // (re)seat an islander (yours unless `wh
   m.riderMesh = mesh; styleMeshes(mesh);
 }
 
-function carModel(col) {   // the Spiaggina (2026-12-12; was 'Panda'): a round little open beach car, wicker seats, folded hood
+function strawRoof(x0, x1, w, y, posts) {   // a beach-hut canopy: poles, a woven mat of straw bundles, a ragged fringe all round
+  const T3 = ['#d9b45f', '#e6c878', '#c49a48'], WOOD = '#8a6238', L = x1 - x0, n = Math.round(L / 0.085), out = posts.map(([ax, ay, az, bx, bz]) => strut(ax, ay, az, bx, y, bz, 0.055, WOOD)), sag = (z) => -0.16 * Math.pow(Math.abs(z) / (w / 2), 2);
+  for (const z of [-w / 2 + 0.1, 0, w / 2 - 0.1]) out.push(strut(x0, y - 0.02 + sag(z), z, x1, y - 0.02 + sag(z), z, 0.045, WOOD));
+  for (let k = 0; k <= n; k++) { const x = x0 + L * k / n, j = rnd(k, 71) * 0.03; for (const q of [-1, 1]) for (const [z0, z1] of [[0, w / 4], [w / 4, w / 2 + 0.05 + j]]) out.push(strut(x, y + 0.05 + sag(z0) + j * 0.5, q * z0, x + (rnd(k, 72) - 0.5) * 0.04, y + 0.05 + sag(z1) + j * 0.5, q * z1, 0.1, T3[(k + (q > 0 ? 1 : 0) + (z0 ? 1 : 0)) % 3])); }
+  const tuft = (x, z, yy, k, ax) => { const h = 0.13 + 0.1 * rnd(k, 73), g = new THREE.ConeGeometry(0.045, h, 4).rotateX(Math.PI); g.rotateX((ax ? 0 : Math.sign(z)) * -0.25).rotateZ(ax * 0.25); out.push(colorize(g.translate(x, yy + 0.02 - h / 2, z), T3[k % 3])); };
+  const m = Math.round(L / 0.09); for (let k = 0; k <= m; k++) for (const q of [-1, 1]) tuft(x0 + L * k / m, q * (w / 2 + 0.05), y + 0.04 + sag(w / 2), k * 2 + (q > 0 ? 1 : 0), 0);
+  const c = Math.round(w / 0.09); for (let k = 0; k <= c; k++) for (const q of [0, 1]) { const z = -w / 2 + w * k / c; tuft(q ? x1 + 0.03 : x0 - 0.03, z, y + 0.05 + sag(z), k + 200 * q, q ? 1 : -1); }
+  return out;
+}
+function carModel(col, straw = false) {   // the Spiaggina (2026-12-12; was 'Panda'): a round little open beach car, wicker seats, folded hood
   const BODY = col, DARK = '#3a3532', LIGHT = '#fff3c4', RED = '#d9453a', TRIM = '#f4f1ea', SEAT = '#d9b77a';
   const wheelsAt = [[1.1, 0.72], [1.1, -0.72], [-1.1, 0.72], [-1.1, -0.72]], R = 0.34;
   const body = loftGeo([
@@ -6614,15 +6809,15 @@ function carModel(col) {   // the Spiaggina (2026-12-12; was 'Panda'): a round l
   }, 0.06);
   const pil = (x0, x1, z, t = 0.1) => strut(x0, 1.0, z, x1, 1.98, z * 0.93, t, BODY);
   const bits = [
+    ...(straw ? strawRoof(-1.42, 0.72, 1.56, 2.08, [[0.76, 1.02, -0.68, 0.6, -0.66], [0.76, 1.02, 0.68, 0.6, 0.66], [-1.3, 1.02, -0.66, -1.3, -0.66], [-1.3, 1.02, 0.66, -1.3, 0.66]]) : []),
     // open top (a cabrio, like the canvas-roof Pandas): windscreen frame, a roll hoop, the hood folded behind the seats
     ...[-1, 1].map((s) => strut(0.78, 1.02, s * 0.7, 0.5, 1.62, s * 0.66, 0.08, BODY)),
     strut(0.5, 1.62, -0.66, 0.5, 1.62, 0.66, 0.08, BODY),
-    strut(-1.05, 1.02, -0.66, -1.05, 1.62, -0.6, 0.08, TRIM), strut(-1.05, 1.02, 0.66, -1.05, 1.62, 0.6, 0.08, TRIM), strut(-1.05, 1.62, -0.6, -1.05, 1.62, 0.6, 0.08, TRIM),
-    rbox(0.42, 0.2, 1.36, -1.38, 1.1, 0, '#d9cbb0', 0.08),                                                                    // folded hood
+    ...(straw ? [rbox(0.36, 0.1, 0.9, -1.4, 1.1, 0.12, '#f4f1ea', 0.04), rbox(0.37, 0.105, 0.12, -1.4, 1.1, 0.02, '#1f6e8c', 0.03), rbox(0.37, 0.105, 0.12, -1.4, 1.1, 0.3, '#1f6e8c', 0.03), disc(0.09, 0.5, -1.4, 1.2, -0.42, '#1f6e8c', 'x', 12), ball(0.17, -1.38, 1.24, 0.42, '#f4f1ea')] : [strut(-1.05, 1.02, -0.66, -1.05, 1.62, -0.6, 0.08, TRIM), strut(-1.05, 1.02, 0.66, -1.05, 1.62, 0.6, 0.08, TRIM), strut(-1.05, 1.62, -0.6, -1.05, 1.62, 0.6, 0.08, TRIM), rbox(0.42, 0.2, 1.36, -1.38, 1.1, 0, '#d9cbb0', 0.08)]),   /* towels, a rolled mat and a beach ball; or a roll hoop and folded hood */
+                                                                       // folded hood
     rbox(0.22, 0.12, 1.4, 0.62, 1.0, 0, DARK, 0.04),                                                                          // dashboard
-    colorize(new THREE.TorusGeometry(0.16, 0.028, 8, 20).rotateY(Math.PI / 2).rotateZ(0.55).translate(0.36, 1.08, -0.33), '#2b2420'),   // steering wheel
-    strut(0.52, 0.98, -0.33, 0.38, 1.08, -0.33, 0.04, '#2b2420'),
-    ...[-0.33, 0.33].map((z) => rbox(0.14, 0.42, 0.44, -0.64, 1.02, z, SEAT, 0.06)),                                        // low seat backs
+    ...steering(0.22, 1.09, -0.33, 0.165, 0.4, 0.58, 0.98),
+    ...[-0.33, 0.33].map((z) => rbox(0.14, 0.66, 0.44, -0.68, 0.88, z, SEAT, 0.06)),                                        // low seat backs
     ...[-1, 1].flatMap((s) => lamp(1.74, 0.82, s * 0.47, 0.15, LIGHT)),                                                      // big round headlamps
     ...[-1, 1].map((s) => disc(0.08, 0.05, -1.75, 0.84, s * 0.5, RED)),                                                       // round tail lamps
     rbox(0.18, 0.16, 1.5, 1.76, 0.44, 0, DARK, 0.06), rbox(0.18, 0.16, 1.5, -1.77, 0.44, 0, DARK, 0.06),                       // bumpers
@@ -6631,58 +6826,60 @@ function carModel(col) {   // the Spiaggina (2026-12-12; was 'Panda'): a round l
     ...[-1, 1].flatMap((s) => [ball(0.07, 0.76, 1.12, s * 0.84, BODY, 0.6, 0.8, 1), strut(0.74, 1.02, s * 0.76, 0.76, 1.1, s * 0.82, 0.03, DARK)]),   // mirrors
     ...archFlares(wheelsAt, 0.43, 0.79, R, DARK, 0.08),
   ];
-  const g = new THREE.Group(), bodyG = new THREE.Group(); bodyG.position.y = 0.55; const bm = vMesh(mergeGeos([body, ...bits])); bm.position.y = -0.55; bodyG.add(bm); g.add(bodyG);
+  const g = new THREE.Group(), bodyG = new THREE.Group(); bodyG.position.y = 0.55; const bm = vMesh(mergeGeos([...openCabin(body, { x0: -1.0, x1: 0.54, zw: 0.6, cut: 0.84, sill: 1.03, floor: 0.43, rim: TRIM, lining: '#8f7f68', mat: '#6d5f4e', seat: SEAT, seatY: 0.47 }), ...bits])); bm.position.y = -0.55; bodyG.add(bm); g.add(bodyG);
   const { wheels, pivots } = wheelSet(g, wheelsAt, R, 0.24, TRIM);
   return { group: g, body: bodyG, wheels, pivots, wr: R, blur: addWheelBlur(wheels.map((w) => w.parent), R) };
 }
-function rallyModel() {   // 2026-12-12: a proper (toy) rally car — boxy hatch, flared arches, roof scoop and wing, light pod,
-  // stripes and a number, mud flaps; the windows are open frames so you still see your islander at the wheel
-  const BODY = '#f4f1ea', BLUE = '#1f6e8c', RED = '#d9453a', GOLD = '#f2c879', DARK = '#2b2725', LIGHT = '#fff6cf';
-  const wheelsAt = [[1.28, 0.76], [1.28, -0.76], [-1.24, 0.76], [-1.24, -0.76]], R = 0.35;
-  const stripe = (x, y, z) => {   // the livery: a blue band and a red pinstripe over the body, sweeping up over the bonnet
-    const t = y - 0.62 - Math.max(0, x - 0.6) * 0.22;
-    if (Math.abs(t) < 0.07) return BLUE; if (Math.abs(t - 0.11) < 0.025) return RED; return BODY; };
+function openCabin(shell, { x0, x1, zw, cut, sill, floor, rim, lining = '#4a423c', mat = '#2f2a27', seat, seatY }) {   // cut the top out of a lofted body, line the hole, finish its edge; two seats with cushions
+  const n = shell.attributes.position.count, P = shell.attributes.position, keep = [];
+  for (let i = 0; i + 5 < n; i += 6) { let x = 0, y = 0, z = 0; for (let k = 0; k < 6; k++) { x += P.getX(i + k) / 6; y += P.getY(i + k) / 6; z += P.getZ(i + k) / 6; } if (!(x > x0 && x < x1 && Math.abs(z) < zw && y > cut)) for (let k = 0; k < 6; k++) keep.push(i + k); }   // by whole quads: a clean edge
+  const g = new THREE.BufferGeometry(); for (const k of Object.keys(shell.attributes)) { const a = shell.attributes[k], d = a.itemSize, o = new Float32Array(keep.length * d); keep.forEach((q, j) => { for (let c = 0; c < d; c++) o[j * d + c] = a.array[q * d + c]; }); g.setAttribute(k, new THREE.BufferAttribute(o, d)); }
+  const L = x1 - x0, m = (x0 + x1) / 2, h = sill - floor;
+  return [g, rbox(L, 0.05, zw * 2, m, floor, 0, mat, 0.01), ...[-1, 1].flatMap((q) => [rbox(L, h, 0.05, m, floor + h / 2, q * (zw + 0.02), lining, 0.01), strut(x0, sill, q * zw, x1, sill, q * zw, 0.075, rim), rbox(0.36, 0.1, 0.03, m + 0.1, sill - 0.2, q * (zw - 0.02), mat, 0.01)]),
+    rbox(0.05, h, zw * 2, x0, floor + h / 2, 0, lining, 0.01), rbox(0.05, h, zw * 2, x1, floor + h / 2, 0, lining, 0.01), strut(x0, sill, -zw, x0, sill, zw, 0.075, rim), strut(x1, sill, -zw, x1, sill, zw, 0.075, rim),
+    ...[-0.35, 0.35].map((z) => rbox(0.5, 0.14, 0.46, -0.4, seatY, z, seat, 0.05)), rbox(0.5, 0.1, 0.12, -0.05, floor + 0.07, 0, lining, 0.02), strut(0.1, floor + 0.1, 0, 0.06, floor + 0.3, 0, 0.025, '#2b2420'), ball(0.04, 0.06, floor + 0.32, 0, rim)];
+}
+function steering(x, y, z, r, tilt, dashX, dashY) {   // a wheel with three spokes and a hub, on its column
+  const T = (g) => g.rotateY(Math.PI / 2).rotateZ(tilt).translate(x, y, z), D = '#2b2420';
+  return [T(colorize(new THREE.TorusGeometry(r, 0.026, 8, 24), D)), T(colorize(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 14).rotateX(Math.PI / 2), D)), ...[0, 2.35, 3.93].map((a) => T(colorize(new THREE.BoxGeometry(0.03, r, 0.014).translate(0, -r / 2, 0).rotateZ(a), '#55504a'))), strut(dashX, dashY, z, x, y, z, 0.035, D)];
+}
+function rallyModel() {   // 2026-12-23: our own toy of an '80s rally hatchback — short, tall and square, with swollen box arches, a surprised
+  // face, a rack of lamps, a wing on the tailgate and mud flaps; open windows so you see your islander at the wheel
+  const RED = '#d8402f', CREAM = '#f6eedd', TEAL = '#1f6e8c', MUST = '#f0b53c', DARK = '#2b2725', LIGHT = '#fff3b8', GREY = '#8f8a82';
+  const wheelsAt = [[1.28, 0.78], [1.28, -0.78], [-1.24, 0.78], [-1.24, -0.78]], R = 0.37;
   const body = loftGeo([
-    { x: -2.08, w: 1.56, h: 0.5, y: 0.62, p: 3.2 },
-    { x: -1.95, w: 1.88, h: 0.66, y: 0.63, p: 3.8 },
-    { x: 1.4, w: 1.88, h: 0.62, y: 0.6, p: 3.8 },
-    { x: 2.06, w: 1.7, h: 0.44, y: 0.52, p: 3.2 },
-    { x: 2.2, w: 1.36, h: 0.3, y: 0.46, p: 2.6 },
-  ], 48, (x, y, z) => {
-    if (y < 0.36) return DARK;
-    if (Math.abs(z) > 0.88 && y > 0.4 && y < 0.92 && (Math.abs(x - 0.95) < 0.015 || Math.abs(x + 0.45) < 0.015)) return DARK;
-    if (Math.abs(z) > 0.6) return stripe(x, y, z);
-    if (y > 0.88 && Math.abs(z) < 0.2) return BLUE;      // centre stripe over bonnet and boot
-    return BODY;
+    { x: -1.98, w: 1.62, h: 0.62, y: 0.66, p: 6 }, { x: -1.9, w: 1.72, h: 0.72, y: 0.66, p: 8 }, { x: 0.8, w: 1.74, h: 0.72, y: 0.66, p: 8 },
+    { x: 1.86, w: 1.7, h: 0.62, y: 0.62, p: 8 }, { x: 1.98, w: 1.58, h: 0.5, y: 0.6, p: 6 },
+  ], 56, (x, y, z) => {
+    if (y < 0.4) return DARK;
+    if (Math.abs(z) > 0.8 && y > 0.44 && y < 0.96 && (Math.abs(x - 0.72) < 0.018 || Math.abs(x + 0.42) < 0.018)) return DARK;            // doors
+    const k = y - 0.5 - (x + 2) * 0.045; if (Math.abs(z) > 0.7) return k < 0.1 ? CREAM : k < 0.15 ? MUST : k < 0.21 ? TEAL : RED;            // the livery climbs towards the tail
+    if (y > 0.9 && x > 0.7 && z > 0.1 && z < 0.5) return z < 0.18 || z > 0.42 ? MUST : CREAM;                                             // off-centre bonnet stripe
+    return RED;
   }, 0.05);
-  const pil = (x0, x1, z, t) => strut(x0, 0.92, z, x1, 1.9, z * 0.86, t, BODY);
+  const pil = (x0, x1, z, t) => strut(x0, 0.98, z, x1, 1.86, z * 0.9, t, RED), eye = (q) => [disc(0.215, 0.1, 1.98, 0.71, q * 0.5, DARK, 'x', 22), disc(0.18, 0.12, 1.995, 0.71, q * 0.5, LIGHT, 'x', 22), disc(0.075, 0.13, 2.0, 0.735, q * 0.47, '#ffffff', 'x', 14), rbox(0.1, 0.05, 0.42, 2.0, 0.95, q * 0.5, RED, 0.02).rotateX(0)];
+  const arch = (x, q) => [rbox(0.98, 0.16, 0.2, x, 0.86, q * 0.93, RED, 0.06), rbox(0.2, 0.42, 0.2, x - 0.44, 0.62, q * 0.93, RED, 0.06), rbox(0.2, 0.42, 0.2, x + 0.44, 0.62, q * 0.93, RED, 0.06), colorize(new THREE.TorusGeometry(0.43, 0.035, 6, 18, Math.PI).translate(x, 0.4, q * 1.03), DARK)];
   const bits = [
-    ...[-1, 1].flatMap((s) => [pil(0.95, 0.5, s * 0.82, 0.11), pil(-0.42, -0.44, s * 0.82, 0.1), pil(-1.8, -1.42, s * 0.82, 0.16)]),
-    loftGeo([{ x: 0.56, w: 1.38, h: 0.08, y: 1.92, p: 3 }, { x: 0.36, w: 1.46, h: 0.13, y: 1.95, p: 3.2 }, { x: -1.36, w: 1.46, h: 0.13, y: 1.95, p: 3.2 }, { x: -1.5, w: 1.38, h: 0.08, y: 1.92, p: 3 }], 28,
-      (x, y, z) => (Math.abs(z) < 0.2 ? BLUE : BODY), 0.1),                                                                  // roof
-    rbox(0.48, 0.12, 0.34, 0.1, 2.06, 0, DARK, 0.05),                                                                        // roof scoop
-    loftGeo([{ x: -0.72, w: 0.4, h: 0.05, y: 2.1, p: 2.6 }, { x: 0.72, w: 0.4, h: 0.05, y: 2.1, p: 2.6 }], 10, () => RED, 0).rotateY(-Math.PI / 2).translate(-1.58, 0, 0),   // roof wing
-    ...[-1, 1].map((s) => rbox(0.14, 0.18, 0.04, -1.55, 2.0, s * 0.5, DARK, 0.015)),
-    rbox(0.62, 0.1, 0.5, 1.5, 0.94, 0, DARK, 0.05),                                                                          // bonnet scoop
-    rbox(1.1, 0.24, 0.12, 2.25, 0.62, 0, DARK, 0.05),                                                                       // light pod
-    ...[-0.39, -0.13, 0.13, 0.39].flatMap((z) => lamp(2.32, 0.62, z, 0.1, LIGHT, '#2b2420')),
-    ...[-1, 1].flatMap((s) => lamp(2.14, 0.47, s * 0.58, 0.08, LIGHT)),
-    rbox(0.22, 0.12, 1.5, 0.72, 0.94, 0, DARK, 0.04),                                                                         // dash
-    colorize(new THREE.TorusGeometry(0.15, 0.03, 8, 20).rotateY(Math.PI / 2).rotateZ(0.5).translate(0.36, 1.0, -0.36), '#2b2420'),
-    strut(0.6, 0.92, -0.36, 0.4, 1.0, -0.36, 0.04, '#2b2420'),
-    ...[-0.36, 0.36].map((z) => rbox(0.14, 0.44, 0.46, -0.66, 0.98, z, RED, 0.06)),
-    ...[-1, 1].map((s) => colorize(new THREE.CircleGeometry(0.22, 24).rotateY(s > 0 ? 0 : Math.PI).translate(-0.05, 0.72, s * 0.945), BODY)),   // door roundels
-    ...[-1, 1].flatMap((s) => [colorize(new THREE.TorusGeometry(0.22, 0.02, 6, 24).rotateY(s > 0 ? 0 : Math.PI).translate(-0.05, 0.72, s * 0.947), DARK), rbox(0.04, 0.2, 0.012, -0.05, 0.72, s * 0.95, DARK, 0.004), rbox(0.11, 0.035, 0.012, -0.03, 0.8, s * 0.95, DARK, 0.004)]),   // a "7"
-    ...[-1, 1].flatMap((s) => [rbox(0.03, 0.26, 0.28, 0.82, 0.2, s * 0.76, RED, 0.01), rbox(0.03, 0.26, 0.28, -1.68, 0.2, s * 0.76, RED, 0.01)]),   // mud flaps
-    ...[-1, 1].map((s) => disc(0.08, 0.05, -2.1, 0.74, s * 0.6, RED)),
-    rbox(0.18, 0.2, 1.8, -2.12, 0.42, 0, DARK, 0.06), rbox(0.34, 0.06, 1.66, 2.16, 0.27, 0, DARK, 0.02),
-    rbox(0.04, 0.12, 0.44, -2.15, 0.62, 0, BODY, 0.02),
-    ...archFlares(wheelsAt, 0.46, 0.92, R, BODY, 0.12), ...archFlares(wheelsAt, 0.5, 0.92, R, BLUE, 0.04),
-    ...[-1, 1].map((s) => ball(0.07, 0.98, 1.02, s * 0.93, BODY, 0.6, 0.8, 1)),
-    disc(0.07, 0.24, -2.22, 0.32, -0.45, '#9a9a96', 'x', 10),
+    ...[-1, 1].flatMap((q) => [pil(0.74, 0.42, q * 0.78, 0.11), pil(-0.44, -0.46, q * 0.78, 0.1), pil(-1.84, -1.6, q * 0.76, 0.17), rbox(0.5, 0.34, 0.06, -1.5, 1.14, q * 0.77, RED, 0.04)]),
+    loftGeo([{ x: 0.5, w: 1.34, h: 0.08, y: 1.88, p: 5 }, { x: 0.36, w: 1.46, h: 0.13, y: 1.91, p: 6 }, { x: -1.6, w: 1.46, h: 0.13, y: 1.93, p: 6 }, { x: -1.74, w: 1.36, h: 0.08, y: 1.92, p: 5 }], 32, (x, y, z) => (z > 0.1 && z < 0.5 ? (z < 0.18 || z > 0.42 ? MUST : CREAM) : RED), 0.1),
+    rbox(0.42, 0.13, 0.4, -0.05, 2.03, 0, CREAM, 0.05), rbox(0.04, 0.08, 0.3, 0.17, 2.03, 0, DARK, 0.01),                                      // roof vent
+    strut(0.24, 1.95, -0.62, 0.24, 2.1, -0.62, 0.04, DARK), strut(0.24, 1.95, 0.62, 0.24, 2.1, 0.62, 0.04, DARK), strut(0.24, 2.1, -0.66, 0.24, 2.1, 0.66, 0.045, DARK),
+    ...[-0.46, 0, 0.46].flatMap((z) => [disc(0.13, 0.12, 0.27, 2.16, z, DARK, 'x', 18), disc(0.105, 0.14, 0.275, 2.16, z, LIGHT, 'x', 18)]),       // three lamps on a rack
+    ...[-1, 1].map((q) => rbox(0.1, 0.24, 0.05, -1.82, 2.02, q * 0.5, DARK, 0.015)), rbox(0.34, 0.06, 1.5, -1.92, 2.15, 0, TEAL, 0.03), ...[-1, 1].map((q) => rbox(0.4, 0.2, 0.05, -1.92, 2.12, q * 0.76, MUST, 0.02)),   // wing
+    ...eye(1), ...eye(-1), rbox(0.08, 0.1, 0.4, 2.0, 0.7, 0, DARK, 0.03), rbox(0.06, 0.05, 0.3, 2.02, 0.7, 0, GREY, 0.01),                         // big round eyes, a small nose
+    colorize(new THREE.TorusGeometry(0.17, 0.028, 6, 14, Math.PI).rotateZ(Math.PI).rotateY(Math.PI / 2).translate(2.07, 0.5, 0), CREAM),           // it smiles
+    rbox(0.2, 0.2, 1.72, 2.0, 0.43, 0, DARK, 0.07), rbox(0.2, 0.2, 1.72, -1.99, 0.44, 0, DARK, 0.07), rbox(0.24, 0.05, 1.5, 2.08, 0.28, 0, MUST, 0.02),
+    rbox(0.5, 0.09, 0.36, 1.32, 1.0, -0.28, DARK, 0.04), ...[1.2, 1.32, 1.44].map((x) => rbox(0.03, 0.1, 0.3, x, 1.03, -0.28, GREY, 0.005)),       // bonnet louvres
+    rbox(0.24, 0.16, 1.46, 0.76, 0.95, 0, DARK, 0.04), ...steering(0.2, 1.05, -0.36, 0.165, 0.35, 0.64, 0.94), ...[-0.09, 0, 0.09].map((z) => disc(0.04, 0.03, 0.63, 0.99, -0.36 + z, CREAM, 'x', 12)),
+    ...[-0.35, 0.35].flatMap((z) => [rbox(0.14, 0.76, 0.46, -0.7, 0.8, z, TEAL, 0.06), rbox(0.13, 0.17, 0.28, -0.72, 1.25, z, TEAL, 0.05)]),
+    ...[-1, 1].flatMap((q) => { const K = (g) => g.rotateY(q > 0 ? 0 : Math.PI).translate(0.15, 0.68, q * 0.878), n = [rbox(0.17, 0.035, 0.012, 0, 0.085, 0.008, DARK, 0.004), rbox(0.035, 0.2, 0.012, 0.02, -0.01, 0.008, DARK, 0.004)]; n[1].applyMatrix4(new THREE.Matrix4().makeRotationZ(-0.28)); return [K(colorize(new THREE.CircleGeometry(0.2, 26), CREAM)), K(colorize(new THREE.TorusGeometry(0.2, 0.02, 6, 26), DARK)), ...n.map(K)]; }),   // number 7
+    ...[1.28, -1.24].flatMap((x) => [...arch(x, 1), ...arch(x, -1)]),
+    ...[-1, 1].flatMap((q) => [rbox(0.03, 0.3, 0.3, 0.74, 0.24, q * 0.82, MUST, 0.01), rbox(0.03, 0.3, 0.3, -1.78, 0.24, q * 0.82, MUST, 0.01), rbox(0.05, 0.2, 0.26, -1.99, 0.76, q * 0.6, MUST, 0.03), rbox(0.06, 0.1, 0.24, -1.995, 0.71, q * 0.6, '#b3261e', 0.02), ball(0.08, 0.72, 1.1, q * 0.92, CREAM, 0.6, 0.85, 1)]),
+    rbox(0.04, 0.13, 0.44, -2.06, 0.62, 0, CREAM, 0.02), disc(0.085, 0.3, -2.08, 0.3, -0.42, GREY, 'x', 12), disc(0.06, 0.31, -2.085, 0.3, -0.42, DARK, 'x', 12),
+    strut(-1.3, 1.9, 0.5, -1.62, 2.75, 0.5, 0.018, DARK), ball(0.045, -1.62, 2.76, 0.5, MUST),                                                 // a whippy aerial
   ];
-  const g = new THREE.Group(), bodyG = new THREE.Group(); bodyG.position.y = 0.55; const bm = vMesh(mergeGeos([body, ...bits])); bm.position.y = -0.55; bodyG.add(bm); g.add(bodyG);
-  const { wheels, pivots } = wheelSet(g, wheelsAt, R, 0.28, GOLD);
+  const g = new THREE.Group(), bodyG = new THREE.Group(); bodyG.position.y = 0.55; const bm = vMesh(mergeGeos([...openCabin(body, { x0: -1.02, x1: 0.66, zw: 0.68, cut: 0.74, sill: 0.98, floor: 0.38, rim: DARK, seat: TEAL, seatY: 0.42 }), ...bits])); bm.position.y = -0.55; bodyG.add(bm); g.add(bodyG);
+  const { wheels, pivots } = wheelSet(g, wheelsAt, R, 0.3, CREAM);
   return { group: g, body: bodyG, wheels, pivots, wr: R, blur: addWheelBlur(wheels.map((w) => w.parent), R) };
 }
 function kartModel(BODY = '#d9453a') {   // toy go-kart: round nose, chunky pods and bumpers, a big wheel; the islander sits in the tub
@@ -6825,7 +7022,7 @@ function heliModel() {   // toy helicopter: round yellow tub, open bubble frame,
 }
 
 // car types (V cycles): the Panda is the island's car; the rally car drives arcade-style, drifts easily (Sega Rally feel)
-const CAR_TYPES = { panda: { name: 'Spiaggina', model: () => carModel('#e9e5dc') }, rally: { name: 'Rally', model: rallyModel }, vespa: { name: 'Vespa 150', model: () => vespaModel() }, kart: { name: 'Go-kart', model: () => kartModel() } };
+const CAR_TYPES = { panda: { name: 'Spiaggina', model: () => carModel('#ee7a24', true) }, rally: { name: 'Rally', model: rallyModel }, vespa: { name: 'Vespa 150', model: () => vespaModel() }, kart: { name: 'Go-kart', model: () => kartModel() } };
 const CAR_ORDER = ['panda', 'rally', 'vespa', 'kart'];
 
 // parked vehicles (2026-11-13): the same models you drive, baked into two static meshes — the paintwork (white, tinted
@@ -7911,11 +8108,11 @@ const HELP = {   // the short legend at the bottom; everything else is in Keys a
 };
 const CAM_NAME = { follow: 'Follow', free: 'Free orbit', cockpit: 'First person' };
 const HUDM = { set html(h) { if (h !== VEH.lastHud) { VEH.lastHud = h; $('hudMain').innerHTML = h; } } };   // only touch the DOM when the text changes
-function gaugeSet(v, u) { const a = $('gaugeV'), b = $('gaugeU'); if (a.textContent !== String(v)) a.textContent = v; if (b.textContent !== u) b.textContent = u; }
+function gaugeSet(v, u) { const a = $('gaugeV'), b = $('gaugeU'); if (a.textContent !== String(v)) a.textContent = v; if (I18N.src(b) !== u) b.textContent = u; }
 function updateHud(dt) {
   if (performance.now() > VEH.msgT) $('vmsg').hidden = true;
   if ((VEH.hudT -= dt) > 0) return; VEH.hudT = 0.1;
-  if (document.body.classList.contains('touch')) for (const b of document.querySelectorAll('#hud .hb button')) { const t = b.textContent.replace(/\s*\([A-Z]\)$/, ''); if (t !== b.textContent) b.textContent = t; }   // no key hints on a touch screen
+  if (document.body.classList.contains('touch')) for (const b of document.querySelectorAll('#hud .hb button')) { const q = I18N.src(b), t = q.replace(/\s*\([A-Z]\)$/, ''); if (t !== q) b.textContent = t; }   // no key hints on a touch screen
   if (VEH.mode === 'car') {
     const c = VEH.car, gas = Math.max(c.gas, VEH.pad.gas || 0), brk = Math.max(c.brk, VEH.pad.brake || 0);
     gaugeSet(Math.round(Math.abs(c.v) * 3.6), 'km/h · ' + (c.gear === 'R' ? 'reverse' : c.gear === 'N' ? 'neutral' : c.gear === 'D' ? 'drive' : 'gear ' + c.gear));
@@ -8144,8 +8341,8 @@ for (const b of $('repKind').children) b.onclick = () => repSetKind(b.dataset.k)
 const REP_WHY = { road: ['Should be a dirt road', 'Should be paved', 'Bump or step', 'Too wide', 'Too narrow', 'Something is in the way', 'It doesn\'t exist', 'A road is missing here'], house: ['Too tall', 'Too low', 'Wrong colour', 'Wrong shape', 'Floating or sunk', 'It doesn\'t exist', 'A house is missing here'],
   wall: ['It doesn\'t exist', 'Too high', 'Too low', 'Blocks the way', 'A wall is missing here'], terrain: ['Bump or hole', 'Too steep', 'Wrong colour', 'Something floats or sinks here'], vegetation: ['In the way', 'Too many plants', 'Too few plants', 'Wrong kind of plant'],
   water: ['The shore is wrong', 'Rocks are wrong', 'It looks odd'], label: ['Wrong name', 'Wrong place', 'A name is missing'], vehicle: ['Got stuck', 'Fell through', 'The steering', 'The camera', 'Too slow or too fast'], other: ['It looks odd', 'It doesn\'t work'] };
-function repSetKind(k) { REP.kind = k; for (const b of $('repKind').children) setPressedEl(b, b.dataset.k === k); $('repIs').textContent = { road: 'road', house: 'house', wall: 'wall', terrain: 'patch of ground', vegetation: 'plant', water: 'bit of sea', label: 'name', vehicle: 'driving problem', other: 'thing' }[k];
-  $('repWhy').innerHTML = ''; for (const t of REP_WHY[k]) { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', 'false'); b.onclick = () => setPressedEl(b, b.getAttribute('aria-pressed') !== 'true'); $('repWhy').append(b); } repTitle(); }
+function repSetKind(k) { REP.kind = k; for (const b of $('repKind').children) setPressedEl(b, b.dataset.k === k); $('repIs').dataset.ctx = 'is'; $('repIs').textContent = { road: 'road', house: 'house', wall: 'wall', terrain: 'patch of ground', vegetation: 'plant', water: 'bit of sea', label: 'name', vehicle: 'driving problem', other: 'thing' }[k];
+  $('repWhy').innerHTML = ''; $('repWhy').dataset.ctx = 'why-' + k; for (const t of REP_WHY[k]) { const b = document.createElement('button'); b.textContent = t; b.dataset.en = t; b.setAttribute('aria-pressed', 'false'); b.onclick = () => setPressedEl(b, b.getAttribute('aria-pressed') !== 'true'); $('repWhy').append(b); } repTitle(); }
 function repName(kind, what, x, y) {   // in plain words: "House 314", "Via Cagliari", "the ground"
   if (kind === 'house') { const m = what.match(/building #(\d+)/); return m ? 'House ' + m[1] : 'This house'; }
   if (kind === 'road') { let nm = '', nd = 60; for (const R of ROADS) { const d = Math.hypot(R.p.x - x, -R.p.z - y); if (d < nd) { nd = d; nm = R.n; } } return nm || 'This road'; }
@@ -8200,7 +8397,7 @@ function repView() {
   return { x: REP.pt.x, y: REP.pt.y, dist: 45, heading: h.hdg, tilt: 62 };
 }
 async function repSend() {
-  const why = [...$('repWhy').children].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent).join(', '), more = $('repNote').value.trim(), note = [why, more].filter(Boolean).join('. '); if (!REP.pt) return; if (!note) { $('repOut').textContent = 'Pick a reason or write one'; return; }
+  const why = [...$('repWhy').children].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.en).join(', '), more = $('repNote').value.trim(), note = [why, more].filter(Boolean).join('. '); if (!REP.pt) return; if (!note) { $('repOut').textContent = 'Pick a reason or write one'; return; }
   const v = repView(), row = { kind: REP.kind, target: REP.pt.what.slice(0, 300), note: note.slice(0, 600), x: REP.pt.x, y: REP.pt.y, z: REP.pt.z, view: { x: v.x, y: v.y, dist: v.dist, heading: v.heading, tilt: v.tilt } };
   $('repSend').disabled = true; $('repOut').textContent = 'Sending…';
   let ok = false;
@@ -8221,6 +8418,15 @@ async function repLoad(force) {
   let rows = [];
   if (CXURL) try { rows = await convexCall('query', 'pantelleria:reports', ME.player ? { player: ME.player } : {}) || []; } catch (e) { console.warn('reports', e.message); }
   REP.list = [...REP.local, ...rows]; repList();
+  if (CXURL && ME.player) try { REP.done = await convexCall('query', 'pantelleria:reports', { player: ME.player, status: 'fixed' }) || []; repDone(); } catch (e) { console.warn('reports', e.message); }
+}
+function repDone() {   // what has been put right since: go and look, or say it still isn't
+  const L = REP.done || []; $('repDoneBox').hidden = !L.length; $('repDoneN').textContent = '(' + L.length + ')'; $('repDone').innerHTML = '';
+  for (const r of L.slice(0, 60)) { const d = document.createElement('div'); d.className = 'ri';
+    d.innerHTML = `<b>${escH(repKindName(r.kind))}</b><span style="color:var(--ink)" data-raw>${escH(r.note)}</span><small>${escH(r.name)} · ${ago(r.at)}</small><button class="rb">Still wrong</button>`;
+    d.onclick = () => { if (VEH.mode !== 'map') { vMsg('Back to the map to fly there'); return; } setView(r.view, 900); };
+    d.querySelector('button').onclick = async (e) => { e.stopPropagation(); const b = e.currentTarget; b.disabled = true; try { await convexCall('mutation', 'pantelleria:report', { player: ME.player, kind: r.kind, target: r.target, note: ('Still wrong: ' + r.note).slice(0, 600), x: r.x, y: r.y, z: r.z, view: r.view }); b.textContent = 'Sent, thank you'; repLoad(true); } catch (q) { b.disabled = false; $('repOut').textContent = ''; vMsg('Could not do that: ' + q.message); } };
+    $('repDone').append(d); }
 }
 function ago(t) { const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 129600 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago'; }
 const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -8230,7 +8436,7 @@ function repList() {
   $('repList').innerHTML = REP.list.length ? '' : 'None yet.';
   REP.list.forEach((r, i) => {
     const d = document.createElement('div'); d.className = 'ri' + (REP.sel === r.id ? ' sel' : '');
-    d.innerHTML = `<b>${i + 1} · ${escH(repKindName(r.kind))}</b><span style="color:var(--ink)">${escH(r.note)}</span><small>${escH(r.name)} · ${ago(r.at)}${r.id.startsWith('local-') ? ' · this device only' : ''}</small>` + (r.id.startsWith('local-') || !ME.owner ? '<button class="rb">Take back</button>' : '<button class="rb">Mark fixed</button>');
+    d.innerHTML = `<b>${i + 1} · ${escH(repKindName(r.kind))}</b><span style="color:var(--ink)" data-raw>${escH(r.note)}</span><small>${escH(r.name)} · ${ago(r.at)}${r.id.startsWith('local-') ? ' · this device only' : ''}</small>` + (r.id.startsWith('local-') || !ME.owner ? '<button class="rb">Take back</button>' : '<button class="rb">Mark fixed</button>');
     d.onclick = (e) => { if (e.target.tagName === 'BUTTON') return; repGo(r); };
     d.querySelector('button').onclick = () => repWithdraw(r);
     $('repList').appendChild(d);
@@ -8800,6 +9006,28 @@ function wxText() {
 }
 // ---- rain round the camera, wet roads, haze, moving plants, and the sea following the wind and waves ----
 const RAIN = { mesh: null, N: 2600, box: new THREE.Vector3(34, 22, 34), v: new THREE.Vector3(), off: new THREE.Vector3() };
+// ---- waves bursting on the rocks near you (2026-12-23): puffs of white thrown up where the coast faces the sea
+const SPRAY = { m: null, N: 260, p: [], sites: [], next: 0, at: new THREE.Vector3(1e9, 0, 0) };
+function sprayFind(cam) {   // places on the waterline round the camera that the waves hit head-on
+  SPRAY.at.copy(cam); SPRAY.sites = []; const sx = sea.material.uniforms.uSDir.value.x, sy = sea.material.uniforms.uSDir.value.y;
+  for (let k = 0; k < 1500 && SPRAY.sites.length < 42; k++) { const a = Math.random() * 6.283, d = 5 + 135 * Math.sqrt(Math.random()), x = cam.x + Math.cos(a) * d, y = -cam.z + Math.sin(a) * d;
+    if (groundTop(x, y) > -0.05) continue; for (const s_ of [2, 4, 6, 8]) { const X = x + sx * s_, Y = y + sy * s_; if (groundTop(X, Y) > 0.25) { const q = s_ - 1.6; SPRAY.sites.push([x + sx * q, y + sy * q, Math.random() * 6]); break; } } }
+}
+function sprayStep(dt, cam, wave) {
+  const on = wave > 0.9 && cam.y < 160 && !WELCOME.open && !CASA.inside && !!sea;
+  if (!on) { if (SPRAY.m) SPRAY.m.visible = false; return; }
+  if (!SPRAY.m) { SPRAY.m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.93 }), SPRAY.N); SPRAY.m.frustumCulled = false; SPRAY.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(SPRAY.m); FX.push(SPRAY.m); }
+  SPRAY.m.visible = true; SPRAY.m.material.color.setScalar(THREE.MathUtils.lerp(0.97, 0.22, SKY.night || 0) * (1 - 0.25 * WEATHER.dark));
+  if (SPRAY.at.distanceTo(cam) > 45) sprayFind(cam);
+  const T = Math.max(3, WEATHER.now.period || 4.5), big = Math.min(1, (wave - 0.9) / 2.2), U = sea.material.uniforms.uSDir.value;
+  for (const q of SPRAY.sites) { q[2] -= dt; if (q[2] > 0) continue; q[2] = T * (0.8 + Math.random() * 0.9); const n = 4 + Math.round(6 * big * Math.random() + 3 * big);
+    for (let k = 0; k < n && SPRAY.p.length < SPRAY.N; k++) { const v = (2.2 + 5.2 * big) * (0.55 + 0.6 * Math.random()), sd = (Math.random() - 0.5) * 3; SPRAY.p.push([q[0] + (Math.random() - 0.5) * 3, q[1] + (Math.random() - 0.5) * 3, 0, U.x * 0.9 - U.y * sd, U.y * 0.9 + U.x * sd, v, 0, 1.0 + 0.5 * Math.random() + 0.3 * big, (0.2 + 0.3 * Math.random()) * (0.75 + 0.75 * big)]); } }
+  const M = _spm, P = SPRAY.p; let c = 0;
+  for (let k = P.length - 1; k >= 0; k--) { const o = P[k]; o[6] += dt; o[5] -= 9.8 * 0.75 * dt; o[0] += o[3] * dt; o[1] += o[4] * dt; o[2] += o[5] * dt; if (o[6] > o[7] || o[2] < -0.4) P.splice(k, 1); }
+  for (const o of P) { const t = o[6] / o[7], s_ = o[8] * Math.min(1, 0.45 + t * 3) * (1 - t * t); M.makeRotationY(o[8] * 40 + t); M.scale(_spv.set(s_, s_ * 0.9, s_)); M.setPosition(o[0], o[2], -o[1]); SPRAY.m.setMatrixAt(c++, M); }
+  SPRAY.m.count = c; SPRAY.m.instanceMatrix.needsUpdate = true; if (c) kick();
+}
+const _spm = new THREE.Matrix4(), _spv = new THREE.Vector3();
 function rainInit() {
   const n = RAIN.N, P = new Float32Array(n * 6), E = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) { const a = Math.random(), b = Math.random(), c = Math.random(); P.set([a, b, c, a, b, c], i * 6); E[i * 2 + 1] = 1; }
@@ -8838,6 +9066,7 @@ function updateWeather(dt) {
   // haze: what you can see from the ground follows the visibility; from high up the island always stays readable
   const base = 0.0000115 * (1 + 1.8 * WEATHER.dark), want = W.vis < 30000 && !WELCOME.open ? Math.min(0.0007, 0.85 / W.vis) : base; scene.fog.density += (Math.max(base, base + (want - base) * low * low) - scene.fog.density) * Math.min(1, dt * 3);
   if (sea) { const U = sea.material.uniforms, sa = THREE.MathUtils.degToRad(W.waveFrom ?? W.from); U.uWave.value += (W.wave - U.uWave.value) * ease; U.uWind.value += (W.wind - U.uWind.value) * ease; U.uPeriod.value = W.period; U.uWDir.value.set(wx, wy); U.uSDir.value.set(-Math.sin(sa), -Math.cos(sa)); }
+  sprayStep(dt, cam, sea ? sea.material.uniforms.uWave.value : 0);
   SWAY.value.set(clock.elapsedTime, Math.min(0.12, 0.004 + gustNow * 0.0055), wx, -wy);
 }
 
@@ -8991,6 +9220,6 @@ function junctionCheck(bx0, by0, bx1, by1, tol = 0.12) {
   }
   return { n, bad };
 }
-window.__pan = { fromLatLon, MP, LOD, REP, BLD, ROADS2, animRig, journeyStats, SKY, NIGHT, walkGround2: (x, y) => walkGround(x, y), walkBlocked2: (x, y) => walkBlocked(x, y), TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
+window.__pan = { fromLatLon, SPRAY, MP, LOD, REP, BLD, ROADS2, animRig, journeyStats, SKY, NIGHT, walkGround2: (x, y) => walkGround(x, y), walkBlocked2: (x, y) => walkBlocked(x, y), TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
   perf: () => ({ ms: ftimes.reduce((a, b) => a + b, 0) / Math.max(1, ftimes.length), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() }) };
 </script>

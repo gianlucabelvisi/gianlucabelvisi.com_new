@@ -163,6 +163,7 @@ for side in (1, -1):
     for s_try in (25, 28, 22, 31, 19, 34, 16):       # slide along the lane until the hut is clear of every other lane
         p, a_ = at(khR, khT, s_try, side, 5.4)
         if all(L_.distance(_PT(p[0], p[1])) > w_ / 2 + 1.7 for L_, w_ in _lanes): break
+    if side < 0: p, a_ = (-2118.1, 5685.5), -1.98 + math.pi / 2     # across the lane from the first (Gianluca, 2026-12-23), just clear of the side lane
     props.append(['garitta', p[0], p[1], 1.0, round(a_ + (math.pi / 2 if side > 0 else -math.pi / 2), 3)])
 for s_ in (35, 48, 60): put('agave', s_, -1, 1.2, 2.0, road=KR, w=5.4)
 put('palm', 70, -1, 1.0, 9, road=KR, w=5.4); put('palm', 80, -1, 0.9, 12, road=KR, w=5.4)

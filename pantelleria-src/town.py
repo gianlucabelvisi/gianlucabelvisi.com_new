@@ -407,6 +407,9 @@ for g in getattr(prom, 'geoms', [prom]):
 promu = unary_union([Polygon(p_) for p_ in promenade]) if promenade else None
 for pp in palms:
     if promu is not None and promu.buffer(0.5).contains(Point(pp)): planters.append(pp)
+_apron = lambda q: -4530 < q[0] < -4436 and 5112 < q[1] < 5152      # the slipway's concrete apron (2026-12-23): no palms, planters or benches on it, no bollards along the ramp
+palms = [q for q in palms if not _apron(q)]; planters = [q for q in planters if not _apron(q)]; benches = [q for q in benches if not _apron(q)]
+bollards = [q for q in bollards if not (-4490 < q[0] < -4463 and 5128 < q[1] < 5150)]
 print('promenade', len(promenade), 'm2', round(sum(Polygon(p_).area for p_ in promenade)), 'bollards', len(bollards), 'benches', len(benches), 'planters', len(planters))
 
 cafes = []
