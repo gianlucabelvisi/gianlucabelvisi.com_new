@@ -678,3 +678,67 @@ Search for **Campobello · Asphalt** or **Campobello · Dirt track**. Both place
 - Language choice is two flags (title screen and Options).
 - Report panel has a "Fixed" list (fly there, or "Still wrong" which files a new report).
 - Walls at the mouth of Via Cala Pozzolana lowered to 0.4 m (`WALL_LOW`), as Street View shows a low ledge.
+- b79: in the report lists a "Go there" button flies to the spot (the line itself is no longer clickable), switching to the map by itself from any mode.
+
+## 2026-12-23 (b80): twelve reports, areas in reports
+- **Report an area**: "Draw an area" in the report panel, drag over the ground. Outline and fill lie on the terrain; a see-through column of light stands on each corner, all ending at one height (`AREA`, `areaBuild`). Corners can be dragged. "Go there" shows it again. Stored as `area` (8 numbers) in `panReports` and written into `target`, so an older backend still gets the corners (`repPost`). `tests/report_area.mjs`.
+- **Buildings with their own model** (`OWN_MODEL`, by kind in town or by building number): Emporio del Gusto (patio and shop you can walk into), Gelateria Katia (arched doors, lettering), the exhibition building on the Perimetrale (5453), Hotel Bue Marino (5604, tents 14877, rooms 15090-15092 added with `addBld` as the map data lacks them), the store at the root of the mole (212). From Street View (Sep 2012) and the aerial; the wine bar also from its public photos. Heights by eye. Hotel pool and grounds not made; the wine bar's inside is a guess at the layout.
+- 24 Via San Leonardo (445): five floors, yellow, green blinds.
+- `town_fixes.py` (after town.py, before town_streets.py): these kinds, petrol station removed (`GONE` 15083, 8970 in the viewer), parvis outline up to the church walls (the gap by the west steps).
+- `town_streets.py`: stray dirt stub on the banchina (road 1777) is paved; the petrol station's lot and the ground by the yard are paved.
+- Yard by the slipway: worn concrete (town shader kind 26), boats ashore (`DRY_BOATS`), the bank beside it concreted.
+- `sites/reef_leonardo.py`: black reef, footpath and brown heath between Punta San Leonardo and the Perimetrale, traced on the aerial (coast_detail.webp is now 2970 px wide, plant classes in detail.bin).
+- Track beside the Perimetrale west of Bue Marino (road 1254): dirt, no walls (`bare`).
+
+## Island guide and outings
+
+The welcome cards start a guest session. A guest look lives in `pan.guest` and never starts multiplayer by itself. The creator remains available from the welcome screen, toolbar and guide. Localising a new outing requires both its card text in the English/Italian dictionary and the guide labels in `trips` in `map.src.html`.
+
+- The town walk follows the boatyard, Via Borgo Italia, the Emporio terrace and the parked Vespa. The route continues on the sampled town streets, the surveyed `PERIM.route` and the turn inland to the Campobello dirt track. These are authored waypoints. Guide me for an arbitrary landmark uses a compass bearing and straight-line distance. The guide offers a path reset on the authored outings.
+- The guide stores visits, garage, home, notebook and pins in `pan.guide1`, the latest session in `pan.visit1`, and the best local rally replay by vehicle in `pan.ghost1.*`. Photos are opt-in IndexedDB entries in `pan.postcards`. A postcard records the rendered image, viewpoint and time. Opening a link uses the recipient’s current environment and islander. The parent route carries the public view as a bounded JSON query. Never pass the iframe query through to recipients.
+- Satellite challenges use the existing north-up Sentinel-2 texture. Card images `thumb_vespa.webp` and `thumb_rally.webp` are captures from the running viewer. Keep these assets alongside the other viewer thumbnails.
+- The optional Convex update adds `panHouseholds`, private backup/restore for an existing browser identity, and anonymous approved stories. The save/me return flag enables backups. Review public submissions as the owner in Reports. Only memory submissions are eligible for publication, which requires explicit confirmation. Approved stories can be unpublished in the guide. Private notes and photos stay on the device. The guest features do not require a Convex deployment.
+
+From the blog root run `node pantelleria-src/tests/guide_backend.mjs` to exercise the handler logic with in-memory records. With Playwright installed and a local blog running, run `node pantelleria-src/tests/guide.mjs`. Set `CHROME_CHANNEL=chrome` to use installed Chrome or `PAN_URL` to target another standalone viewer. The browser test uses a fresh context. It checks guest entry, walking, a quiz, the Vespa, parking, home, resume and reopening an invitation.
+
+## First visit, welcome scenes and wind
+
+The welcome creator starts a five-step tutorial on save or guest skip. The other cards launch their outings directly. Replay the tutorial in Guide. Keys 1–5 follow the toolbar in order, from map to drive, walk, plane and helicopter. Drive still uses a placement step on the map.
+
+Guide → My island has separate confirmation screens for resetting progress or resetting the character. Progress reset preserves the album, private notes, settings, character and existing online backups. Character reset creates a guest and suppresses online character restoration on this browser until another character is saved. The browser identity stays intact to preserve ownership and access to previous reports.
+
+The welcome reel uses the map camera and a temporary animated character. Its town, night and lake shots have their own lighting. Leaving a preview restores the selected clock. The pause control and reduced motion setting stop automatic scene changes. The weather arrow points downwind relative to the camera. The label is the meteorological direction of origin. The badge highlights sustained winds from 30 km/h or gusts from 50 km/h.
+
+Run `node pantelleria-src/tests/arrival.mjs` with the same Playwright setup as the guide test. It uses a fresh browser context with no backend and checks the creator, tutorial, shortcuts, popup dismissal, resets and simulated storm.
+## 2026-12-24 (b81): overall review
+- Plants on the tarmac: 817 at 67 sample spots (shrubs, tufts), now 0: `onCarriageway` tests the real road edge + 0.5 m instead of the old 2.5 m mask. Walls on roads: 0. New checks: `tests/audit.mjs` (footprints on roads, inside each other, below the sea), `tests/audit_roads.mjs` (plants, walls), `tests/tour.mjs` (a picture per mode, desktop and phone), `tests/walk80.mjs`.
+- Quay: old footpath ribbons and dirt stubs stuck out through the paving (`roadMeshFor` skips them on PROM; `town_streets.py` cuts paving and dirt back to the quay).
+- Slipway yard: b80 left a 1-2.5 m ledge between the road and the yard. The ground itself is now graded (`BANK`, `LV`, `OFF` in town_streets.py), an even slope you can walk; the first metre from the tarmac stays level so nothing sticks out through the road.
+- Phone: "Tap it", speed dial text fits. Five unused functions removed.
+- Known, not changed: the island is very dark at night on the map; field walls appear only within about 600 m of the point you look at, with a visible edge; start-up is about 0.7 s slower than b79 in the software renderer. `handling.mjs` and `studio.mjs` run from the blog root (playwright-core).
+
+## 2026-12-26: town survey against Street View
+- `tests/sv_compare.mjs` draws our view from a Street View panorama's own position, heading and lens, to hold next to the photo; `tests/sv_pin.mjs` turns "pixel x, y in view n" findings into reports with the map's own picker. 46 viewpoints, 117 reports filed by "Claude" in dev Convex (`panReports`), each with its Street View position in `target`. The imagery is from September 2012: check anything that may have been rebuilt.
+
+## 2026-12-27: sculpted islanders, new creator, six new vehicles
+- `public/pantelleria-3d/islander.js` is now built: `bash pantelleria-src/islander/build.sh` joins the pieces in `pantelleria-src/islander/`. Bodies, clothes and hats are distance fields meshed on the spot (`sculpt` in core.js), hair is made of locks (`sweep`), faces are shapes laid on the skin, patterns are cut into the cloth along their edge (`stencil`). About 270 options. `OPT` in head0.js holds `[id, English, Italian]`; ids are saved with every look, so append and never rename. Old saves still load (`cleanLook`).
+- The vehicles are sculpted with the same tools (vbody, vcars, vrest) but baked, because their shape never changes: `build.sh`, then `node pantelleria-src/islander/bake.mjs public/pantelleria-3d/vehicles.bin` (needs `three` and `meshoptimizer`). `vehicles_lite.bin` (0.5 MB: two lighter levels, parked car and scooter) loads at the start, `vehicles.bin` (1.3 MB: the finest level) when you first take a vehicle. Wheel positions and footprints are the old ones, so physics and collisions did not change. Seats, hands and feet: `SEATS` in the map; the first-person eye follows from it (`seatEye`).
+- Creator: six tabs, a row of chips, one thing to choose at a time; the camera goes to look at it (`CVIEW`), the little pictures use `TFOC`. Colour rows appear only when the piece takes that colour (`lookUses` finds out by trying).
+- Tests: `islanders.mjs` (contact sheet of every option), `vehicle_shots.mjs` (every vehicle from three sides, any level), `creator.mjs` (one picture per section, desktop and phone), `thumbs.mjs` (welcome cards, each with its own islander).
+
+## 2026-12-27, evening: men, places behind you
+- **Two sessions edit `map.src.html`.** Read the file again right before writing it and merge; a stale copy written back removed the new vehicles and creator once today. The vehicles use `VEHM` / `vehGeo` / `vehCar`, the creator `creatorGroup` / `cSecs`.
+- Men have their own face (smaller eyes, heavier brows, squarer jaw) and body (shoulders, neck, arms). Choosing Woman or Man brings a haircut that suits (`genderLook`); Gender comes first.
+- Behind the islander: 12 real spots on the map (`CPLACES`, `place_*.webp`, taken with `tests/places.mjs`). Surprise me and the place button change it. Surprise me and Undo sit in the footer.
+- The "Visit the Campobello studio" button is gone from Options (the studio itself stays, by its door, search and the guide).
+- The islander's feet stand on the ground in the picture: the last two numbers of each `CPLACES` entry are that spot (0-1 across, down); `creatorFrame` keeps it under the feet at any window shape.
+- Night: every house and dammuso (not ruins or greenhouses) has two lamps, front and back, that burn all night (`winAt` / `porch` in `buildNight`); outside the town they also light the wall and the ground.
+
+## 2026-12-27, night: the 45 open reports, houses redrawn from Street View
+- `SURVEYED` (after `OWN_MODEL`): one entry per building number, in town and in the villages. Footprint, volumes, colours and a string of letters per wall (`'d.w.w/b.b'`: door, window, balcony…, storeys split by `/`). The comment above it lists the letters. `surveyed()` draws them and wins over `townFronts`, facades and dammusi. Heights and depths are estimates from the September 2012 photos.
+- Own details there: the Comune (portico, balcony, clock tower), the church on Piazza Perugia in Tracino, the wooden bar front, the terrace at Khamma, the sports shop awning. `SV_NEW` adds buildings the data does not have; `GONE` removes them (six more).
+- Walls, plants, the petrol station on Via Errera, the pepper tree, Tre Pietre, poster boards: end of `townSurvey`, "second survey". `near(x, y, pad)` finds the nearest free spot. Power poles follow the 7 m wide road in the east (x > 4100), about every 46 m; only one stretch was compared with a photo.
+- `NO_WALL`: circles where the made-up roadside lava walls are left out.
+- The small sky-coloured squares along the edge of the town's ground were holes: the mask now looks at the diagonals too.
+- The airport had stopped building since the new vehicles (`wingGeo` / `finGeo` had been removed with the old plane); both are back.
+- Things carried on the back use the bind `'spine'` in `islander/carry.js`: rigid. `'body'` bends with the hips and legs, for cloth and straps. Check with `tests/carry_walk.mjs`.

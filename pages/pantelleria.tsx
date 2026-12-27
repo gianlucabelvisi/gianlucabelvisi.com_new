@@ -18,7 +18,7 @@ export default function Pantelleria() {
     <div className={`${styles.page} ${styles.immersive}`}>
       <SEO
         title="Pantelleria 3D"
-        description="Pantelleria in 3D: the real terrain, roads and every dammuso, cel-shaded and explorable like a map."
+        description="Walk through town, ride a Vespa to Campobello, fly over the lake and share a postcard from Pantelleria in 3D."
         path="/pantelleria"
         noindex
       />
@@ -26,7 +26,7 @@ export default function Pantelleria() {
         ref={frame}
         className={styles.frame}
         src={convexUrl ? `/pantelleria-3d/index.html?cx=${encodeURIComponent(convexUrl)}` : '/pantelleria-3d/index.html'}
-        title="3D map of Pantelleria"
+        title="Explore Pantelleria in 3D"
         allow="fullscreen; accelerometer; gyroscope"
         allowFullScreen
       />

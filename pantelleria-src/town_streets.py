@@ -16,6 +16,7 @@ d = json.load(open('work/town_dump.json')); bx0, by0, bx1, by1 = d['bb']; RES = 
 Zone = Polygon(d['zone']).buffer(0)
 H1 = np.array(d['H'], np.float64).reshape(d['ny'], d['nx']) / 100          # bicubic ground, 1 m cells
 roads = [r for r in d['roads'] if not r['lift']]
+for r in roads: r['surf'] = 2 if r['i'] == 1777 else r['surf']     # a 7 m stub across the banchina, tagged as a dirt track (Gianluca: 'misplaced dirt road')
 for r in roads: r['P'] = np.array(r['pts']).reshape(-1, 3); r['len'] = float(np.hypot(*np.diff(r['P'][:, :2], axis=0).T).sum())
 # Via Borgo Italia by the slipway (Gianluca, 2026-12-23: 'too elevated, this area is flatter'): the elevation data has the road at 5-6 m where Street
 # View shows it about level with the quay. Lowered by up to 1.8 m there, back to nothing at the junction in the west and by the hotel in the east.
@@ -67,14 +68,19 @@ print('apron band m2', round(band.area), 'prom', round(prom[k_].area), 'touch', 
 prom[k_] = max((g for g in getattr(prom[k_].union(band).buffer(0.3).buffer(-0.3), 'geoms', [prom[k_].union(band).buffer(0.3).buffer(-0.3)])), key=lambda g: g.area)
 PROM = unary_union(prom) if prom else Polygon()
 prepare(Zone); prepare(PROM)
-inZ = contains_xy(Zone, X, Y); inP = contains_xy(PROM, X, Y)
+BANK = Polygon([(-4500, 5111), (-4511, 5114.5), (-4524, 5117.5), (-4527.5, 5134.5), (-4519, 5142), (-4494, 5152), (-4460, 5134), (-4438, 5137), (-4438, 5112)])      # the yard by the slipway and the bank west of it: outside the town's zone, but graded with it
+prepare(BANK); inB = contains_xy(BANK, X, Y); inZ = contains_xy(Zone, X, Y) | inB; inP = contains_xy(PROM, X, Y)
 print('prom m2', round(PROM.area))
-G = np.where(inP, np.minimum(G, ZR - 0.12), G)
-G = np.where(inP, np.minimum(G, np.maximum(-1.5, ZR - 0.12 - np.where(X < -4478, 0.7, 0.26) * np.maximum(0, ndimage.distance_transform_edt(inP) * RES - 1.5) * np.clip((-4398 - X) / 10, 0, 1))), G)     # falling away from the road's edge faster than the apron does: nothing of the ground shows through the low apron by the slipway
+OFF = 0.12 * np.clip((E - 1.0) / 1.6, 0, 1)                       # eased in from the tarmac's edge: a sudden step there stuck out through the road between its vertices
+G = np.where(inP, np.minimum(G, ZR - OFF), G)
+G = np.where(inP, np.minimum(G, np.maximum(-1.5, ZR - OFF - np.where(X < -4478, 0.7, 0.26) * np.maximum(0, ndimage.distance_transform_edt(inP) * RES - 1.5) * np.clip((-4398 - X) / 10, 0, 1))), G)     # falling away from the road's edge faster than the apron does: nothing of the ground shows through the low apron by the slipway
+_up = np.maximum(ZR - 1.3, 0); LV = 1.3 + _up * (1 - np.minimum(1, np.maximum(E - 1.0, 0) / np.maximum(8, _up * 5)))      # the yard's level, as promZS in the viewer: 1 in 5 down from the road, then flat
+inB &= E > 0.0                                          # not the road itself
+G = np.where(inB & inP, np.minimum(G, np.where((E > 6) & (ndimage.distance_transform_edt(inP) * RES > 3), -1.5, LV - OFF)), np.where(inB, np.minimum(G, LV + 0.35 * ndimage.distance_transform_edt(~inP) * RES), G))
 dist_edge = ndimage.distance_transform_edt(np.pad(inZ | inP | (DEM < 0.45), 1))[1:-1, 1:-1] * RES       # meet the ordinary ground at the zone's border
 for T_ in json.load(open('web/assets/town.json'))['terraces']:                                      # under a raised terrace the ground stays out of the way
     q_ = Polygon(T_['pts']).buffer(-0.8); G = np.where(contains_xy(q_, X, Y), np.minimum(G, 4.2), G)
-b = np.clip((dist_edge - 2) / 14, 0, 1); G = DEM + (G - DEM) * b
+b = np.clip((dist_edge - 2) / 14, 0, 1); b = np.where(inB, np.maximum(b, np.clip(ndimage.distance_transform_edt(inB) * RES / 5, 0, 1)), b); G = DEM + (G - DEM) * b
 cls = np.array(d['C']).reshape((d['ny'] + 1) // 2, (d['nx'] + 1) // 2); C2 = cls[np.clip(((Y - by0) / 2).astype(int), 0, cls.shape[0] - 1), np.clip(((X - bx0) / 2).astype(int), 0, cls.shape[1] - 1)]
 sea = ndimage.binary_dilation((DEM < 0.45), iterations=2) & ~(E < 3); use = inZ & ~sea
 use = ndimage.binary_opening(use, iterations=2) | (use & (E < 4))
@@ -90,7 +96,7 @@ crop = (int((bx0 - mx0) / (mx1 - mx0) * W_), int((my1 - (by0 + ny * RES)) / (my1
 im.crop(crop).resize((1024, int(1024 * ny / nx)), Image.BICUBIC).save('web/assets/site_town.webp', quality=82)
 # ---- 2 streets ------------------------------------------------------------------------------------------------------
 line = lambda r: LineString(r['P'][:, :2])
-blds = unary_union([Polygon(q['pts']).buffer(0) for q in d['bld'] if len(q['pts']) > 2]).buffer(0)
+blds = unary_union([Polygon(q['pts']).buffer(0) for q in d['bld'] if len(q['pts']) > 2 and q['n'] not in (15083, 8970)]).buffer(0)
 rib = lambda rs: unary_union([line(r).buffer(r['w'] / 2, cap_style='round', join_style='round', quad_segs=6) for r in rs])
 disc = unary_union([Point(*c).buffer(R + 3.6, quad_segs=24) for c, R, z in RND]) if RND else Polygon()
 A = unary_union([rib([r for r in S if r['surf'] == 0 and not r.get('skip')]), disc])
@@ -104,7 +110,8 @@ A = unary_union([Polygon(g.exterior, [h for h in g.interiors if Polygon(h).area 
 All = fillet(unary_union([A, B, D1]), 2.4).difference(blds.buffer(0.15)).union(unary_union([A, B, D1]))
 B = All.difference(A).difference(D1.difference(A)).buffer(-0.05).buffer(0.05); D1 = D1.difference(A).difference(B)
 PT = PATHS.intersection(Zone).difference(unary_union([A, B, D1])).difference(blds).difference(unary_union([Polygon(q_).buffer(0) for q_ in d['piazzas']])).difference(PROM)
-A, B, D1 = (g.difference(TER) for g in (A, B, D1)); C = unary_union([A, B, D1])
+A, B, D1 = (g.difference(TER) for g in (A, B, D1)); B, D1 = B.difference(PROM.buffer(0.02)), D1.difference(PROM.buffer(0.02));     # the quay has its own paving: footpaths along it are not drawn on top
+C = unary_union([A, B, D1])
 islands = [(Point(*c), R) for c, R, z in RND]; ISL = unary_union([p.buffer(max(1.8, R - 3.4), quad_segs=20) for p, R in islands]) if islands else Polygon()
 A = A.difference(ISL)
 # pavements: where the town had them, but following the one road edge, rounded at the corners, never across a road
@@ -115,11 +122,18 @@ for rb in d['side']:
         if q.area > 0.02: side.append(make_valid(q))
 side = unary_union(side).buffer(0.3); P = side.union(C.buffer(1.45).intersection(side.buffer(1.8)))
 # and right up to the houses where they stand close to the street: no bare strips between the road and the doorsteps
-houses = unary_union([Polygon(q['pts']).buffer(0) for q in d['bld'] if len(q['pts']) > 2 and q['town']])
+houses = unary_union([Polygon(q['pts']).buffer(0) for q in d['bld'] if len(q['pts']) > 2 and q['town'] and q['n'] not in (15083, 8970)])
 P = P.union(C.buffer(5.5).intersection(houses.buffer(4.2, join_style='mitre')))
 P = P.difference(C).difference(blds).difference(PROM.buffer(0.2)).difference(ISL)
 P = P.buffer(1.2, quad_segs=4).buffer(-1.2, quad_segs=4).difference(C.buffer(0.001)).difference(blds).difference(PROM.buffer(0.2)).difference(ISL)
 P = P.buffer(-0.42, join_style='mitre').buffer(0.42, quad_segs=5).difference(C).difference(blds)
+for fx, fy in [(-4490, 5103)]:                      # open lots paved from kerb to kerb: where the petrol station stood
+    lot = Point(fx, fy).buffer(26).difference(unary_union([C, P.buffer(-0.02), PROM])).difference(blds)
+    g_ = next((g for g in (lot.geoms if hasattr(lot, 'geoms') else [lot]) if g.contains(Point(fx, fy))), None); print('lot m2', g_ and round(g_.area))
+    if g_ is not None and g_.area < 700: P = P.union(g_.buffer(0.05)).difference(C)
+for fx, fy in [(-4507, 5122), (-4502, 5120)]:       # and the bare ground between the road and the slipway's yard: tarmac (aerial photo)
+    lot = Point(fx, fy).buffer(34).difference(unary_union([C, P.buffer(-0.02), PROM])).difference(blds); g_ = next((g for g in (lot.geoms if hasattr(lot, 'geoms') else [lot]) if g.contains(Point(fx, fy))), None); print('yard lot m2', g_ and round(g_.area))
+    if g_ is not None and g_.area < 1500: A = A.union(g_.buffer(0.05)).buffer(0); C = C.union(g_.buffer(0.05)).buffer(0); P = P.difference(C)
 polys = lambda G_: [g for g in (G_.geoms if hasattr(G_, 'geoms') else [G_]) if g.geom_type == 'Polygon' and g.area > 0.01]
 P = unary_union([g for g in polys(P.difference(TER)) if g.area > 5]).simplify(0.04)
 PT = unary_union([g for g in polys(PT.difference(P.buffer(0.02))) if g.area > 1.5]); B = unary_union([B, PT])

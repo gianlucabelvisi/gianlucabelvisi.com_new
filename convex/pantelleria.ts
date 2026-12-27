@@ -36,7 +36,7 @@ function newPublicId(): string {
   return s
 }
 
-const profile = v.object({ publicId: v.string(), name: v.string(), look, updated: v.number(), owner: v.boolean() })
+const profile = v.object({ publicId: v.string(), name: v.string(), look, updated: v.number(), owner: v.boolean(), canBackUp: v.boolean() })
 
 /** This browser's islander, or null the first time */
 export const me = query({
@@ -45,7 +45,7 @@ export const me = query({
   handler: async (ctx, { player }) => {
     checkPlayer(player)
     const p = await ctx.db.query('panPlayers').withIndex('by_player', q => q.eq('player', player)).unique()
-    return p ? { publicId: p.publicId, name: p.name, look: p.look, updated: p.updated, owner: !!p.owner } : null
+    return p ? { publicId: p.publicId, name: p.name, look: p.look, updated: p.updated, owner: !!p.owner, canBackUp: true } : null
   },
 })
 
@@ -64,7 +64,7 @@ export const setOwner = internalMutation({
 /** Create or update this browser's islander */
 export const save = mutation({
   args: { player: v.string(), name: v.string(), look },
-  returns: v.object({ publicId: v.string(), updated: v.number() }),
+  returns: v.object({ publicId: v.string(), updated: v.number(), canBackUp: v.boolean() }),
   handler: async (ctx, a) => {
     checkPlayer(a.player)
     checkLook(a.look)
@@ -72,12 +72,12 @@ export const save = mutation({
     const p = await ctx.db.query('panPlayers').withIndex('by_player', q => q.eq('player', a.player)).unique()
     if (p) {
       await ctx.db.patch(p._id, { name, look: a.look, updated })
-      return { publicId: p.publicId, updated }
+      return { publicId: p.publicId, updated, canBackUp: true }
     }
     let publicId = newPublicId()
     while (await ctx.db.query('panPlayers').withIndex('by_public', q => q.eq('publicId', publicId)).unique()) publicId = newPublicId()
     await ctx.db.insert('panPlayers', { player: a.player, publicId, name, look: a.look, updated })
-    return { publicId, updated }
+    return { publicId, updated, canBackUp: true }
   },
 })
 
@@ -178,15 +178,18 @@ export const moveBots = mutation({
 // author and the owner until it's fixed. Status changes are internal (npx convex run pantelleria:setReportStatus '{"id":…,"status":"fixed"}').
 
 const view = v.object({ x: v.number(), y: v.number(), dist: v.number(), heading: v.number(), tilt: v.number() })
-const KINDS = ['road', 'house', 'wall', 'terrain', 'vegetation', 'water', 'label', 'vehicle', 'other']
+/** The reported area, if one was drawn: four corners on the ground, x0, y0 … x3, y3 (metres) */
+const area = v.optional(v.array(v.number()))
+const KINDS = ['road', 'house', 'wall', 'terrain', 'vegetation', 'water', 'label', 'vehicle', 'other', 'memory']
 
 export const report = mutation({
-  args: { player: v.string(), kind: v.string(), target: v.string(), note: v.string(), x: v.number(), y: v.number(), z: v.number(), view },
+  args: { player: v.string(), kind: v.string(), target: v.string(), note: v.string(), x: v.number(), y: v.number(), z: v.number(), view, area },
   returns: v.object({ id: v.string() }),
   handler: async (ctx, a) => {
     checkPlayer(a.player)
     if (!KINDS.includes(a.kind)) throw new ConvexError('Invalid kind')
     for (const n of [a.x, a.y, a.z, a.view.x, a.view.y, a.view.dist, a.view.heading, a.view.tilt]) if (!Number.isFinite(n) || Math.abs(n) > 1e6) throw new ConvexError('Invalid position')
+    if (a.area && (a.area.length !== 8 || a.area.some(n => !Number.isFinite(n) || Math.abs(n) > 1e5))) throw new ConvexError('Invalid area')
     const note = a.note.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 600)
     if (!note) throw new ConvexError('Write what is wrong')
     const p = await ctx.db.query('panPlayers').withIndex('by_player', q => q.eq('player', a.player)).unique()
@@ -198,12 +201,12 @@ export const report = mutation({
       if (mine.length >= 20) throw new ConvexError('Too many reports today')
       if ((await ctx.db.query('panReports').withIndex('by_status', q => q.eq('status', 'open')).take(500)).length >= 500) throw new ConvexError('Too many reports open')
     }
-    const id = await ctx.db.insert('panReports', { publicId: p.publicId, name: p.name, kind: a.kind, target: a.target.slice(0, 300), note, x: a.x, y: a.y, z: a.z, view: a.view, status: 'open', at: now })
+    const id = await ctx.db.insert('panReports', { publicId: p.publicId, name: p.name, kind: a.kind, target: a.target.slice(0, 300), note, x: a.x, y: a.y, z: a.z, view: a.view, ...(a.area ? { area: a.area } : {}), status: 'open', at: now })
     return { id }
   },
 })
 
-const reportRow = v.object({ id: v.string(), name: v.string(), kind: v.string(), target: v.string(), note: v.string(), x: v.number(), y: v.number(), z: v.number(), view, status: v.string(), at: v.number(), mine: v.boolean() })
+const reportRow = v.object({ id: v.string(), name: v.string(), kind: v.string(), target: v.string(), note: v.string(), x: v.number(), y: v.number(), z: v.number(), view, area, status: v.string(), at: v.number(), mine: v.boolean() })
 
 /** Open reports, newest first: the owner gets everybody's, anyone else only their own */
 export const reports = query({
@@ -217,7 +220,7 @@ export const reports = query({
     const rows = p.owner
       ? await ctx.db.query('panReports').withIndex('by_status', q => q.eq('status', st)).order('desc').take(300)
       : (await ctx.db.query('panReports').withIndex('by_author', q => q.eq('publicId', p.publicId)).order('desc').take(300)).filter(r => r.status === st)
-    return rows.map(r => ({ id: r._id, name: r.name, kind: r.kind, target: r.target, note: r.note, x: r.x, y: r.y, z: r.z, view: r.view, status: r.status, at: r.at, mine: r.publicId === p.publicId }))
+    return rows.map(r => ({ id: r._id, name: r.name, kind: r.kind, target: r.target, note: r.note, x: r.x, y: r.y, z: r.z, view: r.view, ...(r.area ? { area: r.area } : {}), status: r.status, at: r.at, mine: r.publicId === p.publicId }))
   },
 })
 
@@ -257,4 +260,71 @@ export const setReportStatus = internalMutation({
   args: { id: v.id('panReports'), status: v.union(v.literal('open'), v.literal('fixed'), v.literal('wontfix')) },
   returns: v.null(),
   handler: async (ctx, { id, status }) => { await ctx.db.patch(id, { status }); return null },
+})
+
+// A player's private home and garage. Invitations never carry the player's secret.
+// Public profile and presence queries deliberately omit these coordinates.
+const parkingSpot = v.object({ x: v.number(), y: v.number(), h: v.number() })
+const household = v.object({
+  home: v.optional(parkingSpot),
+  garage: v.object({
+    panda: v.optional(parkingSpot), rally: v.optional(parkingSpot),
+    vespa: v.optional(parkingSpot), kart: v.optional(parkingSpot),
+  }),
+})
+
+export const saveHousehold = mutation({
+  args: { player: v.string(), state: household },
+  returns: v.null(),
+  handler: async (ctx, { player, state }) => {
+    checkPlayer(player)
+    for (const point of [state.home, ...Object.values(state.garage)]) {
+      if (!point) continue
+      if (![point.x, point.y, point.h].every(Number.isFinite) || Math.abs(point.x) > 12500 || Math.abs(point.y) > 12500)
+        throw new ConvexError('Invalid position')
+    }
+    const p = await ctx.db.query('panPlayers').withIndex('by_player', q => q.eq('player', player)).unique()
+    if (!p) throw new ConvexError('Save your islander first')
+    const existing = await ctx.db.query('panHouseholds').withIndex('by_public', q => q.eq('publicId', p.publicId)).unique()
+    if (existing) await ctx.db.patch(existing._id, { state })
+    else await ctx.db.insert('panHouseholds', { publicId: p.publicId, state })
+    return null
+  },
+})
+
+export const myHousehold = query({
+  args: { player: v.string() },
+  returns: v.union(v.null(), household),
+  handler: async (ctx, { player }) => {
+    checkPlayer(player)
+    const p = await ctx.db.query('panPlayers').withIndex('by_player', q => q.eq('player', player)).unique()
+    if (!p) return null
+    const row = await ctx.db.query('panHouseholds').withIndex('by_public', q => q.eq('publicId', p.publicId)).unique()
+    return row?.state ?? null
+  },
+})
+
+// Only an explicit submission for publication can become a public story.
+// Never expose correction reports, private notes, author identities or camera data.
+export const publishMemory = mutation({
+  args: { player: v.string(), id: v.id('panReports'), publish: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { player, id, publish }) => {
+    checkPlayer(player)
+    const p = await ctx.db.query('panPlayers').withIndex('by_player', q => q.eq('player', player)).unique()
+    if (!p?.owner) throw new ConvexError('Not allowed')
+    const r = await ctx.db.get(id)
+    if (!r || r.kind !== 'memory' || r.status !== (publish ? 'open' : 'published')) throw new ConvexError('Invalid submission')
+    await ctx.db.patch(id, { status: publish ? 'published' : 'open' })
+    return null
+  },
+})
+
+export const memories = query({
+  args: {},
+  returns: v.array(v.object({ id: v.id('panReports'), place: v.string(), text: v.string() })),
+  handler: async ctx => {
+    const rows = await ctx.db.query('panReports').withIndex('by_status', q => q.eq('status', 'published')).order('desc').take(100)
+    return rows.filter(r => r.kind === 'memory').map(r => ({ id: r._id, place: r.target, text: r.note }))
+  },
 })

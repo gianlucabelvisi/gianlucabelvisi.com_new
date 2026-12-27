@@ -1,0 +1,28 @@
+// node ../tests/report_area.mjs (from web/): draw the reported area on the ground, adjust a corner, send, revisit; LANG=it, PHONE=1
+import { chromium } from 'playwright';
+const S = process.env.OUT || '/tmp/claude-0/s/077023472890/scratchpad/';
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 1100, height: 700 } }); p.on('pageerror', (e) => console.log('PAGEERROR', e.message.slice(0, 300)));
+await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort()); await p.goto('http://localhost:8765/test.html'); await p.waitForFunction(() => window.__ready, null, { timeout: 170000 });
+const T = (n, ok, x = '') => console.log((ok ? 'ok   ' : 'FAIL ') + n, x);
+await p.evaluate(() => { const P = window.__pan; P.updateSun(11); P.setView({ x: -3300, y: 4300, dist: 170, tilt: 58, heading: 30 }); }); await p.waitForTimeout(7000);
+await p.keyboard.press('i'); await p.waitForTimeout(400);
+const v0 = await p.evaluate(() => window.__pan.getView());
+await p.click('#repArea'); T('armed', await p.evaluate(() => document.body.classList.contains('areaarm')), await p.textContent('#repHint'));
+await p.mouse.move(330, 300); await p.mouse.down(); await p.mouse.move(420, 380, { steps: 5 }); await p.mouse.move(620, 520, { steps: 6 }); await p.waitForTimeout(500); await p.mouse.up(); await p.waitForTimeout(700);
+const A = await p.evaluate(() => ({ a: window.__pan.AREA.pts, v: window.__pan.getView(), size: document.getElementById('repSize').textContent, kind: window.__pan.REP.kind, open: !document.getElementById('repBody').hidden, n: window.__pan.AREA.group.children.length }));
+T('drawn', A.a && A.open && A.n === 4, A.size + ' ' + A.kind); T('map did not move', Math.hypot(A.v.x - v0.x, A.v.y - v0.y) < 0.5);
+const rt = A.a, dot = (rt[1][0] - rt[0][0]) * (rt[3][0] - rt[0][0]) + (rt[1][1] - rt[0][1]) * (rt[3][1] - rt[0][1]); T('square corners', Math.abs(dot) < 1e-6 * 1e3);
+await p.screenshot({ path: S + 'area_1.png' });
+const c = await p.evaluate(() => { const P = window.__pan, q = P.AREA.pts[2], v = P.b2t(q[0], q[1], P.groundTop(q[0], q[1])).project(P.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+await p.click('#repWhy button'); await p.mouse.move(...c); await p.mouse.down(); await p.mouse.move(c[0] + 60, c[1] + 30, { steps: 5 }); await p.waitForTimeout(300); await p.mouse.up(); await p.waitForTimeout(400);
+const B = await p.evaluate(() => ({ a: window.__pan.AREA.pts, why: document.querySelector('#repWhy button').getAttribute('aria-pressed') })); T('corner dragged, opposite one fixed, reason kept', Math.hypot(B.a[0][0] - A.a[0][0], B.a[0][1] - A.a[0][1]) < 0.01 && Math.hypot(B.a[2][0] - A.a[2][0], B.a[2][1] - A.a[2][1]) > 2 && B.why === 'true');
+await p.click('#repSend'); await p.waitForTimeout(600);
+const R = await p.evaluate(() => { const r = window.__pan.REP.list[0]; return { area: r.area, t: r.target, shown: window.__pan.AREA.pts }; }); T('saved with 4 corners', R.area && R.area.length === 8, R.t.slice(-150)); T('cleared after sending', !R.shown);
+await p.evaluate(() => window.__pan.setView({ x: -2600, y: 4000, dist: 900, tilt: 40, heading: 0 })); await p.waitForTimeout(1500);
+await p.evaluate(() => { document.getElementById('repOld').open = true; document.querySelector('#repList .go').click(); }); await p.waitForTimeout(6000);
+T('go there shows it', await p.evaluate(() => window.__pan.AREA.group.visible)); await p.evaluate(() => window.__pan.setView({ x: -3300, y: 4300, dist: 420, tilt: 72, heading: 110 })); await p.waitForTimeout(6000); await p.screenshot({ path: S + 'area_2.png' });
+await p.mouse.click(550, 350); await p.waitForTimeout(500); T('an ordinary click still picks one thing', await p.evaluate(() => !!window.__pan.REP.pt && !window.__pan.AREA.pts), await p.textContent('#repT'));
+await p.click('#repArea2'); await p.mouse.move(450, 330); await p.mouse.down(); await p.mouse.move(640, 420, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(400); T('area added to a picked thing', await p.evaluate(() => !!window.__pan.AREA.pts && !window.__pan.REP.pt.area));
+await p.keyboard.press('Escape'); await p.waitForTimeout(300); T('closing hides it', await p.evaluate(() => !window.__pan.AREA.pts && !document.body.classList.contains('areaarm')));
+await b.close();

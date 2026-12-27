@@ -23,6 +23,8 @@ export const counterKind = v.union(
   v.literal('unicorn'),
 )
 
+const panSpot = v.object({ x: v.number(), y: v.number(), h: v.number() })
+
 export default defineSchema({
   apartmentLayouts: defineTable({
     key: v.string(),
@@ -120,6 +122,16 @@ export default defineSchema({
   }).index('by_key', ['mode', 'key', 'score']).index('by_player', ['mode', 'key', 'publicId']),
   // Pantelleria 3D (convex/pantelleria.ts): one islander per anonymous player. `player` is the browser's secret id;
   // `publicId` is what other players see. `look` is flat data from public/pantelleria-3d/islander.js.
+  panHouseholds: defineTable({
+    publicId: v.string(),
+    state: v.object({
+      home: v.optional(panSpot),
+      garage: v.object({
+        panda: v.optional(panSpot), rally: v.optional(panSpot),
+        vespa: v.optional(panSpot), kart: v.optional(panSpot),
+      }),
+    }),
+  }).index('by_public', ['publicId']),
   panPlayers: defineTable({
     player: v.string(),
     publicId: v.string(),
@@ -151,6 +163,8 @@ export default defineSchema({
     note: v.string(),
     x: v.number(), y: v.number(), z: v.number(),
     view: v.object({ x: v.number(), y: v.number(), dist: v.number(), heading: v.number(), tilt: v.number() }),
+    /** a rectangle drawn on the ground: x0, y0 … x3, y3 */
+    area: v.optional(v.array(v.number())),
     status: v.string(),
     at: v.number(),
   }).index('by_status', ['status', 'at']).index('by_author', ['publicId', 'at']),
