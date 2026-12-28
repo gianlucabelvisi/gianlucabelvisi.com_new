@@ -588,6 +588,15 @@
   #repPins div.sel {outline:3px solid white;border-radius:100%}
   #repPins.closed div.sel i {background:#113935}
   #repStreet[hidden] {display:none}
+  #repReview .rb[aria-pressed] {padding:8px 6px;white-space:nowrap}
+  #repWaitBox.has:not([aria-pressed=true]) {border-color:var(--terra);color:var(--terra)}
+  #repPins.review div:not(.new) i {background:#b8791c}
+  #repPins.review div.sel i {background:#6d4408}
+  #repList .ri .rfix {display:block;margin:4px 0;padding:6px 8px;border-radius:8px;background:#f1e7d6;font-size:13px}
+  #repList .ri .rfix.back {background:#f8ddd2}
+  #repList .ri .rb.ok {background:var(--sea);border-color:var(--sea);color:#fff}
+  #repList .ri .rno {display:grid;gap:6px;margin-top:6px} #repList .ri .rno[hidden] {display:none}
+  #repList .ri .rno textarea {min-height:48px;width:100%;box-sizing:border-box}
   body.phone #repList {max-height:26dvh}
   body.phone #rep:has(.ri) {max-height:52dvh}
   body.phone #repReview {gap:5px}
@@ -632,9 +641,10 @@
   <section class="tsec wsec"><div class="mh">Weather <button id="wLive" class="chip" aria-pressed="true" title="Follow the real weather on the island">● Live</button></div>
     <div id="wxNow" aria-live="polite"></div>
     <p id="windReadout"></p>
-    <div class="seg" id="wSeg"><button data-w="clear">Clear</button><button data-w="few">Clouds</button><button data-w="many">Overcast</button><button data-w="rain">Rain</button><button data-w="storm">Storm</button></div>
+    <div class="seg" id="wSeg"><button data-w="clear">Clear</button><button data-w="few">Clouds</button><button data-w="many">Overcast</button><button data-w="fog">Fog</button><button data-w="rain">Rain</button><button data-w="storm">Storm</button></div>
     <details id="wMore"><summary>Set it yourself</summary><div id="wRows">
       <label>Clouds<input type="range" data-k="cover" min="0" max="100" step="5"><output></output></label>
+      <label>Fog<input type="range" data-k="fog" min="0" max="100" step="5"><output></output></label>
       <label>Rain<input type="range" data-k="rain" min="0" max="15" step="0.5"><output></output></label>
       <label>Wind<input type="range" data-k="wind" min="0" max="100" step="2"><output></output></label>
       <label>From<input type="range" data-k="from" min="0" max="315" step="45"><output></output></label>
@@ -682,6 +692,7 @@
   <section class="rl" id="repReview">
     <div class="rrow"><small id="repScope" role="status"></small><button class="rb" id="repRefresh">Refresh</button></div>
     <div class="rrow"><button id="repOld" class="rb" aria-pressed="true">Active <span id="repN">0</span></button>
+      <button id="repWaitBox" class="rb" aria-pressed="false">To review <span id="repWaitN">0</span></button>
       <button id="repDoneBox" class="rb" aria-pressed="false">Closed <span id="repDoneN">0</span></button></div>
     <div class="rrow"><input id="repFind" type="search" aria-label="Search reports" placeholder="Street, number, note…">
       <select id="repCategory" aria-label="Report type"><option value="">All types</option></select></div>
@@ -905,8 +916,8 @@ const I18N = (() => {
     'Map': 'Mappa', 'Explore': 'Esplora', 'Plane': 'Aereo', 'How to explore': 'Come esplorare', 'How do you want to explore?': 'Come vuoi esplorare?', 'Controls': 'Comandi', 'Copy coordinates': 'Copia coordinate', 'Copied ✓': 'Copiate ✓', 'Could not copy': 'Copia non riuscita', 'Zoom in': 'Ingrandisci', 'About this map · choose how to explore': 'Informazioni sulla mappa · scegli come esplorare', 'Find a place (/)': 'Cerca un luogo (/)', 'Something wrong here? Tell Gianluca (I)': 'Qualcosa non va? Dillo a Gianluca (I)', 'Rally stage ': 'Prova speciale', 'Look around the map': 'Esplora la mappa', 'Look around the map (1)': 'Esplora la mappa (1)', 'Drive (2)': 'Guida (2)', 'Walk (3)': 'Cammina (3)', 'Fly a plane (4)': 'Pilota un aereo (4)', 'Helicopter (5)': 'Elicottero (5)',
     'Search a place: a beach, a village, a restaurant…': 'Cerca un luogo: una spiaggia, un paese, un ristorante…', 'Find a place…': 'Cerca un luogo…', 'Find a place': 'Cerca un luogo', 'Nothing by that name': 'Nessun luogo con questo nome', 'Site menu': 'Menu del sito', 'Report': 'Segnala', 'Options': 'Opzioni', 'Settings': 'Impostazioni', 'Time and weather': 'Ora e meteo', 'Back to the map': 'Torna alla mappa', 'More': 'Altro', 'Close': 'Chiudi',
     'Time of day': 'Ora del giorno', 'Date': 'Data', '● Live': '● In diretta', '▶ Play the day': '▶ Scorri la giornata', '❚❚ Pause': '❚❚ Pausa', 'Follow the real time on the island': 'Segui l’ora vera dell’isola', 'Let the day go by (1 hour every 4 seconds)': 'Fai passare la giornata (un’ora ogni 4 secondi)',
-    'Weather': 'Meteo', 'Follow the real weather on the island': 'Segui il meteo vero dell’isola', 'Clear': 'Sereno', 'Clouds': 'Nuvole', 'Overcast': 'Coperto', 'Rain': 'Pioggia', 'Storm': 'Temporale', 'Set it yourself': 'Regola a mano', 'Wind': 'Vento', 'From': 'Da', 'Waves': 'Onde', '● Back to live time and weather': '● Torna a ora e meteo in diretta',
-    'dry': 'asciutto', 'light': 'debole', 'steady': 'costante', 'heavy': 'forte', 'Your own weather. Live brings back the real one.': 'Un meteo scelto da te. «In diretta» riporta quello vero.', 'No live weather right now. Showing a fair day; it will try again.': 'Il meteo in diretta non risponde. Intanto una bella giornata; riproverà da solo.', 'Asking for the weather on the island…': 'Chiedo che tempo fa sull’isola…', 'Hardly any wind': 'Quasi niente vento', 'Weather data by Open-Meteo.com': 'Dati meteo di Open-Meteo.com', '· last update failed': '· ultimo aggiornamento non riuscito',
+    'Weather': 'Meteo', 'Follow the real weather on the island': 'Segui il meteo vero dell’isola', 'Clear': 'Sereno', 'Clouds': 'Nuvole', 'Overcast': 'Coperto', 'Fog': 'Nebbia', 'Rain': 'Pioggia', 'Storm': 'Temporale', 'Set it yourself': 'Regola a mano', 'Wind': 'Vento', 'From': 'Da', 'Waves': 'Onde', '● Back to live time and weather': '● Torna a ora e meteo in diretta',
+    'none': 'assente', 'mist': 'foschia', 'fog': 'nebbia', 'thick': 'fitta', 'dry': 'asciutto', 'light': 'debole', 'steady': 'costante', 'heavy': 'forte', 'Your own weather. Live brings back the real one.': 'Un meteo scelto da te. «In diretta» riporta quello vero.', 'No live weather right now. Showing a fair day; it will try again.': 'Il meteo in diretta non risponde. Intanto una bella giornata; riproverà da solo.', 'Asking for the weather on the island…': 'Chiedo che tempo fa sull’isola…', 'Hardly any wind': 'Quasi niente vento', 'Weather data by Open-Meteo.com': 'Dati meteo di Open-Meteo.com', '· last update failed': '· ultimo aggiornamento non riuscito',
     'Show': 'Mostra', 'Place names': 'Nomi dei luoghi', 'Street names': 'Nomi delle strade', 'Sound': 'Audio', 'Tilt the phone to steer': 'Inclina il telefono per sterzare', 'Detail': 'Dettaglio', 'Auto': 'Auto', 'High': 'Alto', 'Low': 'Basso', 'Lower the resolution when it runs slow': 'Riduci la risoluzione se va a scatti',
     'Other islanders': 'Altri sull’isola', 'Show other islanders': 'Mostra gli altri visitatori', 'Test bots': 'Bot di prova', 'Off': 'No', 'Photo mode': 'Modalità foto', 'Full screen': 'Schermo intero', 'Keys and tips': 'Tasti e consigli', 'About': 'Informazioni', 'Got it': 'Ho capito',
     'Photo mode · Esc, P or a tap brings the controls back': 'Modalità foto · Esc, P o un tocco riportano i comandi', 'Leave photo mode': 'Esci dalla modalità foto', 'Turn your phone sideways for more room': 'Gira il telefono di lato per avere più spazio',
@@ -928,7 +939,7 @@ const I18N = (() => {
     'Auto-landing · touch a control to cancel': 'Atterraggio automatico · tocca un comando per annullare', 'This device does not report its tilt': 'Questo dispositivo non rileva l’inclinazione', 'Motion access was not allowed — allow it in the browser settings and try again': 'Accesso ai sensori negato: consentilo nelle impostazioni del browser e riprova', 'Tilt on · hold the phone like a steering wheel': 'Inclinazione attiva · tieni il telefono come un volante', 'Stop the vehicle to get out': 'Fermati per scendere', 'Benchmark running · 30 s': 'Prova di velocità in corso · 30 s',
     // reports
     'Active':'Attive','Closed':'Chiuse','Refresh':'Aggiorna','Search reports':'Cerca segnalazioni','Report type':'Tipo di segnalazione','Street':'Via','Street, number, note…':'Via, numero, nota…','Previous':'Precedente','Next':'Avanti',
-    'Report something wrong': 'Segnala un errore', 'What looks wrong?': 'Che cosa non va?', 'Click it': 'Clicca', 'Tap it': 'Tocca', 'on the island: a house, a road, a wall, a tree, the ground.': 'sull’isola quello che non va: una casa, una strada, un muro, un albero, il terreno.', 'What is wrong with it?': 'Che cosa c’è di sbagliato?', 'Anything to add? (optional)': 'Vuoi aggiungere qualcosa? (facoltativo)', 'Send': 'Invia', 'Pick something else': 'Scegli altro', 'It\'s not a': 'Non è', 'Pick a reason or write one': 'Scegli un motivo o scrivilo', 'Sending…': 'Invio…', 'That is a lot of reports: try again later': 'Hai mandato molte segnalazioni: riprova più tardi', 'Your reports': 'Le tue segnalazioni', 'All open reports': 'Tutte le segnalazioni aperte', 'None yet.': 'Ancora nessuna.', 'Take back': 'Ritira', 'Mark fixed': 'Segna come risolta', 'Fixed': 'Risolte', 'Still wrong': 'Non è a posto', 'Go there': 'Vai lì', 'Sent, thank you': 'Inviata, grazie', 'You': 'Tu',
+    'Report something wrong': 'Segnala un errore', 'What looks wrong?': 'Che cosa non va?', 'Click it': 'Clicca', 'Tap it': 'Tocca', 'on the island: a house, a road, a wall, a tree, the ground.': 'sull’isola quello che non va: una casa, una strada, un muro, un albero, il terreno.', 'What is wrong with it?': 'Che cosa c’è di sbagliato?', 'Anything to add? (optional)': 'Vuoi aggiungere qualcosa? (facoltativo)', 'Send': 'Invia', 'Pick something else': 'Scegli altro', 'It\'s not a': 'Non è', 'Pick a reason or write one': 'Scegli un motivo o scrivilo', 'Sending…': 'Invio…', 'That is a lot of reports: try again later': 'Hai mandato molte segnalazioni: riprova più tardi', 'Your reports': 'Le tue segnalazioni', 'All open reports': 'Tutte le segnalazioni aperte', 'None yet.': 'Ancora nessuna.', 'Take back': 'Ritira', 'Mark fixed': 'Segna come risolta', 'Fixed': 'Risolte', 'Still wrong': 'Non è a posto', 'To review': 'Da controllare', 'Approve': 'Approva', 'Reject': 'Rifiuta', 'Send back': 'Rimanda', 'What is still wrong? (optional)': 'Che cosa non va ancora? (facoltativo)', 'Go there': 'Vai lì', 'Sent, thank you': 'Inviata, grazie', 'You': 'Tu',
     'Sent, thank you. Click something else to report more, or close.': 'Inviata, grazie. Clicca altro per un’altra segnalazione, oppure chiudi.', 'Saved on this device (no connection). Click something else to report more, or close.': 'Salvata su questo dispositivo (nessuna connessione). Clicca altro per un’altra segnalazione, oppure chiudi.',
     'Sent, thank you. Tap something else to report more, or close.': 'Inviata, grazie. Tocca altro per un’altra segnalazione, oppure chiudi.', 'Saved on this device (no connection). Tap something else to report more, or close.': 'Salvata su questo dispositivo (nessuna connessione). Tocca altro per un’altra segnalazione, oppure chiudi.',
     'Draw an area': 'Disegna un’area', 'Draw the area': 'Disegna l’area', 'Draw it again': 'Ridisegna', 'Drag across the ground': 'Trascina sul terreno', 'to draw the area.': 'per disegnare l’area.', 'What is wrong here? Drag a corner to adjust the area.': 'Che cosa non va qui? Trascina un angolo per regolare l’area.',
@@ -1006,6 +1017,22 @@ const GN_DECL = '\nlayout(location = 1) out highp vec4 gNrm;\n';
 THREE.ShaderChunk.clipping_planes_pars_fragment += GN_DECL;
 THREE.ShaderChunk.clipping_planes_fragment = 'gNrm = vec4(0.5, 0.5, 1.0, 0.0);\n' + THREE.ShaderChunk.clipping_planes_fragment;
 THREE.ShaderChunk.normal_fragment_maps += '\n#ifdef NO_INK\n gNrm = vec4(normal * 0.5 + 0.5, 0.0);\n#else\n gNrm = vec4(normal * 0.5 + 0.5, 1.0);\n#endif\n';
+// Ground fog (2026-12-28): thick at sea level, thinner with height, so the hills stand clear of it. One plain object shared by every
+// material (UniformsUtils copies it by reference): x density at sea level (1/m), y height over which it thins to a third, z w drift.
+const LAYER = { x: 0, y: 115, z: 0, w: 0 };
+const LAYER_GLSL = `uniform vec4 uLayer;
+  float layerTau(vec3 p, vec3 cam) {   // how much fog lies between the eye and the point p (relative to it)
+    if (uLayer.x <= 0.0) return 0.0;
+    float a = max(cam.y, 0.0), b = max(cam.y + p.y, 0.0), A = exp(-a / uLayer.y), B = exp(-b / uLayer.y);
+    float mean = abs(b - a) < 0.5 ? A : uLayer.y * (A - B) / (b - a);
+    vec2 q = (cam.xz + p.xz) / 650.0 + uLayer.zw;
+    float n = 0.5 + 0.5 * sin(q.x * 1.7 + 1.3 * sin(q.y * 1.1)) * sin(q.y * 2.3 + 1.1 * sin(q.x * 0.9));   // it lies in banks
+    return uLayer.x * length(p) * mean * mix(0.6, 1.3, n); }`;
+THREE.ShaderChunk.fog_pars_vertex += '\n#ifdef USE_FOG\n varying vec3 vFogP;\n#endif\n';
+THREE.ShaderChunk.fog_vertex += '\n#ifdef USE_FOG\n vFogP = mvPosition.xyz * mat3(viewMatrix);\n#endif\n';
+THREE.ShaderChunk.fog_pars_fragment += '\n#ifdef USE_FOG\n varying vec3 vFogP;\n' + LAYER_GLSL + '\n#endif\n';
+THREE.ShaderChunk.fog_fragment += '\n#ifdef USE_FOG\n { float lf = 1.0 - exp(-layerTau(vFogP, cameraPosition)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, lf); gNrm.a *= 1.0 - 0.5 * lf; }\n#endif\n';   // the ink fades with it
+for (const q of [THREE.UniformsLib.fog, ...Object.values(THREE.ShaderLib).map((l) => l.uniforms)]) if (q && q.fogColor) q.uLayer = { value: LAYER };
 function noInkMats(mats) {   // a material pair whose objects get no ink outline
   if (mats._ni) return mats._ni;
   const out = {};
@@ -1111,13 +1138,15 @@ const WX = {   // cover 0-1, rain mm/h, wind and gust m/s, from = where the wind
   clear: { cover: 0, rain: 0, wind: 2.5, gust: 4, from: 304, wave: 0.25, period: 4, vis: 60000 },
   few: { cover: 0.25, rain: 0, wind: 5.4, gust: 8, from: 304, wave: 0.6, period: 4.5, vis: 60000 },
   many: { cover: 0.9, rain: 0, wind: 6.5, gust: 10, from: 304, wave: 1, period: 5, vis: 40000 },
+  fog: { cover: 0.1, rain: 0, wind: 1.4, gust: 2.2, from: 135, wave: 0.2, period: 4, vis: 300, fog: 0.8 },   // fog: 0-1, see fogRho
   rain: { cover: 1, rain: 3.5, wind: 8, gust: 13, from: 225, wave: 1.5, period: 5.5, vis: 9000 },
   storm: { cover: 1, rain: 12, wind: 16, gust: 26, from: 304, wave: 3.2, period: 7.5, vis: 5000, storm: true },
 };
 const WEATHER = { mode: navigator.webdriver ? 'few' : 'live',   // like the clock: every visit opens on the real thing
   now: { ...WX.few }, live: null, err: false, group: null, clouds: [], wind: new THREE.Vector2(4, -3), dark: 0, shT: 0, wet: 0, rain: 0 };
 if (WX[WEATHER.mode]) WEATHER.now = { ...WX[WEATHER.mode] };
-const W_LABEL = { live: 'live', custom: 'your own', clear: 'clear', few: 'few clouds', many: 'overcast', rain: 'rain', storm: 'storm' };
+const fogVis = (f) => 4000 * Math.pow(0.04, f), fogOf = (vis) => Math.min(1, Math.max(0, Math.log(vis / 4000) / Math.log(0.04)));   // 0 = 4 km, 1 = 160 m
+const W_LABEL = { live: 'live', custom: 'your own', clear: 'clear', few: 'few clouds', many: 'overcast', fog: 'fog', rain: 'rain', storm: 'storm' };
 const FOG = new THREE.Color('#cfe2ec');
 scene.fog = new THREE.FogExp2(FOG, 0.0000115);
 
@@ -1128,10 +1157,10 @@ scene.fog = new THREE.FogExp2(FOG, 0.0000115);
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { top: { value: new THREE.Color('#4f9ad6') }, hor: { value: FOG.clone() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color('#fff4dc') },
-    moon: { value: new THREE.Vector3(0, -1, 0) }, tw: { value: 0 }, night: { value: 0 }, sunVis: { value: 1 }, moonVis: { value: 0 }, time: { value: 0 }, haze: { value: 0 } },
+    moon: { value: new THREE.Vector3(0, -1, 0) }, tw: { value: 0 }, night: { value: 0 }, sunVis: { value: 1 }, moonVis: { value: 0 }, time: { value: 0 }, haze: { value: 0 }, uLayer: { value: LAYER } },
   vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position.z = gl_Position.w; }',
   fragmentShader: `layout(location = 1) out highp vec4 gNrm;
-    uniform vec3 top, hor, sun, sunCol, moon; uniform float tw, night, sunVis, moonVis, time, haze; varying vec3 vD;
+    uniform vec3 top, hor, sun, sunCol, moon; uniform float tw, night, sunVis, moonVis, time, haze; uniform vec4 uLayer; varying vec3 vD;
     float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
@@ -1184,6 +1213,7 @@ const skyMat = new THREE.ShaderMaterial({
         c = mix(c, vec3(1.25, 1.22, 1.12) * mar * (0.05 + 0.95 * lit), md_ * moonVis * above);
       }
       c += vec3(0.25, 0.3, 0.45) * exp(-mang * 30.0) * 0.35 * moonVis;
+      if (uLayer.x > 0.0) c = mix(c, hor, 1.0 - exp(-uLayer.x * uLayer.y * exp(-max(cameraPosition.y, 0.0) / uLayer.y) / max(d.y, 0.012)));   // the fog overhead
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -1559,6 +1589,45 @@ function updateTerrainLOD(budgetMs = 7) {
   }
 }
 
+// ---------------- shelter ----------------
+// Which water is sheltered (2026-12-28, Gianluca: no waves inside the harbours, and calm in a bay the weather cannot reach). From every point of sea
+// the way the waves come from is searched for land, over a fan of directions because they bend round corners; the same for the wind. The blue channel
+// of coast.png holds the true distance to land, moles included. Water shut in on nearly all sides (the harbours) is calm whatever the direction.
+// Drawn on the graphics card in strips, one a frame, only when the wind or the waves have turned.
+const SHELTER = { rt: null, k: 0, strip: -1, dir: null, want: null, mix: 0, n: 32 };
+function shelterInit(coastTex, U) {
+  const N = LITE ? 1024 : 2048, mk = () => new THREE.WebGLRenderTarget(N, N, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+  const open = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); open.needsUpdate = true;
+  Object.assign(SHELTER, { N, rt: [mk(), mk()], U }); U.uShA.value = U.uShB.value = open;
+  SHELTER.mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { coast: { value: coastTex }, size: { value: new THREE.Vector2(X1 - X0, Y1 - Y0) }, dir: { value: new THREE.Vector2() } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform sampler2D coast; uniform vec2 size, dir; varying vec2 vUv;
+      float land(vec2 m){ vec2 q = m / size; return q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 ? 600.0 : textureLod(coast, q, 0.0).b * 600.0; }
+      float reach(vec2 m, float a, float far){ vec2 u = vec2(sin(a), cos(a)); float s = 6.0;      // metres to the first land that way
+        for (int i = 0; i < 44; i++) { float d = land(m + u * s); if (d < 2.0) return s; s += max(d * 0.95, 5.0); if (s > far) return far; } return s; }
+      float comes(vec2 m, float from){ float t = 0.0, w = 0.0;
+        for (int k = -8; k <= 8; k++) { float x = float(k) / 8.0, g = cos(x * 1.445); g *= g; t += g * clamp((reach(m, from + x * 0.908, 3500.0) - 900.0) / 2400.0, 0.0, 1.0); w += g; } return t / w; }
+      void main(){ vec2 m = vUv * size; if (land(m) < 2.0) { gl_FragColor = vec4(0.0); return; }
+        float o = 0.0; for (int k = 0; k < 16; k++) o += step(850.0, reach(m, float(k) * 0.3927, 900.0)) / 16.0;
+        o = smoothstep(0.12, 0.34, o); gl_FragColor = vec4(comes(m, dir.x) * o, comes(m, dir.y) * o, 1.0, 1.0); }` });
+  SHELTER.scene = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), SHELTER.mat); q.frustumCulled = false; SHELTER.scene.add(q); SHELTER.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+}
+function shelterStep(dt, W) {
+  const S = SHELTER; if (!S.rt) return; const w = [W.waveFrom ?? W.from, W.from], off = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  if (S.mix < 1 && S.strip < 0 && S.dir) { S.mix = Math.min(1, S.mix + dt / 1.5); S.U.uShMix.value = S.k ? S.mix : 1 - S.mix; kick(); }   // the old and the new picture change over gently
+  if (S.strip < 0 && S.mix >= 1 || !S.dir && S.strip < 0) { if (S.dir && off(S.dir[0], w[0]) < 6 && off(S.dir[1], w[1]) < 6) return; S.first = !S.dir; S.dir = w; S.strip = 0; S.k = S.first ? 0 : 1 - S.k; S.mat.uniforms.dir.value.set(...w.map((a) => a * Math.PI / 180)); }
+  if (S.strip < 0) return;
+  const rt = S.rt[S.k], h = S.N / S.n, was = renderer.getRenderTarget(), ac = renderer.autoClear; rt.scissorTest = true; renderer.autoClear = false;
+  for (let i = S.first ? S.n : 1; i-- > 0 && S.strip < S.n; S.strip++) { rt.scissor.set(0, S.strip * h, S.N, h); renderer.setRenderTarget(rt); renderer.render(S.scene, S.cam); }
+  renderer.setRenderTarget(was); renderer.autoClear = ac; kick();
+  if (S.strip >= S.n) { S.strip = -1; S.U[S.k ? 'uShB' : 'uShA'].value = rt.texture; if (S.first) { S.U.uShB.value = rt.texture; S.mix = 1; } else S.mix = 0; }
+}
+function shelterNear(x, y, r) {   // (x, y) => 0-1, how much sea reaches a point within r metres of here: read back once
+  const S = SHELTER; if (!S.dir || S.first && S.strip >= 0) return () => 1; const N = S.N, px = (X1 - X0) / N, py = (Y1 - Y0) / N, i0 = Math.max(0, Math.floor((x - r - X0) / px)), j0 = Math.max(0, Math.floor((y - r - Y0) / py)), n = Math.min(N - i0, Math.ceil(2 * r / px)), m = Math.min(N - j0, Math.ceil(2 * r / py));
+  if (n < 1 || m < 1) return () => 1; const B = new Uint8Array(n * m * 4); renderer.readRenderTargetPixels(S.rt[S.strip >= 0 ? 1 - S.k : S.k], i0, j0, n, m, B);
+  return (X, Y) => { const i = Math.floor((X - X0) / px) - i0, j = Math.floor((Y - Y0) / py) - j0, o = (j * n + i) * 4; return i < 0 || j < 0 || i >= n || j >= m || !B[o + 2] ? 1 : B[o] / 255; };
+}
+
 // ---------------- sea ----------------
 let sea;
 function buildSea(coastTex) {
@@ -1568,7 +1637,7 @@ function buildSea(coastTex) {
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       coast: { value: null }, bounds: { value: new THREE.Vector4(X0, Y0, X1, Y1) }, time: { value: 0 },
       sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, cel: { value: 1 }, night: { value: 0 },
-      uWave: { value: 0.6 }, uWind: { value: 5 }, uPeriod: { value: 4.5 }, uDark: { value: 0 }, uWDir: { value: new THREE.Vector2(0.83, -0.56) }, uSDir: { value: new THREE.Vector2(0.83, -0.56) },
+      uWave: { value: 0.6 }, uWind: { value: 5 }, uPeriod: { value: 4.5 }, uDark: { value: 0 }, uShA: { value: null }, uShB: { value: null }, uShMix: { value: 0 }, uWDir: { value: new THREE.Vector2(0.83, -0.56) }, uSDir: { value: new THREE.Vector2(0.83, -0.56) },
       cShallow: { value: new THREE.Color('#48c2c4') }, cMid: { value: new THREE.Color('#2590b8') }, cDeep: { value: new THREE.Color('#1b6fa6') }, cOpen: { value: new THREE.Color('#14558c') },
     }]),
     vertexShader: `varying vec3 vW; varying float vDist;
@@ -1577,7 +1646,7 @@ function buildSea(coastTex) {
         #include <fog_vertex>
       }`,
     fragmentShader: `layout(location = 1) out highp vec4 gNrm;
-uniform sampler2D coast; uniform vec4 bounds; uniform float time, cel, night; uniform vec3 sunDir, sunCol, cShallow, cMid, cDeep, cOpen; uniform float uWave, uWind, uPeriod, uDark; uniform vec2 uWDir, uSDir;
+uniform sampler2D coast; uniform vec4 bounds; uniform float time, cel, night; uniform vec3 sunDir, sunCol, cShallow, cMid, cDeep, cOpen; uniform float uWave, uWind, uPeriod, uDark; uniform vec2 uWDir, uSDir; uniform sampler2D uShA, uShB; uniform float uShMix;
       varying vec3 vW;
       #include <fog_pars_fragment>
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1591,6 +1660,10 @@ uniform sampler2D coast; uniform vec4 bounds; uniform float time, cel, night; un
         vec4 ct = texture2D(coast, clamp(uv, 0.0, 1.0));
         // R: distance to the waterline / 600 m; G: the same / 64 m (fine, near the rocks)
         float d = mix(600.0, ct.g < 0.99 ? ct.g * 64.0 : ct.r * 600.0, inside);
+        // shelter (SHELTER): how much of the sea and of the wind gets here past headlands and moles
+        vec4 sa = mix(texture2D(uShA, clamp(uv, 0.0, 1.0)), texture2D(uShB, clamp(uv, 0.0, 1.0)), uShMix);
+        vec2 sh = mix(vec2(1.0), sa.b > 0.02 ? sa.rg / sa.b : vec2(0.5), inside);
+        float wv = uWave * mix(0.06, 1.0, sh.r), calm = (1.0 - sh.r) * smoothstep(0.35, 1.2, uWave) * inside;
         float n = noise(b * 0.02 + time * 0.05) * 0.6 + noise(b * 0.07 - time * 0.08) * 0.4;
         float dd = d + (n - 0.5) * min(26.0, 1.5 + d * 0.25);
         vec3 c;
@@ -1607,12 +1680,13 @@ uniform sampler2D coast; uniform vec4 bounds; uniform float time, cel, night; un
         float len = clamp(1.56 * uPeriod * uPeriod, 14.0, 110.0);
         float roll = sin((sq.x + 26.0 * noise(sq * vec2(0.012, 0.006))) * 6.2832 / len - time * 6.2832 / max(uPeriod, 2.0)) * (0.55 + 0.45 * noise(sq * vec2(0.008, 0.012) + 3.0));
         float near = 1.0 - smoothstep(len * 14.0, len * 45.0, eye);
-        float amt = min(uWave, 3.5) * 0.055 * near;
+        float amt = min(wv, 3.5) * 0.055 * near;
         c *= 1.0 + amt * (cel > 0.5 ? step(0.35, roll) * 1.3 - step(roll, -0.35) * 0.9 : roll);
+        c = mix(c, c * vec3(1.02, 1.1, 1.07), 0.7 * calm);                                            // still water, a shade clearer than the sea outside
         c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))) * vec3(0.86, 1.0, 1.06), 0.5 * uDark);          // under a grey sky the sea goes grey
         // white horses: from about 6 m/s of wind, short broken crests drawn out across it
         vec2 wq = vec2(dot(b, uWDir), dot(b, vec2(-uWDir.y, uWDir.x)));
-        float blow = max(smoothstep(5.0, 19.0, uWind), 0.75 * smoothstep(0.9, 2.8, uWave));      // wind tears the crests, and so does a high sea on its own
+        float blow = max(smoothstep(5.0, 19.0, uWind) * smoothstep(0.12, 0.7, sh.g), 0.75 * smoothstep(0.9, 2.8, wv));      // wind tears the crests, and so does a high sea on its own
         float crest = noise(vec2(wq.x * 0.22 - time * 0.9, wq.y * 0.07)) * 0.62 + noise(vec2(wq.x * 0.07 - time * 0.35, wq.y * 0.03) + 11.0) * 0.38;
         float horses = blow * step(0.87 - 0.145 * blow, crest) * (1.0 - smoothstep(900.0, 4200.0, eye)) * smoothstep(4.0, 30.0, d);
         // further out the single crests are too small to draw: broader broken streaks, riding the swell, out to the horizon
@@ -1621,12 +1695,12 @@ uniform sampler2D coast; uniform vec4 bounds; uniform float time, cel, night; un
         float torn = step(0.42, noise(vec2(sq.x * 0.16, sq.y * 0.05 + time * 0.1) * ks + 2.0));
         horses = max(horses, blow * step(0.87 - 0.125 * blow, far + 0.04 * roll) * torn * smoothstep(500.0, 2000.0, eye) * (1.0 - smoothstep(12000.0, 34000.0, eye)) * 0.8);
         // surf breaking on the rocks: broken, breathing, wider the higher the sea
-        float f = (1.0 + 0.6 * sin(time * 0.9 + n * 6.0)) * (0.55 + 0.75 * uWave);
+        float f = (1.0 + 0.6 * sin(time * 0.9 + n * 6.0)) * (0.55 + 0.75 * wv);
         float brk = smoothstep(0.35, 0.6, noise(b * 0.35 + vec2(time * 0.12, -time * 0.07)));
         float foam = (cel > 0.5 ? step(d, f) : smoothstep(f, f * 0.3, d)) * mix(0.35, 1.0, brk);
         // breakers: when there is a sea running, lines of foam come in one after the other, wider and longer the higher it is, most
         // where the coast faces the waves; each leaves a lace of foam behind it
-        float big = smoothstep(0.7, 1.6, uWave), zone = 5.0 + 11.0 * min(uWave, 4.0), e2 = 14.0;
+        float big = smoothstep(0.7, 1.6, wv), zone = 5.0 + 11.0 * min(wv, 4.0), e2 = 14.0;
         vec2 px = vec2(e2) / (bounds.zw - bounds.xy); vec4 cx = texture2D(coast, clamp(uv + vec2(px.x, 0.0), 0.0, 1.0)), cy = texture2D(coast, clamp(uv + vec2(0.0, px.y), 0.0, 1.0));
         vec2 gd = vec2((cx.g < 0.99 ? cx.g * 64.0 : cx.r * 600.0) - d, (cy.g < 0.99 ? cy.g * 64.0 : cy.r * 600.0) - d); float gl = length(gd);
         float face = gl > 0.5 ? smoothstep(-0.55, 0.45, dot(uSDir, -gd / gl)) : 0.6;                         // 1: the waves run straight at this shore, 0: it is in the lee
@@ -1634,7 +1708,7 @@ uniform sampler2D coast; uniform vec4 bounds; uniform float time, cel, night; un
         float ph = fract((d + wob) / 15.0 + time / T), crestl = 1.0 - smoothstep(0.0, 0.10 + 0.10 * big, ph), lace = (1.0 - ph) * step(0.55, noise(b * 0.55 + time * 0.1));
         float surf = max(step(0.5, crestl * (0.55 + 0.75 * noise(b * 0.11 + 9.0))), step(0.52, lace) * 0.6) * (1.0 - smoothstep(reach * 0.55, reach, d + 3.0 * noise(b * 0.3))) * big * inside * (1.0 - smoothstep(2500.0, 7000.0, eye));
         foam = max(foam, surf);
-        foam = max(foam, big * inside * smoothstep(1800.0, 4200.0, eye) * step(d, (3.0 + 7.0 * uWave * mix(0.35, 1.0, face)) * (1.0 + smoothstep(6000.0, 24000.0, eye))) * step(0.35, noise(b * 0.02 + time * 0.12)));   // from far off: a white hem along the weather coast
+        foam = max(foam, big * inside * smoothstep(1800.0, 4200.0, eye) * step(d, (3.0 + 7.0 * wv * mix(0.35, 1.0, face)) * (1.0 + smoothstep(6000.0, 24000.0, eye))) * step(0.35, noise(b * 0.02 + time * 0.12)));   // from far off: a white hem along the weather coast
         // little sun glints
         vec3 V = normalize(cameraPosition - vW);
         vec3 N = normalize(vec3((noise(b * 0.6 + time * 0.5) - 0.5) * 0.22, 1.0, (noise(b * 0.6 - time * 0.45 + 7.0) - 0.5) * 0.22));
@@ -1650,7 +1724,7 @@ uniform sampler2D coast; uniform vec4 bounds; uniform float time, cel, night; un
         #include <fog_fragment>
       }`,
   });
-  mat.uniforms.coast.value = coastTex;
+  mat.uniforms.coast.value = coastTex; shelterInit(coastTex, mat.uniforms);
   // a disk of geometric rings around the camera: small triangles near the eye (a few giant triangles interpolate the
   // world position too coarsely at grazing angles: the coast texture then slides by tens of metres), edge ~2000 km away
   const R = [0]; for (let r = 400; r < 2000000; r *= 1.45) R.push(r); R.push(2000000);
@@ -7688,8 +7762,8 @@ function buildNight() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 3));
   g.setAttribute('sz', new THREE.Float32BufferAttribute(SZ, 1)); g.setAttribute('kind', new THREE.Float32BufferAttribute(KD, 1)); g.setAttribute('ph', new THREE.Float32BufferAttribute(PH, 1));
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    uniforms: { uOn: { value: 0 }, uLate: { value: 0 }, uTime: { value: 0 }, uScale: { value: 500 } },
-    vertexShader: `attribute vec3 col; attribute float sz, kind, ph; uniform float uOn, uLate, uTime, uScale; varying vec3 vC;
+    uniforms: { uOn: { value: 0 }, uLate: { value: 0 }, uTime: { value: 0 }, uScale: { value: 500 }, uLayer: { value: LAYER } },
+    vertexShader: `attribute vec3 col; attribute float sz, kind, ph; uniform float uOn, uLate, uTime, uScale; varying vec3 vC; ${LAYER_GLSL}
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
         float on = smoothstep(ph * 0.8, ph * 0.8 + 0.15, uOn);
         if (kind < 0.5) on *= 1.0 - step(ph, uLate * 0.6);                               // bedtime: some windows go dark after midnight
@@ -7697,7 +7771,7 @@ function buildNight() {
         float dist = max(-mv.z, 1.0), px = sz * uScale / dist;
         if (kind < 0.5) on *= smoothstep(18.0, 45.0, dist);                               // close up the facade's own window shows; no orb in front of it
         gl_PointSize = on > 0.003 ? clamp(px * (kind < 1.5 ? 1.7 : 2.6), 2.2, kind > 2.5 ? 120.0 : 36.0) : 0.0;
-        vC = col * on * clamp(px / 1.2, kind > 0.5 && kind < 1.5 ? 0.6 : 0.3, 1.0) * (kind > 2.5 ? 1.6 : 1.0); }`,
+        vC = col * on * clamp(px / 1.2, kind > 0.5 && kind < 1.5 ? 0.6 : 0.3, 1.0) * (kind > 2.5 ? 1.6 : 1.0) * exp(-0.7 * layerTau(mv.xyz * mat3(viewMatrix), cameraPosition)); }`,
     fragmentShader: `layout(location = 1) out highp vec4 gNrm; varying vec3 vC;
       void main(){ gNrm = vec4(0.0); vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q); if (r2 > 1.0) discard;
         float core = exp(-r2 * 22.0) * 1.8, halo = exp(-r2 * 4.0) * 0.28; gl_FragColor = vec4(vC * (core + halo), 1.0); }` });
@@ -7705,10 +7779,10 @@ function buildNight() {
   // --- warm pools on the ground under the lamps ---
   const disc = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
   const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    uniforms: { uOn: { value: 0 } },
-    vertexShader: `varying float vR; void main(){ vR = length(position.xz); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `layout(location = 1) out highp vec4 gNrm; uniform float uOn; varying float vR;
-      void main(){ gNrm = vec4(0.0); float a = pow(max(1.0 - vR, 0.0), 2.2) * uOn; gl_FragColor = vec4(vec3(1.0, 0.62, 0.26) * a * 0.3, 1.0); }` });
+    uniforms: { uOn: { value: 0 }, uLayer: { value: LAYER } },
+    vertexShader: `varying float vR, vF; ${LAYER_GLSL} void main(){ vR = length(position.xz); vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vF = exp(-layerTau(mv.xyz * mat3(viewMatrix), cameraPosition)); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `layout(location = 1) out highp vec4 gNrm; uniform float uOn; varying float vR, vF;
+      void main(){ gNrm = vec4(0.0); float a = pow(max(1.0 - vR, 0.0), 2.2) * uOn * vF; gl_FragColor = vec4(vec3(1.0, 0.62, 0.26) * a * 0.3, 1.0); }` });
   const pools = new THREE.InstancedMesh(disc, pm, lamps.length + porch.length * 2), M = new THREE.Matrix4(), PR = new THREE.Matrix4();
   lamps.forEach(([x, y, z, np], k) => {   // on top of whatever is drawn there (road ribbons sit above the terrain): the highest of five samples
     let gz = -1e9; for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) gz = Math.max(gz, townGround(x + dx, y + dy), carZ(x + dx, y + dy));
@@ -7736,10 +7810,10 @@ function buildNight() {
   const CL = NIGHT.car = { spot: new THREE.SpotLight('#fff2d8', 0, 75, 0.46, 0.65, 1.6), tgt: new THREE.Object3D(), red: new THREE.PointLight('#ff2a1a', 0, 9, 2), grp: new THREE.Group(), on: null };
   CL.spot.castShadow = false; CL.spot.target = CL.tgt; CL.grp.add(CL.spot, CL.tgt, CL.red);
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3)); cg.setAttribute('col', new THREE.Float32BufferAttribute([1, 0.95, 0.85, 1, 0.95, 0.85, 1, 0.08, 0.04, 1, 0.08, 0.04], 3));
-  CL.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uOn: { value: 0 }, uScale: { value: 500 }, uBrake: { value: 0 } },
-    vertexShader: `attribute vec3 col; uniform float uOn, uScale, uBrake; varying vec3 vC; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+  CL.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uOn: { value: 0 }, uScale: { value: 500 }, uBrake: { value: 0 }, uLayer: { value: LAYER } },
+    vertexShader: `attribute vec3 col; uniform float uOn, uScale, uBrake; varying vec3 vC; ${LAYER_GLSL} void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
       bool rear = col.g < 0.5; float px = (rear ? 0.35 : 0.5) * uScale / max(-mv.z, 0.5); gl_PointSize = uOn > 0.003 ? clamp(px * 2.2, 2.5, 70.0) : 0.0;
-      vC = col * uOn * (rear ? 0.7 + 1.1 * uBrake : 1.4); }`,
+      vC = col * uOn * (rear ? 0.7 + 1.1 * uBrake : 1.4) * exp(-0.7 * layerTau(mv.xyz * mat3(viewMatrix), cameraPosition)); }`,
     fragmentShader: `layout(location = 1) out highp vec4 gNrm; varying vec3 vC; void main(){ gNrm = vec4(0.0); vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q); if (r2 > 1.0) discard;
       gl_FragColor = vec4(vC * (exp(-r2 * 18.0) * 1.8 + exp(-r2 * 4.0) * 0.3), 1.0); }` });
   CL.pts = new THREE.Points(cg, CL.mat); CL.pts.frustumCulled = false; CL.pts.renderOrder = 6; CL.grp.add(CL.pts);
@@ -8294,7 +8368,7 @@ function closePops(except) { for (const [id, btn] of [['menu', 'qMenu'], ['place
 $('qMenu').onclick = () => { const m = $('menu'), same = !m.hidden && !m.classList.contains('timeonly'); closePops('menu'); m.classList.remove('timeonly'); m.hidden = same; setPressed('qMenu', !m.hidden); };
 $('mSound').onclick = () => { sndSet(!SND.on); setPressed('mSound', SND.on); };
 $('mWeatherOut').textContent = 'Weather: ' + W_LABEL[WEATHER.mode]; setTimeout(() => { if (WEATHER.mode === 'live') wxFetch(); wxText(); segSync(); }, 0);
-$('mWeather').onclick = () => { const L = ['live', 'clear', 'few', 'many', 'rain', 'storm']; setWeather(L[(L.indexOf(WEATHER.mode) + 1) % L.length]); segSync(); };
+$('mWeather').onclick = () => { const L = ['live', 'clear', 'few', 'many', 'fog', 'rain', 'storm']; setWeather(L[(L.indexOf(WEATHER.mode) + 1) % L.length]); segSync(); };
 function segSync() { if (WEATHER.ui) wxRows(); for (const b of document.querySelectorAll('#wSeg button')) setPressedEl(b, b.dataset.w === WEATHER.mode); for (const b of document.querySelectorAll('#qSeg button')) setPressedEl(b, b.dataset.q === QPREF); }
 function setPressedEl(b, on) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 for (const b of document.querySelectorAll('#wSeg button')) b.onclick = () => { setWeather(b.dataset.w); segSync(); };
@@ -10398,12 +10472,12 @@ async function repSend() {
     if (navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(row)).catch(() => {});
   }
   $('repSend').disabled = false; $('repNote').value = ''; $('repNote').blur();
-  repFresh();review.closed=false;$('repFind').value='';$('repCategory').value='';$('repStreet').value='';repFilter(); $('repHint').innerHTML = (ok ? 'Sent, thank you.' : 'Saved on this device (no connection).') + (matchMedia('(pointer: coarse)').matches ? ' Tap' : ' Click') + ' something else to report more, or close.';
+  repFresh();review.tab='open';$('repFind').value='';$('repCategory').value='';$('repStreet').value='';repFilter(); $('repHint').innerHTML = (ok ? 'Sent, thank you.' : 'Saved on this device (no connection).') + (matchMedia('(pointer: coarse)').matches ? ' Tap' : ' Click') + ' something else to report more, or close.';
   repLoad(true);
 }
 $('repSend').onclick = repSend;
 $('repNote').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) repSend(); });
-const review={closed:false,rows:[],open:[],fixed:[],wontfix:[],seq:0,loaded:false,failed:false};
+const review={tab:'open',get closed(){return this.tab==='done';},rows:[],open:[],review:[],fixed:[],wontfix:[],seq:0,loaded:false,failed:false};
 const repText=(en,it)=>I18N.lang==='it'?it:en;
 function repScope(){
   $('repScope').textContent=!CXURL?repText('On this device only','Solo su questo dispositivo'):
@@ -10418,7 +10492,7 @@ async function repLoad(force) {
   const seq=++review.seq;
   repScope();
   if(CXURL){
-    const statuses=['open','fixed','wontfix'];
+    const statuses=['open','review','fixed','wontfix'];
     const results=await Promise.allSettled(statuses.map(status=>convexCall('query','pantelleria:reports',
       {player:ME.player,...(status==='open'?{}:{status})})));
     if(seq!==review.seq)return;
@@ -10431,7 +10505,7 @@ async function repLoad(force) {
     });
   }
   // Don't collapse location details or interrupt reading on a background poll.
-  const signature=JSON.stringify([review.open,review.fixed,review.wontfix,REP.local].map(group=>group.map(r=>r.id)));
+  const signature=JSON.stringify([review.open,review.review,review.fixed,review.wontfix,REP.local].map(group=>group.map(r=>r.id)));
   if(!force && signature===review.signature){repScope();return;}
   review.signature=signature;review.loaded=true;
   REP.list=[...REP.local,...review.open];
@@ -10441,12 +10515,12 @@ async function repLoad(force) {
 function repFilter(){
   REP.sel=null;
   if(!REP.pt)areaClear();
-  $('repList').scrollTop=0;repList();
+  $('repList').dataset.force=1;$('repList').scrollTop=0;repList();
 }
-for(const closed of [false,true]){
-  const button=$(closed?'repDoneBox':'repOld');
-  button.onclick=()=>{if(review.closed===closed)return;
-    review.closed=closed;
+const repTabs={open:'repOld',review:'repWaitBox',done:'repDoneBox'};
+for(const tab in repTabs){
+  $(repTabs[tab]).onclick=()=>{if(review.tab===tab)return;
+    review.tab=tab;
     $('repFind').value='';$('repCategory').value='';$('repStreet').value='';repFilter();};
 }
 $('repFind').oninput=repFilter;
@@ -10460,6 +10534,18 @@ function repStep(delta){
 }
 $('repNext').onclick=()=>repStep(1);
 $('repPrev').onclick=()=>repStep(-1);
+const repSource=()=>(review.tab==='done'?REP.done:review.tab==='review'?review.review:REP.list)||[];
+// The owner's verdict on a fix. The next one in the list comes up by itself, so a batch can be gone through in one sitting.
+async function repVerdict(r,approve,feedback,card){
+  const buttons=[...card.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
+  try{await convexCall('mutation','pantelleria:reviewReport',{player:ME.player,id:r.id,approve,...(feedback?{feedback}:{})});}
+  catch(e){buttons.forEach(b=>b.disabled=false);vMsg(repText('Could not do that: ','Non riuscito: ')+e.message);return;}
+  $('repList').dataset.force=1;
+  const i=review.rows.findIndex(q=>q.id===r.id),next=review.rows[i+1]||review.rows[i-1];
+  await repLoad(true);
+  const row=next&&review.tab==='review'&&review.rows.find(q=>q.id===next.id);
+  if(row&&REP.on)repGo(row);
+}
 async function repAgain(r,b){
   b.disabled=true;
   try{
@@ -10476,11 +10562,11 @@ function reportStreet(r){
   return name==='a road'?'':name||'';
 }
 function repList(){
-  const {closed}=review;
+  const {closed,tab}=review;
   const list=$('repList'),category=$('repCategory'),kind=category.value,q=fold($('repFind').value.trim());
-  const source=(closed?REP.done:REP.list)||[];
-  $('repOld').setAttribute('aria-pressed',String(!closed));
-  $('repDoneBox').setAttribute('aria-pressed',String(closed));
+  const source=repSource();
+  for(const t in repTabs)$(repTabs[t]).setAttribute('aria-pressed',String(t===tab));
+  $('repWaitN').textContent=review.review.length;$('repWaitBox').classList.toggle('has',review.review.length>0);
   $('repN').textContent=REP.list.length;
   $('repDoneN').textContent=REP.done?.length||0;
   const types=new Set(source.map(r=>r.kind));
@@ -10503,7 +10589,9 @@ function repList(){
   const index=rows.findIndex(r=>r.id===REP.sel);
   if(index<0 && REP.sel){REP.sel=null;if(!REP.pt)areaClear();}
   repPosition(index);
-  const scroll=list.scrollTop;
+  const scroll=list.scrollTop,typing=list.querySelector('.rno:not([hidden])');
+  if(typing&&tab==='review'&&rows.some(r=>r.id===typing.dataset.id)&&!list.dataset.force)return;   // don't take the note away while it is being written
+  delete list.dataset.force;
   const frag=document.createDocumentFragment();
   rows.forEach((r,i)=>{
     const d=document.createElement('div'),local=r.id.startsWith('local-');
@@ -10513,15 +10601,26 @@ function repList(){
     d.innerHTML=`<b>${i+1} · ${escH(repKindName(r.kind))}${status}</b>
       <span data-raw>${escH(r.note)}</span>
       <small>${escH(r.name)} · ${ago(r.at)}${local?' · this device only':''}</small>
-      <div class="rbs"><button class="rb go">Go there</button><button class="rb act">${action}</button></div>`;
+      ${r.fix&&tab!=='open'?`<span class="rfix" data-raw><b>${repText('Changed','Modifica')}:</b> ${escH(r.fix)}</span>`:''}
+      ${r.rejected&&tab!=='done'?`<span class="rfix back" data-raw><b>${tab==='open'?repText('Sent back','Rimandata'):repText('Sent back before','Già rimandata')}${r.rejected>1?' ×'+r.rejected:''}</b>${r.feedback?': '+escH(r.feedback):''}</span>`:''}
+      <div class="rbs"><button class="rb go">Go there</button>${tab!=='review'?`<button class="rb act">${action}</button>`:ME.owner?'<button class="rb ok">Approve</button><button class="rb no">Reject</button>':''}</div>
+      ${tab==='review'&&ME.owner?`<div class="rno" data-id="${escH(r.id)}" hidden><textarea maxlength="500" placeholder="What is still wrong? (optional)"></textarea><button class="rb back">Send back</button></div>`:''}`;
     if(r.target){
       const target=document.createElement('details'),summary=document.createElement('summary');
       summary.textContent=reportStreet(r)||repText('Location','Posizione');target.append(summary,document.createTextNode(r.target));
-      d.insertBefore(target,d.lastElementChild);
+      d.insertBefore(target,d.querySelector('.rbs'));
     }
     d.querySelector('.go').onclick=()=>repGo(r);
-    d.querySelector('.act').onclick=e=>closed?repAgain(r,e.currentTarget):repWithdraw(r);
-    if(!closed&&ME.owner&&r.kind==='memory'){
+    if(tab!=='review')d.querySelector('.act').onclick=e=>closed?repAgain(r,e.currentTarget):repWithdraw(r);
+    else if(ME.owner){
+      const box=d.querySelector('.rno'),note=box.querySelector('textarea');
+      const send=()=>repVerdict(r,false,note.value.trim(),d);
+      d.querySelector('.ok').onclick=()=>repVerdict(r,true,'',d);
+      d.querySelector('.no').onclick=()=>{box.hidden=!box.hidden;if(!box.hidden){if(REP.sel!==r.id)repGo(r);note.focus({preventScroll:true});box.scrollIntoView({block:'nearest'});}};
+      box.querySelector('.back').onclick=send;
+      note.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))send();if(e.key==='Escape'){box.hidden=true;note.blur();}};
+    }
+    if(tab==='open'&&ME.owner&&r.kind==='memory'){
       const b=document.createElement('button');b.className='rb';b.textContent=repText('Publish','Pubblica');
       b.onclick=()=>trips.moderate(r.id,true,b);d.querySelector('.rbs').append(b);
     }
@@ -10529,12 +10628,12 @@ function repList(){
   });
   list.replaceChildren(frag);
   if(!rows.length)list.textContent=kind||q||selected?repText('No matches','Nessun risultato'):
-    review.failed?repText('Try refreshing.','Prova ad aggiornare.'):review.loaded?repText('None yet.','Nessuna segnalazione.'):'';
+    review.failed?repText('Try refreshing.','Prova ad aggiornare.'):review.loaded?tab==='review'?repText('Nothing to review.','Niente da controllare.'):repText('None yet.','Nessuna segnalazione.'):'';
   list.scrollTop=scroll;
   kick();
 }
 function repPosition(index){
-  const rows=review.rows,source=(review.closed?REP.done:REP.list)||[];
+  const rows=review.rows,source=repSource();
   $('repPrev').disabled=index<=0;
   $('repNext').disabled=index>=rows.length-1;
   $('repCount').textContent=index<0?rows.length+' / '+source.length:(index+1)+' / '+rows.length;
@@ -10563,7 +10662,7 @@ const _rp = new THREE.Vector3();
   if (!REP.on) return;
   repLoad(false);
   const W = innerWidth, H = innerHeight, show = review.rows.map((r,i)=>({r,i}));
-  $('repPins').classList.toggle('closed',review.closed);
+  $('repPins').classList.toggle('closed',review.closed);$('repPins').classList.toggle('review',review.tab==='review');
   if (REP.pt) show.push({ r: { id: '_new', ...REP.pt }, i: -1 });
   const seen = new Set();
   for (const { r, i } of show) {
@@ -11027,7 +11126,8 @@ function buildClouds() {
   if (typeof updateSun === 'function') updateSun(STYLE.hour);
 }
 function applyWeatherLight() {                              // called at the end of updateSun
-  const k = WEATHER.dark * (document.body.classList.contains('welcoming') ? 0.3 : 1); skyMat.uniforms.haze.value = Math.min(1, k * 1.25); if (sea) sea.material.uniforms.uDark.value = k; if (!k) return;
+  const k = WEATHER.dark * (document.body.classList.contains('welcoming') ? 0.3 : 1); skyMat.uniforms.haze.value = Math.min(1, k * 1.25); if (sea) sea.material.uniforms.uDark.value = k;
+  if (k) {
   const grey = new THREE.Color('#7d8792'), greyTop = new THREE.Color('#58616d');
   sun.intensity *= 1 - 0.72 * k; hemi.intensity *= 1 - 0.42 * k;
   hemi.color.lerp(new THREE.Color('#c3cbd4'), 0.6 * k);
@@ -11035,6 +11135,12 @@ function applyWeatherLight() {                              // called at the end
   U.sunCol.value.multiplyScalar(1 - 0.8 * k);
   scene.fog.color.copy(U.hor.value); FOG.copy(U.hor.value);
   if (sea) sea.material.uniforms.sunCol.value.multiplyScalar(1 - 0.6 * k);
+  }
+  const f = WEATHER.veil || 0; if (!f) return;   // the eye is in the fog: no sun to speak of, an even pale light. Above it the sun shines
+  sun.intensity *= 1 - 0.8 * f; hemi.intensity *= 1 + 0.12 * f; hemi.color.lerp(new THREE.Color('#dde3e6'), 0.6 * f * SKY.day);
+  skyMat.uniforms.hor.value.lerp(new THREE.Color('#1b2430').lerp(new THREE.Color('#d9dfe1'), SKY.day), 0.75 * f); skyMat.uniforms.sunCol.value.multiplyScalar(1 - 0.7 * f);
+  scene.fog.color.copy(skyMat.uniforms.hor.value); FOG.copy(skyMat.uniforms.hor.value);
+  if (sea) sea.material.uniforms.sunCol.value.multiplyScalar(1 - 0.85 * f);
 }
 const _cs = new THREE.Vector3(), _cd = new THREE.Vector3(), _cc = new THREE.Vector3();
 function updateClouds(dt) {
@@ -11080,8 +11186,8 @@ function wxParse(c, m) {
   const cover = Math.max(num(c.cloud_cover_low, 0, 0, 100), 0.8 * num(c.cloud_cover_mid, 0, 0, 100), 0.3 * num(c.cloud_cover_high, 0, 0, 100)) / 100;
   const least = { 51: 0.3, 53: 0.6, 55: 1, 56: 0.3, 57: 1, 61: 0.8, 63: 3, 65: 8, 66: 0.8, 67: 8, 80: 1, 81: 3.5, 82: 10, 95: 4, 96: 6, 97: 10, 99: 10 }[code] || 0;
   const rain = Math.max(least, num(c.precipitation, 0, 0, 60) * 3600 / num(c.interval, 3600, 300, 3600));
-  const wind = num(c.wind_speed_10m, 4, 0, 50);
-  return { cover: rain > 0.1 ? Math.max(cover, 0.7) : cover, rain, wind, gust: Math.max(wind, num(c.wind_gusts_10m, wind * 1.4, 0, 70)), from: num(c.wind_direction_10m, 304, 0, 360),
+  const wind = num(c.wind_speed_10m, 4, 0, 50), misty = code === 45 || code === 48, seen = num(c.visibility, misty ? 700 : 40000, 100, 60000), fog = misty ? Math.max(0.45, fogOf(seen)) : rain <= 0.1 && seen < 2000 ? fogOf(seen) : 0;
+  return { fog, cover: rain > 0.1 ? Math.max(cover, 0.7) : cover, rain, wind, gust: Math.max(wind, num(c.wind_gusts_10m, wind * 1.4, 0, 70)), from: num(c.wind_direction_10m, 304, 0, 360),
     vis: code === 45 || code === 48 ? Math.min(1500, num(c.visibility, 1500, 100, 60000)) : num(c.visibility, 40000, 300, 60000), storm: code >= 95, code, temp: num(c.temperature_2m, null, -10, 50),
     wave: num(m.wave_height, Math.min(5, wind * wind * 0.013 + 0.1), 0, 12), period: num(m.wave_period, 4.5, 1.5, 16), waveFrom: num(m.wave_direction, num(c.wind_direction_10m, 304, 0, 360), 0, 360), sst: num(m.sea_surface_temperature, null, 5, 35),
     noSea: typeof m.wave_height !== 'number', time: typeof c.time === 'string' ? c.time : '' };
@@ -11097,6 +11203,7 @@ setInterval(() => { if (WEATHER.mode === 'live' && !document.hidden && Date.now(
 // the sliders: they show whatever the weather is now; touching one makes it your own, starting from there
 const WROW = { cover: [(w) => w.cover * 100, (v) => ({ cover: v / 100 }), (v) => Math.round(v) + ' %'],
   rain: [(w) => w.rain, (v) => ({ rain: v, vis: v ? 26000 / (1 + v * 0.35) : 60000, storm: false }), (v) => (v < 0.1 ? 'dry' : (v < 1.5 ? 'light' : v < 6 ? 'steady' : 'heavy'))],
+  fog: [(w) => (w.fog || 0) * 100, (v) => ({ fog: v / 100, vis: v > 0 ? fogVis(v / 100) : 60000 }), (v) => (v < 1 ? 'none' : v < 40 ? 'mist' : v < 75 ? 'fog' : 'thick')],
   wind: [(w) => w.wind * 3.6, (v) => ({ wind: v / 3.6, gust: v / 3.6 * 1.5 }), (v) => Math.round(v) + ' km/h'],
   from: [(w) => Math.round(w.from / 45) % 8 * 45, (v) => ({ from: v, waveFrom: v }), (v) => WIND_NAME[Math.round(v / 45) % 8]],
   wave: [(w) => w.wave, (v) => ({ wave: v, period: 3.5 + v * 1.2 }), (v) => (+v).toFixed(1) + ' m'] };
@@ -11114,15 +11221,15 @@ $('allLive').onclick = () => { goLive(true); setWeather('live'); segSync(); };
 WEATHER.ui = true;
 // the time-and-weather button says both, everywhere: the clock, the sky as an icon, and the temperature when it's live
 const WICON = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/>', moon: '<path d="M19.500 14.500A8 8 0 019.500 4.500a8 8 0 1010 10z"/>',
-  cloud: '<path d="M7 18.500a4 4 0 01-.5-8 5.500 5.500 0 0110.600-1.300A4.700 4.700 0 0117 18.500z"/>', rain: '<path d="M7 14.500a4 4 0 01-.5-8A5.500 5.500 0 0117.100 5.200 4.700 4.700 0 0117 14.500z"/><path d="M8.500 17.500l-1 3M12.500 17.500l-1 3M16.500 17.500l-1 3"/>', storm: '<path d="M7 14.500a4 4 0 01-.5-8A5.500 5.500 0 0117.100 5.200 4.700 4.700 0 0117 14.500z"/><path d="M12.500 14l-2.500 4h3.500l-2 3.500"/>' };
-TIMEL.sync = () => { const w = WEATHER.now, k = w.storm || w.rain > 8 ? 'storm' : w.rain > 0.1 ? 'rain' : w.cover > 0.45 ? 'cloud' : SKY.night > 0.5 ? 'moon' : 'sun', T = WEATHER.mode === 'live' && WEATHER.live && WEATHER.live.temp !== null ? ' · ' + Math.round(WEATHER.live.temp) + '°' : '';
+  cloud: '<path d="M7 18.500a4 4 0 01-.5-8 5.500 5.500 0 0110.600-1.300A4.700 4.700 0 0117 18.500z"/>', fog: '<path d="M7.500 11.500a3.700 3.700 0 01-.3-7.300A5 5 0 0116.800 3.600a4 4 0 01.2 7.900M4 15h12M8 18.500h12M5 22h9"/>', rain: '<path d="M7 14.500a4 4 0 01-.5-8A5.500 5.500 0 0117.100 5.200 4.700 4.700 0 0117 14.500z"/><path d="M8.500 17.500l-1 3M12.500 17.500l-1 3M16.500 17.500l-1 3"/>', storm: '<path d="M7 14.500a4 4 0 01-.5-8A5.500 5.500 0 0117.100 5.200 4.700 4.700 0 0117 14.500z"/><path d="M12.500 14l-2.500 4h3.500l-2 3.500"/>' };
+TIMEL.sync = () => { const w = WEATHER.now, k = w.storm || w.rain > 8 ? 'storm' : w.rain > 0.1 ? 'rain' : w.fog > 0.2 ? 'fog' : w.cover > 0.45 ? 'cloud' : SKY.night > 0.5 ? 'moon' : 'sun', T = WEATHER.mode === 'live' && WEATHER.live && WEATHER.live.temp !== null ? ' · ' + Math.round(WEATHER.live.temp) + '°' : '';
   if (TIMEL.k !== k) { TIMEL.k = k; $('qTimeI').innerHTML = WICON[k]; } const t = TIMEL.hm + T; if ($('qTimeLab').textContent !== t) $('qTimeLab').textContent = t; };
 const WIND_NAME = ['Tramontana', 'Grecale', 'Levante', 'Scirocco', 'Ostro', 'Libeccio', 'Ponente', 'Maestrale'], WIND_AB = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 function wxText() {
   const el = $('wxNow'); if (!el) return; const live = WEATHER.mode === 'live', w = WEATHER.live; $('wxAttr').hidden = !(live && w);
   if (!live) { el.textContent = 'Your own weather. Live brings back the real one.'; return; }
   if (!w) { el.textContent = WEATHER.err ? 'No live weather right now. Showing a fair day; it will try again.' : 'Asking for the weather on the island…'; return; }
-  const i = Math.round(w.from / 45) % 8, sky = w.storm ? 'thunderstorm' : w.rain > 6 ? 'heavy rain' : w.rain > 1.5 ? 'rain' : w.rain > 0.1 ? 'light rain' : w.vis < 2000 ? 'fog' : w.cover > 0.75 ? 'overcast' : w.cover > 0.4 ? 'cloudy' : w.cover > 0.12 ? 'a few clouds' : 'clear';
+  const i = Math.round(w.from / 45) % 8, sky = w.storm ? 'thunderstorm' : w.rain > 6 ? 'heavy rain' : w.rain > 1.5 ? 'rain' : w.rain > 0.1 ? 'light rain' : w.fog > 0 || w.vis < 2000 ? 'fog' : w.cover > 0.75 ? 'overcast' : w.cover > 0.4 ? 'cloudy' : w.cover > 0.12 ? 'a few clouds' : 'clear';
   const sea_ = w.wave < 0.1 ? 'calm' : w.wave < 0.5 ? 'smooth' : w.wave < 1.25 ? 'slight' : w.wave < 2.5 ? 'moderate' : w.wave < 4 ? 'rough' : 'very rough';   // Douglas scale
   el.innerHTML = `<b>${w.temp === null ? '' : Math.round(w.temp) + '° · '}${sky}</b><br>${w.wind < 1 ? 'Hardly any wind' : `${WIND_NAME[i]} (${WIND_AB[i]}) ${Math.round(w.wind * 3.6)} km/h, gusts ${Math.round(w.gust * 3.6)}`}<br>Sea ${sea_}${w.noSea ? ' (from the wind)' : `, waves ${w.wave.toFixed(1)} m`}${w.sst === null ? '' : `, water ${Math.round(w.sst)}°`}<br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>${WEATHER.err ? ' · last update failed' : ''}`;
 }
@@ -11132,8 +11239,9 @@ const RAIN = { mesh: null, N: 2600, box: new THREE.Vector3(34, 22, 34), v: new T
 const SPRAY = { m: null, N: 260, p: [], sites: [], next: 0, at: new THREE.Vector3(1e9, 0, 0) };
 function sprayFind(cam) {   // places on the waterline round the camera that the waves hit head-on
   SPRAY.at.copy(cam); SPRAY.sites = []; const sx = sea.material.uniforms.uSDir.value.x, sy = sea.material.uniforms.uSDir.value.y;
+  const sea_ = shelterNear(cam.x, -cam.z, 170);
   for (let k = 0; k < 1500 && SPRAY.sites.length < 42; k++) { const a = Math.random() * 6.283, d = 5 + 135 * Math.sqrt(Math.random()), x = cam.x + Math.cos(a) * d, y = -cam.z + Math.sin(a) * d;
-    if (groundTop(x, y) > -0.05) continue; for (const s_ of [2, 4, 6, 8]) { const X = x + sx * s_, Y = y + sy * s_; if (groundTop(X, Y) > 0.25) { const q = s_ - 1.6; SPRAY.sites.push([x + sx * q, y + sy * q, Math.random() * 6]); break; } } }
+    if (groundTop(x, y) > -0.05 || sea_(x, y) < 0.4) continue; for (const s_ of [2, 4, 6, 8]) { const X = x + sx * s_, Y = y + sy * s_; if (groundTop(X, Y) > 0.25) { const q = s_ - 1.6; SPRAY.sites.push([x + sx * q, y + sy * q, Math.random() * 6]); break; } } }
 }
 function sprayStep(dt, cam, wave) {
   const on = wave > 0.9 && cam.y < 160 && !WELCOME.open && !CASA.inside && !!sea;
@@ -11261,9 +11369,16 @@ function updateWeather(dt) {
     RAIN.mesh.geometry.setDrawRange(0, 2 * Math.round(RAIN.N * Math.min(1, 0.22 + WEATHER.rain / 11)));
     const U = RAIN.mesh.material.uniforms; U.a.value = 0.42 * low; U.col.value.copy(scene.fog.color).lerp(new THREE.Color('#ffffff'), 0.35);
     kick(); } }
+  // ground fog rolls in and lifts over a few seconds; on the map, seen from above, it is much thinner, so the streets stay readable
+  { const goal = W.fog > 0 ? 3.9 / fogVis(W.fog) * (VEH.mode === 'map' ? 1 - 0.78 * THREE.MathUtils.smoothstep(above, 40, 260) : 1) * (WELCOME.open ? 0.5 : 1) : 0;
+    if (LAYER.x !== goal) { LAYER.x += (goal - LAYER.x) * (1 - Math.exp(-dt * 0.9)); if (Math.abs(goal - LAYER.x) < 2e-5) LAYER.x = goal; kick(); }
+    if (LAYER.x > 0) { LAYER.z -= wx * W.wind * dt / 650; LAYER.w += wy * W.wind * dt / 650; }
+    const veil = Math.min(1, LAYER.x / 0.006) * Math.exp(-Math.max(0, cam.y) / LAYER.y), was = WEATHER.veil || 0;
+    if (Math.abs(veil - was) > 0.04 || veil < 0.01 && was) { WEATHER.veil = veil < 0.01 ? 0 : veil; updateSun(STYLE.hour); } }
   // haze: what you can see from the ground follows the visibility; from high up the island always stays readable
-  const base = 0.0000115 * (1 + 1.8 * WEATHER.dark), want = W.vis < 30000 && !WELCOME.open ? Math.min(0.0007, 0.85 / W.vis) : base; scene.fog.density += (Math.max(base, base + (want - base) * low * low) - scene.fog.density) * Math.min(1, dt * 3);
+  const base = 0.0000115 * (1 + 1.8 * WEATHER.dark), want = W.vis < 30000 && !(W.fog > 0) && !WELCOME.open ? Math.min(0.0007, 0.85 / W.vis) : base; scene.fog.density += (Math.max(base, base + (want - base) * low * low) - scene.fog.density) * Math.min(1, dt * 3);
   if (sea) { const U = sea.material.uniforms, sa = THREE.MathUtils.degToRad(W.waveFrom ?? W.from); U.uWave.value += (W.wave - U.uWave.value) * ease; U.uWind.value += (W.wind - U.uWind.value) * ease; U.uPeriod.value = W.period; U.uWDir.value.set(wx, wy); U.uSDir.value.set(-Math.sin(sa), -Math.cos(sa)); }
+  if (sea) shelterStep(dt, W);
   sprayStep(dt, cam, sea ? sea.material.uniforms.uWave.value : 0);
   windStep(dt,breeze.reduced.matches?W.wind:gustNow,wx,-wy,above);
 }
@@ -12674,6 +12789,6 @@ function junctionCheck(bx0, by0, bx1, by1, tol = 0.12) {
   }
   return { n, bad };
 }
-window.__pan = { CRE, fromLatLon, SPRAY, AREA, MP, LOD, REP, BLD, ROADS2, animRig, journeyStats, SKY, NIGHT, walkGround2: (x, y) => walkGround(x, y), walkBlocked2: (x, y) => walkBlocked(x, y), TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
+window.__pan = { LAYER, SHELTER, shelterNear, CRE, fromLatLon, SPRAY, AREA, MP, LOD, REP, BLD, ROADS2, animRig, journeyStats, SKY, NIGHT, walkGround2: (x, y) => walkGround(x, y), walkBlocked2: (x, y) => walkBlocked(x, y), TOWN, DUST, WEATHER, setWeather, walkDbg: (x, y) => [walkBlocked(x, y), +walkGround(x, y).toFixed(2), !!buildingAt(x, y), !!wallHit(x, y, 0.2)], setRallyStyle, updateFx, WALK, facTest: (id) => { try { const b = TB(), d = [...FAC.cells.values()].flat().find((x) => x.id === id); if (!d) return 'not indexed'; facadeHouse(b, d, []); return [d.kind, d.style, !!d.fac, b.P.length / 9]; } catch (e) { return String(e.stack).slice(0, 500); } }, FAC, TILT, setTilt, tiltEvent, junctionCheck, roadProf, roadZAt, PROF, goPlace, openPlaces, showHelp, setPhoto, RALLY, rallyStart, PADS, buildPads, nextPad, RUNWAYS, SND, setSat, SAT, reportAt, setDebug, startBench, BENCH, DYN, dynScale, SITE_TILES, updateSiteLOD, roads2: () => ROADS2, groundTop, roadVertZ, roadZAt, roadProf, SKID, carZ, BLD, VEH, vSim, nearestRoad, setMode: (m) => setMode(m, true), startPlacing, PLACE, updatePlace, setCam, spawnPlane, spawnHeli, makeCar, DETAIL, heightCubic, chunkGeometry: (c, L) => chunkGeometry(c, L), THREE, scene, camera, controls, renderer, chunks, culled, setView, getView, orbitTo, updateSun, setStyle, heightAt, toLatLon, fromLatLon, b2t, STYLE,
   perf: () => ({ ms: ftimes.reduce((a, b) => a + b, 0) / Math.max(1, ftimes.length), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() }) };
 </script>

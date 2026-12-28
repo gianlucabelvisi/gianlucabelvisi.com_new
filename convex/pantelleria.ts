@@ -175,7 +175,8 @@ export const moveBots = mutation({
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Problem reports (2026-12-22): a pin on something wrong (a road, a house, a wall…) with a note, seen by its
-// author and the owner until it's fixed. Status changes are internal (npx convex run pantelleria:setReportStatus '{"id":…,"status":"fixed"}').
+// author and the owner until it's fixed. Whoever fixes one sends it to review, from the command line:
+// npx convex run pantelleria:setReportStatus '{"id":…,"status":"review","fix":"what was changed"}'; the owner then approves it (fixed) or sends it back (open, with feedback).
 
 const view = v.object({ x: v.number(), y: v.number(), dist: v.number(), heading: v.number(), tilt: v.number() })
 /** The reported area, if one was drawn: four corners on the ground, x0, y0 … x3, y3 (metres) */
@@ -206,7 +207,7 @@ export const report = mutation({
   },
 })
 
-const reportRow = v.object({ id: v.string(), name: v.string(), kind: v.string(), target: v.string(), note: v.string(), x: v.number(), y: v.number(), z: v.number(), view, area, status: v.string(), at: v.number(), mine: v.boolean() })
+const reportRow = v.object({ id: v.string(), name: v.string(), kind: v.string(), target: v.string(), note: v.string(), x: v.number(), y: v.number(), z: v.number(), view, area, status: v.string(), fix: v.optional(v.string()), feedback: v.optional(v.string()), rejected: v.optional(v.number()), at: v.number(), mine: v.boolean() })
 
 /** Open reports, newest first: the owner gets everybody's, anyone else only their own */
 export const reports = query({
@@ -220,7 +221,7 @@ export const reports = query({
     const rows = p.owner
       ? await ctx.db.query('panReports').withIndex('by_status', q => q.eq('status', st)).order('desc').take(300)
       : (await ctx.db.query('panReports').withIndex('by_author', q => q.eq('publicId', p.publicId)).order('desc').take(300)).filter(r => r.status === st)
-    return rows.map(r => ({ id: r._id, name: r.name, kind: r.kind, target: r.target, note: r.note, x: r.x, y: r.y, z: r.z, view: r.view, ...(r.area ? { area: r.area } : {}), status: r.status, at: r.at, mine: r.publicId === p.publicId }))
+    return rows.map(r => ({ id: r._id, name: r.name, kind: r.kind, target: r.target, note: r.note, x: r.x, y: r.y, z: r.z, view: r.view, ...(r.area ? { area: r.area } : {}), status: r.status, ...(r.fix ? { fix: r.fix } : {}), ...(r.feedback ? { feedback: r.feedback } : {}), ...(r.rejected ? { rejected: r.rejected } : {}), at: r.at, mine: r.publicId === p.publicId }))
   },
 })
 
@@ -243,6 +244,22 @@ export const closeReport = mutation({
   },
 })
 
+/** The owner looks at a fix: approve closes the report, otherwise it goes back to the open ones with what is still wrong */
+export const reviewReport = mutation({
+  args: { player: v.string(), id: v.id('panReports'), approve: v.boolean(), feedback: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { player, id, approve, feedback }) => {
+    checkPlayer(player)
+    const p = await ctx.db.query('panPlayers').withIndex('by_player', q => q.eq('player', player)).unique()
+    if (!p?.owner) throw new ConvexError('Not allowed')
+    const r = await ctx.db.get(id)
+    if (!r || r.status !== 'review') throw new ConvexError('Not waiting for review')
+    if (approve) await ctx.db.patch(id, { status: 'fixed', feedback: undefined })
+    else await ctx.db.patch(id, { status: 'open', feedback: (feedback ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 600) || undefined, rejected: (r.rejected ?? 0) + 1 })
+    return null
+  },
+})
+
 /** The author can take back their own report */
 export const withdrawReport = mutation({
   args: { player: v.string(), id: v.id('panReports') },
@@ -257,9 +274,9 @@ export const withdrawReport = mutation({
 })
 
 export const setReportStatus = internalMutation({
-  args: { id: v.id('panReports'), status: v.union(v.literal('open'), v.literal('fixed'), v.literal('wontfix')) },
+  args: { id: v.id('panReports'), status: v.union(v.literal('open'), v.literal('review'), v.literal('fixed'), v.literal('wontfix')), fix: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { id, status }) => { await ctx.db.patch(id, { status }); return null },
+  handler: async (ctx, { id, status, fix }) => { await ctx.db.patch(id, { status, ...(fix ? { fix: fix.slice(0, 300) } : {}) }); return null },
 })
 
 // A player's private home and garage. Invitations never carry the player's secret.

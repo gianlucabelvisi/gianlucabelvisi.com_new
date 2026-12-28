@@ -186,7 +186,13 @@ export default defineSchema({
     view: v.object({ x: v.number(), y: v.number(), dist: v.number(), heading: v.number(), tilt: v.number() }),
     /** a rectangle drawn on the ground: x0, y0 … x3, y3 */
     area: v.optional(v.array(v.number())),
+    /** open → review (a fix is in, the owner has to look) → fixed, or back to open; also wontfix, published (memories) */
     status: v.string(),
+    /** what was changed, from whoever fixed it */
+    fix: v.optional(v.string()),
+    /** what the owner said when sending the last fix back, and how many times that happened */
+    feedback: v.optional(v.string()),
+    rejected: v.optional(v.number()),
     at: v.number(),
   }).index('by_status', ['status', 'at']).index('by_author', ['publicId', 'at']),
   rankfileChallenges: defineTable({

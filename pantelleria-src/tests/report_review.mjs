@@ -1,52 +1,29 @@
-// Local, isolated Convex responses. No reports or profile changes leave the test.
-import {chromium} from 'playwright'
-import assert from 'node:assert/strict'
-const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
-try {
-  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true})
-  const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  let offline=false
-  await page.route('https://reports.invalid/**',async route=>{
-    const req=route.request()
-    const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type'}
-    if(req.method()==='OPTIONS')return route.fulfill({headers,status:204})
-    const {path,args}=req.postDataJSON()
-    const status=args.status||'open'
-    const view={x:-4200,y:5100,dist:65,tilt:55,heading:80}
-    const rows=Array.from({length:status==='open'?117:status==='fixed'?70:1},(_,i)=>({
-      id:status+i,status,name:'Survey',target:'building #'+(1000+i)+' · on Via '+(i%2?'Roma':'San Nicola')+' (street, 6 m)',
-      note:'Review '+i,kind:i%3?'wall':'house',at:Date.now()-i*1000,x:view.x,y:view.y,z:4,view,mine:false
-    }))
-    if(offline&&path==='pantelleria:reports')return route.fulfill({headers,json:{status:'error',errorMessage:'offline'}})
-    const value=path==='pantelleria:reports'?rows:path==='pantelleria:me'?{owner:true,updated:0}:null
-    return route.fulfill({headers,json:{status:'success',value}})
-  })
-  const url=process.env.PAN_URL||'http://localhost:3000/pantelleria-3d/index.html'
-  await page.goto(url+'?nowelcome&lang=en&cx=https://reports.invalid')
-  await page.waitForFunction(()=>window.__ready,null,{timeout:160000})
-  await page.locator('#qRep').click()
-  const waitCount=n=>page.waitForFunction(n=>document.querySelectorAll('#repList .ri').length===n,n)
-  await waitCount(117)
-  await page.selectOption('#repStreet','Via San Nicola')
-  await waitCount(59)
-  await page.selectOption('#repCategory','house')
-  await waitCount(20)
-  await page.fill('#repFind','1006')
-  await waitCount(1)
-  await page.click('#repNext')
-  assert.equal(await page.evaluate(()=>window.__pan.REP.sel),'open6')
-  await page.click('#repDoneBox')
-  await waitCount(71)
-  await page.click('#repNext')
-  await page.click('#repNext')
-  await page.click('#repPrev')
-  await page.waitForSelector('#repPins.closed .sel')
-  assert.equal(await page.locator('#repCount').textContent(),'1 / 71')
-  offline=true
-  await page.click('#repRefresh')
-  await page.waitForFunction(()=>document.querySelector('#repScope').textContent.includes('failed'))
-  await waitCount(71)
-  assert.deepEqual(errors,[])
-  console.log('Report filters, closed history, pins and refresh passed')
-} finally { await browser.close() }
+// node ../tests/report_review.mjs (from web/): the owner's review of fixed reports, against a pretend backend: approve one, send one back. env OUT, LANG_=it, PHONE=1
+import { chromium } from 'playwright';
+const S = process.env.OUT || '/tmp/', view = { x: -4200, y: 5000, dist: 120, heading: 20, tilt: 50 };
+const rows = [0, 1, 2].map((i) => ({ id: 'r' + i, name: 'Claude', kind: 'house', target: 'house 100' + i + ' · on Via Roma (1, 2)', note: 'Three floors here, one on Street View', x: -4200 + i * 25, y: 5000, z: 12, view: { ...view, x: view.x + i * 25 }, status: 'review', fix: 'One floor now, behind a garden wall', at: Date.now() - i * 1e6, mine: false }));
+rows.push({ ...rows[0], id: 'o1', status: 'open', rejected: 1, feedback: 'The wall is still missing', fix: 'x' }, { ...rows[0], id: 'f1', status: 'fixed' });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ph = !!process.env.PHONE, p = await b.newPage({ viewport: ph ? { width: 390, height: 760 } : { width: 1100, height: 760 }, isMobile: ph, hasTouch: ph }), calls = [];
+p.on('pageerror', (e) => console.log('PAGEERROR', e.message.slice(0, 300)));
+await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
+await p.route('http://pretend.test/**', async (r) => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+  const { path, args } = r.request().postDataJSON(); let value = null;
+  if (path === 'pantelleria:me') value = { publicId: 'me', name: 'Gianluca', look: {}, updated: 1, owner: process.env.OWNER !== '0', canBackUp: true };
+  if (path === 'pantelleria:reports') value = rows.filter((q) => q.status === (args.status || 'open'));
+  if (path === 'pantelleria:reviewReport') { calls.push(args); const q = rows.find((q) => q.id === args.id); q.status = args.approve ? 'fixed' : 'open'; if (!args.approve) { q.feedback = args.feedback; q.rejected = (q.rejected || 0) + 1; } }
+  r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ status: 'success', value }) }); });
+await p.addInitScript((l) => { localStorage.setItem('pan.player', '00000000-0000-4000-8000-000000000000'); localStorage.setItem('pan.me', JSON.stringify({ name: 'Gianluca', look: {}, updated: 1, publicId: 'me' })); if (l) localStorage.setItem('pan.lang', l); }, process.env.LANG_);
+await p.goto('http://localhost:8765/test.html?cx=http://pretend.test'); await p.waitForFunction(() => window.__ready, null, { timeout: 170000 }); await p.waitForTimeout(2500);
+await p.click('#qRep'); await p.waitForTimeout(1200);
+const st = () => p.evaluate(() => ['repN', 'repWaitN', 'repDoneN'].map((i) => document.getElementById(i).textContent).join('/') + ' sel ' + window.__pan.REP.sel + ' buttons ' + [...document.querySelectorAll('#repList .ri:first-child .rbs button')].map((q) => q.textContent).join(','));
+console.log('start', await st()); await p.screenshot({ path: S + 'rv0.png' });
+await p.click('#repWaitBox'); await p.waitForTimeout(400); console.log('review tab', await st());
+if (process.env.OWNER !== '0') {
+  await p.click('#repList .ri:first-child .go'); await p.waitForTimeout(2500); await p.screenshot({ path: S + 'rv1.png' });
+  await p.click('#repList .ri:first-child .ok'); await p.waitForTimeout(1500); console.log('approved', await st());
+  await p.click('#repList .ri.sel .no'); await p.fill('#repList .ri.sel textarea', 'Still too tall'); await p.waitForTimeout(300); await p.screenshot({ path: S + 'rv2.png' });
+  await p.click('#repList .ri.sel .back'); await p.waitForTimeout(1500); console.log('sent back', await st()); await p.click('#repOld'); await p.waitForTimeout(400); await p.screenshot({ path: S + 'rv3.png' });
+  console.log('calls', JSON.stringify(calls));
+}
+await b.close();

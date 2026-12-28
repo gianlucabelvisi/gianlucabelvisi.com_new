@@ -742,3 +742,13 @@ Run `node pantelleria-src/tests/arrival.mjs` with the same Playwright setup as t
 - The small sky-coloured squares along the edge of the town's ground were holes: the mask now looks at the diagonals too.
 - The airport had stopped building since the new vehicles (`wingGeo` / `finGeo` had been removed with the old plane); both are back.
 - Things carried on the back use the bind `'spine'` in `islander/carry.js`: rigid. `'body'` bends with the hips and legs, for cloth and straps. Check with `tests/carry_walk.mjs`.
+
+## 2026-12-27, late: reports are reviewed before they close
+- Report status: open → `review` → `fixed`, or back to open. Whoever fixes a report sends it to review, never straight to fixed: `npx convex run pantelleria:setReportStatus '{"id":"…","status":"review","fix":"what was changed"}'`.
+- The owner sees "To review" in the report panel: Go there, Approve, Reject (with an optional note). A rejected report is open again with `feedback` and `rejected` (how many times); `allReports` shows both, so read them before fixing it again.
+- `reviewReport` in convex/pantelleria.ts is owner-only. Production needs `npm run deploy`. Test: `tests/report_review.mjs` (pretend backend).
+
+## 2026-12-28: fog, sheltered water
+- **Fog** (time and weather panel, also a slider, and live when Open-Meteo says so): ground fog, thick at sea level, thinning by a factor e every 115 m (`LAYER`, `layerTau` in the fog chunks of three.js, one shared uniform). Hills stand clear; planes climb out of it. Much thinner on the map seen from above, so the streets stay readable. `WEATHER.veil` = how far the eye is inside it (sun and sky dim). `tests/fog.mjs`.
+- **Shelter** (`SHELTER`, `shelterStep`): for every point of sea, how much of the waves and of the wind gets there past headlands and moles. Harbours are calm from any direction, bays when they lie in the lee. Drawn on the graphics card when wind or waves turn by 6 degrees or more. `tests/shelter.mjs` fails if waves get into Porto Vecchio or Scauri.
+- It needs the blue channel of `coast.png`: run `coast_shelter.py` after anything that rewrites that file.
