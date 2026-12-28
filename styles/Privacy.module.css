@@ -1,0 +1,23 @@
+.page {
+  max-width: 43rem;
+  margin: 0 auto;
+  padding: calc(var(--header-height, 4rem) + 3rem) 1.25rem 5rem;
+  color: var(--color-text-primary);
+  font: 400 1rem/1.8 var(--font-text);
+  overflow-wrap: anywhere;
+}
+.page h1, .page h2 {
+  font-family: var(--font-display);
+  line-height: 1.15;
+  letter-spacing: -.025em;
+}
+.page h1 { font-size: clamp(2.5rem, 7vw, 4rem); margin: 0 0 1.25rem; }
+.page h2 { font-size: clamp(1.45rem, 4vw, 1.85rem); margin: 2.5rem 0 .75rem; }
+.page p { margin: 0 0 1rem; }
+.page .intro {
+  font-size: 1.15rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.page a { color: inherit; text-decoration: underline var(--color-primary) 2px; text-underline-offset: .22em; }
+.page a:hover { text-decoration-color: currentColor; }

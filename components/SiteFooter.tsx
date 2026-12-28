@@ -20,6 +20,7 @@ export default function SiteFooter() {
           <Link href="/tags">Tags</Link>
           <Link href="/projects">Projects</Link>
           <Link href="/search">Search</Link>
+          <Link href="/privacy">Privacy policy</Link>
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- XML document, not a page */}
           <a href="/feed.xml" className={styles.rss}>
             <FiRss aria-hidden="true" /> RSS

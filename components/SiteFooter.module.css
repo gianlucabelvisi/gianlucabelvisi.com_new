@@ -22,8 +22,10 @@
 }
 
 .links {
+  flex-wrap: wrap;
+  row-gap: 0;
   display: flex;
-  gap: 1.5rem;
+  column-gap: 1.5rem;
   align-items: center;
 }
 
