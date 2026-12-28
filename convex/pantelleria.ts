@@ -1,5 +1,6 @@
 import { ConvexError, v } from 'convex/values'
 import { internalMutation, internalQuery, mutation, query } from './_generated/server'
+import type { QueryCtx } from './_generated/server'
 
 /**
  * Pantelleria 3D (public/pantelleria-3d, framed by pages/pantelleria.tsx): each visitor's islander, the storybook
@@ -102,6 +103,14 @@ function checkPos(a: { x: number, y: number, z: number, h: number, v: number, mo
   if (a.mode.length > 12 || a.vehicle.length > 12) throw new ConvexError('Invalid mode')
 }
 
+/** What a player or a test bot looks like, by public id */
+async function lookOf(ctx: QueryCtx, publicId: string) {
+  const row = publicId.startsWith('bot-')
+    ? await ctx.db.query('panBotLooks').withIndex('by_public', q => q.eq('publicId', publicId)).unique()
+    : await ctx.db.query('panPlayers').withIndex('by_public', q => q.eq('publicId', publicId)).unique()
+  return row ? row.look : null
+}
+
 /** Where I am now. Also sweeps a few long-gone rows. */
 export const move = mutation({
   args: { player: v.string(), ...presenceArgs },
@@ -113,7 +122,13 @@ export const move = mutation({
     const t = Date.now(), row = { publicId: p.publicId, name: p.name, x: a.x, y: a.y, z: a.z, h: a.h, v: a.v, mode: a.mode, vehicle: a.vehicle, t }
     const cur = await ctx.db.query('panPresence').withIndex('by_public', q => q.eq('publicId', p.publicId)).unique()
     if (cur) await ctx.db.patch(cur._id, row); else await ctx.db.insert('panPresence', row)
-    for (const old of await ctx.db.query('panPresence').withIndex('by_t', q => q.lt('t', t - 60_000)).take(8)) await ctx.db.delete(old._id)
+    for (const old of await ctx.db.query('panPresence').withIndex('by_t', q => q.lt('t', t - 60_000)).take(8)) {
+      if (old.bot) {
+        const l = await ctx.db.query('panBotLooks').withIndex('by_public', q => q.eq('publicId', old.publicId)).unique()
+        if (l) await ctx.db.delete(l._id)
+      }
+      await ctx.db.delete(old._id)
+    }
     return null
   },
 })
@@ -134,27 +149,38 @@ export const leave = mutation({
 
 const presenceRow = v.object({ id: v.string(), name: v.string(), look: v.union(v.null(), look), bot: v.boolean(), x: v.number(), y: v.number(), z: v.number(), h: v.number(), v: v.number(), mode: v.string(), vehicle: v.string(), age: v.number(), t: v.number() })
 
-/** Everyone out on the island right now (at most 60), with their look. `tick` (the caller's time in 5 s steps) only keeps
+/** Everyone out on the island right now (at most 60). `looks: false` leaves the looks out (null): the page gets each one
+ *  once from `looks` below, instead of the same data on every poll. `tick` (the caller's time in 5 s steps) only keeps
  *  the query cache from serving an old answer when nobody moves. */
 export const around = query({
-  args: { tick: v.optional(v.number()) },
+  args: { tick: v.optional(v.number()), looks: v.optional(v.boolean()) },
   returns: v.array(presenceRow),
-  handler: async (ctx) => {
+  handler: async (ctx, { looks }) => {
     const now = Date.now()
     const rows = await ctx.db.query('panPresence').withIndex('by_t', q => q.gt('t', now - STALE)).order('desc').take(60)
     const out = []
     for (const r of rows) {
-      let lk = r.look ?? null
-      if (!r.bot) { const p = await ctx.db.query('panPlayers').withIndex('by_public', q => q.eq('publicId', r.publicId)).unique(); lk = p ? p.look : null }
+      const lk = looks === false ? null : await lookOf(ctx, r.publicId)
       out.push({ id: r.publicId, name: r.name, look: lk, bot: !!r.bot, x: r.x, y: r.y, z: r.z, h: r.h, v: r.v, mode: r.mode, vehicle: r.vehicle, age: now - r.t, t: r.t })
     }
     return out
   },
 })
 
-/** Test bots: the owner's page simulates them and publishes up to 24 at a time (anyone else's bots stay on their screen). */
+/** The looks of these islanders and bots */
+export const looks = query({
+  args: { ids: v.array(v.string()) },
+  returns: v.array(v.object({ id: v.string(), look: v.union(v.null(), look) })),
+  handler: async (ctx, { ids }) => {
+    if (ids.length > 60) throw new ConvexError('Too many islanders')
+    return Promise.all(ids.map(async id => ({ id, look: await lookOf(ctx, id) })))
+  },
+})
+
+/** Test bots: the owner's page simulates them and publishes up to 24 at a time (anyone else's bots stay on their screen).
+ *  A bot's look only comes with its first update, or after a pause long enough for its rows to have been swept. */
 export const moveBots = mutation({
-  args: { player: v.string(), bots: v.array(v.object({ id: v.string(), name: v.string(), look, ...presenceArgs })) },
+  args: { player: v.string(), bots: v.array(v.object({ id: v.string(), name: v.string(), look: v.optional(look), ...presenceArgs })) },
   returns: v.null(),
   handler: async (ctx, a) => {
     checkPlayer(a.player)
@@ -163,11 +189,15 @@ export const moveBots = mutation({
     if (a.bots.length > 24) throw new ConvexError('Too many bots')
     const t = Date.now()
     for (const b of a.bots) {
-      checkPos(b); checkLook(b.look)
+      checkPos(b); if (b.look) checkLook(b.look)
       if (!/^bot-[a-z0-9]{2,20}$/.test(b.id)) throw new ConvexError('Invalid bot id')
-      const row = { publicId: b.id, name: cleanName(b.name).slice(0, 24), look: b.look, bot: true, x: b.x, y: b.y, z: b.z, h: b.h, v: b.v, mode: b.mode, vehicle: b.vehicle, t }
+      const row = { publicId: b.id, name: cleanName(b.name).slice(0, 24), look: undefined, bot: true, x: b.x, y: b.y, z: b.z, h: b.h, v: b.v, mode: b.mode, vehicle: b.vehicle, t }
       const cur = await ctx.db.query('panPresence').withIndex('by_public', q => q.eq('publicId', b.id)).unique()
       if (cur) await ctx.db.patch(cur._id, row); else await ctx.db.insert('panPresence', row)
+      if (b.look) {
+        const l = await ctx.db.query('panBotLooks').withIndex('by_public', q => q.eq('publicId', b.id)).unique()
+        if (!l) await ctx.db.insert('panBotLooks', { publicId: b.id, look: b.look })
+      }
     }
     return null
   },

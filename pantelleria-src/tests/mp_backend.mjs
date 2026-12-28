@@ -2,7 +2,7 @@
 // calls alone / together, bots stay local unless owner, private reports, the world pauses while reporting, no graphics memory leak
 import { chromium } from 'playwright'; import http from 'http';
 const S = process.env.OUT || '/tmp/claude-0/s/077023472890/scratchpad/';
-const calls = {}, pres = new Map(), reps = [], ppl = new Map(); let n = 0, fail = 0;
+const calls = {}, looks = new Map(), pres = new Map(), reps = [], ppl = new Map(); let n = 0, fail = 0;
 const ok = (name, c, x = '') => { if (!c) fail++; console.log(c ? 'ok  ' : 'FAIL', name, x); };
 const srv = http.createServer((q, r) => { let b = ''; q.on('data', (d) => b += d); q.on('end', () => {
   r.setHeader('Access-Control-Allow-Origin', '*'); r.setHeader('Access-Control-Allow-Headers', '*'); if (q.method === 'OPTIONS') return r.end();
@@ -11,8 +11,9 @@ const srv = http.createServer((q, r) => { let b = ''; q.on('data', (d) => b += d
   if (f === 'me') v = p ? { ...p, updated: 1, owner: !!p.owner } : null;
   if (f === 'move') pres.set(p.publicId, { ...a, player: undefined, id: p.publicId, name: p.name, look: p.look, bot: false, t: Date.now() });
   if (f === 'leave') pres.delete(p.publicId);
-  if (f === 'moveBots') for (const x of a.bots) pres.set(x.id, { ...x, bot: true, t: Date.now() });
-  if (f === 'around') v = [...pres.values()].filter((x) => Date.now() - x.t < 12000).map((x) => ({ ...x, age: Date.now() - x.t }));
+  if (f === 'moveBots') for (const { look, ...x } of a.bots) { if (look) { looks.set(x.id, look); calls.botLooks = (calls.botLooks || 0) + 1; } pres.set(x.id, { ...x, bot: true, t: Date.now() }); }
+  if (f === 'around') v = [...pres.values()].filter((x) => Date.now() - x.t < 12000).map((x) => ({ ...x, look: null, age: Date.now() - x.t }));
+  if (f === 'looks') v = a.ids.map((id) => ({ id, look: looks.get(id) || [...ppl.values()].find((x) => x.publicId === id)?.look || null }));
   if (f === 'report') reps.push({ ...a, id: 'r' + reps.length, name: p.name, by: a.player, at: Date.now() });
   if (f === 'closeReport') reps.splice(reps.findIndex((x) => x.id === a.id), 1);
   if (f === 'reports') v = reps.filter((x) => p.owner || x.by === a.player).map(({ by, player, ...x }) => ({ ...x, mine: by === a.player }));

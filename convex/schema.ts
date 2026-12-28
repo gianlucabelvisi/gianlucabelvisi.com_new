@@ -26,6 +26,12 @@ export const counterKind = v.union(
 const panSpot = v.object({ x: v.number(), y: v.number(), h: v.number() })
 
 export default defineSchema({
+  playerPages: defineTable({
+    owner: v.string(), name: v.string(), listed: v.boolean(),
+    notifications: v.optional(v.string()), notifiedAt: v.optional(v.number()),
+  }).index('by_owner', ['owner']),
+  retiredPlayers: defineTable({game:v.string(),player:v.string()}).index('code',['game','player']),
+  discussionCounts: defineTable({post:v.string(), count:v.number()}).index('by_post',['post']),
   commenters: defineTable({
     owner: v.string(), name: v.string(), avatar: v.optional(v.string()),
   }).index('by_owner', ['owner']),
@@ -46,7 +52,7 @@ export default defineSchema({
     checkpoint: v.optional(v.string()),
     revision: v.number(),
     played: v.number(),
-  }).index('by_owner_game', ['owner', 'game']),
+  }).index('by_owner_game', ['owner', 'game']).index('by_code',['game','player']),
   apartmentLayouts: defineTable({
     key: v.string(),
     furniture: v.string(),
@@ -127,7 +133,7 @@ export default defineSchema({
   rankfileFriends: defineTable({
     a: v.string(),
     b: v.string(),
-  }).index('by_a', ['a', 'b']),
+  }).index('by_a', ['a', 'b']).index('by_b', ['b']),
   rankfileScores: defineTable({
     /** daily (key = YYYY-MM-DD), blitz (key = ISO week), challenge (key = challenge code) */
     mode: v.string(),
@@ -140,7 +146,7 @@ export default defineSchema({
     /** one character per answer: 1 right, 0 wrong */
     grid: v.string(),
     at: v.number(),
-  }).index('by_key', ['mode', 'key', 'score']).index('by_player', ['mode', 'key', 'publicId']),
+  }).index('by_public', ['publicId']).index('by_key', ['mode', 'key', 'score']).index('by_player', ['mode', 'key', 'publicId']),
   // Pantelleria 3D (convex/pantelleria.ts): one islander per anonymous player. `player` is the browser's secret id;
   // `publicId` is what other players see. `look` is flat data from public/pantelleria-3d/islander.js.
   panHouseholds: defineTable({
@@ -167,7 +173,7 @@ export default defineSchema({
   panPresence: defineTable({
     publicId: v.string(),
     name: v.string(),
-    /** test bots carry their own look (they have no panPlayers row) */
+    /** only in rows from before panBotLooks existed */
     look: v.optional(v.record(v.string(), v.union(v.string(), v.number(), v.boolean()))),
     bot: v.optional(v.boolean()),
     x: v.number(), y: v.number(), z: v.number(), h: v.number(), v: v.number(),
@@ -175,6 +181,12 @@ export default defineSchema({
     vehicle: v.string(),
     t: v.number(),
   }).index('by_public', ['publicId']).index('by_t', ['t']),
+  // What each test bot looks like. Kept apart from panPresence so that moving a bot doesn't read and rewrite its look;
+  // removed together with its presence row.
+  panBotLooks: defineTable({
+    publicId: v.string(),
+    look: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
+  }).index('by_public', ['publicId']),
   // Pantelleria problem reports (convex/pantelleria.ts): pins dropped in the viewer on roads, houses, walls… that are wrong
   panReports: defineTable({
     publicId: v.string(),

@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { SignInButton, useUser } from '@clerk/nextjs'
 import { useConvexAuth, useMutation, usePaginatedQuery, useQuery } from 'convex/react'
@@ -265,7 +266,7 @@ function Entry({ post, item, root }: { post: string; item: Comment; root: boolea
             ) : (
               <span className={s.initial}>{Array.from(item.name)[0]}</span>
             )}
-            <strong>{item.name}</strong>
+            <strong>{item.publicId ? <Link href={'/player?id='+item.publicId}>{item.name}</Link> : item.name}</strong>
             <time dateTime={date.toISOString()} title={date.toLocaleString()}>
               {date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
               {item.edited ? ' · edited' : ''}

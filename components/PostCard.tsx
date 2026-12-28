@@ -1,3 +1,4 @@
+import CommentCount from './CommentCount'
 import Link from 'next/link'
 import Image from 'next/image'
 import type { PostSummary } from '../lib/posts'
@@ -68,6 +69,7 @@ export default function PostCard({ post, compact = false, priority = false }: Po
           <time dateTime={post.frontmatter.date}>{formatDateShort(post.frontmatter.date)}</time>
           <span aria-hidden="true"> · </span>
           {formatReadingTime(post.readingTime)}
+          <CommentCount post={`/${post.slug}`} />
         </p>
       </div>
     </Link>

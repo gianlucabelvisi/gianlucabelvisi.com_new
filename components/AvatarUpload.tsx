@@ -52,6 +52,7 @@ export default function AvatarUpload({ menu = false }: { menu?: boolean }) {
       {menu ? (
         <UserButton>
           <UserButton.MenuItems>
+            <UserButton.Link label="My profile & progress" href="/profile" labelIcon={<span aria-hidden="true">★</span>} />
             <UserButton.Action
               label="Upload avatar"
               labelIcon={

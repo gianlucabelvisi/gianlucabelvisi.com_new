@@ -8,7 +8,7 @@ const keys = {
   'rank-and-file': ['rankfile:player', 'rankfile:profile', 'rankfile:public', 'rankfile:games', 'rankfile:username'],
   tetratro: ['tetratro:player', 'tetratro:run', 'tetratro:best', 'tetratro:name', 'tetratro:avatar'],
 }
-type Game = keyof typeof keys
+export type Game = keyof typeof keys
 export const games = Object.keys(keys) as Game[]
 export function recentGames() {
   try {
@@ -68,6 +68,10 @@ export function connectGames(user: string, rows: Doc<'gameAccounts'>[], warn: ()
       continue
     }
     revisions.set(game, row.revision)
+    if (!row.player) {
+      for (const key of keys[game]) cache.removeItem(key)
+      continue
+    }
     if (playerId(game) !== row.player) {
       for (const key of fields) cache.removeItem(key)
     }
@@ -85,5 +89,10 @@ export function connectGames(user: string, rows: Doc<'gameAccounts'>[], warn: ()
     const game = games.find(g => keys[g].includes(key))
     if (game && (game === 'tetratro' || key === keys[game][0])) save(game)
   })
-  return Array.from(new Set([...rows.sort((a,b) => b.played - a.played).map(r => r.game), ...recentGames()]))
+  return Array.from(new Set([...rows.filter(r=>r.player).sort((a,b) => b.played - a.played).map(r => r.game), ...recentGames()]))
+}
+
+export function clearGameCache(game: Game, user?: string) {
+  const prefix = user ? 'games:' + user + ':' : ''
+  for (const key of keys[game]) localStorage.removeItem(prefix + key)
 }

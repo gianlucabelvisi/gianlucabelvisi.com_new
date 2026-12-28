@@ -59,3 +59,12 @@ export function onProgressChange(listener: () => void): () => void {
     window.removeEventListener('storage', onStorage)
   }
 }
+
+export function clearReading(slug?:string){
+  if(slug){
+    const map=readProgress()
+    delete map[slug]
+    localStorage.setItem(KEY,JSON.stringify(map))
+  }else localStorage.removeItem(KEY)
+  window.dispatchEvent(new Event(EVENT))
+}

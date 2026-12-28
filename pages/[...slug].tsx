@@ -1,3 +1,4 @@
+import CommentCount from '../components/CommentCount'
 import { useEffect } from 'react'
 import { GetStaticPaths, GetStaticProps } from 'next'
 import dynamic from 'next/dynamic'
@@ -285,6 +286,7 @@ export default function PostPage({
             <time dateTime={frontmatter.date}>{formatDate(frontmatter.date)}</time>
             <span aria-hidden="true">·</span>
             <span>{formatReadingTime(readingTime)}</span>
+            {listed && <CommentCount post={postPath} header />}
           </p>
           <h1 className={styles.title}>{frontmatter.title}</h1>
           {frontmatter.subTitle && <p className={styles.subtitle}>{frontmatter.subTitle}</p>}

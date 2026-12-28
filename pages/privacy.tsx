@@ -38,6 +38,17 @@ export default function Privacy() {
         your comment leaves a placeholder so the replies still make sense.
       </p>
 
+      <p>
+        You can choose to publish a player page in your profile. It shows your player name,
+        game statistics and achievements to anyone with the link. Your comment byline links
+        to it until you switch sharing off. Reading history stays in this browser.
+      </p>
+      <p>
+        If you opt into reply emails, Convex stores your verified email address and sends it
+        to Resend to deliver a link to the discussion. Turn off reply emails in your profile
+        to remove the address from the notification settings.
+      </p>
+
       <h2>Games and this device</h2>
       <p>
         Your browser stores preferences, reading progress, game data and some voting history.
@@ -48,6 +59,8 @@ export default function Privacy() {
       <p>
         Signing out can leave cached saves on this device. Clearing site data removes local
         copies and may also erase unsynced progress. It doesn’t delete server records.
+        My progress lets you reset linked game saves across devices. A retired game identifier
+        is kept to prevent old devices from restoring the deleted save.
       </p>
 
       <h2>Visits and newsletters</h2>

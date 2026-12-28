@@ -1,3 +1,4 @@
+import CommentCount from '../CommentCount'
 import Link from 'next/link'
 import Image from 'next/image'
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
@@ -53,6 +54,7 @@ export function ReadCard({ post, progress, meta, priority = false }: ReadCardPro
             {post.readingTime} min
           </>
         )}
+        <CommentCount post={`/${post.slug}`} />
       </span>
     </Link>
   )

@@ -1,3 +1,4 @@
+import { checkActive } from './retired'
 import { v } from 'convex/values'
 import { mutation, query, type QueryCtx } from './_generated/server'
 
@@ -28,6 +29,7 @@ export const save = mutation({
     const row = await ctx.db.query('gameAccounts').withIndex('by_owner_game',
       q => q.eq('owner', owner).eq('game', args.game)).unique()
     if ((row?.revision ?? 0) !== args.revision) return false
+    await checkActive(ctx, args.game, args.player)
     const data = { ...args, owner, revision: args.revision + 1, played: Date.now() }
     if (row) await ctx.db.replace(row._id, data)
     else await ctx.db.insert('gameAccounts', data)

@@ -10231,8 +10231,10 @@ function walkRig(dt) {
 
 // ---- multiplayer (2026-12-22): other islanders on the island, through Convex (convex/pantelleria.ts: move, around,
 // leave, moveBots). You publish ~2×/s while moving (every 4 s when still), everyone is fetched once a second and drawn
-// as a walking rig or seated in their vehicle, eased towards where they are. Test bots: Map options or ?bots=N.
-const MP = { on: (() => { try { return localStorage.getItem('pan.mp') !== '0'; } catch (e) { return true; } })(), others: new Map(), stamp: new Map(), localT: 0, sendT: 0, pollT: 0, lastSent: null, bots: [], botT: 0, busy: false, failT: 0 };
+// as a walking rig or seated in their vehicle, eased towards where they are. Test bots: Map options or ?bots=N. The owner's
+// are published only while another real islander is out, every 2.5 s, for BOT_SHARE ms at most (they cost a lot of database I/O).
+const BOT_SHARE = 10 * 60000;
+const MP = { on: (() => { try { return localStorage.getItem('pan.mp') !== '0'; } catch (e) { return true; } })(), others: new Map(), stamp: new Map(), localT: 0, sendT: 0, pollT: 0, lastSent: null, bots: [], botT: -Infinity, botOn: 0, looks: new Map(), busy: false, failT: 0 };
 function mpMyState() {
   const m = VEH.mode;
   if (m === 'walk') return { x: WALK.x, y: WALK.y, z: WALK.z, h: WALK.h ?? WALK.yaw, v: WALK.v || 0, mode: 'walk', vehicle: '' };
@@ -10276,10 +10278,24 @@ function mpReceive(rows) {
 function mpCount() { $('mpCount').textContent = MP.others.size ? `· ${MP.others.size} here` : ''; }
 // How often to talk to the server: alone on the island every 5 s, someone within 1.5 km every 0.45 s / 1 s
 function mpPace(me) {
-  const c = me || { x: controls.target.x, y: -controls.target.z }; let real = 0, near = false;
-  for (const o of MP.others.values()) { if (MP.bots.some((b) => b.id === o.id)) continue; real++; if (Math.hypot(o.tx - c.x, o.ty - c.y) < 1500) near = true; }
-  if (!me) return { send: 5000, poll: near ? 2500 : real ? 5000 : 15000 };
-  return near ? { send: 450, poll: 1000 } : { send: real ? 2500 : 5000, poll: real ? 2500 : 5000 };
+  const c = me || { x: controls.target.x, y: -controls.target.z }; let real = 0, near = false, bots = false;
+  for (const o of MP.others.values()) { if (MP.bots.some((b) => b.id === o.id)) continue; if (o.bot) { bots = true; continue; } real++; if (Math.hypot(o.tx - c.x, o.ty - c.y) < 1500) near = true; }
+  if (!me) return { send: 5000, poll: near ? 2500 : real || bots ? 5000 : 15000 };
+  return near ? { send: 450, poll: 1000 } : { send: real ? 2500 : 5000, poll: real || bots ? 2500 : 5000 };
+}
+// Send your bots to the others? Only the owner's, only if a real islander is there to see them, and not for ever
+function mpShareBots(now) {
+  return ME.owner && MP.bots.length > 0 && now - MP.botOn < BOT_SHARE && now - MP.botT > 2500 && [...MP.others.values()].some((o) => !o.bot);
+}
+// Everyone's looks, fetched once each (a real islander's again after a minute, in case they changed clothes)
+async function mpLooks(rows, now) {
+  const own = new Set(MP.bots.map((b) => b.id)), here = new Set(rows.map((r) => r.id));
+  const ids = rows.filter((r) => { const k = MP.looks.get(r.id); return r.id !== ME.publicId && !own.has(r.id) && (!k || !k.look || (!r.bot && now - k.at > 60000)); }).map((r) => r.id);
+  if (ids.length) for (const l of await convexCall('query', 'pantelleria:looks', { ids }) || []) {
+    const k = MP.looks.get(l.id); MP.looks.set(l.id, { look: k && JSON.stringify(k.look) === JSON.stringify(l.look) ? k.look : l.look, at: now }); }
+  for (const id of [...MP.looks.keys()]) if (!here.has(id)) MP.looks.delete(id);
+  for (const r of rows) r.look = MP.looks.get(r.id)?.look ?? null;
+  return rows;
 }
 async function mpTick(now) {
   if (!MP.on || !window.__ready) return;
@@ -10290,8 +10306,10 @@ async function mpTick(now) {
     if (me) { const L = MP.lastSent, moved = !L || L.mode !== me.mode || L.vehicle !== me.vehicle || Math.hypot(me.x - L.x, me.y - L.y, me.z - L.z) > 0.3 || Math.abs(me.h - L.h) > 0.1 || Math.abs(me.v - L.v) > 0.3;
       if (!L || L.mode !== me.mode || now - MP.sendT > (moved ? pace.send : 5000)) { MP.sendT = now; MP.lastSent = me; await convexCall('mutation', 'pantelleria:move', { player: ME.player, ...me }); } }
     else if (MP.lastSent) { MP.lastSent = null; await convexCall('mutation', 'pantelleria:leave', { player: ME.player }); }
-    if (ME.owner && MP.bots.length && now - MP.botT > 900) { MP.botT = now; await convexCall('mutation', 'pantelleria:moveBots', { player: ME.player, bots: MP.bots.map(botRow) }); }   // only the owner's bots reach other people
-    if (now - MP.pollT > pace.poll) { MP.pollT = now; mpReceive(await convexCall('query', 'pantelleria:around', { tick: Math.floor(Date.now() / 5000) }) || []); }
+    if (mpShareBots(now)) {   // looks go along only the first time, or after a pause (the server forgets bots after a minute)
+      const first = now - MP.botT > 45000, bots = MP.bots.map((b) => { const r = botRow(b); if (!first) delete r.look; return r; });
+      await convexCall('mutation', 'pantelleria:moveBots', { player: ME.player, bots }); MP.botT = now; }
+    if (now - MP.pollT > pace.poll) { MP.pollT = now; mpReceive(await mpLooks(await convexCall('query', 'pantelleria:around', { tick: Math.floor(Date.now() / 5000), looks: false }) || [], now)); }
   } catch (e) { console.warn('multiplayer', e.message); MP.failT = now + 10000; }
   MP.busy = false;
 }
@@ -10327,7 +10345,7 @@ function stepBots(dt) {
   }
 }
 const botRow = (b) => ({ id: b.id, name: b.name, look: b.clean || (b.clean = ISL.cleanLook(b.look)), x: b.x, y: b.y, z: b.z, h: b.h, v: b.v, mode: b.kind === 'walk' ? 'walk' : b.kind === 'car' ? 'car' : b.kind, vehicle: b.vehicle });
-function setBots(n) { if (!ISL) return; for (const b of MP.bots) mpRemove(b.id); if (n) makeBots(n); else MP.bots = []; for (const x of document.querySelectorAll('#botSeg button')) setPressedEl(x, +x.dataset.n === n); }
+function setBots(n) { if (!ISL) return; for (const b of MP.bots) mpRemove(b.id); MP.botT = -Infinity; MP.botOn = performance.now(); if (n) makeBots(n); else MP.bots = []; for (const x of document.querySelectorAll('#botSeg button')) setPressedEl(x, +x.dataset.n === n); }
 for (const x of document.querySelectorAll('#botSeg button')) x.onclick = () => setBots(+x.dataset.n);
 const botsParam = new URLSearchParams(location.search).has('bots');
 function ownerUI() { $('botRow').hidden = !(ME.owner || botsParam); $('mpId').textContent = ME.publicId ? `Your islander's id: ${ME.publicId}${ME.owner ? ' · owner' : ''}` : ''; }

@@ -1,3 +1,4 @@
+import { checkActive } from './retired'
 import { ConvexError, v } from 'convex/values'
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
@@ -43,6 +44,7 @@ async function publicIdOf(ctx: QueryCtx, player: string): Promise<string | null>
 /** The player's public id, created (with a bare card) the first time */
 async function ensureId(ctx: MutationCtx, player: string): Promise<string> {
   checkCode(player)
+  await checkActive(ctx, 'rank-and-file', player)
   const existing = await publicIdOf(ctx, player)
   if (existing) return existing
   let publicId = randomId(8)

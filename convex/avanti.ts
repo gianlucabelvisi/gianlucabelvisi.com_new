@@ -1,3 +1,4 @@
+import { checkActive } from './retired'
 import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { chapterDone, mergeProgress, sanitizeProgress } from '../lib/avanti/progress'
@@ -30,6 +31,7 @@ export const save = mutation({
   returns: avantiProgress,
   handler: async (ctx, { player, progress, at }) => {
     if (!CODE.test(player)) throw new ConvexError('Invalid player code')
+    await checkActive(ctx, 'avanti', player)
     const incoming = sanitizeProgress(progress)
     const where = at != null && at in POS ? { at } : {}
     const seen = Date.now()

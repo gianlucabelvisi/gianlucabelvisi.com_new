@@ -1,3 +1,4 @@
+import { checkActive } from './retired'
 import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 
@@ -66,6 +67,7 @@ export const submit = mutation({
     checkNumber(a.tetrises, 1e6, 'tetrises')
     const plan = Math.floor(a.plan), production = Math.floor(a.production)
     const rank = plan * MAX_PRODUCTION + production
+    await checkActive(ctx, 'tetratro', a.player)
     await ctx.db.insert('tetratroRuns', {
       player: a.player, name: cleanName(a.name), plan, production, bestClear: Math.floor(a.bestClear),
       won: a.won, ministry: a.ministry.slice(0, 32), tetrises: Math.floor(a.tetrises), rank, avatar: cleanAvatar(a.avatar),
@@ -103,6 +105,7 @@ export const saveProfile = mutation({
   args: { player: v.string(), name: v.string(), avatar: v.string() },
   returns: v.null(),
   handler: async (ctx, a) => {
+    await checkActive(ctx, 'tetratro', a.player)
     if (!a.player || a.player.length > 64) throw new ConvexError('Invalid player')
     const name = cleanName(a.name), avatar = cleanAvatar(a.avatar)
     const p = await ctx.db.query('tetratroPlayers').withIndex('by_player', q => q.eq('player', a.player)).unique()

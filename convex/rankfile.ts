@@ -1,3 +1,4 @@
+import { checkActive } from './retired'
 import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { mergeProfiles, sanitizeProfile } from '../lib/rankfile/profile'
@@ -32,6 +33,7 @@ export const save = mutation({
   returns: rankfileProfile,
   handler: async (ctx, { player, profile }) => {
     checkCode(player)
+    await checkActive(ctx, 'rank-and-file', player)
     const incoming = sanitizeProfile(profile)
     const row = await ctx.db.query('rankfilePlayers').withIndex('by_player', q => q.eq('player', player)).unique()
     if (!row) {

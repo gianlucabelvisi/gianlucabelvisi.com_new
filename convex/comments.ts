@@ -1,3 +1,5 @@
+import { pageOf } from './profiles'
+import type { MutationCtx } from './_generated/server'
 import { paginationOptsValidator } from 'convex/server'
 import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
@@ -51,6 +53,48 @@ export const updateAvatar = mutation({
   },
 })
 
+async function changeCount(ctx: MutationCtx, post: string, delta: number) {
+  const row = await ctx.db
+    .query('discussionCounts')
+    .withIndex('by_post', (q) => q.eq('post', post))
+    .unique()
+  if (row) await ctx.db.patch(row._id, { count: Math.max(0, row.count + delta) })
+  else {
+    const count = (
+      await ctx.db
+        .query('comments')
+        .withIndex('thread', (q) => q.eq('post', post))
+        .collect()
+    ).filter((r) => r.body).length
+    await ctx.db.insert('discussionCounts', { post, count: count + delta })
+  }
+}
+
+export const counts = query({
+  args: {},
+  handler: async (ctx) =>
+    (await ctx.db.query('discussionCounts').collect())
+      .filter((row) => row.count > 0)
+      .map(({ post, count }) => ({ post, count })),
+})
+
+export const backfillCounts = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const counts = new Map<string, number>()
+    for await (const row of ctx.db.query('comments'))
+      if (row.body) counts.set(row.post, (counts.get(row.post) ?? 0) + 1)
+    for (const [post, count] of counts) {
+      const row = await ctx.db
+        .query('discussionCounts')
+        .withIndex('by_post', (q) => q.eq('post', post))
+        .unique()
+      if (row) await ctx.db.patch(row._id, { count })
+      else await ctx.db.insert('discussionCounts', { post, count })
+    }
+  },
+})
+
 export const list = query({
   args: {
     post: v.string(),
@@ -71,7 +115,9 @@ export const list = query({
     const page = await Promise.all(
       result.page.map(async (row) => {
         const author = row.body ? await profile(ctx, row.owner) : null
+        const page = author ? await pageOf(ctx, row.owner) : null
         return {
+          publicId: page?.listed ? page._id : undefined,
           id: row._id,
           time: row._creationTime,
           body: row.body,
@@ -125,7 +171,17 @@ export const create = mutation({
     } else if (author.avatar !== image(avatar)) {
       await ctx.db.patch(author._id, { avatar: image(avatar) })
     }
-    return await ctx.db.insert('comments', { post, parent, owner, body, votes: 0, replies: 0 })
+    await changeCount(ctx, post, 1)
+    const reply = await ctx.db.insert('comments', { post, parent, owner, body, votes: 0, replies: 0 })
+    if (parent && process.env.RESEND_API_KEY) {
+      const root = await ctx.db.get(parent)
+      const recipient = root && root.owner !== owner ? await pageOf(ctx, root.owner) : null
+      if (recipient?.notifications && Date.now() - (recipient.notifiedAt ?? 0) > 60000) {
+        await ctx.db.patch(recipient._id, { notifiedAt: Date.now() })
+        await ctx.scheduler.runAfter(30000, internal.replyMail.send, { reply })
+      }
+    }
+    return reply
   },
 })
 
@@ -158,6 +214,7 @@ export const remove = mutation({
     const row = await ctx.db.get(id)
     if (!row?.body || (row.owner !== owner && owner !== process.env.COMMENT_MODERATOR))
       throw new ConvexError('Cannot delete this comment.')
+    await changeCount(ctx, row.post, -1)
     if (row.votes) await ctx.scheduler.runAfter(0, internal.comments.clearVotes, { id })
     // Keep a placeholder only while there are replies to preserve.
     if (row.replies) await ctx.db.patch(id, { body: '', votes: 0 })
