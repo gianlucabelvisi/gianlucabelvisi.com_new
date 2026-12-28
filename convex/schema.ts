@@ -26,6 +26,19 @@ export const counterKind = v.union(
 const panSpot = v.object({ x: v.number(), y: v.number(), h: v.number() })
 
 export default defineSchema({
+  commenters: defineTable({
+    owner: v.string(), name: v.string(), avatar: v.optional(v.string()),
+  }).index('by_owner', ['owner']),
+  comments: defineTable({
+    post: v.string(), owner: v.string(), body: v.string(),
+    parent: v.optional(v.id('comments')), edited: v.optional(v.boolean()),
+    votes: v.number(), replies: v.number(),
+  }).index('thread', ['post', 'parent'])
+    .index('popular', ['post', 'parent', 'votes'])
+    .index('by_owner', ['owner']),
+  commentVotes: defineTable({
+    comment: v.id('comments'), owner: v.string(),
+  }).index('by_comment_owner', ['comment', 'owner']),
   gameAccounts: defineTable({
     owner: v.string(),
     game: v.string(),

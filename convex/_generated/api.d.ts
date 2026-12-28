@@ -12,6 +12,7 @@ import type * as accounts from "../accounts.js";
 import type * as apartment from "../apartment.js";
 import type * as avanti from "../avanti.js";
 import type * as avantiValidators from "../avantiValidators.js";
+import type * as comments from "../comments.js";
 import type * as counters from "../counters.js";
 import type * as migrations from "../migrations.js";
 import type * as pantelleria from "../pantelleria.js";
@@ -35,6 +36,7 @@ declare const fullApi: ApiFromModules<{
   apartment: typeof apartment;
   avanti: typeof avanti;
   avantiValidators: typeof avantiValidators;
+  comments: typeof comments;
   counters: typeof counters;
   migrations: typeof migrations;
   pantelleria: typeof pantelleria;

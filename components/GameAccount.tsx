@@ -1,5 +1,6 @@
+import AvatarUpload from './AvatarUpload'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { ClerkProvider, SignInButton, useAuth, UserButton } from '@clerk/nextjs'
+import { ClerkProvider, SignInButton, useAuth } from '@clerk/nextjs'
 import { ConvexProvider, useConvexAuth } from 'convex/react'
 import { ConvexProviderWithClerk } from 'convex/react-clerk'
 import { useRouter } from 'next/router'
@@ -30,7 +31,7 @@ export function AccountButton() {
 function Controls() {
   const { isLoaded, isSignedIn } = useAuth()
   if (!isLoaded) return null
-  return isSignedIn ? <UserButton /> : (
+  return isSignedIn ? <AvatarUpload menu /> : (
     <SignInButton mode="modal">
       <button type="button" title="Save your games across devices" style={{
         color: 'inherit', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer',

@@ -90,6 +90,7 @@ interface NavPost {
 }
 
 interface PostPageProps {
+  listed: boolean
   source: MDXRemoteSerializeResult
   frontmatter: PostFrontmatter
   slug: string
@@ -193,7 +194,7 @@ const components = {
 }
 
 export default function PostPage({
-  source, frontmatter, slug, imagePath, readingTime, wordCount, headings,
+  listed, source, frontmatter, slug, imagePath, readingTime, wordCount, headings,
   prevPost, nextPost, relatedPosts, series,
 }: PostPageProps) {
   const getImagePath = (imageName?: string) => {
@@ -337,7 +338,7 @@ export default function PostPage({
 
           <PostNavigation prev={prevPost} next={nextPost} />
 
-          <Comments term={postPath} />
+          {listed && <Comments key={postPath} term={postPath} />}
 
           <RelatedPosts posts={relatedPosts} />
 
@@ -434,6 +435,7 @@ export const getStaticProps: GetStaticProps<PostPageProps> = async ({ params }) 
     props: {
       source: mdxSource,
       frontmatter: post.frontmatter,
+      listed: currentIndex >= 0,
       slug,
       imagePath: post.imagePath,
       readingTime: post.readingTime,

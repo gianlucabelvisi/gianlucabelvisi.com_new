@@ -2,16 +2,192 @@
   margin: 3rem 0 1rem;
   padding-top: 2rem;
   border-top: 1px solid var(--color-border);
-}
-
-.heading {
-  margin: 0 0 0.25rem;
-  font-size: 1.4rem;
+  font: 400 0.94rem/1.5 var(--font-ui);
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
-
-.hint {
-  margin: 0 0 1.25rem;
-  font-size: 0.9rem;
+.comments h2 {
+  font: 650 1.8rem/1.2 var(--font-display);
+  margin: 0;
+}
+.comments button,
+.comments select,
+.toast button {
+  background: none;
+  color: inherit;
+  border: 0;
+  font: 600 0.85rem/1.4 var(--font-ui);
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+.comments select {
+  background: var(--color-background-main);
+}
+.comments button:hover,
+.comments button[aria-pressed='true'] {
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+}
+.comments button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.bar,
+.invite,
+.identity,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.bar,
+.invite {
+  justify-content: space-between;
+}
+.form,
+.invite {
+  background: var(--color-background-card);
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  margin: 1rem 0;
+}
+.invite {
+  font: 600 1.1rem var(--font-display);
+}
+.comments button.primary {
+  padding: 0.65rem 1rem;
+  border-radius: 2rem;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+.comments button.primary:hover {
+  background: var(--color-primary-light);
+  text-decoration: none;
+}
+.form textarea,
+.form input:not([hidden]) {
+  box-sizing: border-box;
+  min-width: 0;
+  flex: 1;
+  color: inherit;
+  font: 400 1rem/1.55 var(--font-ui);
+  border: 0;
+  background: transparent;
+}
+.form input:not([hidden]) {
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.35rem 0;
+}
+.form textarea {
+  width: 100%;
+  margin: 0.75rem 0;
+  resize: vertical;
+  display: block;
+}
+.comments :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+.comments small,
+.empty,
+.identity time,
+.actions {
+  font: 400 0.82rem/1.5 var(--font-ui);
   color: var(--color-text-secondary);
+}
+.form small {
+  margin-right: auto;
+}
+.comments .empty {
+  text-align: center;
+  margin: 1.75rem 0;
+}
+.entry {
+  padding: 1.3rem 0;
+  border-top: 1px solid var(--color-border);
+}
+.comments .body {
+  font: 400 1rem/1.75 var(--font-text);
+  white-space: pre-wrap;
+  margin: 0.7rem 0 0.4rem;
+}
+.identity img,
+.initial {
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+  margin: 0;
+}
+.initial {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-background-hover);
+  font: 600 1.1rem var(--font-display);
+}
+.identity strong {
+  max-width: 100%;
+}
+.comments .photo {
+  position: relative;
+  padding: 0;
+  line-height: 0;
+}
+.photo span {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: 50%;
+  line-height: 18px;
+  width: 18px;
+}
+.actions {
+  gap: 0 1rem;
+}
+.comments .more {
+  font-weight: 650;
+}
+.replies {
+  margin: 0.75rem 0 0 0.8rem;
+  border-left: 2px solid var(--color-border);
+  padding-left: clamp(0.65rem, 3vw, 1.8rem);
+}
+.replies .entry {
+  border: 0;
+  padding: 0.6rem 0;
+}
+.toast {
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  max-width: calc(100vw - 3rem);
+  background: var(--ink);
+  color: var(--on-ink);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  z-index: 10000;
+  font: 500 0.9rem var(--font-ui);
+}
+.toast button {
+  margin-left: 0.5rem;
+  color: var(--color-primary-light);
+}
+@media (max-width: 480px) {
+  .form small {
+    width: 100%;
+  }
+  .form .bar {
+    justify-content: flex-end;
+  }
+  .invite {
+    justify-content: center;
+  }
+  .identity time {
+    font-size: 0.75rem;
+  }
 }
