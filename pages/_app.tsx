@@ -13,8 +13,8 @@ import RouteProgress from "../components/RouteProgress";
 import { isDarkOnlyRoute } from "../lib/routes";
 import { projectForPath } from "../lib/projects";
 import { installViewTransitions } from "../lib/viewTransitions";
-import { ConvexProvider } from "convex/react";
-import { convex } from "../lib/convex";
+import GameAccount from "../components/GameAccount";
+
 import { fraunces } from "../fonts/fraunces";
 import { literata } from "../fonts/literata";
 import { inter } from "../fonts/inter";
@@ -49,7 +49,7 @@ export default function App({ Component, pageProps }: AppProps) {
   }, []);
 
   return (
-    <ThemeProvider forceTheme={forceTheme} defaultTheme="light">
+    <GameAccount><ThemeProvider forceTheme={forceTheme} defaultTheme="light">
       {PLAUSIBLE_DOMAIN && process.env.NODE_ENV === 'production' && (
         <Script
           defer
@@ -74,16 +74,9 @@ export default function App({ Component, pageProps }: AppProps) {
       <RouteProgress />
       {!fullScreen && <Header />}
       <main id="main-content">
-        {/* Convex powers the live counters (views, reactions, polls). Without a backend URL the page renders without it. */}
-        {convex ? (
-          <ConvexProvider client={convex}>
-            <Component {...pageProps} />
-          </ConvexProvider>
-        ) : (
-          <Component {...pageProps} />
-        )}
+        <Component {...pageProps} />
       </main>
       {!fullScreen && <SiteFooter />}
-    </ThemeProvider>
+    </ThemeProvider></GameAccount>
   );
 }

@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage'
 /** Rank & File, browser side: the player code, the local copy of the profile, and small settings */
 import type { OwnGame, Site } from './games'
 import { emptyProfile, sanitizeProfile, type Profile } from './profile'
@@ -7,9 +8,9 @@ const KEY_PROFILE = 'rankfile:profile'
 const KEY_MUTE = 'rankfile:muted'
 const KEY_MUSIC = 'rankfile:music'
 
-function store(): Storage | null {
+function store(): typeof gameStorage | null {
   if (typeof window === 'undefined') return null
-  try { return window.localStorage } catch { return null }
+  try { return gameStorage } catch { return null }
 }
 const read = <T,>(k: string): T | null => { try { const v = store()?.getItem(k); return v ? (JSON.parse(v) as T) : null } catch { return null } }
 const write = (k: string, v: unknown) => { try { store()?.setItem(k, JSON.stringify(v)) } catch { /* storage full or blocked */ } }

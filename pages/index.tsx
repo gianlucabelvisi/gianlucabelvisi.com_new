@@ -1,3 +1,4 @@
+import { useRecentGames } from '../components/GameAccount'
 import { useRef } from 'react'
 import { useRouter } from 'next/router'
 import { GetStaticProps } from 'next'
@@ -42,6 +43,7 @@ interface HomePageProps {
 
 export default function HomePage({ hero, latest, series, stories, captions, topics, randomized, chronological, all }: HomePageProps) {
   const router = useRouter()
+  const playing = useRecentGames().flatMap(slug => PROJECTS.filter(p => p.slug === slug))
   const progress = useProgress()
 
   // The open sheet lives in the URL (/?series=caterina-sforza, /?project=apartment): it can be linked to,
@@ -103,6 +105,12 @@ export default function HomePage({ hero, latest, series, stories, captions, topi
         <Shelf title="Latest" moreHref="/archive" moreLabel="All posts">
           {reads(latest, true)}
         </Shelf>
+
+        {playing.length > 0 && (
+          <Shelf title="Continue playing">
+            {playing.map(p => <ProjectCard key={p.slug} project={p} />)}
+          </Shelf>
+        )}
 
         <ContinueShelf posts={all} series={series} />
 

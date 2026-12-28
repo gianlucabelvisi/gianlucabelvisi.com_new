@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage'
 import { builds, type Build } from './build'
 import { shuffled, type Question, type Txt } from './course'
 import { CHAPTERS } from './lessons'
@@ -22,11 +23,11 @@ for (const c of CHAPTERS) c.sets.forEach((s, si) => s.q.forEach((q, qi) => {
 
 export function loadMisses(): string[] {
   try {
-    const list: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    const list: unknown = JSON.parse(gameStorage.getItem(KEY) ?? '[]')
     return Array.isArray(list) ? list.filter((k): k is string => BY_KEY.has(k as string)) : []
   } catch { return [] }
 }
-function save(list: string[]) { try { localStorage.setItem(KEY, JSON.stringify(list.slice(-KEEP))) } catch { /* this session only */ } }
+function save(list: string[]) { try { gameStorage.setItem(KEY, JSON.stringify(list.slice(-KEEP))) } catch { /* this session only */ } }
 
 /** After an answer: a mistake is remembered, a right first try forgets it */
 export function noteAnswer(q: Question, right: boolean) {

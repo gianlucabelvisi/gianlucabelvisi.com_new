@@ -22,6 +22,7 @@
     "fresh-build": "npm run clean && npm run build"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.15.3",
     "@fontsource/irish-grover": "^5.2.7",
     "@shikijs/rehype": "^4.1.0",
     "@types/three": "^0.187.0",

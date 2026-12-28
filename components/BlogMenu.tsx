@@ -1,3 +1,4 @@
+import { AccountButton } from './GameAccount'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -66,6 +67,7 @@ export default function BlogMenu({ frame, back = 'Back to the map' }: { frame?: 
           <button className={styles.close} onClick={close} aria-label={back}><FiX aria-hidden="true" /></button>
         </div>
 
+        <AccountButton />
         <nav className={styles.grid} aria-label="Sections">
           {LINKS.map(({ label, note, href, icon: Icon }, i) => (
             <Link key={href} href={href} className={styles.item} ref={i === 0 ? first : undefined}>

@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage'
 /** Browser-side memory: an anonymous player id for the leaderboard, the run in progress, and a local record. */
 import type { RunState, Shop } from './run'
 
@@ -10,9 +11,9 @@ const KEY_NOTICE = 'tetratro:devNotice'
 /** Bump to show the work-in-progress notice again to everyone. */
 const NOTICE_VERSION = 1
 
-function store(): Storage | null {
+function store(): typeof gameStorage | null {
   if (typeof window === 'undefined') return null
-  try { return window.localStorage } catch { return null }
+  try { return gameStorage } catch { return null }
 }
 const read = <T,>(k: string): T | null => { try { const v = store()?.getItem(k); return v ? (JSON.parse(v) as T) : null } catch { return null } }
 const write = (k: string, v: unknown) => { try { store()?.setItem(k, JSON.stringify(v)) } catch { /* storage full or blocked */ } }
@@ -48,10 +49,10 @@ export const saveName = (n: string) => write(KEY_NAME, n)
 
 /** Which board to draw: the three.js one (default) or the classic 2D canvas */
 export function boardPref(): '3d' | '2d' {
-  try { return window.localStorage.getItem('tetratro:board') === '2d' ? '2d' : '3d' } catch { return '3d' }
+  try { return gameStorage.getItem('tetratro:board') === '2d' ? '2d' : '3d' } catch { return '3d' }
 }
 export function setBoardPref(v: '3d' | '2d') {
-  try { window.localStorage.setItem('tetratro:board', v) } catch { /* private mode */ }
+  try { gameStorage.setItem('tetratro:board', v) } catch { /* private mode */ }
 }
 
 /** Phone or tablet: a coarse pointer, or touch without hover. The round also flips to touch on the first touch. */

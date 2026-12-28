@@ -99,17 +99,17 @@ export function SeriesCard({ series, onOpen }: SeriesCardProps) {
 
 interface ProjectCardProps {
   project: Project
-  onOpen: (project: Project) => void
+  onOpen?: (project: Project) => void
 }
 
 export function ProjectCard({ project, onOpen }: ProjectCardProps) {
   const open = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
     e.preventDefault()
-    onOpen(project)
+    onOpen?.(project)
   }
   return (
-    <Link href={project.href} onClick={open} className={`${styles.card} ${styles.project}`} aria-haspopup="dialog">
+    <Link href={project.href} onClick={onOpen ? open : undefined} className={`${styles.card} ${styles.project}`} aria-haspopup={onOpen ? "dialog" : undefined}>
       <span className={styles.thumb}>
         <Image src={project.image} alt="" fill sizes="(max-width: 700px) 78vw, 380px" />
         <span className={styles.badge}><span className={styles.dot} aria-hidden="true" />{project.kicker}</span>

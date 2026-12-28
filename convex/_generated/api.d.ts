@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accounts from "../accounts.js";
 import type * as apartment from "../apartment.js";
 import type * as avanti from "../avanti.js";
 import type * as avantiValidators from "../avantiValidators.js";
@@ -30,6 +31,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accounts: typeof accounts;
   apartment: typeof apartment;
   avanti: typeof avanti;
   avantiValidators: typeof avantiValidators;

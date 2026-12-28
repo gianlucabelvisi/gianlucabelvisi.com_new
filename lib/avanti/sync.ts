@@ -1,10 +1,11 @@
+import { gameStorage } from '../gameStorage'
 /**
  * Avanti: talks to convex/avanti.ts. Plain promises rather than React hooks, like lib/rankfile/sync.ts: the game
  * reads when it opens (and when the tab comes back), writes a moment after each change, and a missing or failing
  * backend never touches the UI (every call resolves to 'error' and the game carries on with its local copy).
  *
  * The player code is the only key to someone's progress: ten letters and digits, made up in the browser and kept
- * in localStorage. Typing it on another device (Settings, or "I already play" on the welcome screen) adopts it.
+ * in gameStorage. Typing it on another device (Settings, or "I already play" on the welcome screen) adopts it.
  */
 import { api } from '../../convex/_generated/api'
 import { convex } from '../convex'
@@ -28,10 +29,10 @@ function newCode() {
 /** This browser's code, made up on first use */
 export function playerCode(): string {
   try {
-    const c = localStorage.getItem(KEY)
+    const c = gameStorage.getItem(KEY)
     if (c && /^[A-Z0-9]{10}$/.test(c)) return c
     const fresh = newCode()
-    localStorage.setItem(KEY, fresh)
+    gameStorage.setItem(KEY, fresh)
     return fresh
   } catch {
     return newCode()
@@ -39,7 +40,7 @@ export function playerCode(): string {
 }
 
 export function setPlayerCode(code: string) {
-  try { localStorage.setItem(KEY, code) } catch { /* storage blocked: the code lasts until the tab closes */ }
+  try { gameStorage.setItem(KEY, code) } catch { /* storage blocked: the code lasts until the tab closes */ }
 }
 
 /** What someone typed → a code, or null. Spaces, dashes and lower case are fine. */

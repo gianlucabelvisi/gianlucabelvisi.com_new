@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage'
 /**
  * Your comrade: an avatar in the same 16×16 pixel style as the brigade. A small spec (skin, hair, hat,
  * clothes, extras, what you carry) stored as JSON locally and, when the backend is there, in Convex
@@ -69,8 +70,8 @@ export const encodeAvatar = (a: AvatarSpec) => JSON.stringify(a)
 
 const KEY = 'tetratro:avatar'
 export function loadAvatar(): AvatarSpec | null {
-  try { return parseAvatar(window.localStorage.getItem(KEY)) } catch { return null }
+  try { return parseAvatar(gameStorage.getItem(KEY)) } catch { return null }
 }
 export function saveAvatar(a: AvatarSpec) {
-  try { window.localStorage.setItem(KEY, encodeAvatar(a)) } catch { /* private mode */ }
+  try { gameStorage.setItem(KEY, encodeAvatar(a)) } catch { /* private mode */ }
 }

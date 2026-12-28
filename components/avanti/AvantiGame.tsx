@@ -1,3 +1,4 @@
+import { gameStorage } from '../../lib/gameStorage'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { chaptersIn, examText, gradeExam, makeExam, required } from '../../lib/avanti/exam'
 import { FiBarChart2, FiRepeat, FiVolume2, FiSquare, FiMap, FiAward, FiArrowRight, FiX, FiSettings, FiMenu, FiLock, FiCheck, FiBookOpen, FiEdit3, FiInfo, FiStar, FiZap, FiMusic, FiVolumeX, FiCloud, FiCloudOff, FiRefreshCw, FiCopy } from 'react-icons/fi'
@@ -419,13 +420,13 @@ export default function AvantiGame() {
   // client-only component (dynamic import with ssr: false), so localStorage can be read right away
   const [p, setP] = useState<Progress>(loadProgress)
   const [route, setRoute] = useState(() => {
-    try { return BY_ID.get(localStorage.getItem('avanti-route') ?? '')?.n }
+    try { return BY_ID.get(gameStorage.getItem('avanti-route') ?? '')?.n }
     catch { return undefined }
   })
   const current = route ?? currentOf(p)
   const navigate = (n: number) => {
     setRoute(n)
-    try { localStorage.setItem('avanti-route', byN(n).id) } catch { /* session only */ }
+    try { gameStorage.setItem('avanti-route', byN(n).id) } catch { /* session only */ }
   }
   const [screen, setScreen] = useState<Screen>({ name: 'map' })
   const [sheet, setSheet] = useState<Sheet>(null)
@@ -488,7 +489,7 @@ export default function AvantiGame() {
     if (!r || !r.ready) return 'missing'
     setPlayerCode(c)
     setRoute(undefined)
-    try { localStorage.removeItem('avanti-route') } catch { /* session only */ }
+    try { gameStorage.removeItem('avanti-route') } catch { /* session only */ }
     setCode(c)
     update(cur => {
       // A local reset belongs to the old player code, not the one being adopted.
@@ -534,8 +535,8 @@ export default function AvantiGame() {
   /** Opens a chapter at its first step not done yet; kept current below, for the end of a trip */
   const enterNext = useRef<(n: number) => void>(() => {})
   const pathRef = useRef<HTMLDivElement>(null)
-  const shownAt = () => { try { return localStorage.getItem('avanti-at') } catch { return null } }
-  const markAt = (id: string) => { try { localStorage.setItem('avanti-at', id) } catch { /* the walk just won't be shown */ } }
+  const shownAt = () => { try { return gameStorage.getItem('avanti-at') } catch { return null } }
+  const markAt = (id: string) => { try { gameStorage.setItem('avanti-at', id) } catch { /* the walk just won't be shown */ } }
   const tripFrom = (): number | null => { const c = BY_ID.get(shownAt() ?? ''); return c && c.n !== current ? c.n : null }
   const onMapNow = onMap && !title
   useEffect(() => {

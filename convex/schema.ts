@@ -26,6 +26,14 @@ export const counterKind = v.union(
 const panSpot = v.object({ x: v.number(), y: v.number(), h: v.number() })
 
 export default defineSchema({
+  gameAccounts: defineTable({
+    owner: v.string(),
+    game: v.string(),
+    player: v.string(),
+    checkpoint: v.optional(v.string()),
+    revision: v.number(),
+    played: v.number(),
+  }).index('by_owner_game', ['owner', 'game']),
   apartmentLayouts: defineTable({
     key: v.string(),
     furniture: v.string(),

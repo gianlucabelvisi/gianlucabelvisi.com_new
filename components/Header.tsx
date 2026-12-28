@@ -1,3 +1,4 @@
+import { AccountButton } from './GameAccount'
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -206,6 +207,7 @@ export default function Header() {
               <FiSearch aria-hidden="true" />
             </Link>
 
+            <AccountButton />
             {!isDarkRoute && <ThemeToggle />}
           </div>
         </div>

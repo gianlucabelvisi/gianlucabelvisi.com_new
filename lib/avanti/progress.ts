@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage'
 import type { Chapter, Lang } from './course'
 import { ORDER, POS, isLang, starsFor } from './course'
 import { cleanAvatar, type AvatarSpec } from './avatar'
@@ -149,14 +150,14 @@ export const touch = (p: Progress): Progress => ({ ...p, updatedAt: Math.max(Dat
 
 export function loadProgress(): Progress {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = gameStorage.getItem(KEY)
     if (raw) return sanitizeProgress(JSON.parse(raw))
   } catch { /* private mode or broken data: start fresh */ }
   return emptyProgress()
 }
 
 export function saveProgress(p: Progress) {
-  try { localStorage.setItem(KEY, JSON.stringify(p)) } catch { /* storage full or blocked */ }
+  try { gameStorage.setItem(KEY, JSON.stringify(p)) } catch { /* storage full or blocked */ }
 }
 
 /** Start over with only the interface preferences. */
