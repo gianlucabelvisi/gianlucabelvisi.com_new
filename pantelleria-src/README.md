@@ -757,4 +757,5 @@ Run `node pantelleria-src/tests/arrival.mjs` with the same Playwright setup as t
 - Positions no longer touch Convex. `pantelleria-server/` (a Cloudflare Worker called `pantelleria`) connects everyone; see its README for the messages, running it and putting it online. This replaces what b72 and b73 say about presence, `panPresence`, `move / leave / around / moveBots`, `mpPace` and the owner's bot switch.
 - Bots are the same on every page and cost no messages: `makeBots(n)` derives bot i from its number, `stepBots()` its place from the server's clock (`mpNow`). How many: `BOTS` in the server's `wrangler.jsonc`; `?bots=N` overrides it on one page, also without a server.
 - People watching the map are connected too, so they see walkers. A page that is hidden for a minute leaves and comes back.
+- **Markers on the map** (`WHO`, `whoTick`, `#who`): face and name for everyone out, people with an orange ring. Where they'd overlap one stands for the others (`+3`), people before bots. Tap: go there and follow, until you touch the map. In a vehicle or on foot the name tags take over. `tests/mp_markers.mjs`.
 - Next: dialog lines, as more messages on the same connection.
