@@ -14,7 +14,7 @@ async function join(name, l = look, origin = 'http://localhost:3000') {
 }
 ok('other sites are refused', await join('X', look, 'https://example.com').then(() => false, (e) => /403/.test(e.message)))
 const A = await join('  Alice\u0007 of the very long name indeed  '), w = A.of('welcome')[0]
-ok('welcome', w && w.id && Math.abs(w.now - Date.now()) < 2000 && w.bots === 16 && w.n === 0 && !w.players.length, JSON.stringify(w))
+ok('welcome', w && w.id && Math.abs(w.now - Date.now()) < 2000 && w.bots === 10 && w.n === 0 && !w.players.length, JSON.stringify(w))
 A.at(1); await wait(200)
 const B = await join('Bruno'), b = B.of('welcome')[0]
 ok('who is already out, with their look', b.n === 1 && b.players.length === 1 && b.players[0].p[0] === 1 && b.players[0].look.hair === 'bun')

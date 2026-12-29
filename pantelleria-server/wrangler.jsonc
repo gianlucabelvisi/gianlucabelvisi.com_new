@@ -10,7 +10,7 @@
     // Pages that may connect (localhost always may)
     "ORIGINS": "https://gianlucabelvisi.com,https://www.gianlucabelvisi.com",
     // How many bots walk, drive and fly around, for everybody (0 to 24)
-    "BOTS": "16"
+    "BOTS": "10"
   },
   "observability": { "enabled": true },
   "dev": { "port": 8787 }

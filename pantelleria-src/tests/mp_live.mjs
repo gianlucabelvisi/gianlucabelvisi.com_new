@@ -18,7 +18,7 @@ const spy = new WebSocket(LIVE, { origin: 'http://localhost' }), got = []; spy.o
 const A = await open('Alice', { v: 1, hair: 'bun', topCol: 3 }), B = await open('Watcher', null);
 const bots = (p) => p.evaluate(() => { const M = window.__pan.MP; return { at: Date.now() + M.clock, l: M.bots.map((b) => [b.id, b.kind, b.vehicle, b.look.hair, b.x, b.y, b.v]) }; });
 await wait(3000); const [a, b] = await Promise.all([bots(A), bots(B)]);
-ok('16 bots on both', a.l.length === 16 && b.l.length === 16, a.l.map((q) => q[1] + (q[2] && q[1] === 'car' ? ':' + q[2] : '')).join(' '));
+ok('10 bots on both', a.l.length === 10 && b.l.length === 10, a.l.map((q) => q[1] + (q[2] && q[1] === 'car' ? ':' + q[2] : '')).join(' '));
 ok('the same ones, dressed the same', a.l.every((q, i) => q.slice(0, 4).join() === b.l[i].slice(0, 4).join()));
 const off = Math.max(...a.l.map((q, i) => Math.hypot(q[4] - b.l[i][4], q[5] - b.l[i][5]) - q[6] * (Math.abs(a.at - b.at) / 1000 + 0.6))); ok('in the same places', off < 1, off.toFixed(2) + ' m beyond frame lag');
 await wait(3000); const a2 = await bots(A); const go = a2.l.filter((q, i) => Math.hypot(q[4] - a.l[i][4], q[5] - a.l[i][5]) > 0.5).length; ok('most are on the move (the others have stopped for a while)', go >= 6, go);
@@ -32,9 +32,9 @@ await A.evaluate(() => window.__pan.VEH.keys.add('w')); await wait(6000); await 
 const p1 = await alice(), me = await A.evaluate(() => [...[window.__pan.MP.lastSent]].map((q) => [q.x, q.y])[0]);
 ok('she walks on the other screen too', Math.hypot(p1.x - p0.x, p1.y - p0.y) > 1, Math.hypot(p1.x - p0.x, p1.y - p0.y).toFixed(1) + ' m'); ok('and ends up in the same spot', Math.hypot(p1.x - me[0], p1.y - me[1]) < 0.5, Math.hypot(p1.x - me[0], p1.y - me[1]).toFixed(2) + ' m');
 await B.screenshot({ path: OUT + 'live.png' });
-await A.evaluate(() => window.__pan.MP.ws.close()); await A.waitForFunction(() => !window.__pan.MP.id, null, { timeout: 5000 }).catch(() => {}); ok('bots carry on without a connection', await A.evaluate(() => window.__pan.MP.bots.length) === 16);
+await A.evaluate(() => window.__pan.MP.ws.close()); await A.waitForFunction(() => !window.__pan.MP.id, null, { timeout: 5000 }).catch(() => {}); ok('bots carry on without a connection', await A.evaluate(() => window.__pan.MP.bots.length) === 10);
 await A.waitForFunction(() => window.__pan.MP.id, null, { timeout: 20000 }).catch(() => {}); const t2 = await until(B, drawn); ok('reconnects, and is seen again', !!(await alice()), t2);
 await B.evaluate(() => document.getElementById('mpShow').click()); await wait(1000); ok('switched off: all gone, no connection', await B.evaluate(() => !window.__pan.MP.others.size && !window.__pan.MP.ws));
-await B.evaluate(() => document.getElementById('mpShow').click()); await B.waitForFunction(() => window.__pan.MP.others.size >= 17, null, { timeout: 20000 }).catch(() => {}); ok('switched on: all back', await B.evaluate(() => window.__pan.MP.others.size) === 17);
+await B.evaluate(() => document.getElementById('mpShow').click()); await B.waitForFunction(() => window.__pan.MP.others.size >= 11, null, { timeout: 20000 }).catch(() => {}); ok('switched on: all back', await B.evaluate(() => window.__pan.MP.others.size) === 11);
 await A.close(); await wait(2500); ok('Alice closes the page: gone', !(await alice()));
 ok('no page errors', !errs.length, errs.slice(0, 3).join(' | ')); await br.close(); console.log(fail ? fail + ' FAILED' : 'ALL OK'); process.exit(fail ? 1 : 0);

@@ -14,7 +14,7 @@ const go=(v,ms)=>p.evaluate(v=>window.__pan.setView(v),v).then(()=>wait(ms));
 const seen=()=>p.evaluate(()=>[...document.querySelectorAll('#who button:not([hidden])')].map(b=>{const r=b.getBoundingClientRect();return{t:b.innerText.replace(/\n/g,' '),face:b.firstChild.src.length>1000,me:b.className==='me',x:r.x,y:r.y,w:r.width,h:r.height}}));
 const total=l=>l.reduce((n,q)=>n+1+(+(q.t.match(/\+(\d+)/)||[])[1]||0),0), clash=l=>l.some((a,i)=>l.some((b,j)=>j>i&&Math.abs(a.x+a.w/2-b.x-b.w/2)<(a.w+b.w)/2*.8&&Math.abs(a.y-b.y)<26));
 await go({x:-600,y:-300,dist:21000,tilt:35,heading:0},45000);
-let l=await seen();console.log(l.map(q=>q.t).join(' | '));ok('whole island: everyone counted',total(l)===18,total(l));ok('people get their own marker',l.filter(q=>q.me).length===2);ok('faces',l.every(q=>q.face));ok('no overlaps',!clash(l));await p.screenshot({path:OUT+'w1.png'});
+let l=await seen();console.log(l.map(q=>q.t).join(' | '));ok('whole island: everyone counted',total(l)===12,total(l));ok('people get their own marker',l.filter(q=>q.me).length===2);ok('faces',l.every(q=>q.face));ok('no overlaps',!clash(l));await p.screenshot({path:OUT+'w1.png'});
 await go({x:-4000,y:5250,dist:900,tilt:50,heading:20},15000);l=await seen();console.log(l.map(q=>q.t).join(' | '));ok('town: no overlaps',!clash(l));ok('no second name tag',await p.evaluate(()=>![...document.querySelectorAll('#tags div')].some(d=>d.style.display!=='none')));await p.screenshot({path:OUT+'w2.png'});
 await go({x:-600,y:-300,dist:21000,tilt:35,heading:0},4000);
 const car=await p.evaluate(()=>{const P=window.__pan,o=[...P.MP.others.values()].find(o=>o.kind==='vespa');P.setView({x:o.x,y:o.y,dist:3000,tilt:40});return o.id});await wait(3000);
