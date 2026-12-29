@@ -11,6 +11,14 @@ import styles from '../styles/Apartment.module.css'
  */
 /** the blog's Convex deployment, passed to the viewer so it can save each visitor's islander (convex/pantelleria.ts) */
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
+/** the live server that shows everyone on the island to each other (pantelleria-server/); `npm run island` runs it locally.
+ *  Without one the map works the same, with nobody else on it */
+const liveUrl = process.env.NEXT_PUBLIC_PANTELLERIA_WS || (process.env.NODE_ENV === 'development' ? 'ws://localhost:8787' : undefined)
+
+const params = new URLSearchParams()
+if (convexUrl) params.set('cx', convexUrl)
+if (liveUrl) params.set('ws', liveUrl)
+const viewer = `/pantelleria-3d/index.html${params.size ? `?${params}` : ''}`
 
 export default function Pantelleria() {
   const frame = useRef<HTMLIFrameElement>(null)
@@ -25,7 +33,7 @@ export default function Pantelleria() {
       <iframe
         ref={frame}
         className={styles.frame}
-        src={convexUrl ? `/pantelleria-3d/index.html?cx=${encodeURIComponent(convexUrl)}` : '/pantelleria-3d/index.html'}
+        src={viewer}
         title="Explore Pantelleria in 3D"
         allow="fullscreen; accelerometer; gyroscope"
         allowFullScreen

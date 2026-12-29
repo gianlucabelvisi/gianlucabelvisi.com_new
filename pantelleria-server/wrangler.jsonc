@@ -1,0 +1,17 @@
+{
+  // The live server of Pantelleria 3D (see README.md). `npm run island` runs it here, `npm run island:deploy` puts it online.
+  "name": "pantelleria",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }] },
+  // SQLite-backed is what the free plan offers; nothing is ever stored in it
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }],
+  "vars": {
+    // Pages that may connect (localhost always may)
+    "ORIGINS": "https://gianlucabelvisi.com,https://www.gianlucabelvisi.com",
+    // How many bots walk, drive and fly around, for everybody (0 to 24)
+    "BOTS": "16"
+  },
+  "observability": { "enabled": true },
+  "dev": { "port": 8787 }
+}

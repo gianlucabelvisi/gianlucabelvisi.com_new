@@ -5,11 +5,12 @@ import Crest from './Crest'
 import Figurine from './Figurine'
 import styles from './RankFile.module.css'
 
-export default function PlayerPortrait({ spec, size, prestige, lazy = false }: {
+export default function PlayerPortrait({ spec, size, prestige, lazy = false, frameless = false }: {
   spec: AvatarSpec | null
   size: number
   prestige: number
   lazy?: boolean
+  frameless?: boolean
 }) {
   const avatar = spec ?? DEFAULT_AVATAR
   const portrait = useRef<HTMLSpanElement>(null)
@@ -23,8 +24,8 @@ export default function PlayerPortrait({ spec, size, prestige, lazy = false }: {
 
   return (
     <span ref={portrait} className={styles.playerPortrait} style={{ width: size }} aria-hidden="true">
-      <Detail part="k" kind={avatar.k} spec={avatar} />
-      {visible && <Figurine spec={avatar} />}
+      {!frameless && <Detail part="k" kind={avatar.k} spec={avatar} />}
+      {visible && <Figurine spec={avatar} frameless={frameless} />}
       {prestige > 0 && <span className={styles.portraitMedal}><Crest prestige={prestige} size={Math.round(size * .44)} /></span>}
     </span>
   )

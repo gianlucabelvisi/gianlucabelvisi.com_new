@@ -285,7 +285,7 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
 // canvas so a populated course never exhausts the browser’s context limit.
 let portraitRenderer: T.WebGLRenderer | undefined
 
-export default function Figurine({ spec, interactive = false, reaction }: { spec: AvatarSpec; interactive?: boolean; reaction?: 'cheer' | 'slump' }) {
+export default function Figurine({ spec, interactive = false, reaction, frameless = false }: { spec: AvatarSpec; frameless?: boolean; interactive?: boolean; reaction?: 'cheer' | 'slump' }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const marks = useRef<HTMLSpanElement>(null)
   const angle = useRef(0)
@@ -419,7 +419,7 @@ export default function Figurine({ spec, interactive = false, reaction }: { spec
           }
         }}
       />
-      <Avatar spec={spec} size={90} />
+      <Avatar spec={spec} size={90} frameless={frameless} />
     </span>
   )
 }

@@ -66,3 +66,6 @@ next-env.d.ts
 # Convex: local backend state (`npx convex dev` without an account) and the one-off Firebase export
 /.convex/
 /firebase-counters.json
+
+# local state of the Pantelleria live server
+.wrangler/

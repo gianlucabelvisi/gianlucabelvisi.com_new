@@ -311,7 +311,7 @@ function Backdrop({ kind, color }: { kind: number; color: string }) {
   }
 }
 
-export default function Avatar({ spec, size = 96, prestige = 0, className, title }: { spec: AvatarSpec | null; size?: number; prestige?: number; className?: string; title?: string }) {
+export default function Avatar({ spec, size = 96, prestige = 0, className, title, frameless = false }: { spec: AvatarSpec | null; frameless?: boolean; size?: number; prestige?: number; className?: string; title?: string }) {
   const a = { ...DEFAULT_AVATAR, ...(spec ?? {}) }
   const body = at(AV_BODIES, a.c)
   const trim = at(AV_TRIMS, a.r)
@@ -344,12 +344,12 @@ export default function Avatar({ spec, size = 96, prestige = 0, className, title
           <clipPath id="rf-av-clip"><circle cx="60" cy="60" r="58" /></clipPath>
           <clipPath id="rf-av-body"><path d={BODY} /></clipPath>
         </defs>
-        <circle cx="60" cy="60" r="58" fill={bg} />
-        <g clipPath="url(#rf-av-clip)">
-          <Backdrop kind={ix(a.k, AV_BG_PATTERNS)} color={bg} />
+        {!frameless && <circle cx="60" cy="60" r="58" fill={bg} />}
+        <g clipPath={frameless ? undefined : "url(#rf-av-clip)"}>
+          {!frameless && <Backdrop kind={ix(a.k, AV_BG_PATTERNS)} color={bg} />}
           <g style={{filter:'drop-shadow(0 3px 1.6px #39182966)'}}>{parts}</g>
         </g>
-        <circle cx="60" cy="60" r="56" fill="none" stroke="#fff1d2" strokeWidth="5" />
+        {!frameless && <circle cx="60" cy="60" r="56" fill="none" stroke="#fff1d2" strokeWidth="5" />}
       </svg>
       {prestige > 0 && (
         <span style={{ position: 'absolute', right: -size * 0.08, bottom: -size * 0.06 }}>

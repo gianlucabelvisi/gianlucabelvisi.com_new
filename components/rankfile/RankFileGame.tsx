@@ -930,12 +930,12 @@ export default function RankFileGame() {
                           <path d={curve} vectorEffect="non-scaling-stroke" />
                         </svg>}
                         {boss && <span className={styles.guard} style={{left:x+'%'}} title={boss.name}>
-                          <PlayerPortrait spec={boss.avatar} size={76} prestige={0} lazy />
+                          <PlayerPortrait spec={boss.avatar} size={76} prestige={0} lazy frameless />
                         </span>}
                         {nearby.length > 0 && <div className={styles.neighbours} style={{ left: `clamp(82px, ${x}%, calc(100% - 82px))` }}>
                           {nearby.map(v => (
                             <span key={v.publicId} role="img" aria-label={v.bot ? `${v.name}, game companion` : v.name} title={v.bot ? `${v.name} · Game companion` : v.name}>
-                              <PlayerPortrait spec={v.avatar} size={v.bot ? 40 : 34} prestige={0} lazy />
+                              <PlayerPortrait spec={v.avatar} size={v.bot ? 40 : 34} prestige={0} lazy frameless />
                               {v.bot && <small>{v.name}</small>}
                             </span>
                           ))}
@@ -948,7 +948,7 @@ export default function RankFileGame() {
                           aria-label={`${boss ? `Boss ${boss.name} · ` : ''}Level ${l.n}: ${l.title} · ${!open ? 'locked' : active ? 'play' : stars+' stars'}`}>
                           <span className={styles.coin}>
                             {(active || (finished && l.n === LEVELS.length)) && profile.avatar
-                              ? <span className={styles.traveller}><Figurine spec={profile.avatar} /></span>
+                              ? <span className={styles.traveller}><Figurine spec={profile.avatar} frameless /></span>
                               : <Icon name={open ? l.icon as IconName : 'lock'} />}
                             {stars > 0 && <span className={styles.levelStars}>{[1,2,3].map(n => <Icon key={n} name="star" className={n <= stars ? styles.starOn : styles.starOff} />)}</span>}
                           </span>

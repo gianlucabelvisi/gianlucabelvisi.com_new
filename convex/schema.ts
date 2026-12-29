@@ -168,25 +168,6 @@ export default defineSchema({
     /** Gianluca's own browsers: sees every report, may publish test bots (set with pantelleria:setOwner, CLI only) */
     owner: v.optional(v.boolean()),
   }).index('by_player', ['player']).index('by_public', ['publicId']),
-  // Pantelleria multiplayer (convex/pantelleria.ts): one row per islander (or test bot) out on the island, updated a
-  // couple of times a second while they walk, drive or fly; rows older than a minute are swept by move().
-  panPresence: defineTable({
-    publicId: v.string(),
-    name: v.string(),
-    /** only in rows from before panBotLooks existed */
-    look: v.optional(v.record(v.string(), v.union(v.string(), v.number(), v.boolean()))),
-    bot: v.optional(v.boolean()),
-    x: v.number(), y: v.number(), z: v.number(), h: v.number(), v: v.number(),
-    mode: v.string(),
-    vehicle: v.string(),
-    t: v.number(),
-  }).index('by_public', ['publicId']).index('by_t', ['t']),
-  // What each test bot looks like. Kept apart from panPresence so that moving a bot doesn't read and rewrite its look;
-  // removed together with its presence row.
-  panBotLooks: defineTable({
-    publicId: v.string(),
-    look: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
-  }).index('by_public', ['publicId']),
   // Pantelleria problem reports (convex/pantelleria.ts): pins dropped in the viewer on roads, houses, walls… that are wrong
   panReports: defineTable({
     publicId: v.string(),

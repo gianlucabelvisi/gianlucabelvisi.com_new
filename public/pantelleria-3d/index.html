@@ -451,7 +451,7 @@
   #tags div { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); background: rgba(251, 245, 236, .92); color: var(--ink); font: 600 12px/1 var(--ui); padding: 5px 9px; border-radius: 99px; box-shadow: 0 3px 10px rgba(40, 20, 10, .2); white-space: nowrap; }
   #tags div.bot { background: rgba(43, 36, 32, .72); color: #fff8ee; font-weight: 500; }
   #menu section { grid-template-columns: minmax(0, 1fr); } #menu .trow { flex-wrap: wrap; row-gap: 8px; } #menu #wSeg button { font-size: 12px; padding: 9px 1px; } #wRows { display: grid; gap: 7px; } #wRows label { display: grid; grid-template-columns: 48px 1fr 88px; gap: 10px; align-items: center; font: 500 13px/1 var(--ui); color: var(--ink); } #wRows output { color: var(--muted); font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; } #wRows input { width: 100%; min-width: 0; } #wxNow { font: 400 13px/1.45 var(--ui); color: var(--muted); } #wxNow b { color: var(--ink); font-weight: 600; } #wxNow a { color: inherit; } #wxNow:empty { display: none; }
-  #botSeg { flex: 1; } .mlab { font: 500 13px/1 var(--ui); color: var(--muted); margin-right: 10px; white-space: nowrap; }
+  .mlab { font: 500 13px/1 var(--ui); color: var(--muted); margin-right: 10px; white-space: nowrap; }
   /* rally stage cards (2026-12-12) */
   #rallyCard { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45; width: min(420px, calc(100vw - 32px)); box-sizing: border-box; background: var(--cream); border-radius: 22px; box-shadow: 0 24px 60px rgba(40, 20, 10, .35); padding: 24px 24px 20px; font-family: var(--ui); color: var(--ink); text-align: center; }
   #rallyCard[hidden] { display: none; } #rallyCard .eyebrow { font: 700 11.5px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--terra); }
@@ -664,7 +664,7 @@
     <button id="mAuto" class="sw" aria-pressed="true">Lower the resolution when it runs slow</button></section>
   <section><div class="mh">Other islanders <b id="mpCount"></b></div>
     <button id="mpShow" class="sw" aria-pressed="true">Show other islanders</button>
-    <div class="trow" id="botRow" hidden><span class="mlab">Test bots</span><div class="seg" id="botSeg"><button data-n="0">Off</button><button data-n="6">6</button><button data-n="16">16</button></div></div><small id="mpId" style="color:var(--muted)"></small></section>
+    <small id="mpId" style="color:var(--muted)"></small></section>
   <div class="mfoot"><button id="mPhoto" class="chip">Photo mode <kbd>P</kbd></button><button id="mFull" class="chip">Full screen</button><button id="mHelp" class="chip">Keys and tips <kbd>?</kbd></button><button id="mAbout" class="chip">About</button></div>
   <button id="mWeather" hidden><span id="mWeatherOut"></span></button><button id="mQuality" hidden><span id="mQualityOut"></span></button><button id="qDebug" hidden><span id="qDebugOut"></span></button>
 </div>
@@ -921,7 +921,7 @@ const I18N = (() => {
     'Weather': 'Meteo', 'Follow the real weather on the island': 'Segui il meteo vero dell’isola', 'Clear': 'Sereno', 'Clouds': 'Nuvole', 'Overcast': 'Coperto', 'Fog': 'Nebbia', 'Rain': 'Pioggia', 'Storm': 'Temporale', 'Set it yourself': 'Regola a mano', 'Wind': 'Vento', 'From': 'Da', 'Waves': 'Onde', '● Back to live time and weather': '● Torna a ora e meteo in diretta',
     'none': 'assente', 'mist': 'foschia', 'fog': 'nebbia', 'thick': 'fitta', 'dry': 'asciutto', 'light': 'debole', 'steady': 'costante', 'heavy': 'forte', 'Your own weather. Live brings back the real one.': 'Un meteo scelto da te. «In diretta» riporta quello vero.', 'No live weather right now. Showing a fair day; it will try again.': 'Il meteo in diretta non risponde. Intanto una bella giornata; riproverà da solo.', 'Asking for the weather on the island…': 'Chiedo che tempo fa sull’isola…', 'Hardly any wind': 'Quasi niente vento', 'Weather data by Open-Meteo.com': 'Dati meteo di Open-Meteo.com', '· last update failed': '· ultimo aggiornamento non riuscito',
     'Show': 'Mostra', 'Place names': 'Nomi dei luoghi', 'Street names': 'Nomi delle strade', 'Sound': 'Audio', 'Tilt the phone to steer': 'Inclina il telefono per sterzare', 'Detail': 'Dettaglio', 'Auto': 'Auto', 'High': 'Alto', 'Low': 'Basso', 'Lower the resolution when it runs slow': 'Riduci la risoluzione se va a scatti',
-    'Other islanders': 'Altri sull’isola', 'Show other islanders': 'Mostra gli altri visitatori', 'Test bots': 'Bot di prova', 'Off': 'No', 'Photo mode': 'Modalità foto', 'Full screen': 'Schermo intero', 'Keys and tips': 'Tasti e consigli', 'About': 'Informazioni', 'Got it': 'Ho capito',
+    'Other islanders': 'Altri sull’isola', 'Show other islanders': 'Mostra gli altri visitatori', 'Off': 'No', 'Photo mode': 'Modalità foto', 'Full screen': 'Schermo intero', 'Keys and tips': 'Tasti e consigli', 'About': 'Informazioni', 'Got it': 'Ho capito',
     'Photo mode · Esc, P or a tap brings the controls back': 'Modalità foto · Esc, P o un tocco riportano i comandi', 'Leave photo mode': 'Esci dalla modalità foto', 'Turn your phone sideways for more room': 'Gira il telefono di lato per avere più spazio',
     'Zoom in (+)': 'Ingrandisci (+)', 'Zoom out (−)': 'Riduci (−)', 'Rotate left (Q) · or right-drag / shift-drag the map': 'Ruota a sinistra (Q) · o trascina la mappa col tasto destro o con Shift', 'Rotate right (E)': 'Ruota a destra (E)', 'Click: north up (N) · drag: rotate and tilt': 'Clic: nord in alto (N) · trascina: ruota e inclina', 'contributors · DEM TINITALY/1.1 INGV (CC BY 4.0) ·': 'e collaboratori · DEM TINITALY/1.1 INGV (CC BY 4.0) ·', '2024 by EOX (CC BY-NC-SA 4.0)': '2024 di EOX (CC BY-NC-SA 4.0)',
     'village': 'paese', 'sight': 'da vedere', 'bay': 'cala', 'lake': 'lago', 'peak': 'monte', 'cape': 'punta', 'area': 'contrada', 'in town': 'in paese', 'drive': 'guida', 'walk inside': 'si può entrare', 'Airport': 'Aeroporto', 'Campobello · Dirt track': 'Campobello · Sterrato', 'Campobello · Asphalt': 'Campobello · Asfalto', 'Campobello studio': 'Studio di Campobello',
@@ -8421,7 +8421,7 @@ async function meLoad() {
     else if (!v && ME.look) meSync(); }
   catch (e) { console.warn('islander load', e.message); }
 }
-import(new URL(MEDIA + 'islander.js', location.href).href).then((m) => { ISL = m; I18N.options(ISL.OPT); meApply(); meFace(); const nb = +new URLSearchParams(location.search).get('bots'); if (nb) { const go = () => (window.__ready ? setBots(Math.min(24, nb)) : setTimeout(go, 500)); go(); } }).catch((e) => console.warn('islander module', e));
+import(new URL(MEDIA + 'islander.js', location.href).href).then((m) => { ISL = m; I18N.options(ISL.OPT); meApply(); meFace(); }).catch((e) => console.warn('islander module', e));
 meLoad();
 // ---- the creator (rebuilt 2026-12-27 for the sculpted islanders): your islander alive on the left; on the right a tab, then a
 // row of chips, then one thing to choose at a time, as little pictures of you wearing it. The camera goes to look at whatever
@@ -10229,12 +10229,12 @@ function walkRig(dt) {
   if (!WALK.freeze) animRig(R, dt, WALK.v, WALK.turn || 0);
 }
 
-// ---- multiplayer (2026-12-22): other islanders on the island, through Convex (convex/pantelleria.ts: move, around,
-// leave, moveBots). You publish ~2×/s while moving (every 4 s when still), everyone is fetched once a second and drawn
-// as a walking rig or seated in their vehicle, eased towards where they are. Test bots: Map options or ?bots=N. The owner's
-// are published only while another real islander is out, every 2.5 s, for BOT_SHARE ms at most (they cost a lot of database I/O).
-const BOT_SHARE = 10 * 60000;
-const MP = { on: (() => { try { return localStorage.getItem('pan.mp') !== '0'; } catch (e) { return true; } })(), others: new Map(), stamp: new Map(), localT: 0, sendT: 0, pollT: 0, lastSent: null, bots: [], botT: -Infinity, botOn: 0, looks: new Map(), busy: false, failT: 0 };
+// ---- multiplayer (over a websocket since 2026-12-29): everyone on the island, through the live server in
+// pantelleria-server/ (its messages are described there). ?ws= is its address; without it you're alone. You send where you
+// are up to 5×/s while you move and nothing while you stand; others are drawn as a walking rig or seated in their vehicle,
+// eased towards where they are. The bots are the same for everybody: each page works out where they are from the server's clock.
+const WSURL = new URLSearchParams(location.search).get('ws');
+const MP = { on: (() => { try { return localStorage.getItem('pan.mp') !== '0'; } catch (e) { return true; } })(), others: new Map(), bots: [], ws: null, id: null, n: 0, clock: 0, sendT: 0, lastSent: null, tries: 0, nextT: 0, heardT: 0, pingT: 0, hideT: 0 };
 function mpMyState() {
   const m = VEH.mode;
   if (m === 'walk') return { x: WALK.x, y: WALK.y, z: WALK.z, h: WALK.h ?? WALK.yaw, v: WALK.v || 0, mode: 'walk', vehicle: '' };
@@ -10249,109 +10249,115 @@ function mpBuild(o) {   // (re)build what represents a player: a walking rig, or
   const look = o.look || ISL.DEFAULT; o.kind = o.mode === 'walk' ? 'walk' : o.vehicle || o.mode;
   if (o.kind === 'walk') { o.rig = makeRig(look); o.group = o.rig.group; o.model = null; }
   else {
-    const m = o.kind === 'plane' ? planeModel() : o.kind === 'heli' ? heliModel() : (CAR_TYPES[o.kind] || CAR_TYPES.panda).model();
+    const m = o.kind === 'plane' ? planeModel() : o.kind === 'heli' ? heliModel() : (Object.hasOwn(CAR_TYPES, o.kind) ? CAR_TYPES[o.kind] : CAR_TYPES.panda).model();
     attachRider(m, o.kind === 'plane' || o.kind === 'heli' ? o.kind : CAR_TYPES[o.kind] ? o.kind : 'panda', look); lodPrep(m.group); styleMeshes(m.group);
     o.model = m; o.group = m.group; o.rig = null;
   }
   scene.add(o.group);
 }
-function mpPut(r) {   // one row from the server, or one of this page's own bots
+function mpPut(r) {   // someone from the server, or a bot
   let o = MP.others.get(r.id);
   if (!o) { o = { id: r.id, x: r.x, y: r.y, z: r.z, h: r.h, stale: true, tag: document.createElement('div') }; MP.others.set(r.id, o); $('tags').appendChild(o.tag); }
   if (r.look !== o.lookSrc) { const k = JSON.stringify(r.look); if (k !== o.lookKey) { o.lookKey = k; o.stale = true; } o.lookSrc = r.look; }
   if (o.mode !== r.mode || o.vehicle !== r.vehicle) { o.stale = true; o.x = r.x; o.y = r.y; o.z = r.z; o.h = r.h; }
   if (o.name !== r.name) o.tag.textContent = r.name || 'Islander'; if (o.bot !== r.bot) o.tag.className = r.bot ? 'bot' : '';
-  Object.assign(o, { name: r.name, bot: r.bot, look: r.look, mode: r.mode, vehicle: r.vehicle, tx: r.x, ty: r.y, tz: r.z, th: r.h, tv: r.v, at: performance.now() - Math.min(1500, r.age || 0) });
+  Object.assign(o, { name: r.name, bot: r.bot, look: r.look, mode: r.mode, vehicle: r.vehicle, tx: r.x, ty: r.y, tz: r.z, th: r.h, tv: r.v, at: performance.now() });
 }
-function mpReceive(rows) {
-  const now = performance.now(), seen = new Set(MP.bots.map((b) => b.id));
-  for (const r of rows) {
-    if (r.id === ME.publicId || r.mode === 'map' || seen.has(r.id)) continue;
-    // the server may answer from its cache when nobody moves: a row whose stamp hasn't changed for 15 s has gone
-    const k = MP.stamp.get(r.id); if (!k || k.t !== r.t) MP.stamp.set(r.id, { t: r.t, at: now }); else if (now - k.at > 15000) continue;
-    seen.add(r.id); mpPut(r);
-  }
-  for (const id of [...MP.others.keys()]) if (!seen.has(id)) { mpRemove(id); }
-  for (const id of [...MP.stamp.keys()]) if (!rows.some((r) => r.id === id)) MP.stamp.delete(id);
-  mpCount();
+function mpCount() { let k = 0; for (const o of MP.others.values()) if (!o.bot) k++; $('mpCount').textContent = k ? `· ${k} here` : ''; }
+const mpNow = () => Date.now() + MP.clock;   // the server's clock
+const mpSend = (m) => { if (MP.ws?.readyState === 1) MP.ws.send(JSON.stringify(m)); };
+const mpRow = (r) => ({ id: r.id, name: r.name, look: r.look ? ISL.cleanLook(r.look) : null, bot: false, x: r.p[0], y: r.p[1], z: r.p[2], h: r.p[3], v: r.p[4], mode: r.mode, vehicle: r.vehicle });
+function mpClear(bots) { for (const [id, o] of [...MP.others]) if (bots || !o.bot) mpRemove(id); mpCount(); }
+const mpMe = () => ({ name: ME.name || '', look: ME.look ? ISL.cleanLook(ME.look) : null });
+function mpOpen() {
+  const ws = MP.ws = new WebSocket(WSURL); let t0 = 0; MP.id = MP.lastSent = null; MP.heardT = MP.pingT = performance.now();
+  ws.onopen = () => { t0 = performance.now(); MP.look = ME.look; mpSend({ t: 'hello', ...mpMe() }); };
+  ws.onmessage = (e) => {
+    if (MP.ws !== ws) return; MP.heardT = performance.now(); if (e.data === 'pong') return;
+    const m = JSON.parse(e.data);
+    if (m.t === 'welcome') {
+      MP.id = m.id; MP.n = m.n; MP.tries = 0; MP.clock = m.now + (performance.now() - t0) / 2 - Date.now();
+      mpClear(false); for (const r of m.players) mpPut(mpRow(r)); if (!botsParam && MP.bots.length !== m.bots) setBots(m.bots);
+    } else if (m.t === 'join') { mpPut(mpRow(m)); MP.sendT = 0; }
+    else if (m.t === 'p') { for (const [id, x, y, z, h, v, mode, vehicle] of m.l) { const o = MP.others.get(id); if (o) mpPut({ id, name: o.name, look: o.look, bot: false, x, y, z, h, v, mode, vehicle }); } }
+    else if (m.t === 'leave') mpRemove(m.id);
+    else if (m.t === 'n') MP.n = m.n;
+    mpCount();
+  };
+  ws.onclose = () => { if (MP.ws === ws) mpClose(); };
 }
-function mpCount() { $('mpCount').textContent = MP.others.size ? `· ${MP.others.size} here` : ''; }
-// How often to talk to the server: alone on the island every 5 s, someone within 1.5 km every 0.45 s / 1 s
+function mpClose() {   // lost, or closed by us: the others go, the bots carry on; try again after 1, 2, 4 … 60 s
+  const ws = MP.ws; MP.ws = null; MP.id = MP.lastSent = null; MP.n = 0; if (ws) { ws.onclose = null; ws.close(); }
+  MP.nextT = performance.now() + Math.min(60000, 1000 * 2 ** MP.tries++) * (0.7 + Math.random() * 0.6); mpClear(false);
+}
+// How often to say where you are: 5×/s with someone within 1.5 km, 2×/s if anyone is connected (they may be watching the map)
 function mpPace(me) {
-  const c = me || { x: controls.target.x, y: -controls.target.z }; let real = 0, near = false, bots = false;
-  for (const o of MP.others.values()) { if (MP.bots.some((b) => b.id === o.id)) continue; if (o.bot) { bots = true; continue; } real++; if (Math.hypot(o.tx - c.x, o.ty - c.y) < 1500) near = true; }
-  if (!me) return { send: 5000, poll: near ? 2500 : real || bots ? 5000 : 15000 };
-  return near ? { send: 450, poll: 1000 } : { send: real ? 2500 : 5000, poll: real || bots ? 2500 : 5000 };
+  for (const o of MP.others.values()) if (!o.bot && Math.hypot(o.tx - me.x, o.ty - me.y) < 1500) return 200;
+  return MP.n ? 500 : 5000;
 }
-// Send your bots to the others? Only the owner's, only if a real islander is there to see them, and not for ever
-function mpShareBots(now) {
-  return ME.owner && MP.bots.length > 0 && now - MP.botOn < BOT_SHARE && now - MP.botT > 2500 && [...MP.others.values()].some((o) => !o.bot);
+function mpTick(now) {
+  if (!MP.on || !window.__ready || !ISL || !WSURL) return;
+  if (!MP.ws) { if (now > MP.nextT) mpOpen(); return; }
+  if (now - MP.heardT > 70000) return mpClose();
+  if (!MP.id) return;
+  if (now - MP.pingT > 25000) { MP.pingT = now; MP.ws.send('ping'); }
+  if (MP.look !== ME.look) { MP.look = ME.look; MP.lastSent = null; mpSend({ t: 'me', ...mpMe() }); }
+  const me = ME.look ? mpMyState() : null, L = MP.lastSent;
+  if (!me) { if (L) { MP.lastSent = null; mpSend({ t: 'bye' }); } return; }
+  if (L && L.mode === me.mode && L.vehicle === me.vehicle) {
+    if (now - MP.sendT < mpPace(me)) return;
+    if (Math.hypot(me.x - L.x, me.y - L.y, me.z - L.z) < 0.1 && Math.abs(me.h - L.h) < 0.05 && Math.abs(me.v - L.v) < 0.1) return;
+  }
+  const r = (q, k) => Math.round(q * k) / k; MP.sendT = now; MP.lastSent = me;
+  mpSend({ t: 'p', p: [r(me.x, 100), r(me.y, 100), r(me.z, 100), r(me.h, 1000), r(me.v, 100)], mode: me.mode, vehicle: me.vehicle });
 }
-// Everyone's looks, fetched once each (a real islander's again after a minute, in case they changed clothes)
-async function mpLooks(rows, now) {
-  const own = new Set(MP.bots.map((b) => b.id)), here = new Set(rows.map((r) => r.id));
-  const ids = rows.filter((r) => { const k = MP.looks.get(r.id); return r.id !== ME.publicId && !own.has(r.id) && (!k || !k.look || (!r.bot && now - k.at > 60000)); }).map((r) => r.id);
-  if (ids.length) for (const l of await convexCall('query', 'pantelleria:looks', { ids }) || []) {
-    const k = MP.looks.get(l.id); MP.looks.set(l.id, { look: k && JSON.stringify(k.look) === JSON.stringify(l.look) ? k.look : l.look, at: now }); }
-  for (const id of [...MP.looks.keys()]) if (!here.has(id)) MP.looks.delete(id);
-  for (const r of rows) r.look = MP.looks.get(r.id)?.look ?? null;
-  return rows;
-}
-async function mpTick(now) {
-  if (!MP.on || !window.__ready) return;
-  if (MP.bots.length && ISL && now - MP.localT > 250) { MP.localT = now; for (const b of MP.bots) mpPut({ ...botRow(b), look: b.clean || (b.clean = ISL.cleanLook(b.look)), bot: true, age: 0 }); mpCount(); }   // your own bots are drawn here directly
-  if (MP.busy || !CXURL || !ME.look || !ME.publicId || now < MP.failT) return;
-  const me = mpMyState(), pace = mpPace(me); MP.busy = true;
-  try {
-    if (me) { const L = MP.lastSent, moved = !L || L.mode !== me.mode || L.vehicle !== me.vehicle || Math.hypot(me.x - L.x, me.y - L.y, me.z - L.z) > 0.3 || Math.abs(me.h - L.h) > 0.1 || Math.abs(me.v - L.v) > 0.3;
-      if (!L || L.mode !== me.mode || now - MP.sendT > (moved ? pace.send : 5000)) { MP.sendT = now; MP.lastSent = me; await convexCall('mutation', 'pantelleria:move', { player: ME.player, ...me }); } }
-    else if (MP.lastSent) { MP.lastSent = null; await convexCall('mutation', 'pantelleria:leave', { player: ME.player }); }
-    if (mpShareBots(now)) {   // looks go along only the first time, or after a pause (the server forgets bots after a minute)
-      const first = now - MP.botT > 45000, bots = MP.bots.map((b) => { const r = botRow(b); if (!first) delete r.look; return r; });
-      await convexCall('mutation', 'pantelleria:moveBots', { player: ME.player, bots }); MP.botT = now; }
-    if (now - MP.pollT > pace.poll) { MP.pollT = now; mpReceive(await mpLooks(await convexCall('query', 'pantelleria:around', { tick: Math.floor(Date.now() / 5000), looks: false }) || [], now)); }
-  } catch (e) { console.warn('multiplayer', e.message); MP.failT = now + 10000; }
-  MP.busy = false;
-}
-addEventListener('pagehide', () => { if (CXURL && MP.lastSent && navigator.sendBeacon) navigator.sendBeacon(CXURL.replace(/\/$/, '') + '/api/mutation', new Blob([JSON.stringify({ path: 'pantelleria:leave', args: { player: ME.player }, format: 'json' })], { type: 'application/json' })); });
-// ---- test bots: walkers round the harbour, drivers on the main roads, a helicopter and a plane circling
+// a hidden page stands still: after a minute it leaves, and comes back when you do
+document.addEventListener('visibilitychange', () => { clearTimeout(MP.hideT); if (document.hidden) MP.hideT = setTimeout(() => { if (MP.ws) mpClose(); }, 60000); else { MP.tries = 0; MP.nextT = 0; } });
+// ---- bots: walkers round the harbour, drivers on the main roads, a helicopter and a plane circling. Bot number i is the same on
+// every page: its road, clothes and pace come from the number, its place along the way from the clock. ?bots=N sets how many here only.
 const BOT_NAMES = ['Nino', 'Rosa', 'Totò', 'Pina', 'Salvo', 'Gina', 'Turi', 'Melina', 'Saro', 'Lia', 'Enzo', 'Concetta', 'Pippo', 'Nella', 'Ciccio', 'Agata'];
-function botRoad(test) { const L = ROADS2.filter(test); return L.length ? L[Math.floor(Math.random() * L.length)] : null; }
+function botRoad(test, rnd) { const L = ROADS2.filter(test); return L.length ? L[Math.floor(rnd() * L.length)] : null; }
+function botRnd(i) { let a = (i + 1) * 0x9e3779b9 | 0; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }   // mulberry32
 function makeBots(n) {
   MP.bots = [];
   for (let i = 0; i < n; i++) {
-    const kind = i === 0 && n > 3 ? 'heli' : i === 1 && n > 3 ? 'plane' : i % 3 === 2 ? 'car' : 'walk';
+    const rnd = botRnd(i), kind = i === 0 ? 'heli' : i === 1 ? 'plane' : i % 3 === 2 ? 'car' : 'walk';
     const near = (r, x, y, d) => Math.hypot(r.pts[0] - x, r.pts[1] - y) < d && r.pts.length >= 9;
-    const road = kind === 'walk' ? botRoad((r) => near(r, -4000, 5250, 700) && r.tier >= 1) : kind === 'car' ? botRoad((r) => r.tier <= 1 && r.pts.length >= 15) : null;
-    const types = ['panda', 'vespa', 'rally', 'kart'];
-    MP.bots.push({ id: 'bot-' + Math.random().toString(36).slice(2, 9), name: 'Bot ' + BOT_NAMES[i % BOT_NAMES.length], look: ISL.randomLook(), kind, vehicle: kind === 'car' ? types[i % 4] : kind === 'walk' ? '' : kind, road, i: 0, f: 0, dir: 1, ang: Math.random() * 6.28, x: -4000, y: 5250, z: 0, h: 0, v: 0, cx: -3900 + Math.random() * 400, cy: 5200 + Math.random() * 300 });
-  }
-}
-function stepBots(dt) {
-  for (const b of MP.bots) {
-    if (b.kind === 'heli' || b.kind === 'plane') {
-      const R = b.kind === 'heli' ? 260 : 1300, w = (b.kind === 'heli' ? 14 : 48) / R; b.ang += w * dt;
-      b.x = b.cx + Math.cos(b.ang) * R; b.y = b.cy + Math.sin(b.ang) * R; b.z = Math.max(heightAt(b.x, b.y), 0) + (b.kind === 'heli' ? 90 : 380); b.h = b.ang + Math.PI / 2; b.v = w * R; continue;
+    const road = kind === 'walk' ? botRoad((r) => near(r, -4000, 5250, 700) && r.tier >= 1, rnd) : kind === 'car' ? botRoad((r) => r.tier <= 1 && r.pts.length >= 15, rnd) : null;
+    const types = ['panda', 'vespa', 'rally', 'kart'], b = { id: 'bot-' + i, name: 'Bot ' + BOT_NAMES[i % BOT_NAMES.length] + (i < BOT_NAMES.length ? '' : ' ' + (Math.floor(i / BOT_NAMES.length) + 1)), bot: true, kind, mode: kind, vehicle: kind === 'car' ? types[Math.floor(i / 3) % 4] : kind === 'walk' ? '' : kind,
+      look: ISL.cleanLook(ISL.randomLook(rnd)), start: rnd(), cx: -3900 + rnd() * 400, cy: 5200 + rnd() * 300, x: 0, y: 0, z: 0, h: 0, v: 0 };
+    if (kind === 'walk' || kind === 'car') {
+      if (!road) continue; const P = road.pts; b.pts = P; b.at = [0];   // metres from the start of the road to each point
+      for (let k = 3; k < P.length; k += 3) b.at.push(b.at[b.at.length - 1] + Math.hypot(P[k] - P[k - 3], P[k + 1] - P[k - 2]));
+      if (b.at[b.at.length - 1] < 1) continue;
     }
-    if (!b.road) continue;
-    const P = b.road.pts, n = P.length / 3, sp = b.kind === 'car' ? (b.vehicle === 'vespa' ? 9 : 12) : 1.35;
-    let i = b.i, j = i + b.dir; if (j < 0 || j >= n) { b.dir = -b.dir; j = i + b.dir; }
-    const ax = P[i * 3], ay = P[i * 3 + 1], bx = P[j * 3], by = P[j * 3 + 1], L = Math.hypot(bx - ax, by - ay) || 1;
-    b.f += sp * dt / L; if (b.f >= 1) { b.f = 0; b.i = j; continue; }
-    const side = b.kind === 'car' ? -1.4 * b.dir : 0.9;   // keep right / walk on the side
-    const ux = (bx - ax) / L, uy = (by - ay) / L;
-    b.x = ax + (bx - ax) * b.f + uy * side; b.y = ay + (by - ay) * b.f - ux * side;
-    b.z = b.kind === 'car' ? carZ(b.x, b.y) : walkGround(b.x, b.y); b.h = Math.atan2(by - ay, bx - ax); b.v = sp;
+    MP.bots.push(b);
   }
 }
-const botRow = (b) => ({ id: b.id, name: b.name, look: b.clean || (b.clean = ISL.cleanLook(b.look)), x: b.x, y: b.y, z: b.z, h: b.h, v: b.v, mode: b.kind === 'walk' ? 'walk' : b.kind === 'car' ? 'car' : b.kind, vehicle: b.vehicle });
-function setBots(n) { if (!ISL) return; for (const b of MP.bots) mpRemove(b.id); MP.botT = -Infinity; MP.botOn = performance.now(); if (n) makeBots(n); else MP.bots = []; for (const x of document.querySelectorAll('#botSeg button')) setPressedEl(x, +x.dataset.n === n); }
-for (const x of document.querySelectorAll('#botSeg button')) x.onclick = () => setBots(+x.dataset.n);
+function stepBots() {
+  const t = mpNow() / 1000;
+  for (const b of MP.bots) {
+    if (!b.pts) {
+      const R = b.kind === 'heli' ? 260 : 1300, v = b.kind === 'heli' ? 14 : 48, a = b.start * Math.PI * 2 + (t * v / R) % (Math.PI * 2);
+      b.x = b.cx + Math.cos(a) * R; b.y = b.cy + Math.sin(a) * R; b.z = Math.max(heightAt(b.x, b.y), 0) + (b.kind === 'heli' ? 90 : 380); b.h = a + Math.PI / 2; b.v = v;
+    } else {   // up and down the same road
+      const P = b.pts, A = b.at, L = A[A.length - 1], v = b.kind === 'car' ? (b.vehicle === 'vespa' ? 9 : 12) : 1.35, d = (b.start * 2 * L + t * v) % (2 * L), back = d > L, s = back ? 2 * L - d : d;
+      let i = 0, j = A.length - 1; while (j - i > 1) { const m = i + j >> 1; if (A[m] <= s) i = m; else j = m; }
+      const f = (s - A[i]) / ((A[j] - A[i]) || 1), ax = P[i * 3], ay = P[i * 3 + 1], w = back ? -1 : 1, l = (A[j] - A[i]) || 1, ux = (P[j * 3] - ax) / l * w, uy = (P[j * 3 + 1] - ay) / l * w;
+      const side = b.kind === 'car' ? 1.4 : 0.9;   // keep right
+      b.x = ax + (P[j * 3] - ax) * f + uy * side; b.y = ay + (P[j * 3 + 1] - ay) * f - ux * side;
+      b.z = b.kind === 'car' ? carZ(b.x, b.y) : walkGround(b.x, b.y); b.h = Math.atan2(uy, ux); b.v = v;
+    }
+    mpPut(b);
+  }
+}
+function setBots(n) { for (const b of MP.bots) mpRemove(b.id); makeBots(n); }
 const botsParam = new URLSearchParams(location.search).has('bots');
-function ownerUI() { $('botRow').hidden = !(ME.owner || botsParam); $('mpId').textContent = ME.publicId ? `Your islander's id: ${ME.publicId}${ME.owner ? ' · owner' : ''}` : ''; }
+if (botsParam) { const go = () => (window.__ready && ISL ? setBots(Math.min(24, +new URLSearchParams(location.search).get('bots') || 0)) : setTimeout(go, 500)); go(); }
+function ownerUI() { $('mpId').textContent = ME.publicId ? `Your islander's id: ${ME.publicId}${ME.owner ? ' · owner' : ''}` : ''; }
 ownerUI();
 setPressed('mpShow', MP.on);
-$('mpShow').onclick = () => { MP.on = !MP.on; setPressed('mpShow', MP.on); try { localStorage.setItem('pan.mp', MP.on ? '1' : '0'); } catch (e) {} if (!MP.on) { for (const id of [...MP.others.keys()]) mpRemove(id); mpCount(); if (MP.lastSent && CXURL) { MP.lastSent = null; convexCall('mutation', 'pantelleria:leave', { player: ME.player }).catch(() => {}); } } };
+$('mpShow').onclick = () => { MP.on = !MP.on; setPressed('mpShow', MP.on); try { localStorage.setItem('pan.mp', MP.on ? '1' : '0'); } catch (e) {} if (MP.on) { MP.tries = 0; MP.nextT = 0; } else { if (MP.ws) mpClose(); mpClear(true); } };
 // per frame: ease everyone towards where they are (extrapolating a little along their heading), animate, place tags
 // ---------------- report a problem (I) ----------------
 // Click a spot (or, driving / walking, where you are); it's recognised (road, house, ground…), you say what's wrong, and it goes
@@ -10704,7 +10710,7 @@ const _tp = new THREE.Vector3();
 (window.__anim = window.__anim || []).push(() => {
   const now = performance.now(), dt = Math.min(0.1, (now - (MP.lastF || now)) / 1000); MP.lastF = now;
   if (!window.__ready) return;
-  if (MP.bots.length) stepBots(dt);
+  if (MP.on && ISL && MP.bots.length) stepBots();
   mpTick(now);
   const W = innerWidth, H = innerHeight;
   for (const o of MP.others.values()) {
@@ -11842,8 +11848,6 @@ const trips = (() => {
       if(character){
         lsSet('pan.characterReset','1');lsSet('pan.me','null');lsSet('pan.guest','null');
         guestLook=null;
-        if(MP.lastSent && CXURL)convexCall('mutation','pantelleria:leave',{player:ME.player}).catch(()=>{});
-        MP.lastSent=null;
         Object.assign(ME,{look:null,name:'',updated:0,publicId:null,owner:false,canBackUp:false});
         WALK.rigLook=undefined;
         meApply();meFace();ownerUI();openCreator();
