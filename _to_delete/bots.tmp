@@ -1,0 +1,184 @@
+// ---- bots (rebuilt 2026-12-29): islanders with somewhere to go. Drivers run errands between villages or tour the island, walkers
+// stroll from corner to corner and stop for a look, two or three light aircraft share the runway, helicopters hop between
+// landing spots. Every page works out the same journeys from the bot's number and the date (nothing is sent about them), and
+// where each bot is on its journey from the server's clock. New people and new journeys every day. ?bots=N: how many, here only.
+const BOT_NAMES = ['Ester,Sibilla,Ombretta,Concetta,Ilda,Luciella,Olivia,Gerlanda,Claudia,Porzia,Maura,Cristina,Federica,Carmela,Letizia,Fina,Giovanna,Maruzza,Erica,Cornelia,Demetra,Cosima,Serena,Prassede,Emanuela,Barbara,Simona,Veronica,Marina,Ermenegilda,Titì,Melchiorra,Jolanda,Antonina,Giuseppina,Violetta,Felicia,Maria Chiara,Mirella,Consolata,Giacoma,Ausilia,Angiola,Gina,Salvatrice,Tosca,Melina,Anna Carla,Carolina,Remigia,Stella,Alfia,Norma,Maria Luisa,Filomena,Renata,Valentina,Annuccia,Teresina,Miriam,Cassandra,Sarina,Lisa,Editta,Gioconda,Ernesta,Enrica,Doriana,Ilenia,Ivana,Mariuccia,Anita,Fernanda,Immacolata,Elisa,Preziosa,Nicla,Elsa,Titina,Elisabetta,Maria Lucia,Livia,Samanta,Penelope,Nunzia,Annamaria,Artemisia,Nuccia,Alfonsa,Giuditta,Erika,Enza,Angiolina,Alessia,Maria Giovanna,Angela,Isabella,Odetta,Giusi,Zora,Ughetta,Ersilia,Domenica,Maria Carmela,Dina,Maria Rosa,Olga,Leda,Pasqua,Natalia,Licia,Lea,Mila,Renza,Diletta,Anna Teresa,Paola,Ines,Flaminia,Luce,Benedetta,Desideria,Zaira,Isotta,Ermelinda,Melissa,Tamara,Dorotea,Pinuccia,Clarissa,Vincenza,Bartolomea,Orsola,Mafalda,Fiamma,Antonuccia,Palma,Giacomina,Carlotta,Eva,Fausta,Stefanella,Antonia,Imma,Gloria,Lisetta,Nerina,Ottavia,Liliana,Rosanna,Vincenzina,Bruna,Nina,Stefania,Lina,Mattea,Flavia,Paolina,Aria,Rosellina,Emilia,Santina,Pia,Anna Chiara,Ilaria,Rebecca,Amalia,Annina,Rosamaria,Michelina,Maria Laura,Minuccia,Gabriella,Guendalina,Iolanda,Edvige,Ferdinanda,Guia,Marinetta,Adriana,Viviana,Venera,Noemi,Giada,Lucia,Etta,Sandra,Manuela,Gioia,Sandrina,Fiorenza,Carla,Agnese,Natalina,Tiziana,Elda,Anna Paola,Teresa,Milva,Ida,Peppina,Alda,Silvana,Rosalia,Flora,Moira,Annarosa,Maria Teresa,Rossella,Marinella,Roberta,Tilde,Mercedes,Benita,Celeste,Tanina,Colomba,Elettra,Annarita,Nella,Orsolina,Mariella,Graziana,Lucina,Camilla,Vitina,Gelsomina,Placida,Milena,Egle,Rina,Dalia,Regina,Antonietta,Maria Angela,Selene,Serafina,Morena,Maria Antonietta,Apollonia,Sabina,Nunziatina,Mariana,Maruska,Cecilia,Maria Concetta,Rosita,Saretta,Alice,Imelda,Brigida,Mariuccina,Melania,Valeria,Mia,Severina,Ginevra,Costanza,Rosolia,Marisa,Sabrina,Gemma,Anna Sofia,Maria Stella,Cesira,Nives,Iris,Ramona,Lavinia,Marilena,Mara,Daniela,Cettina,Zina,Angelina,Luigina,Paoletta,Provvidenza,Eufemia,Tonia,Genoveffa,Virna,Liana,Marianna,Nedda,Loretta,Domitilla,Giuliana,Amelia,Francescuccia,Vittoria,Speranza,Martina,Maria Sole,Luana,Cinzia,Margherita,Marietta,Isa,Maria Cristina,Irene,Natascia,Sofia,Candida,Lenuccia,Nadia,Leonarda,Patrizia,Onofria,Silvia,Rosa,Agata,Zita,Bice,Tommasa,Germana,Gaia,Fulvia,Maria Vittoria,Giovannella,Giulia,Filippina,Leontina,Totuccia,Smeralda,Dolores,Luisa,Micaela,Doretta,Rosetta,Luna,Annetta,Giustina,Lella,Loredana,Katia,Clotilde,Maria Anna,Priscilla,Ninetta,Griselda,Gaetana,Miranda,Ginetta,Bianca,Fabia,Ludmilla,Berenice,Rita,Anastasia,Magda,Samuela,Ermina,Vita,Marcellina,Rosella,Lucietta,Rosalba,Matilde,Norina,Luciana,Ivonne,Finuccia,Lia,Vanessa,Adelasia,Orietta,Francesca,Anna Maria,Susetta,Assunta,Alba,Violante,Anna Laura,Sole,Sara,Mariolina,Selvaggia,Carmen,Savina,Irma,Annalisa,Vituzza,Romilda,Maria Elena,Rachele,Santuzza,Iole,Filippa,Romina,Clorinda,Palmira,Fara,Gianna,Venerina,Pierina,Crescenza,Lorena,Giulietta,Elvira,Epifania,Romualda,Zoe,Maria,Enzina,Pippa,Arianna,Clementina,Ortensia,Augusta,Mirta,Amanda,Rosalinda,Elena,Tatiana,Ludovica,Dora,Fortunata,Pasqualina,Mina,Viola,Azzurra,Rosaria,Consuelo,Iride,Ursula,Sebastiana,Gisella,Marta,Olimpia,Eugenia,Girolama,Raffaella,Carina,Caterina,Calogerina,Allegra,Teresella,Valeriana,Fiorina,Sonia,Ignazia,Loriana,Vera,Paloma,Virginia,Graziella,Fanny,Piera,Lucrezia,Gerarda,Franchina,Fiora,Wanda,Maddalena,Maria Grazia,Grazia,Calogera,Diana,Ciccina,Nicole,Cassiopea,Tommasina,Ghita,Linda,Michela,Marcella,Lucilla,Lena,Monica,Tecla,Nicolina,Daria,Mena,Ornella,Biagia,Lietta,Lorella,Chiara,Anna Giulia,Gilda,Emma,Debora,Pinella,Clara,Rosangela,Lorenza,Anna Rita,Mariù,Asia,Maria Rita,Pina,Anna Lucia,Nicoletta,Giusy,Damiana,Floriana,Angelica,Franca,Bettina', 'Lapo,Adriano,Giordano,Armando,Dino,Manuel,Sandrino,Nardo,Camillo,Ermenegildo,Ettore,Luciano,Salvatore Maria,Italo,Gualtiero,Michele,Coriolano,Giovanni Battista,Massimiliano,Rodolfo,Virginio,Natale,Ottone,Ubaldino,Remo,Rosildo,Carlo Alberto,Oscar,Elvio,Olindo,Marcantonio,Lele,Pompeo,Salvi,Manfredi,Giuseppe Maria,Lillo,Federico,Vittorio,Pierferdinando,Fredi,Giacinto,Iachino,Attilio,Carletto,Gerlando,Gnazio,Santi,Arnaldo,Annibale,Crispino,Guido,Beppe,Nazario,Maurilio,Iacopo,Raffaello,Sandro,Pierfrancesco,Guerino,Vituccio,Franchino,Alfredo,Antioco,Mirto,Totuccio,Antonio,Rocco,Settimio,Dodo,Nico,Maurizio,Piermarco,Lino,Anselmo,Rodrigo,Silvano,Donatello,Renato,Uberto,Ludovico,Baldassare,Ferruccio,Guarino,Enea,Giacobbe,Lazzaro,Odoardo,Tobia,Alessandro,Leopoldo,Amerigo,Carlalberto,Gerlandino,Marco,Mariolino,Walter,Gabriele,Naldo,Edmondo,Stanislao,Ermanno,Antonino,Placido,Rosalino,Nenè,Modesto,Elio,Pancrazio,Piermaria,Luca Maria,Valentino,Alceo,Remigio,Alberico,Gildo,Accursio,Vitaliano,Vincenzino,Nicolò,Bartolomeo,Mirco,Romeo,Loris,Aldo,Guerrino,Egidio,Elia,Flavio,Giampiero,Candido,Telemaco,Adone,Liberto,Leonida,Piergiorgio,Arsenio,Diego,Castrenze,Gianvito,Valerio,Urbano,Gianluigi,Salvatore,Gioacchino,Terenzio,Domenico,Sarino,Graziano,Gianfranco,Arturo,Ilario,Antonio Maria,Marcellino,Moreno,Sante,Omar,Carmelo,Carlino,Nunzio,Delfino,Michelangelo,Gino,Giachino,Antonello,Ferdinando,Pierluigi,Procopio,Tito,Giambattista,Bastiano,Brunello,Rosarino,Pierpaolo,Teodoro,Bepi,Leoluca,Menotti,Berto,Marzio,Toni,Tonuccio,Sebastiano,Geremia,Maurino,Ivan,Valter,Pietro,Martino,Liborio,Gioffre,Angelo,Jachino,Bernardino,Giorgio,Germano,Augusto,Decio,Rufino,Costanzo,Piergaetano,Pippino,Gigi,Gianvincenzo,Arcangelo,Manlio,Demetrio,Aristide,Evaristo,Oronzo,Igor,Innocenzo,Mimmo,Antonmaria,Saverino,Eliseo,Armandino,Giuseppe,Alfonso,Francescuccio,Rino,Fernando,Giansalvo,Adamo,Lauro,Davide,Fazio,Lello,Silvestro,Agostino,Ippazio,Olivio,Marco Antonio,Gianmichele,Peppe,Pepè,Silvio,Ubaldo,Rosario,Calò,Nitto,Tonino,Rolando,Lollò,Nanni,Giovanni,Secondo,Primo,Neri,Torquato,Amleto,Alvise,Ruggiero,Gianpietro,Leone,Nello,Milo,Goffredo,Masi,Luigi,Michelino,Gustavo,Celestino,Gilberto,Ventura,Gandolfo,Piernicola,Rosolino,Alderano,Alessio,Eraldo,Giulietto,Dorino,Furio,Zefirino,Flaminio,Giovannino,Gianantonio,Enrico,Fredo,Filippo,Tuccio,Benigno,Ugolino,Renzo,Claudio,Niccolò,Severino,Gaspare,Totò,Aurelio,Raffaele,Umbertino,Andrea,Tindaro,Nicolino,Giusto,Fiore,Gianmarco,Nicola,Gianfrancesco,Vincenzo,Silverio,Federighino,Gioele,Sergio,Galileo,Osvaldo,Zeno,Oreste,Stellario,Gerardo,Ivo,Virgilio,Lodovico,Mico,Amedeo,Cosmo,Tommasino,Cristiano,Gianluca,Giosuè,Lelio,Giustino,Vitino,Zaccaria,Cosimo,Brando,Mariuccio,Gegè,Santo,Turiddu,Gionata,Paolo,Serafino,Pierangelo,Onofrio,Jacopo,Corrado,Casimiro,Marcello,Camillino,Gianmaria,Cataldo,Fabrizio,Gianandrea,Sasà,Zino,Vanni,Nofrio,Fiorenzo,Alessandrino,Lando,Orazio,Gregorio,Ezio,Ciro,Matteo,Saro,Salvo,Umberto,Riccardino,Tonio,Elmo,Angelino,Gioacchinello,Sisto,Vasco,Ignazio,Leo,Fausto,Vittore,Giannino,Ivano,Calogero,Amadeo,Agatino,Pellegrino,Danilo,Carmelino,Pio,Eustachio,Achille,Dante,Azeglio,Pinello,Efisio,Dionigi,Renzino,Simone,Gianpaolo,Biagio,Giampaolo,Alvaro,Santuzzo,Bonaventura,Piermario,Dario,Ranieri,Ricciotti,Spartaco,Siro,Baldo,Achillino,Luigino,Bobo,Baccio,Nevio,Emanuele,Cristian,Amilcare,Peppino,Fabiano,Vannino,Mauro,Epifanio,Ulisse,Piergiuseppe,Alfiuccio,Sabatino,Nando,Adelmo,Lorenzo,Lamberto,Geronimo,Provino,Omero,Pippo,Alberto,Giuliano,Cristoforo,Quirino,Quinto,Gaetano,Cirillo,Fedele,Girolamo,Piersanti,Ercole,Paride,Ruggero,Floriano,Pinuccio,Samuele,Robertino,Saverio,Nicodemo,Ermes,Livio,Fortunato,Roberto,Tiziano,Francesco,Cipriano,Ciccino,Ruben,Raimondo,Riccardo,Pierantonio,Giona,Enzo,Giangiacomo,Leandro,Gioachino,Benedetto,Tano,Vito Antonio,Vitale,Franco,Panfilo,Ugo,Alfio,Orlando,Duilio,Sesto,Puccio,Gavino,Luca,Pierandrea,Norberto,Erasmo,Matteuccio,Michele Angelo,Massimo,Firmino,Pietro Paolo,Benvenuto,Bernardo,Desiderio,Feliciano,Vito,Leonardo,Alcide,Gianrico,Pasqualino,Bruno,Tullio,Medardo,Gianmatteo,Salvino'].map((s) => s.split(','));   // 500 women, 500 men
+const BOT_KINDS = ['car', 'walk', 'plane', 'car', 'walk', 'heli', 'walk', 'walk'];
+const BOT_PLACES = { porto: [-4380, 4997], centro: [-3916, 5459], aeroporto: [-2040, 3800], bue: [-3227, 5941], campobello: [-1400, 4830], lago: [-118, 3700], gadir: [3155, 3030], khamma: [3748, 1758], tracino: [4335, 714], arco: [5600, 900], rekhale: [851, -3604], scauri: [-1596, -2026], mursia: [-5250, 2900], bugeber: [1250, 2700], sibà: [-300, -900] };
+const botRnd = (i) => { let a = (i + 1) * 0x9e3779b9 | 0; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };   // mulberry32
+
+// The roads as a network: a node wherever two meet or one ends, an edge for the stretch between (r, from point i0 to i1).
+const NET = { nodes: null };
+function botNet() {
+  if (NET.nodes) return NET.nodes;
+  const key = (r, i) => Math.round((r.pts[i * 3] + 10000) * 4) * 100000 + Math.round((r.pts[i * 3 + 1] + 10000) * 4), uses = new Map(), at = new Map(), nodes = [];
+  for (const r of ROADS2) for (let i = 0, n = r.pts.length / 3; i < n; i++) { const k = key(r, i); uses.set(k, (uses.get(k) || 0) + (i && i < n - 1 ? 1 : 2)); }
+  const node = (r, i) => { const k = key(r, i); let q = at.get(k); if (q === undefined) { at.set(k, q = nodes.length); nodes.push({ x: r.pts[i * 3], y: r.pts[i * 3 + 1], out: [], car: false, main: false }); } if (r.tier === 0) nodes[q].main = true; return q; };
+  for (const r of ROADS2) {
+    let a = 0, len = 0; const P = r.pts;
+    for (let i = 1, n = P.length / 3; i < n; i++) {
+      len += Math.hypot(P[i * 3] - P[i * 3 - 3], P[i * 3 + 1] - P[i * 3 - 2]); if (uses.get(key(r, i)) < 2) continue;
+      const A = node(r, a), B = node(r, i); nodes[A].out.push({ to: B, r, i0: a, i1: i, len }); nodes[B].out.push({ to: A, r, i0: i, i1: a, len }); a = i; len = 0;
+    }
+  }
+  NET.nodes = nodes; const todo = [botNear(...BOT_PLACES.centro, (q) => q.main)]; nodes[todo[0]].car = true;   // what a car can reach
+  while (todo.length) for (const e of nodes[todo.pop()].out) if (!nodes[e.to].car && carCost(e) < 1e6) { nodes[e.to].car = true; todo.push(e.to); }
+  return nodes;
+}
+function botNear(x, y, ok) { let best = -1, bd = 1e12; NET.nodes.forEach((q, i) => { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < bd && ok(q)) { bd = d; best = i; } }); return best; }
+const carSpeed = (r) => (r.tier === 0 ? 15 : r.surf === 1 ? 4.5 : r.surf === 2 ? 7 : 9) * (r.w < 3 ? 0.75 : 1);
+const carCost = (e) => (e.r.tier > 1 || e.r.w < 2.2 ? 1e9 : e.len / carSpeed(e.r) * (e.r.surf === 1 ? 4 : 1));
+function footCost(e) {   // on foot: rather not the main road, and not where a wall or a house of ours stands in the way
+  if (e.shut === undefined) { e.shut = 0; const P = e.r.pts, a = Math.min(e.i0, e.i1), b = Math.max(e.i0, e.i1); for (let i = a; i < b; i++) for (const f of [0.25, 0.75]) if (walkBlocked(P[i * 3] + (P[i * 3 + 3] - P[i * 3]) * f, P[i * 3 + 1] + (P[i * 3 + 4] - P[i * 3 + 1]) * f)) e.shut++; }
+  return e.len * (e.r.tier === 0 ? 2 : 1) + e.shut * 60;
+}
+// quickest way from a node to everywhere (or to one goal); `back`: the node we came from, turning round there is a last resort
+function botWays(from, cost, back = -1, goal = -1, far = Infinity) {
+  const N = NET.nodes, dist = new Map([[from, 0]]), via = new Map(), done = new Set(), H = [[0, from]];
+  while (H.length) {
+    const top = H[0], last = H.pop(); if (H.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= last[0]) break; H[i] = H[c]; i = c; } H[i] = last; }
+    const [d, n] = top; if (done.has(n)) continue; done.add(n); if (n === goal || d > far) break;
+    for (const e of N[n].out) {
+      const q = d + cost(e) + (n === from && e.to === back ? 90 : 0); if (q >= 1e6 || q >= (dist.get(e.to) ?? Infinity)) continue;
+      dist.set(e.to, q); via.set(e.to, [n, e]); let i = H.push(null) - 1; while (i) { const p = i - 1 >> 1; if (H[p][0] <= q) break; H[i] = H[p]; i = p; } H[i] = [q, e.to];
+    }
+  }
+  return { dist, to(g) { const L = []; while (g !== from) { const v = via.get(g); if (!v) return null; L.unshift(v[1]); g = v[0]; } return L; } };
+}
+
+// A journey: raw points { x, y, z (aircraft), v (speed limit), stop (seconds) } round a closed loop that starts at a stop.
+// Evenly spaced, corners rounded (not at stops), then speeds: the limit, slower in bends, gentle on throttle and brakes.
+function botTrack(raw, { step, win, lat, acc, dec, fly, turn = 9 }) {
+  raw = raw.filter((p, i) => !i || p.stop || Math.hypot(p.x - raw[i - 1].x, p.y - raw[i - 1].y, fly ? p.z - raw[i - 1].z : 0) > 0.05); raw.push({ ...raw[0] });
+  const Q = []; let s = 0, next = 0;
+  for (let i = 0; i + 1 < raw.length; i++) {
+    const a = raw[i], b = raw[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y, fly ? b.z - a.z : 0);
+    if (a.stop !== undefined) { Q.push({ x: a.x, y: a.y, z: a.z, v: a.v, stop: a.stop }); next = s + step; }
+    for (; next <= s + l; next += step) { const f = (next - s) / l; Q.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: fly ? a.z + (b.z - a.z) * f : 0, v: b.v }); }
+    s += l;
+  }
+  Q.push({ ...Q[0] }); const n = Q.length, room = new Int32Array(n).fill(1e6);
+  for (let i = 0; i < n; i++) room[i] = Q[i].stop !== undefined ? 0 : i ? room[i - 1] + 1 : 0; for (let i = n - 2; i >= 0; i--) room[i] = Math.min(room[i], room[i + 1] + 1);
+  for (let pass = 0; pass < 2; pass++) { const P = Q.map((q) => [q.x, q.y, q.z || 0]); for (let i = 0; i < n; i++) { const w = Math.min(win, room[i]); if (!w) continue; let x = 0, y = 0, z = 0; for (let j = i - w; j <= i + w; j++) { x += P[j][0]; y += P[j][1]; z += P[j][2]; } const k = 2 * w + 1; Q[i].x = x / k; Q[i].y = y / k; Q[i].z = z / k; } }
+  const h = new Float64Array(n), ds = new Float64Array(n), flat = [];
+  for (let i = 0; i < n; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Q[i].stop !== undefined && i < n - 1 && i ? i : Math.min(n - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y; flat[i] = Math.hypot(dx, dy) < 0.2 * step; h[i] = flat[i] ? NaN : Math.atan2(dy, dx); if (i < n - 1) ds[i] = Math.max(0.01, Math.hypot(Q[i + 1].x - Q[i].x, Q[i + 1].y - Q[i].y, fly ? Q[i + 1].z - Q[i].z : 0)); }
+  for (let i = 0; i < n; i++) if (flat[i]) { let j = i; while (j < n && flat[j]) j++; const a = i ? h[i - 1] : NaN, b = j < n ? h[j] : NaN, p = Number.isNaN(a) ? b : a, d = Number.isNaN(b) ? 0 : Math.atan2(Math.sin(b - p), Math.cos(b - p)); for (let k = i; k < j; k++) h[k] = p + d * (k - i + 1) / (j - i + 1); i = j; }
+  for (let i = 1; i < n; i++) h[i] = h[i - 1] + Math.atan2(Math.sin(h[i] - h[i - 1]), Math.cos(h[i] - h[i - 1]));
+  const T = { x: Q.map((q) => q.x), y: Q.map((q) => q.y), z: fly ? Q.map((q) => q.z) : null, h, ds, n, stop: Q.map((q) => q.stop), lim: Q.map((q) => q.v), v: new Float64Array(n), tin: new Float64Array(n), tout: new Float64Array(n) };
+  T.time = (cruise = 0) => {   // speeds and the timetable (again, for aircraft that have to be back on time)
+    const { v, tin, tout } = T;
+    for (let i = 0; i < n; i++) { const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2); let l = 0; for (let k = a; k < b; k++) l += ds[k]; v[i] = T.stop[i] !== undefined ? 0 : Math.max(0.6, Math.min(T.lim[i] || cruise, Math.sqrt(lat * l / Math.max(1e-6, Math.abs(h[b] - h[a]))), turn * l / Math.max(1e-6, Math.abs(h[b] - h[a])))); }
+    for (let i = 1; i < n; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * acc * ds[i - 1])); for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * dec * ds[i]));
+    for (let i = 1; i < n; i++) { tin[i] = tout[i - 1] + 2 * ds[i - 1] / Math.max(0.2, v[i] + v[i - 1]); tout[i] = tin[i] + (T.stop[i] || 0); }
+    T.T = tout[n - 1]; return T;
+  };
+  return T.time();
+}
+function botAt(b, t) {   // where on its journey a bot is; sets x, y, h, v (and for aircraft z, bank, pitch)
+  const T = b.track, q = (t + b.start) % T.T; let i = 0, j = T.n - 1; while (j - i > 1) { const m = i + j >> 1; if (T.tout[m] <= q) i = m; else j = m; }
+  const span = T.tin[i + 1] - T.tout[i], u = Math.min(1, (q - T.tout[i]) / span), v0 = T.v[i], v1 = T.v[i + 1], f = Math.min(1, u * (v0 + (v1 - v0) * u / 2) / Math.max(0.01, (v0 + v1) / 2));
+  const mix = (A) => A[i] + (A[i + 1] - A[i]) * f; b.x = mix(T.x); b.y = mix(T.y); b.h = mix(T.h); b.v = u >= 1 && T.stop[i + 1] !== undefined ? 0 : v0 + (v1 - v0) * u; if (T.z) { b.z = mix(T.z); b.bank = mix(T.bank); b.nose = mix(T.nose); }
+}
+
+// Along the roads: each leg is a list of edges; keep right (side() says how far), pull over at the end, turn round where needed.
+function botLegs(legs, stops, speed, side, pull) {
+  const out = [], L = legs.map((edges) => { const P = []; for (const e of edges) { const d = e.i1 > e.i0 ? 1 : -1; for (let i = P.length ? e.i0 + d : e.i0; ; i += d) { P.push({ x: e.r.pts[i * 3], y: e.r.pts[i * 3 + 1], r: e.r }); if (i === e.i1) break; } } return P; });
+  L.forEach((P, k) => {
+    let len = 0; P.forEach((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1; p.nx = (b.y - a.y) / l; p.ny = -(b.x - a.x) / l; if (i) len += Math.hypot(p.x - a.x, p.y - a.y); p.s = len; });
+    const q = L[(k - 1 + L.length) % L.length], e = q[q.length - 1], f = P[0];
+    if (pull && e.nx * f.nx + e.ny * f.ny < -0.5) { const dx = -e.ny, dy = e.nx; for (const [a, b] of [[2.2, 1.7], [4, 1], [4.6, 0], [4, -1], [2.2, -1.7]]) out.push({ x: e.x + dx * a + e.nx * b, y: e.y + dy * a + e.ny * b, v: 2.2 }); }
+    const pts = P.map((p) => { const o = side(p) + pull * THREE.MathUtils.smoothstep(14 - Math.min(p.s, len - p.s), 0, 14); return { x: p.x + p.nx * o, y: p.y + p.ny * o, v: speed(p) }; });
+    pts[pts.length - 1].stop = stops[k]; out.push(...pts);
+  });
+  const last = out.pop(); out.unshift(last); return out;   // the loop starts parked, at the end of the last leg
+}
+const botTown = (p) => Math.hypot(p.x + 4000, p.y - 5200) < 900;
+function botDrive(b, n, rnd) {   // n: the how-manieth car. One in three tours the island, the rest have things to do
+  const tour = n % 3 === 0, go = (k) => botNear(...BOT_PLACES[k], (q) => q.car && (!tour || q.main)); let list;
+  if (tour) { list = ['centro', 'bue', 'campobello', 'gadir', 'khamma', 'tracino', 'arco', 'rekhale', 'scauri', 'mursia', 'porto']; if (rnd() < 0.5) list.reverse(); }
+  else { list = Object.keys(BOT_PLACES); for (let i = list.length - 1; i; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } list.length = 4 + Math.floor(rnd() * 3); }
+  const at = list.map(go).filter((q, i, A) => q >= 0 && q !== A[(i - 1 + A.length) % A.length]), legs = [], stops = []; let back = -1;
+  at.forEach((q, i) => { const g = at[(i + 1) % at.length], L = botWays(q, carCost, back, g).to(g); if (!L || !L.length) return; back = prevNode(L); legs.push(L); stops.push(tour && rnd() < 0.5 ? 6 + rnd() * 10 : 25 + rnd() * 80); });
+  const k = b.vehicle === 'vespa' ? 0.85 : b.vehicle === 'rally' ? 1.15 : 1;
+  return botTrack(botLegs(legs, stops, (p) => Math.min(carSpeed(p.r), botTown(p) ? 8 : 99) * k, (p) => THREE.MathUtils.clamp(p.r.w / 4, 0.4, 1.5), 0.7), { step: 1.5, win: 3, lat: 2.2, acc: 1.7, dec: 1.9, turn: 0.9 });
+}
+const prevNode = (L) => { const e = L[L.length - 1]; for (const q of NET.nodes[e.to].out) if (q.r === e.r && q.i0 === e.i1 && q.i1 === e.i0) return q.to; return -1; };
+function botWalk(b, n, rnd) {
+  const home = [[-4030, 5225, 420], [-3990, 5300, 420], [-4300, 5000, 380], [-1596, -2026, 350], [-4030, 5225, 420], [4000, 1500, 500], [-3950, 5400, 380], [-3227, 5941, 350]][n % 8], [hx, hy, R] = home;
+  const here = (q) => Math.hypot(q.x - hx, q.y - hy) < R, from = botNear(hx, hy, (q) => q.car), W = botWays(from, footCost, -1, -1, R * 2.2), near = [...W.dist.keys()].filter((q) => here(NET.nodes[q])).sort((p, q) => p - q);
+  const at = [from]; for (let i = 0; i < 5 && near.length; i++) at.push(near[Math.floor(rnd() * near.length)]);
+  const legs = [], stops = []; at.filter((q, i) => q !== at[(i + 1) % at.length]).forEach((q, i, A) => { const L = botWays(q, footCost, -1, A[(i + 1) % A.length]).to(A[(i + 1) % A.length]); if (L && L.length) { legs.push(L); stops.push(8 + rnd() * 45); } });
+  const pace = 1.15 + rnd() * 0.35, raw = botLegs(legs, stops, () => pace, (p) => {   // on the pavement where there is one, else along the edge of the road
+    if (p.r.tier === 3 || p.r.w < 2.5) return 0; const w = p.r.w / 2, free = (o) => !walkBlocked(p.x + p.nx * o, p.y + p.ny * o);
+    for (const o of [w + 0.8, w + 0.4]) if (STREETS.at(p.x + p.nx * o, p.y + p.ny * o) === 2 && free(o)) return o; return [w - 0.6, w / 2, 0].find(free) ?? 0; }, 0);
+  const T = botTrack(raw, { step: 1, win: 2, lat: 4, acc: 1.5, dec: 1.5 });
+  for (let pass = 0; pass < 2; pass++) {   // where a rounded corner cuts into a wall, step aside
+    const D = T.x.map((x, i) => { const nx = Math.sin(T.h[i]), ny = -Math.cos(T.h[i]); return [0, -0.5, 0.5, -1, 1, -1.5, 1.5, -2, 2, -3, 3, -4, 4].find((o) => !walkBlocked(x + nx * o, T.y[i] + ny * o)) ?? 0; });
+    if (!D.some((o) => o)) break; const W = botBox(D.map((o, i) => { for (let k = Math.max(0, i - 2); k <= Math.min(T.n - 1, i + 2); k++) if (Math.abs(D[k]) > Math.abs(o)) o = D[k]; return o; }), 2);
+    W[T.n - 1] = W[0]; T.x = T.x.map((x, i) => x + Math.sin(T.h[i]) * W[i]); T.y = T.y.map((y, i) => y - Math.cos(T.h[i]) * W[i]);
+  }
+  for (let i = 0; i + 1 < T.n; i++) T.ds[i] = Math.max(0.01, Math.hypot(T.x[i + 1] - T.x[i], T.y[i + 1] - T.y[i])); return T.time();
+}
+
+// smooth a polyline of [x, y] in the air: a point every d metres, bends as wide as r
+function skyLine(P, d, r) {
+  let Q = []; for (let i = 0; i + 1 < P.length; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / d)); for (let k = 0; k < n; k++) Q.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); } Q.push(P[P.length - 1]);
+  for (let pass = 0; pass < 2; pass++) { const n = Q.length, S = [[0, 0]]; for (const q of Q) { const s = S[S.length - 1]; S.push([s[0] + q[0], s[1] + q[1]]); } Q = Q.map((q, i) => { const w = Math.min(Math.round(r / d), i, n - 1 - i), k = 2 * w + 1; return [(S[i + w + 1][0] - S[i - w][0]) / k, (S[i + w + 1][1] - S[i - w][1]) / k]; }); }
+  return Q;
+}
+function skyHigh(Q, d, base, over, around, soften) {   // heights along it: at least `base`, and `over` above the highest ground nearby
+  const g = Q.map(([x, y]) => heliGround(x, y)), w = Math.round(around / d), z = g.map((_, i) => { let m = 0; for (let k = Math.max(0, i - w); k <= Math.min(g.length - 1, i + w); k++) if (g[k] > m) m = g[k]; return Math.max(base, m + over); }), s = Math.round(soften / d);
+  return z.map((_, i) => { let t = 0, c = 0; for (let k = Math.max(0, i - s); k <= Math.min(z.length - 1, i + s); k++) { t += z[k]; c++; } return t / c; });
+}
+const botBox = (A, w) => A.map((_, i) => { let t = 0, c = 0; for (let k = Math.max(0, i - w); k <= Math.min(A.length - 1, i + w); k++) { t += A[k]; c++; } return t / c; });
+function botLean(T, bank, nose) { const n = T.n, B = [], N = []; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 3), b = Math.min(n - 1, i + 3); let l = 0; for (let k = a; k < b; k++) l += T.ds[k]; B.push(THREE.MathUtils.clamp(-Math.atan(T.v[i] ** 2 * (T.h[b] - T.h[a]) / l / 9.81) * bank, -0.75, 0.75)); N.push(nose(i, a, b, l)); } T.bank = botBox(B, 4); T.nose = botBox(N, 3); return T; }
+// Light aircraft on a timetable, so the runway is only ever used by one: a round takes 20 minutes, each starts a third of that
+// after the one before. Taxi, line up on 26 at the eastern end, round the island, land on 26, back to the same spot.
+const BOT_ROUND = 1200;
+function botPlane(b, n, rnd) {
+  const slot = n % 3, D = [-0.9722, -0.2342], thr = [-1271, 3640], along = (d) => [thr[0] + D[0] * d, thr[1] + D[1] * d], j = () => (rnd() - 0.5) * 900;
+  const out = [[[-1876, 3751], [-1884, 3736], [-1884, 3726], [-1877, 3715]], [[-1917, 3664], [-1907, 3638], [-1896, 3632], [-1861, 3613]], [[-1912, 3740], [-1899, 3706], [-1887, 3715], [-1877, 3715]]][slot];
+  const lane = slot === 1 ? [] : [[-1820, 3685], [-1808, 3672], [-1806, 3652], [-1811, 3634]], up = [...out, ...lane, [-1831, 3597], [-1748, 3554], [-1726, 3546], [-1703, 3541], [-1676, 3543], [-1640, 3551], along(24), [thr[0] + 6, thr[1] - 6], [thr[0] + 11, thr[1] + 2], [thr[0] + 5, thr[1] + 8], along(6)];
+  const home = [along(655), [-1894, 3491], [-1887, 3496], [-1879, 3506], [-1846, 3568], [-1831, 3597], ...[...lane].reverse(), ...[...out].reverse()];
+  const way = [[[-6500 + j(), 2300 + j()], [-6900 + j(), -1700 + j()], [-3600 + j(), -5300 + j()], [1000 + j(), -7000 + j()], [5600 + j(), -5000 + j()], [8000 + j(), -500 + j()], [7000 + j(), 3300 + j()]],
+    [[-7000 + j(), 3300 + j()], [-6800 + j(), 6600 + j()], [-2500 + j(), 8600 + j()], [3000 + j(), 7200 + j()], [7600 + j(), 3200 + j()], [7800 + j(), -1500 + j()], [4200 + j(), -4600 + j()], [900, -1200 + j()], [2200, 2600], [5400, 3300]],
+    [[-6400 + j(), 1500 + j()], [-2600 + j(), -2700 + j()], [900 + j(), -5000 + j()], [4600 + j(), -2600 + j()], [6900 + j(), 900 + j()], [4300, 3600 + j()], [500, 4100], [-2600, 6900 + j()], [1800 + j(), 8600 + j()], [6300, 6800]]][(slot + Math.floor(mpNow() / 864e5)) % 3];
+  const d = 20, Q = skyLine([along(6), along(1690), along(3000), ...way, along(-5200), along(-2500), along(150), along(655)], d, 520), base = 420 + rnd() * 180, z = skyHigh(Q, d, base, 170, 1300, 500), m = Q.length, g = (q) => heliGround(q[0], q[1]);
+  const off = Math.round(330 / d), down = m - 1 - Math.round(505 / d), z0 = g(Q[off]), z1 = g(Q[down]), sky = Q.map((q, i) => ({ x: q[0], y: q[1], z: i <= off || i >= down ? g(q) : Math.min(z[i], z0 + (i - off) * d * 0.085, z1 + (down - i) * d * 0.055), v: i <= off ? 34 : i > down ? 26 : (down - i) * d < 2600 ? 36 : 0 }));   // v 0: cruise, set below
+  const roll = (L, v) => L.map(([x, y]) => ({ x, y, z: heliGround(x, y), v })), raw = [...roll(up.slice(0, -1), 6.5), ...sky, ...roll(home.slice(1), 6.5)];
+  raw[0].stop = 0; const e = raw[raw.length - 1], q = raw[raw.length - 2], l = Math.hypot(e.x - q.x, e.y - q.y), dx = (e.x - q.x) / l, dy = (e.y - q.y) / l;   // turn round on the spot, ready for the next time
+  raw.push(...[[4, 5], [9, 3], [9, -3], [4, -5]].map(([a, c]) => ({ x: e.x + dx * a - dy * c, y: e.y + dy * a + dx * c, z: e.z, v: 2.5 })));
+  const T = botTrack(raw, { step: 5, win: 1, lat: 7, acc: 2.1, dec: 1.7, fly: true, turn: 0.7 }), k = T.x.reduce((p, x, i) => { const w = Math.hypot(x - sky[down].x, T.y[i] - sky[down].y); return i > T.n / 2 && w < p[1] ? [i, w] : p; }, [0, 1e9])[0];
+  let lo = 34, hi = 64; for (let i = 0; i < 14; i++) { const v = (lo + hi) / 2; if (T.time(v).tin[k] > 1050) lo = v; else hi = v; } T.time(hi);   // back on the ground 1050 s after leaving
+  T.land = T.tin[k]; T.tout[T.n - 1] = T.T = Math.max(BOT_ROUND, T.T); b.start = slot * BOT_ROUND / 3;
+  return botLean(T, 1, (i, p, r, l) => Math.atan2(T.z[r] - T.z[p], l) + (T.v[i] > 30 ? 0.03 : 0));
+}
+// open ground to land on, shared out so that no two helicopters ever meet on one; [x, y, 1]: just fly past
+const BOT_PADS = [[[-2075, 3588], [-5900, 1500, 1], [-1544, -1986], [900, -1100, 1], [4147, 634], [1500, 2600, 1]], [[3079, 3050], [6300, 900, 1], [4600, -3000, 1], [1300, 600, 1], [-122, 3684], [1500, 4900, 1]], [[-3205, 5968], [-5000, 5600, 1], [-6000, 3200, 1], [-3600, -1200, 1], [-400, 400, 1], [-1447, 5084], [-2300, 6500, 1]]];
+function botHeli(b, n, rnd) {
+  const L = [...BOT_PADS[n % 3]], raw = [], d = 12, back = rnd() < 0.5; if (back) L.reverse(); while (L[0][2] || rnd() < 0.4) L.push(L.shift());
+  const pads = L.map((q, i) => (q[2] ? -1 : i)).filter((i) => i >= 0);
+  pads.forEach((i, k) => {
+    const a = L[i], end = k + 1 < pads.length ? pads[k + 1] : L.length, c = L[end % L.length], za = heliGround(a[0], a[1]), zc = heliGround(c[0], c[1]);
+    const Q = skyLine([a, ...L.slice(i + 1, end).map((q) => [q[0] + (rnd() - 0.5) * 500, q[1] + (rnd() - 0.5) * 500]), c], d, 350), z = skyHigh(Q, d, 60, 80, 260, 160), m = Q.length;
+    raw.push({ x: a[0], y: a[1], z: za, v: 2.5, stop: 40 + rnd() * 80 }, { x: a[0], y: a[1], z: za + 5, v: 2.5 });
+    Q.forEach((q, k) => raw.push({ x: q[0], y: q[1], z: Math.max(Math.min(z[k], za + 14 + k * d * 0.3, zc + 14 + (m - 1 - k) * d * 0.25), heliGround(q[0], q[1]) + Math.min(45, 12 + Math.min(k, m - 1 - k) * d * 0.25)), v: Math.min(34, 5 + Math.min(k, m - 1 - k) * d * 0.16) }));
+    raw.push({ x: c[0], y: c[1], z: zc + 5, v: 2.5 });
+  });
+  const T = botTrack(raw, { step: 4, win: 4, lat: 5, acc: 1.4, dec: 1.2, fly: true });
+  return botLean(T, 0.7, (i, p, r, l) => THREE.MathUtils.clamp(-(T.v[r] ** 2 - T.v[p] ** 2) / 2 / l * 0.07, -0.16, 0.14) - T.v[i] * 0.0025);
+}
+
+function setBots(n) {   // today's people; their journeys are worked out one per moment, so the page doesn't stutter
+  for (const b of MP.bots) mpRemove(b.id); MP.bots = []; MP.botN = n; MP.day = Math.floor(mpNow() / 864e5); MP.todo = []; const nth = {}, by = [0, 0];
+  for (let i = 0; i < n; i++) {
+    const rnd = botRnd(i + MP.day * 100), kind = BOT_KINDS[i % 8], k = nth[kind] = (nth[kind] ?? -1) + 1, g = rnd() < 0.5 ? 0 : 1, names = BOT_NAMES[g];
+    const b = { id: 'bot-' + i, name: 'Bot ' + names[(MP.day * 29 + by[g]++) % names.length], bot: true, kind, mode: kind, vehicle: kind === 'car' ? ['panda', 'vespa', 'panda', 'rally', 'vespa', 'panda'][k % 6] : kind === 'walk' ? '' : kind, look: ISL.cleanLook(ISL.randomLook(rnd, g ? 'm' : 'w')), start: rnd() * 1800, x: 0, y: 0, z: 0, h: 0, v: 0, bank: 0, nose: 0 };
+    MP.todo.push(() => { b.track = ({ car: botDrive, walk: botWalk, plane: botPlane, heli: botHeli })[kind](b, k, rnd); MP.bots.push(b); });
+  }
+}
+function stepBots(now) {
+  const t = mpNow() / 1000; if (Math.floor(t / 86400) !== MP.day) setBots(MP.botN);
+  if (MP.todo.length && now > (MP.todoT || 0)) { MP.todoT = now + 90; if (!NET.nodes) botNet(); else try { MP.todo.shift()(); } catch (e) { console.warn('bot', e.message); } }
+  for (const b of MP.bots) { botAt(b, t); if (!b.track.z) b.z = b.kind === 'car' ? carZ(b.x, b.y) : walkGround(b.x, b.y); mpPut(b); }
+}

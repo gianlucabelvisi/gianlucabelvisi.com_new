@@ -719,7 +719,7 @@
 .path { gap:12px; }
 .scenery { position:fixed; inset:0; z-index:-1; pointer-events:none; }
 .scenery > div {
-  position:absolute; inset:0; background:center 36% / cover no-repeat; opacity:0;
+  position:absolute; inset:0; background:var(--scene) center 36% / cover no-repeat; opacity:0;
   mask-image:linear-gradient(#000a,#000d 48%,#000);
   transition:opacity .55s ease;
 }
@@ -759,7 +759,7 @@
 .stop[data-side=left] { flex-direction:row-reverse; }
 .stop[data-state=active] { --radius:48px; z-index:2; }
 .worldMap[data-arriving] .stop { pointer-events:none; }
-.traveller { position:absolute; width:120%; aspect-ratio:1; bottom:3px; pointer-events:none; }
+.traveller { position:absolute; width:120%; aspect-ratio:1; bottom:-5%; pointer-events:none; }
 .traveller .figure { width:100%; }
 .stop:hover { transform:translateY(-3px); }
 .stop:active { transform:translateY(3px); }
@@ -1208,26 +1208,21 @@
 .game :is(.titleCard,.crestBtn) .figure { pointer-events:none; }
 .game :is(.titleCard,.crestBtn) .figure canvas { transform:scale(1.18); }
 @media (orientation:portrait) {
-  /* Frame the castle, gate, mill, river, telescope, ladder and throne. */
-  .scenery > div { mask-image:linear-gradient(#000d,#000 38%,#000e); }
-  .scenery > [data-world="1"] { background-position-x:87%; }
-  .scenery > [data-world="2"] { background-position-x:6%; }
-  .scenery > [data-world="3"] { background-position-x:11%; }
-  .scenery > [data-world="4"] { background-position-x:16%; }
-  .scenery > [data-world="5"] { background-position-x:8%; }
-  .scenery > [data-world="6"] { background-position-x:1%; }
-  .scenery > [data-world="7"] { background-position-x:64%; }
+  .scenery > div, .game .lesson::before {
+    background-image:var(--portrait-scene);
+    background-position:center;
+  }
 }
 .neighbours,.greeting { position:absolute; transform:translateX(-50%); }
-.neighbours { display:flex; top:46px; z-index:3; }
-.neighbours > span { position:relative; width:27px; height:34px; display:grid; justify-content:center; }
-.neighbours > span:has(small) { width:40px; height:40px; }
+.neighbours { display:flex; pointer-events:none; align-items:center; z-index:3; }
+.neighbours > span { position:relative; width:32px; height:41px; display:grid; justify-content:center; }
+.neighbours > span:has(small) { width:48px; height:48px; }
 .neighbours small {
-  position:absolute; top:35px; left:50%; transform:translateX(-50%); white-space:nowrap;
+  position:absolute; top:46px; left:50%; transform:translateX(-50%); white-space:nowrap;
   font:900 12px/1.3 var(--ui); padding:1px 7px; color:#fff3d4; background:#55311d;
   border:1px solid #ffdb9c; border-radius:12px; box-shadow:0 2px 3px #37171a40;
 }
-.trail:has(.neighbours) { padding-bottom:96px; }
+.trail { padding-bottom:112px; }
 
 .neighbours .figure { pointer-events:none; }
 .greeting {
@@ -1236,7 +1231,7 @@
   padding:10px 16px; border:2px solid #d39244; border-radius:20px; font-weight:900; text-align:center;
 }
 @media(prefers-reduced-motion:no-preference) {
-  .neighbours:has(+ .greeting) .figure { animation:rf-cheer .52s ease-in-out 2; }
+  .worldMap .neighbours:has(+ .greeting) > span { animation:rf-cheer .52s ease-in-out 2; }
 }
 
 .game .playerPortrait {
@@ -1279,8 +1274,8 @@
 }
 
 /* A carved guardian stands on the upper lip of each boss stop. */
-.guard { position:absolute; bottom:50px; transform:translateX(-50%); pointer-events:none; z-index:1; }
-.guard > span { filter:drop-shadow(0 5px 3px #37120869); }
+.guard { position:absolute; bottom:36px; transform:translateX(-50%); pointer-events:none; z-index:1; }
+
 
 .clockRing[data-duel=true] b { font-size:clamp(1rem, 3.7vw, 1.35rem); }
 .duel b { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -1556,3 +1551,29 @@
 .game .social .tabs[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .invite { grid-template-columns: minmax(0, 1fr); }
+
+/* Map pieces stand on the terrain. The coin still anchors the walking path. */
+.game .stop .coin:has(.traveller) { background:none; border-color:transparent; box-shadow:none; }
+.worldMap :is(.playerPortrait,.traveller)::before {
+  content:''; position:absolute; inset:84% 7% 0;
+  background:radial-gradient(ellipse,#32170385, #47200845 42%,transparent 72%);
+  pointer-events:none;
+}
+.worldMap .figure { transform-origin:50% 88%; }
+@media(prefers-reduced-motion:no-preference) {
+  .worldMap .playerPortrait .figure { animation:rf-watch 6.4s ease-in-out infinite; }
+  .worldMap li:nth-child(even) .figure { animation-delay:-2.7s; }
+  .worldMap li:nth-child(3n) .figure { animation-delay:-4.3s; }
+  .worldMap .guard .figure { animation-duration:8s; }
+  .worldMap li[data-approach] :is(.guard,.neighbours) .figure { animation:rf-welcome .55s ease-in-out .68s 2; }
+}
+@keyframes rf-watch { 0%,32%,64%,100% { rotate:0deg; } 44% { rotate:-3deg; } 55% { rotate:2deg; } }
+@keyframes rf-welcome { 0%,100% { translate:0; } 40% { translate:0 -8px; rotate:6deg; } 78% { translate:0; rotate:-3deg; } }
+
+/* Reserve the full silhouette while loading. Only show the SVG if WebGL failed. */
+.worldMap .figure canvas:not([hidden]) + span { display:none !important; }
+.worldMap .figure canvas:not([data-ready]) { visibility:hidden; }
+@media(prefers-reduced-motion:no-preference) {
+  .worldMap .figure canvas[data-ready] { animation:rf-arrive-softly .14s ease-out; }
+  @keyframes rf-arrive-softly { from { opacity:0; } }
+}

@@ -7,6 +7,10 @@ import Avatar, { AV_BODIES, AV_TRIMS, CLOAKS, Decals, FREE, isScarf, SCARVES } f
 import styles from './RankFile.module.css'
 
 function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
+  // Publish a single complete portrait once all its SVG layers have settled.
+  const layers = new T.LoadingManager()
+  layers.onLoad = render
+  const loader = new T.TextureLoader(layers)
   const group = new T.Group()
   // A satin stain lets the grain show through the player’s chosen colours.
   const stock = maple()
@@ -145,7 +149,9 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
     mesh.rotation.y = x * 1.35
     ball(0.024 * scale, x - 0.055 * scale, y + 0.08 * scale, z + 0.068 * scale, shine)
   }
+  const eyes: T.Object3D[] = []
   for (const x of [-0.314, 0.314]) {
+    const first = group.children.length
     if (a.e === 6) jewel(x, 0.22, 0.68, 0.94)
     if (a.e === 0 || a.e === 1) {
       const eye = ball(0.16, x, 0.227, 0.681, ink)
@@ -154,6 +160,7 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
       ball(0.042, x + 0.016, 0.293, 0.759, shine)
       ball(0.017, x - 0.025, 0.182, 0.765, shine)
     }
+    eyes.push(...group.children.slice(first))
     if (a.w === 1) {
       const curve = new T.QuadraticBezierCurve3(
         new T.Vector3(x - 0.103, 0.512, 0.68 + x * 0.052),
@@ -262,7 +269,7 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
   // Project the same vector customisations used by the profile icons onto the curved surfaces.
   function decal(index: number, top: number, bottom: number, height: number, y: number, arc: number, repeats = 1) {
     const svg = new XMLSerializer().serializeToString(decals.children[index])
-    const map = new T.TextureLoader().load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), render)
+    const map = loader.load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg))
     map.colorSpace = T.SRGBColorSpace
     if (repeats > 1) {
       map.wrapS = T.RepeatWrapping
@@ -273,22 +280,33 @@ function sculpt(a: AvatarSpec, decals: Element, render: () => void) {
     const decal = add(new T.CylinderGeometry(top, bottom, height, 64, 1, true, -arc / 2, arc), mat, 0, y)
     decal.renderOrder = index === 1 ? 2 : 1
     decal.castShadow = false
+    return decal
   }
-  decal(0, 0.744, 0.744, 1.03, 0.205, 2.4)
+  const face = decal(0, 0.744, 0.744, 1.03, 0.205, 2.4)
+  const closed = decals.children[3] && decal(3, 0.744, 0.744, 1.03, 0.205, 2.4)
+  if (closed) closed.visible = false
   // Four repeats centre a motif at each quarter turn. Keep neckwear above the stain.
   if (a.t) decal(2, .578, .798, .61, -.745, tau, 4)
   if (a.n && !isScarf(a.n) && a.n < FREE.n) decal(1, .584, .805, .61, -.745, 2.25)
-  return group
+  return { group, blink(shut: boolean) {
+    if (!closed) return
+    closed.visible = shut
+    face.visible = !shut
+    for (const part of eyes) part.visible = !shut
+    render()
+  } }
 }
 
 // Small portraits share a WebGL context. Copy each finished frame to its own
 // canvas so a populated course never exhausts the browser’s context limit.
 let portraitRenderer: T.WebGLRenderer | undefined
 
-export default function Figurine({ spec, interactive = false, reaction, frameless = false }: { spec: AvatarSpec; frameless?: boolean; interactive?: boolean; reaction?: 'cheer' | 'slump' }) {
+export default function Figurine({ spec, interactive = false, reaction, frameless = false, facing = 0 }: { spec: AvatarSpec; facing?: number; frameless?: boolean; interactive?: boolean; reaction?: 'cheer' | 'slump' }) {
+  const canBlink = frameless && ![2,4,6,7,8,12,13].includes(spec.e)
   const canvas = useRef<HTMLCanvasElement>(null)
   const marks = useRef<HTMLSpanElement>(null)
   const angle = useRef(0)
+  const loaded = useRef(false)
   const draw = useRef(() => {})
   const scene = useRef<T.Scene | null>(null)
   useEffect(() => {
@@ -322,18 +340,19 @@ export default function Figurine({ spec, interactive = false, reaction, frameles
     rim.position.set(3, 3, -4)
     world.add(sun, rim, new T.HemisphereLight(0xfff9ef, 0xead8dc, 1.82))
     const target = interactive ? null : el.getContext('2d')
-    const size = interactive ? 720 : 240
+    const size = interactive ? 720 : 384
     if (target) el.width = el.height = size
     if (renderer.domElement.width !== size || renderer.domElement.height !== size) renderer.setSize(size, size, false)
     draw.current = () => {
+      if (!loaded.current) return
       world.rotation.y = angle.current
       renderer.render(world, camera)
       if (target) {
         target.clearRect(0, 0, size, size)
         target.drawImage(renderer.domElement, 0, 0)
       }
+      el.dataset.ready = 'true'
     }
-    el.dataset.ready = 'true'
     return () => {
       draw.current = () => {}
       scene.current = null
@@ -344,10 +363,29 @@ export default function Figurine({ spec, interactive = false, reaction, frameles
   useEffect(() => {
     const world = scene.current
     if (!world) return
-    const model = sculpt(spec, marks.current!, () => draw.current())
+    let active = true
+    loaded.current = false
+    const { group: model, blink } = sculpt(spec, marks.current!, () => {
+      if (!active) return
+      loaded.current = true
+      draw.current()
+    })
+    model.rotation.y = facing * .34
     world.add(model)
-    draw.current()
+    // Only redraw for closing and reopening the eyes, never on a continuous loop.
+    let timer: number | undefined
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const rest = () => {
+      timer = window.setTimeout(() => {
+        if (document.hidden || motion.matches) return rest()
+        blink(true)
+        timer = window.setTimeout(() => { blink(false); rest() }, 135)
+      }, 3200 + Math.random() * 4800)
+    }
+    if (canBlink) rest()
     return () => {
+      active = false
+      window.clearTimeout(timer)
       world.remove(model)
       const maps = new Set<T.Texture>()
       model.traverse((o) => {
@@ -359,7 +397,7 @@ export default function Figurine({ spec, interactive = false, reaction, frameles
       })
       maps.forEach((map) => map.dispose())
     }
-  }, [spec, interactive])
+  }, [spec, interactive, facing, canBlink])
   useEffect(() => {
     const world = scene.current
     const el = canvas.current
@@ -399,7 +437,7 @@ export default function Figurine({ spec, interactive = false, reaction, frameles
   return (
     <span className={styles.figure} data-interactive={interactive || undefined}>
       <span ref={marks} hidden>
-        <Decals a={spec} />
+        <Decals a={spec} blink={canBlink} />
       </span>
       <canvas
         ref={canvas}

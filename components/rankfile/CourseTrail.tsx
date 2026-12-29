@@ -16,12 +16,25 @@ const roads: Stop[][] = [
   [[45, 28, 31, 159], [55, 74, 71, 137], [61, 52, 33, 164], [35, 51, 73, 162], [63, 0, 0, 0]],
 ]
 
-export function trailStop(unit: number, index: number) {
+export function trailStop(unit: number, index: number, spectators: number) {
   const road = roads[unit - 1]
   const [x, out, into, distance] = road[index]
   const next = road[index + 1]
+  // Position spectators beside the curve, with extra space before a guardian.
+  const span = next?.[3] === 0 ? Math.max(distance, 228) : distance
+  const t = next?.[3] === 0 ? .32 : .5
+  const bend = next ? x * (1-t)**3 + 3 * out * t * (1-t)**2 + 3 * into * t*t * (1-t) + next[0] * t**3 : x
+  const side = bend < 50 ? 1 : -1
+  // Reserve enough room for both ends of a group of up to six players.
+  const half = spectators > 1 ? spectators * 16 + 10 : 42
+  const offset = side * (88 + 16 * Math.max(0, spectators - 1))
   return {
-    x, distance: next?.[3] === 0 ? Math.max(distance, 228) : distance,
+    side,
+    spectatorStyle: {
+      top: span ? span * t - 29 : 48,
+      left: `clamp(${half}px, calc(${bend}% + ${offset}px), 100% - ${half}px)`,
+    },
+    x, distance: span,
     curve: next ? `M${x} 0 C${out} 32 ${into} 68 ${next[0]} 100` : undefined,
   }
 }

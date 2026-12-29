@@ -759,3 +759,9 @@ Run `node pantelleria-src/tests/arrival.mjs` with the same Playwright setup as t
 - People watching the map are connected too, so they see walkers. A page that is hidden for a minute leaves and comes back.
 - **Markers on the map** (`WHO`, `whoTick`, `#who`): face and name for everyone out, people with an orange ring. Where they'd overlap one stands for the others (`+3`), people before bots. Tap: go there and follow, until you touch the map. In a vehicle or on foot the name tags take over. `tests/mp_markers.mjs`.
 - Next: dialog lines, as more messages on the same connection.
+
+## 2026-12-29: bots with somewhere to go
+- Each bot has a journey: a closed loop with stops and a timetable (`botTrack`), worked out from its number and the date, so every page has the same ones. `botAt(b, t)` says where it is. New people, looks and journeys every day at midnight UTC; no two share a name on the same day (`BOT_NAMES`, 500 women and 500 men).
+- `botNet()` turns `ROADS2` into a network (nodes where roads meet), `botWays()` finds the quickest way. Drivers (`botDrive`: Spiaggina, Vespa, rally car): one in three tours the island (about 44 km, an hour), the others run errands between the villages in `BOT_PLACES`; they keep right, slow down for bends and in town, pull over, turn round. Walkers (`botWalk`) use pavements and avoid ways our walls block (`footCost`).
+- `botPlane`: taxi, take off and land on runway 26, 20 minutes a round, three slots 400 s apart so the runway is never shared. `botHeli`: between open landing spots (`BOT_PADS`), shared out so two never meet.
+- Kinds per eight bots: `BOT_KINDS`. Vehicles of other people and bots now tilt with the road and bank in the air. Bots do not react to anyone yet.

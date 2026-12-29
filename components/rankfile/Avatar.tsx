@@ -361,23 +361,27 @@ export default function Avatar({ spec, size = 96, prestige = 0, className, title
 }
 
 // Decals reuse the exact same marks as the small player badges.
-export function Decals({ a }: { a: AvatarSpec }) {
+export function Decals({ a, blink = false }: { a: AvatarSpec; blink?: boolean }) {
   const { face: ink, shade } = at(AV_BODIES, a.c)
   const trim = at(AV_TRIMS, a.r)
-  return <>
+  const face = (closed: boolean) => (
     <svg xmlns="http://www.w3.org/2000/svg" width="640" height="440" viewBox="28 35 64 44">
       {a.f !== 8 && <Face kind={a.f} ink={ink} shade={shade} />}
-      {![0,1,6].includes(a.e) && <Eyes kind={a.e} ink={ink} />}
+      {closed ? <Eyes kind={4} ink={ink} /> : ![0,1,6].includes(a.e) && <Eyes kind={a.e} ink={ink} />}
       {a.w !== 1 && <Brows kind={a.w} ink={ink} />}
       <g transform="translate(60 67) scale(.74 .68) translate(-60 -67)"><Mouth kind={a.m} ink={ink} /></g>
       {a.g !== 1 && a.g !== 15 && <Eyewear kind={a.g} trim={trim} />}
     </svg>
+  )
+  return <>
+    {face(false)}
     <svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="30 74 60 30">
       {!isScarf(a.n) && a.n < FREE.n && <Neck kind={a.n} trim={trim} />}
     </svg>
     <svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="30 74 60 30">
       <Pattern kind={a.t} shade={shade} />
     </svg>
+    {blink && face(true)}
   </>
 }
 

@@ -40,6 +40,7 @@ import Crest, { roman, tierFor } from './Crest'
 import PlayerPortrait from './PlayerPortrait'
 import AvatarMaker from './AvatarMaker'
 import Title, { Modes } from './Title'
+import { sceneStyle } from './sceneStyle'
 import styles from './RankFile.module.css'
 
 /** One game being played: where it came from, and the prompts (a seed makes them repeatable for challenges) */
@@ -111,7 +112,7 @@ function CourseScenery({ initial }: { initial: number }) {
     }
   }, [])
   return <div ref={ref} className={styles.scenery} aria-hidden="true">
-    {UNITS.map(u => <div key={u.n} data-world={u.n} data-visible={unit === u.n} style={{ backgroundImage: `url(/rankfile/${u.n}.webp)` }} />)}
+    {UNITS.map(u => <div key={u.n} data-world={u.n} data-visible={unit === u.n} style={sceneStyle(u.n)} />)}
   </div>
 }
 
@@ -356,21 +357,30 @@ export default function RankFileGame() {
   const current = LEVELS.find(l => unlocked(l.n, starsOf) && starsOf(l.id) === 0)
   const journey = screen.name === 'home' ? screen.journey : undefined
   const celebrating = journey && bossFor(LEVELS[journey.from-1])
-  const [mapPlayers, setMapPlayers] = useState<MapPlayer[]>([])
-  const visitors = useMemo(() => mapVisitors(mapPlayers, publicId), [mapPlayers, publicId])
+  const [roster, setRoster] = useState<{ viewer: string; players: MapPlayer[] } | null>(null)
+  const visitors = useMemo(() => {
+    if (!publicId || !hasBackend()) return mapVisitors([], publicId)
+    return roster?.viewer === publicId ? mapVisitors(roster.players, publicId) : []
+  }, [roster, publicId])
   const [greeting, setGreeting] = useState<string | null>(null)
   const home = screen.name === 'home'
   useEffect(() => {
-    if (!home || !publicId || !hasBackend()) return
+    if ((!home && screen.name !== 'title') || !publicId || !hasBackend()) return
     let cancelled = false
+    // Prefetch on the title screen so stand-ins do not flash before real players.
+    const fallback = window.setTimeout(() => {
+      setRoster(old => old?.viewer === publicId ? old : { viewer: publicId, players: [] })
+    }, 1500)
     const refresh = async () => {
       const people = await fetchMapPlayers(publicId)
-      if (!cancelled) setMapPlayers(people ?? [])
+      if (cancelled) return
+      window.clearTimeout(fallback)
+      setRoster(old => !people && old?.viewer === publicId ? old : { viewer: publicId, players: people ?? [] })
     }
     void refresh()
     const timer = window.setInterval(refresh, 60000)
-    return () => { cancelled = true; window.clearInterval(timer) }
-  }, [home, publicId])
+    return () => { cancelled = true; window.clearTimeout(fallback); window.clearInterval(timer) }
+  }, [home, screen.name, publicId])
   const finishJourney = useCallback(() => {
     if (journey?.open && !card && !settingsOpen) setCard(journey.open)
     setScreen(s => s.name === 'home' ? { name: 'home' } : s)
@@ -916,26 +926,26 @@ export default function RankFileGame() {
                 </div>
                 <ol className={styles.trail}>
                   {levels.map((l, index) => {
-                    const { x, distance, curve } = trailStop(u.n, index)
+                    const nearby = visitors.filter(v => v.level === l.n)
+                    const { x, distance, curve, side, spectatorStyle } = trailStop(u.n, index, nearby.length)
                     const stars = starsOf(l.id)
                     const open = openIds.includes(l.id)
                     const active = current?.id === l.id
                     const boss = bossFor(l)
-                    const nearby = visitors.filter(v => v.level === l.n)
                     return (
-                      <li key={l.id} data-level={l.n} style={{ height: distance || 0 }}>
+                      <li key={l.id} data-level={l.n} data-approach={journey?.to === l.n || undefined} style={{ height: distance || 0 }}>
                         {curve && <svg data-road="" className={styles.route} aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
                           <path className={styles.roadEdge} d={curve} vectorEffect="non-scaling-stroke" />
                           <path className={styles.roadBed} d={curve} vectorEffect="non-scaling-stroke" />
                           <path d={curve} vectorEffect="non-scaling-stroke" />
                         </svg>}
-                        {boss && <span className={styles.guard} style={{left:x+'%'}} title={boss.name}>
-                          <PlayerPortrait spec={boss.avatar} size={76} prestige={0} lazy frameless />
+                        {boss && <span className={styles.guard} style={{left:x > 50 ? '82%' : '18%'}} title={boss.name}>
+                          <PlayerPortrait spec={boss.avatar} size={98} prestige={0} lazy frameless facing={x > 50 ? -1 : 1} />
                         </span>}
-                        {nearby.length > 0 && <div className={styles.neighbours} style={{ left: `clamp(82px, ${x}%, calc(100% - 82px))` }}>
+                        {nearby.length > 0 && <div className={styles.neighbours} style={spectatorStyle}>
                           {nearby.map(v => (
                             <span key={v.publicId} role="img" aria-label={v.bot ? `${v.name}, game companion` : v.name} title={v.bot ? `${v.name} · Game companion` : v.name}>
-                              <PlayerPortrait spec={v.avatar} size={v.bot ? 40 : 34} prestige={0} lazy frameless />
+                              <PlayerPortrait spec={v.avatar} size={v.bot ? 48 : 41} prestige={0} lazy frameless facing={-side} />
                               {v.bot && <small>{v.name}</small>}
                             </span>
                           ))}

@@ -1,7 +1,18 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 
+let grainCanvas: HTMLCanvasElement | undefined
+
 /** Neutral, tintable surfaces. Keep the grain fixed as a piece turns. */
 export function maple() {
+  // All pieces use identical pixels. Keep independently disposable GPU textures.
+  grainCanvas ??= drawGrain()
+  const texture = new CanvasTexture(grainCanvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+function drawGrain() {
   const size = 512
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
@@ -25,8 +36,5 @@ export function maple() {
     }
   }
   ctx.putImageData(pixels, 0, 0)
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
+  return canvas
 }

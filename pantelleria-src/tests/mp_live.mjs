@@ -12,7 +12,7 @@ async function open(name, look) {
   const c = await br.newContext({ viewport: { width: 480, height: 320 } }), p = await c.newPage(); p.on('pageerror', (e) => errs.push(name + ' ' + e.message.slice(0, 200)));
   await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort()); await p.addInitScript(([name, look]) => look && localStorage.setItem('pan.me', JSON.stringify({ name, look, updated: 1 })), [name, look]);
   await p.goto('http://localhost:8765/pantelleria-3d/index.html?ws=' + encodeURIComponent(LIVE)); await p.waitForFunction(() => window.__ready, null, { timeout: 250000 });
-  await p.evaluate(() => { const P = window.__pan; P.updateSun(11); P.setView({ x: -3980, y: 5260, dist: 40, tilt: 55, heading: 20 }); }); await p.waitForFunction(() => window.__pan.MP.id, null, { timeout: 60000 }); return p; }
+  await p.evaluate(() => { const P = window.__pan; P.updateSun(11); P.setView({ x: -3980, y: 5260, dist: 40, tilt: 55, heading: 20 }); }); await p.waitForFunction(() => window.__pan.MP.id && window.__pan.MP.bots.length === window.__pan.MP.botN, null, { timeout: 90000 }); return p; }
 // a plain connection that writes down what the server passes on
 const spy = new WebSocket(LIVE, { origin: 'http://localhost' }), got = []; spy.on('message', (d) => got.push(JSON.parse(d))); await new Promise((r) => spy.on('open', r)); spy.send(JSON.stringify({ t: 'hello', name: 'spy', look: null }));
 const A = await open('Alice', { v: 1, hair: 'bun', topCol: 3 }), B = await open('Watcher', null);
@@ -21,7 +21,7 @@ await wait(3000); const [a, b] = await Promise.all([bots(A), bots(B)]);
 ok('16 bots on both', a.l.length === 16 && b.l.length === 16, a.l.map((q) => q[1] + (q[2] && q[1] === 'car' ? ':' + q[2] : '')).join(' '));
 ok('the same ones, dressed the same', a.l.every((q, i) => q.slice(0, 4).join() === b.l[i].slice(0, 4).join()));
 const off = Math.max(...a.l.map((q, i) => Math.hypot(q[4] - b.l[i][4], q[5] - b.l[i][5]) - q[6] * (Math.abs(a.at - b.at) / 1000 + 0.6))); ok('in the same places', off < 1, off.toFixed(2) + ' m beyond frame lag');
-await wait(3000); const a2 = await bots(A); ok('and they move', a2.l.every((q, i) => Math.hypot(q[4] - a.l[i][4], q[5] - a.l[i][5]) > 0.5));
+await wait(3000); const a2 = await bots(A); const go = a2.l.filter((q, i) => Math.hypot(q[4] - a.l[i][4], q[5] - a.l[i][5]) > 0.5).length; ok('most are on the move (the others have stopped for a while)', go >= 6, go);
 ok('nobody sent anything about bots', !got.some((m) => JSON.stringify(m).includes('bot-')));
 await A.evaluate(() => window.__pan.setMode('walk')); await B.waitForFunction(() => [...window.__pan.MP.others.values()].some((o) => o.name === 'Alice'), null, { timeout: 30000 }).catch(() => {});
 const alice = () => B.evaluate(() => { const o = [...window.__pan.MP.others.values()].find((o) => o.name === 'Alice'); return o && { x: o.x, y: o.y, top: o.look.topCol, drawn: !!o.group, mode: o.mode }; });

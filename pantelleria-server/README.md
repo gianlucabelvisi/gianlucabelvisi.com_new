@@ -20,7 +20,7 @@ Without step 3 the map works, with nobody else on it. The server is deployed on 
 
 ## Bots
 
-The server only says how many there are. Bot number 0, 1, 2… gets its road, clothes and pace from its number and its place along the road from the server's clock, so every page draws the same ones and nothing is sent about them.
+The server only says how many there are. Bot number 0, 1, 2… gets its name, clothes and journey from its number and the date, and its place on the journey from the server's clock, so every page draws the same ones and nothing is sent about them. Of every eight, four walk, two drive, one flies a plane and one a helicopter.
 
 ## Limits
 

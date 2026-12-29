@@ -11,6 +11,7 @@ import type { Boss } from './bosses'
 import BoardView from './BoardView'
 import Keypad from './Keypad'
 import Icon, { pieceIcon } from './Icons'
+import { sceneStyle } from './sceneStyle'
 import styles from './RankFile.module.css'
 
 export interface Answer {
@@ -492,7 +493,7 @@ export default function Lesson({ courseId, boss, pieces3D, askPieceStyle, onPiec
   )
 
   return (
-    <div className={styles.lesson} style={{ ['--unit' as string]: color, ['--scene' as string]: `url(/rankfile/${world}.webp)` }}>
+    <div className={styles.lesson} style={{ ['--unit' as string]: color, ...sceneStyle(world) }}>
       <div className={styles.lessonTop}>
         <button className={styles.iconBtn} aria-label="Quit" onClick={() => setConfirmQuit(true)}><Icon name="close" /></button>
         {hasPieces && !choosing && <button className={styles.pieceSwitch} data-piece-style=""
