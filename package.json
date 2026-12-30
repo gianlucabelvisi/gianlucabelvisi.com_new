@@ -10,8 +10,6 @@
     "build": "npm run copy-images && next build",
     "start": "next start",
     "convex": "convex dev",
-    "island": "npx wrangler@4 dev -c pantelleria-server/wrangler.jsonc",
-    "island:deploy": "npx wrangler@4 deploy -c pantelleria-server/wrangler.jsonc",
     "deploy": "convex deploy --cmd-url-env-var-name NEXT_PUBLIC_CONVEX_URL --cmd 'npm run build'",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p .",

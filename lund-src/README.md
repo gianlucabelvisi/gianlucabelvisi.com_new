@@ -3,7 +3,7 @@
 The walkthrough of Rådmansgatan 1A (ground floor, 67.3 m², 2 rooms) at `/lund-apartment`.
 Built straight in three.js (no Blender model): the flat from the broker's plan, the block and the streets from
 OpenStreetMap, furniture from the 20 listing photos. Lives in the blog repo at `new_blog/lund-src/`
-(ESLint-ignored, not part of the Next app). Sister of `apartment-src/` (Copenhagen) and `pantelleria-src/`.
+(ESLint-ignored, not part of the Next app). Sister of `apartment-src/` (Copenhagen) and of pantelleria.world (its own repository).
 
 | File | What |
 |---|---|

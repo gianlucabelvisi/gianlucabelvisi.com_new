@@ -27,7 +27,6 @@ const options = {
   'rank-and-file': 'Rank & File',
   tetratro: 'Tetratro',
   tornante: 'Tornante best time',
-  pantelleria: 'Pantelleria guide and rally',
   reading: 'Reading history',
   all: 'All progress',
 }
@@ -194,7 +193,7 @@ function ResetControls({
       }
       if (target === 'reading' || target === 'all') clearReading()
       if (target === 'tornante' || target === 'all') localStorage.removeItem('tornante.costaBrava.best')
-      if (target === 'pantelleria' || target === 'all') {
+      if (target === 'all') {   // left from when Pantelleria was here; it is on pantelleria.world now
         for (const key of Object.keys(localStorage))
           if (
             [
@@ -245,7 +244,7 @@ function ResetControls({
             ? 'Clears this browser’s guest saves only. Server records linked to guest codes are not erased.'
             : ''}
         {(!synced || target === 'all') &&
-          ' Reading history, Tornante and Pantelleria progress are local to this browser.'}
+          ' Reading history and Tornante progress are local to this browser.'}
       </p>
       {confirm ? (
         <>

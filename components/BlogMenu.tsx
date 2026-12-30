@@ -16,9 +16,9 @@ const LINKS = [
 ]
 
 /**
- * The way back to the blog from a project. Every project page (Pantelleria, the two apartments, Tetratro, Avanti,
+ * The way back to the blog from a project. Every project page (the two apartments, Tetratro, Avanti,
  * Rank & File) takes the whole screen: the site header and footer aren't rendered there (pages/_app.tsx), and the
- * project's own ☰ button posts {type: 'project:menu'} (Pantelleria's map: 'pantelleria:menu') to open this.
+ * project's own ☰ button posts {type: 'project:menu'} to open this.
  * Projects in an iframe pass `frame`; projects that render in the page itself post the message to their own window.
  *
  * On a computer it's a drawer from the left, under the ☰ it was opened from: the blog's name, its sections with a line
@@ -36,7 +36,7 @@ export default function BlogMenu({ frame, back = 'Back to the map' }: { frame?: 
       const fromViewer = frame ? e.source === frame.current?.contentWindow : e.source === window
       if (e.origin !== window.location.origin || !fromViewer) return
       const type = e.data && e.data.type
-      if (type === 'project:menu' || type === 'pantelleria:menu') setOpen(true)
+      if (type === 'project:menu') setOpen(true)
     }
     window.addEventListener('message', onMessage)
     // nothing scrolls behind the full-screen project (see globals.css)

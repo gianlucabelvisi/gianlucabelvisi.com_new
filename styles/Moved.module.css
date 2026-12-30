@@ -1,0 +1,20 @@
+/* A page that only sends you on (pages/pantelleria.tsx) */
+.page {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.page h1 {
+  margin: 0;
+  font-family: var(--font-display);
+}
+
+.page p {
+  margin: 0;
+  font-family: var(--font-ui);
+}

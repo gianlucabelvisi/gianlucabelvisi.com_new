@@ -23,8 +23,6 @@ export const counterKind = v.union(
   v.literal('unicorn'),
 )
 
-const panSpot = v.object({ x: v.number(), y: v.number(), h: v.number() })
-
 export default defineSchema({
   playerPages: defineTable({
     owner: v.string(), name: v.string(), listed: v.boolean(),
@@ -147,47 +145,6 @@ export default defineSchema({
     grid: v.string(),
     at: v.number(),
   }).index('by_public', ['publicId']).index('by_key', ['mode', 'key', 'score']).index('by_player', ['mode', 'key', 'publicId']),
-  // Pantelleria 3D (convex/pantelleria.ts): one islander per anonymous player. `player` is the browser's secret id;
-  // `publicId` is what other players see. `look` is flat data from public/pantelleria-3d/islander.js.
-  panHouseholds: defineTable({
-    publicId: v.string(),
-    state: v.object({
-      home: v.optional(panSpot),
-      garage: v.object({
-        panda: v.optional(panSpot), rally: v.optional(panSpot),
-        vespa: v.optional(panSpot), kart: v.optional(panSpot),
-      }),
-    }),
-  }).index('by_public', ['publicId']),
-  panPlayers: defineTable({
-    player: v.string(),
-    publicId: v.string(),
-    name: v.string(),
-    look: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
-    updated: v.number(),
-    /** Gianluca's own browsers: sees every report, may publish test bots (set with pantelleria:setOwner, CLI only) */
-    owner: v.optional(v.boolean()),
-  }).index('by_player', ['player']).index('by_public', ['publicId']),
-  // Pantelleria problem reports (convex/pantelleria.ts): pins dropped in the viewer on roads, houses, walls… that are wrong
-  panReports: defineTable({
-    publicId: v.string(),
-    name: v.string(),
-    kind: v.string(),
-    target: v.string(),
-    note: v.string(),
-    x: v.number(), y: v.number(), z: v.number(),
-    view: v.object({ x: v.number(), y: v.number(), dist: v.number(), heading: v.number(), tilt: v.number() }),
-    /** a rectangle drawn on the ground: x0, y0 … x3, y3 */
-    area: v.optional(v.array(v.number())),
-    /** open → review (a fix is in, the owner has to look) → fixed, or back to open; also wontfix, published (memories) */
-    status: v.string(),
-    /** what was changed, from whoever fixed it */
-    fix: v.optional(v.string()),
-    /** what the owner said when sending the last fix back, and how many times that happened */
-    feedback: v.optional(v.string()),
-    rejected: v.optional(v.number()),
-    at: v.number(),
-  }).index('by_status', ['status', 'at']).index('by_author', ['publicId', 'at']),
   rankfileChallenges: defineTable({
     code: v.string(),
     levelId: v.string(),

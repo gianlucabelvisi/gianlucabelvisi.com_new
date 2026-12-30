@@ -8,7 +8,3 @@
 # Without a key (a fork, a context with no key) the site still builds. The live counters stay off.
 [build]
   command = "if [ -n \"$CONVEX_DEPLOY_KEY\" ]; then npm run deploy; else npm run build; fi"
-
-# The live server of the Pantelleria map (pantelleria-server/, `npm run island:deploy`). Public address, not a secret.
-[build.environment]
-  NEXT_PUBLIC_PANTELLERIA_WS = "wss://pantelleria.gianlucabelvisi.workers.dev"

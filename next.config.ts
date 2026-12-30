@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // the map's old address, from before pantelleria.world
+  redirects: async () => [{ source: '/pantelleria-3d/:path*', destination: '/pantelleria', permanent: false }],
   images: {
     formats: ['image/avif', 'image/webp'],
   },

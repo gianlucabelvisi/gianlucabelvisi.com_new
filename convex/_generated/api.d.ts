@@ -15,7 +15,6 @@ import type * as avantiValidators from "../avantiValidators.js";
 import type * as comments from "../comments.js";
 import type * as counters from "../counters.js";
 import type * as migrations from "../migrations.js";
-import type * as pantelleria from "../pantelleria.js";
 import type * as polls from "../polls.js";
 import type * as profiles from "../profiles.js";
 import type * as rankfile from "../rankfile.js";
@@ -42,7 +41,6 @@ declare const fullApi: ApiFromModules<{
   comments: typeof comments;
   counters: typeof counters;
   migrations: typeof migrations;
-  pantelleria: typeof pantelleria;
   polls: typeof polls;
   profiles: typeof profiles;
   rankfile: typeof rankfile;

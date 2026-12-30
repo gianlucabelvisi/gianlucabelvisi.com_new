@@ -2,7 +2,7 @@
 //
 // BUMP THIS on each deploy that should invalidate old caches.
 // (Old caches will be deleted automatically during the next activate.)
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const PAGES_CACHE  = `pages-${CACHE_VERSION}`;

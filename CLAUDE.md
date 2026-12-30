@@ -87,8 +87,8 @@ A Duolingo-style chess-notation trainer, listed in `lib/projects.ts`. Course (un
 - Game room (`components/rankfile/Games.tsx`, `lib/rankfile/games.ts`): famous games, and the player's own from a PGN, Lichess or Chess.com (fetched by the browser, kept in localStorage). Stars are stored under `game:<id>`.
 - Achievements are checks in `lib/rankfile/achievements.ts` (ids stored in `profile.ach`: never rename one); records for them in `profile.best`. Settings (volumes, vibration, public boards) are per device in `lib/rankfile/storage.ts`. Music and effects are synthesised in `lib/rankfile/audio.ts`: `setTrack` per screen, `sfx(name)`.
 
-### Pantelleria live server (`pantelleria-server/`)
-A Cloudflare Worker (project `pantelleria`) that shows everyone on the `/pantelleria` map to each other over a websocket; nothing live goes through Convex. `npm run island` runs it locally, `npm run island:deploy` puts it online, separately from the site. Its address reaches the map through `NEXT_PUBLIC_PANTELLERIA_WS`. See its README.
+### Pantelleria (`/pantelleria`)
+The 3D map moved to its own site, pantelleria.world, with its own repository (`gianlucabelvisi/pantelleria`) and Convex project. `pages/pantelleria.tsx` only sends visitors there, with their islander, progress and postcards from this site's browser storage. Keep it: old links point here, and for returning visitors it is the only way to bring their islander along.
 
 ### Theming (`contexts/ThemeContext.tsx`)
 Theme (`light`/`dark`) stored in `localStorage` under key `blog-theme`. Applied as `data-theme` attribute on `<html>`. Browse pages (home, archive, tags, search, projects) force dark ("ink"); post pages respect user preference, defaulting to light ("paper"). Every post opens on an ink hero (marked `data-ink-zone`) so browse and read feel like one site; the header wears its dark look while over it.
